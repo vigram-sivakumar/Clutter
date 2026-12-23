@@ -11,7 +11,7 @@ import { Folder } from './Folder.jsx';
 import { ShowMoreEntry } from '../../../components/entry/ShowMoreEntry.jsx';
 import { hasModalOverlay } from '../../../components/overlay/hooks/useOverlayInteractions';
 import { buildResourceMenu } from '../../resource-actions/buildResourceMenu.ts';
-import { folderSortMenu } from './folderSortMenu.mjs';
+import { folderSortMenu, sortKeyFromAction } from '../../resource-actions/sortChoices.mjs';
 import { sortResources, pickCollectionSort } from '@clutter/core';
 import { SidebarEntryActions } from '../SidebarEntryActions.jsx';
 import { SidebarNoteEntry } from '../SidebarNoteEntry.jsx';
@@ -24,7 +24,8 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   const limitKey = parent ?? 'root';
   const expanded = state.limits[limitKey] === true || revealed[limitKey] === true;
   const view = views?.find(view => view.parentFolderId === parent);
-  const sort = view?.sort ?? state.sorts[limitKey];
+  // The static sample sidebar (no saved views) keeps its authored order; live levels default to Core's default sort.
+  const sort = view?.sort ?? state.sorts[limitKey] ?? (views ? undefined : { key: 'manual', descending: false });
   const resources = items.map(item => ({ ...item, resourceType: item.children ? 'folder' : 'page', resourceId: item.id }));
   const ordered = sortResources(resources, sort, view?.manualOrder ?? (views ? [] : resources));
   const rows = (expanded ? ordered : ordered.slice(0, FOLDER_LIMIT)).flatMap(
@@ -48,15 +49,15 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, selectedPageId, prepareNoteIcon, onNoteIconChange, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, onOpenFolder, selectedFolderId, selectedPageId, prepareNoteIcon, onNoteIconChange, prepareRenameNote, onRenameNote, onRenameDraft, onRenameCancel, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders }) {
   const favoritesHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
   const { favorites, sorts } = state;
   const currentSort = parent => collectionViews?.find(view => view.parentFolderId === (parent === 'root' ? null : parent))?.sort ?? sorts[parent];
   const sortMenuSelection = (parent, action) => {
-    const key = action.slice('sort:'.length);
-    if (!['name', 'created', 'updated', 'opened', 'manual'].includes(key)) return;
+    const key = sortKeyFromAction(action);
+    if (!key) return;
     if (onSort) { onSort(parent === 'root' ? null : parent, key); return; }
     setState(value => ({ ...value, sorts: { ...value.sorts, [parent]: pickCollectionSort(value.sorts[parent], key) } }));
   };
@@ -149,8 +150,10 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
       icon={row.icon}
       navigationId={favoriteRow ? favoriteKey(row) : row.id}
       level={favoriteRow ? 0 : row.level}
-      selected={state.selected === row.id}
-      onClick={() => select(row.id)}
+      // Live: the row is selected while its page is open, and a click opens that page. The chevron still
+      // only expands and collapses.
+      selected={onOpenFolder ? selectedFolderId === row.id : state.selected === row.id}
+      onClick={() => { select(row.id); onOpenFolder?.(row.id); }}
       menu={handlers => folderMenu(row, handlers, favoriteRow)}
       count={favoriteRow ? undefined : row.children.length}
       addLabel="New note"

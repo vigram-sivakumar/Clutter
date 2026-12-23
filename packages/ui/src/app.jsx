@@ -15,6 +15,7 @@ import { mountPageHeaderSlot } from '@clutter/editor/browser';
 import { avatarInput } from './components/space-avatar/spaceAvatarInput';
 import { PageDescription } from './components/page/PageDescription';
 import { PageTitleSection } from './components/page/PageTitleSection.jsx';
+import { PageDivider } from './components/page/PageDivider.jsx';
 import { useResourceIconSource } from './components/icon/useResourceIconSource';
 import { MediaUrlProvider } from './components/image-picker/mediaUrl';
 import { Page } from './components/page/Page.jsx';
@@ -43,6 +44,17 @@ import { CreateSpaceDialog } from './features/space-creation/CreateSpaceDialog';
 import { dailyTitle } from './features/sidebar/daily-notes/dailyTitle.mjs';
 import { ToastProvider, useToast } from './components/toast/ToastProvider';
 import { runResourceMenuChange } from './features/resource-actions/resourceChangeToast.jsx';
+import { FolderPane } from './features/collection/FolderPane.jsx';
+import { ViewPane } from './features/collection/ViewPane.jsx';
+import { folderTrashBanner } from './features/collection/folderBanner.jsx';
+import { NewFolderDialog } from './features/sidebar/notes/NewFolderDialog.jsx';
+import { editFolderLabels } from './features/sidebar/notes/NewFolderContent.jsx';
+import { folderEditUpdate } from './features/sidebar/notes/folderEditUpdate.mjs';
+import { folderSortMenu, sortKeyFromAction } from './features/resource-actions/sortChoices.mjs';
+import { folderPath } from './features/collection/collectionDescriptors.mjs';
+
+/** The note page's divider look: `solid` (line), `wavy` or `dotted`. */
+const DEFAULT_PAGE_DIVIDER = 'solid';
 
 const COVER_HIDE_BREAKPOINT = 720;
 const COVER_SIDEBAR_BREAKPOINT = 920;
@@ -59,11 +71,17 @@ const hasOpenEditor = (m) => !m.initialEditorPending && m.navigation.tabs.length
 const pageSummaries = (m) => m.pages;
 const savedSpaces = (m) => m.spaces;
 const savedFolders = (m) => m.folders;
+const savedFolderRecords = (m) => m.folderRecords;
 const savedResourceMetadata = (m) => m.resourceMetadata;
+const savedPageMetadata = (m) => m.pageMetadata;
 const savedCollectionViews = (m) => m.collectionViews;
 const descriptionState = (m) => m.descriptionRevision;
 const savedSidebarState = (m) => m.sidebarState;
 const activePageId = (m) => m.pageId;
+// The active pane's folder, if it shows one (a primitive, so a change re-renders the top bar).
+const activeFolderId = (m) => { const target = m.navigation.target(); return target?.kind === 'folder' ? target.id : null; };
+// The active pane's system view, if it shows one.
+const activeViewId = (m) => { const target = m.navigation.target(); return target?.kind === 'view' ? target.id : null; };
 const activeCover = (m) => m.covers.get(m.pageId);
 const navigation = (m) =>
   JSON.stringify([m.ready, m.frozen, m.navigation.snapshot()]);
@@ -91,6 +109,17 @@ const NoteView = memo(function NoteView({
     node.className = 'page-description-slot';
     return node;
   }, [model, pageId, key]);
+  const dividerHost = useMemo(() => {
+    const node = model.surfaces.document.createElement('div');
+    node.className = 'page-divider-slot';
+    return node;
+  }, [model, pageId, key]);
+  const actionsHost = useMemo(() => {
+    const node = model.surfaces.document.createElement('div');
+    node.className = 'page-title-section__actions';
+    return node;
+  }, [model, pageId, key]);
+  const hasTitleActions = Boolean(heading?.titleSlot);
   useModel(model, descriptionState);
   const description = model.descriptionFor(pageId);
   const showDescription = visible && description.available && description.visible;
@@ -118,8 +147,8 @@ const NoteView = memo(function NoteView({
     if (visible && active && focusReady && ownsFocus()) viewRef.current?.focus();
   }, [visible, active, focusReady, pageId, key, model.focusRevision]);
   useLayoutEffect(() => {
-    if (!showDescription || !viewRef.current) return;
-    const slot = mountPageHeaderSlot(viewRef.current, descriptionHost, (edge, x) => {
+    if (!visible || !viewRef.current) return;
+    const slot = mountPageHeaderSlot(viewRef.current, { description: showDescription ? descriptionHost : undefined, divider: dividerHost, actions: hasTitleActions ? actionsHost : undefined }, (edge, x) => {
       if (model.frozen || !descriptionRef.current || !descriptionHost.isConnected) return false;
       descriptionRef.current.focusAtEdge(edge, x);
       return true;
@@ -129,7 +158,7 @@ const NoteView = memo(function NoteView({
       headerSlot.current = null;
       slot.destroy();
     };
-  }, [model, pageId, key, showDescription, descriptionHost]);
+  }, [model, pageId, key, visible, showDescription, descriptionHost, dividerHost, actionsHost, hasTitleActions]);
   useLayoutEffect(() => {
     if (showDescription && active && focusReady && description.focusRequest === key &&
         !model.frozen && model.pageId === pageId && descriptionHost.isConnected)
@@ -161,6 +190,8 @@ const NoteView = memo(function NoteView({
           {heading?.recovery}
           <div className="editor-content" ref={target} data-block-selection-canvas="" />
         </PageTitleSection>
+        {createPortal(<PageDivider variant={DEFAULT_PAGE_DIVIDER} />, dividerHost)}
+        {heading?.titleSlot && createPortal(heading.titleSlot, actionsHost)}
         {showDescription && createPortal(
           <>
           <PageDescription
@@ -238,10 +269,13 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const workspace = useModel(model, workspacePhase);
   const editorOpen = useModel(model, hasOpenEditor);
   const pageId = useModel(model, activePageId);
+  const folderId = useModel(model, activeFolderId);
+  const viewId = useModel(model, activeViewId);
   const cover = useModel(model, activeCover);
   const pages = useModel(model, pageSummaries);
   const spaces = useModel(model, savedSpaces);
   const folders = useModel(model, savedFolders);
+  const folderRecords = useModel(model, savedFolderRecords);
   const resourceMetadata = useModel(model, savedResourceMetadata);
   const collectionViews = useModel(model, savedCollectionViews);
   useModel(model, descriptionState);
@@ -271,6 +305,13 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     }, 'edit');
   };
   const [noteMove,setNoteMove]=useState(null),[deleteTarget,setDeleteTarget]=useState(null);
+  const [folderMove,setFolderMove]=useState(null);
+  const [batchMove,setBatchMove]=useState(null);
+  const [subfolderParent,setSubfolderParent]=useState(null);
+  const subfolderTrigger=useRef(null);
+  const [folderEdit,setFolderEdit]=useState(null);
+  const folderEditTrigger=useRef(null);
+  const newFolderIn=useCallback((parent,trigger)=>{subfolderTrigger.current=trigger;setSubfolderParent(parent);},[]);
   const [deleteBusy,setDeleteBusy]=useState(false),[deleteError,setDeleteError]=useState(null);
   const noteAction=(action,id,handoff)=>{
     const metadata=model.metadataFor(id),summary=model.pages.find(page=>page.pageId===id);
@@ -290,6 +331,30 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       showFolderTrashToast(toast,{...result,name:summary?.title||'New note'},saved=>model.prepareNoteTrashUndo(saved));
     },'trash');
     if(action==='restore')runResourceMenuChange(toast,()=>model.restoreNote(id,metadata.revision),'restore');
+  };
+  // What a right-click on a note or a subfolder card on a collection page can do: the sidebar's own actions, through the same
+  // dialogs and model commands. A frozen window offers none.
+  const itemActions = model.frozen ? undefined : {
+    editNote, favoriteNote, noteAction,
+    newSubfolder: (id, trigger) => { subfolderTrigger.current = trigger; setSubfolderParent(id); },
+    editFolder: (folder, trigger) => { folderEditTrigger.current = trigger; setFolderEdit(folder); },
+    favoriteFolder: (id, revision, favorite) => runResourceMenuChange(toast, () => model.setFolderFavorite(id, revision, favorite), 'favouriteOutline'),
+    duplicateFolder: (id, revision) => runResourceMenuChange(toast, () => model.duplicateFolder(id, revision), 'duplicate'),
+    moveFolder: (folder, handoff) => { setFolderMove({ folder, spaceId: model.spaceId, ...handoff, recentDestinations: {} }); return true; },
+    // Several selected notes and subfolders to one destination: a batch source for the move dialog, each item as its own source.
+    moveItems: (entries, handoff) => {
+      const batch = entries.map(entry => {
+        if (entry.kind === 'folder') return { spaceId: model.spaceId, folder: entry.record };
+        const metadata = model.metadataFor(entry.id);
+        return metadata && { kind: 'note', spaceId: model.spaceId, folder: { ...metadata, folderId: entry.id, name: model.pages.find(page => page.pageId === entry.id)?.title || 'New note' } };
+      }).filter(Boolean);
+      if (!batch.length) return false;
+      setBatchMove({ kind: 'batch', spaceId: model.spaceId, ...handoff, batch, folder: batch[0].folder, recentDestinations: {} });
+      return true;
+    },
+    trashFolder: (id, revision) => runResourceMenuChange(toast, async () => {
+      showFolderTrashToast(toast, await model.trashFolder(id, revision), trashed => model.prepareFolderTrashUndo(trashed));
+    }, 'trash'),
   };
   const confirmDelete=async()=>{
     if(deleteBusy||!deleteTarget)return;
@@ -392,17 +457,51 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       const folder = next;
       ancestorFolders.unshift({ id: 'folder:' + folder.folderId, title: folder.name, icon: 'folder',
         iconSource: { icon: folder.icon, ref: { kind: 'folder-icon', folderId: folder.folderId } },
-        onClick: () => revealFolder(folder.folderId) });
+        onClick: () => { revealFolder(folder.folderId); if (!model.frozen) void model.openFolder(folder.folderId); } });
       next = folder.parentFolderId ? folders.find(item => item.folderId === folder.parentFolderId) : undefined;
     }
-  const breadcrumb = spaceName
+  const openFolder = folderRecords.find(item => item.folderId === folderId);
+  // A folder's cover is a Core folder field saved through folder.update, like its icon and description.
+  const folderCoverOwner = folderId && {
+    key: 'folder:' + folderId,
+    mediaReference: (cover) => ({ kind: 'folder-cover', folderId, hash: cover.hash }),
+    setCover: (cover, file) => model.setFolderCover(folderId, model.folderRecords.find((item) => item.folderId === folderId)?.revision, cover, file),
+    isActive: () => { const target = model.navigation.target(); return target?.kind === 'folder' && target.id === folderId; },
+  };
+  const folderCrumbs = folderId ? folderPath(folderRecords, folderId).map((folder, index, path) => ({
+    id: 'folder:' + folder.folderId, title: folder.name, icon: 'folder',
+    iconSource: { icon: folder.icon, ref: { kind: 'folder-icon', folderId: folder.folderId } },
+    onClick: index < path.length - 1 ? () => { revealFolder(folder.folderId); if (!model.frozen) void model.openFolder(folder.folderId); } : undefined,
+  })) : [];
+  // A system view has no parent, so it shows no breadcrumb; the page title already names it.
+  const breadcrumb = viewId && spaceName ? []
+    : folderId && spaceName ? (folderCrumbs.length ? folderCrumbs : [{ id: 'folder:' + folderId, title: 'Folder not found', icon: 'folder' }])
+    : spaceName
     ? [...ancestorFolders, { id: pageId, title: savedMetadata?.role === 'daily-note' && savedMetadata.day ? dailyTitle(savedMetadata.day) : pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined, emoji: savedIcon?.emoji, image: savedIcon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined }]
     : [...samplePageAncestors, previewPage];
   const topBar = (
     <PageTopBar
       titlebarOverlay={titlebarOverlay}
       leading={<PageBreadcrumb items={breadcrumb} />}
-      trailing={spaceName ? (editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
+      trailing={spaceName ? (viewId ? undefined : folderId ? (openFolder &&
+        <PageMoreActions key={folderId} resource={{ kind: 'folder', id: folderId, favorite: openFolder.favorite, status: openFolder.status, revision: openFolder.revision, icon: openFolder.icon }}
+          onMove={model.frozen ? undefined : (id, context) => { setFolderMove({ folder: openFolder, spaceId: model.spaceId, ...context, recentDestinations: {} }); return true; }}
+          handlers={model.frozen ? {} : {
+            'new-subfolder': id => { subfolderTrigger.current = ownerDocument.querySelector('.page-topbar__trailing button[aria-label="More actions"]'); setSubfolderParent(id); },
+            'duplicate': id => runResourceMenuChange(toast, () => model.duplicateAndOpenFolder(id, openFolder.revision), 'duplicate'),
+            'sort-by': {
+              panel: { title: 'Sort by', items: folderSortMenu(collectionViews?.find(view => view.parentFolderId === folderId)?.sort) },
+              onSelect: (id, action) => {
+                const key = sortKeyFromAction(action);
+                if (key)
+                  runResourceMenuChange(toast, () => model.setCollectionSort(id, key), 'folder');
+              },
+            },
+            'toggle-favorite': id => runResourceMenuChange(toast, () => model.setFolderFavorite(id, openFolder.revision, !openFolder.favorite), 'favouriteOutline'),
+            'trash': id => runResourceMenuChange(toast, () => model.trashFolder(id, openFolder.revision), 'trash'),
+            'restore': id => runResourceMenuChange(toast, () => model.restoreFolder(id, openFolder.revision), 'restore'),
+          }} />)
+        : editorOpen && pageSummary?.kind === 'note' && savedMetadata ?
         <PageMoreActions key={pageId} resource={{ kind:savedMetadata.role==='daily-note'?'daily-note':'note',id:pageId,favorite:savedMetadata.favorite,status:savedMetadata.status, revision:savedMetadata.revision, icon:savedIcon }}
           onEdit={model.frozen ? undefined : editNote}
           onMove={model.frozen ? undefined : (id, context) => noteAction('move-to', id, context)}
@@ -440,7 +539,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               >
                 {spaceName && sidebar.type === WorkspaceSidebar
                   ? <WorkspaceSidebar spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
-                      spaces={spaces} folders={folders} pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId}
+                      spaces={spaces} folders={folders} pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId} selectedFolderId={folderId} selectedViewId={viewId} onOpenView={model.frozen ? undefined : id => void model.openView(id)}
+                      onOpenFolder={model.frozen ? undefined : id => void model.openFolder(id)}
                       onNoteAction={model.frozen?undefined:noteAction}
                       prepareRenameNote={model.frozen ? undefined : prepareRenameNote} onRenameNote={model.frozen ? undefined : renameNote}
                       onRenameDraft={(id, captured, title) => model.stageNoteDetails(id, captured, async () => ({ title }))}
@@ -477,9 +577,22 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           )}
           <main className="page-area">
             <WorkspaceStatus model={model} />
-            {editorOpen && pageId === null ? (
+            {editorOpen && folderId && openFolder ? (
+              <PageWithCover
+                page={{ id: folderId, kind: 'folder', title: openFolder.name, cover: openFolder.cover, status: openFolder.status }}
+                coverOwner={folderCoverOwner}
+                topBar={topBar}
+                banner={folderTrashBanner(openFolder, () => runResourceMenuChange(toast, () => model.restoreFolder(folderId, openFolder.revision), 'restore'), model.frozen)}
+                model={model}
+                ownerDocument={ownerDocument}
+                coverSuppressed={coverSuppressed}
+                titlebarOverlay={titlebarOverlay}
+              >
+                {(heading) => <Panels model={model} focusReady={revealed} heading={heading} onNewFolder={newFolderIn} itemActions={itemActions} />}
+              </PageWithCover>
+            ) : editorOpen && pageId === null ? (
               <Page topBar={topBar} scrollable={false}>
-                <Panels model={model} focusReady={revealed} heading={null} />
+                <Panels model={model} focusReady={revealed} heading={null} onNewFolder={newFolderIn} itemActions={itemActions} />
               </Page>
             ) : spaceName && !editorOpen ? topBar : <PageWithCover
               page={editorOpen ? {
@@ -502,7 +615,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                 ? <DailyNoteNavControls day={savedMetadata.day} notedDates={notedDays}
                     onOpenDay={day => runResourceMenuChange(toast, () => model.openDailyNote(day), 'calendarToday')} /> : undefined}
             >
-              {editorOpen && ((heading) => <Panels model={model} focusReady={revealed} heading={heading} />)}
+              {editorOpen && ((heading) => <Panels model={model} focusReady={revealed} heading={heading} onNewFolder={newFolderIn} itemActions={itemActions} />)}
             </PageWithCover>}
           </main>
         </div>
@@ -514,13 +627,44 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       {noteMove&&<FolderMoveDialog source={noteMove} spaces={spaces} listFolders={model.listFolders}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveNote(...args)} onPrepareMoveUndo={(...args)=>model.prepareNoteMoveUndo(...args)}
         onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}
+      {batchMove&&<FolderMoveDialog source={batchMove} spaces={spaces} listFolders={model.listFolders}
+        recentDestinations={{}} onUseDestination={()=>{}}
+        onMoveFolder={(id,revision,...rest)=>batchMove.batch.find(item=>item.folder.folderId===id)?.kind==='note'?model.moveNote(id,revision,...rest):model.moveFolder(id,revision,...rest)}
+        onPrepareMoveUndo={()=>()=>Promise.resolve()}
+        onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{batchMove.onClose();setBatchMove(null);}} onEscape={()=>{batchMove.onEscape();setBatchMove(null);}} />}
+      {folderMove&&<FolderMoveDialog source={folderMove} spaces={spaces} listFolders={model.listFolders}
+        recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveFolder(...args)} onPrepareMoveUndo={(moved,original)=>model.prepareFolderMoveUndo(moved,original)}
+        onCreateFolder={(...args)=>model.createFolder(...args)} onClose={()=>{folderMove.onClose();setFolderMove(null);}} onEscape={()=>{folderMove.onEscape();setFolderMove(null);}} />}
+      {subfolderParent&&<NewFolderDialog open onClose={()=>setSubfolderParent(null)} returnFocusRef={subfolderTrigger}
+        onSubmit={async (name, icon, description) => {
+          const parent = subfolderParent;
+          const created = await model.createFolder(parent, name, () => icon && avatarInput(icon), description);
+          const open = Object.fromEntries(folderPath(folders, parent).map(item => [item.folderId, true]));
+          model.setSidebarState(previous => ({ ...previous, activeView: 'notes',
+            sections: { ...previous.sections, folders: true }, limits: { ...previous.limits, [parent]: true },
+            folders: { ...previous.folders, ...open } }));
+          await model.openFolder(created.folderId);
+        }} />}
+      {folderEdit&&<NewFolderDialog open onClose={()=>setFolderEdit(null)} returnFocusRef={folderEditTrigger}
+        labels={editFolderLabels} initialName={folderEdit.name} initialDescription={folderEdit.description} initialIcon={folderEdit.icon}
+        folderId={folderEdit.folderId} withCancel
+        onSubmit={async (name, icon, description) => {
+          const update = folderEditUpdate(folderEdit, name, icon, description, avatarInput);
+          if (update) await model.updateFolder(folderEdit.folderId, folderEdit.revision, update);
+        }} />}
       {deleteTarget&&<NoteDeleteDialog busy={deleteBusy} error={deleteError} onConfirm={()=>void confirmDelete()} onClose={()=>{if(!deleteBusy)setDeleteTarget(null);}} />}
       {phase !== 'ready' && <StartupFrame error={model.startupError} />}
     </WindowFrame>
   );
 }
-const Panels = memo(function Panels({ model, focusReady, heading }) {
+const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, itemActions }) {
+  const collectionViews = useModel(model, savedCollectionViews);
   useModel(model, navigation);
+  const folders = useModel(model, savedFolderRecords);
+  // What a folder's notes table reads: the same saved data the sidebar tree is built from.
+  const pages = useModel(model, pageSummaries);
+  const pageMetadata = useModel(model, savedPageMetadata);
+  const resourceMetadata = useModel(model, savedResourceMetadata);
   return model.navigation.tabs.map((tab) => (
     <div
       className="tab-panel"
@@ -528,7 +672,36 @@ const Panels = memo(function Panels({ model, focusReady, heading }) {
       id={'tab-panel-' + tab.id}
       hidden={tab.id !== model.navigation.activeTab?.id}
     >
-      {tab.panes.map((item) => model.navigation.page(item) === null ? (
+      {tab.panes.map((item) => model.navigation.target(item)?.kind === 'view' ? (
+        <ViewPane
+          key={item.id}
+          model={model}
+          tabId={tab.id}
+          paneId={item.id}
+          viewId={model.navigation.target(item).id}
+          visible={tab.id === model.navigation.activeTab?.id}
+          active={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId}
+        />
+      ) : model.navigation.target(item)?.kind === 'folder' ? (
+        <FolderPane
+          key={item.id}
+          model={model}
+          tabId={tab.id}
+          paneId={item.id}
+          folderId={model.navigation.target(item).id}
+          folder={folders.find((folder) => folder.folderId === model.navigation.target(item).id)}
+          folders={folders}
+          visible={tab.id === model.navigation.activeTab?.id}
+          active={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId}
+          heading={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId ? heading : null}
+          view={collectionViews?.find(view => view.parentFolderId === model.navigation.target(item).id)}
+          pages={pages}
+          pageMetadata={pageMetadata}
+          resourceMetadata={resourceMetadata}
+          onNewFolder={onNewFolder}
+          itemActions={itemActions}
+        />
+      ) : model.navigation.page(item) === null ? (
         <section
           className="editor-pane"
           key={item.id}

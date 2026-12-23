@@ -16,6 +16,22 @@
     color 160ms ease,
     border-color 160ms ease;
 }
+.button {
+  position: relative;
+}
+/* The indicator dot: the accent color at the button's top-right corner, ringed in the page color so it reads over the
+   border and the glyph. It adds no size to the button and takes no pointer events. */
+.button__indicator {
+  position: absolute;
+  inset-block-start: calc(var(--space-4) + var(--space-1));
+  inset-inline-end: calc(var(--space-4) + var(--space-1));
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 var(--space-1) var(--surface-primary);
+  pointer-events: none;
+}
 .button__content {
   display: flex;
   align-items: center;

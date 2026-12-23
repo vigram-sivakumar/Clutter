@@ -2,6 +2,7 @@ import React from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { RoundIconButton } from '../../../packages/ui/src/components/button/RoundIconButton';
+import { ButtonGroup, ButtonGroupDivider } from '../../../packages/ui/src/components/button/ButtonGroup.jsx';
 import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
 import { Case, Section } from '../storyHelpers.jsx';
 
@@ -95,6 +96,27 @@ export const RoundIcon = {
   ),
 };
 
+export const Indicator = {
+  render: () => (
+    <Section title="hasIndicator (accent dot, visual only; the label names the state)">
+      {['ghost', 'outline', 'filled'].map((variant) => (
+        <Case key={variant} name={variant}>
+          <Button isIconOnly size="medium" variant={variant} hasIndicator aria-label={`View options ${variant}, changed from default`}><AppIcon icon="settings" /></Button>
+        </Case>
+      ))}
+      <Case name="off"><Button isIconOnly size="medium" variant="outline" aria-label="View options"><AppIcon icon="settings" /></Button></Case>
+      <Case name="with text"><Button hasIndicator>Filters</Button></Case>
+    </Section>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const marked = canvas.getByRole('button', { name: 'View options outline, changed from default' });
+    expect(marked.querySelector('.button__indicator')).not.toBeNull();
+    expect(marked.querySelector('.button__indicator').getAttribute('aria-hidden')).toBe('true');
+    expect(canvas.getByRole('button', { name: 'View options' }).querySelector('.button__indicator')).toBeNull();
+  },
+};
+
 export const Activation = {
   args: { onClick: fn() },
   render: ({ onClick }) => (
@@ -133,5 +155,78 @@ export const KeyboardFocus = {
     expect(canvas.getByRole('button', { name: 'Second' })).toHaveFocus();
     await userEvent.tab({ shift: true });
     expect(canvas.getByRole('button', { name: 'First' })).toHaveFocus();
+  },
+};
+
+export const Groups = {
+  render: () => (
+    <div style={{ display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' }}>
+      <Case name="One button">
+        <ButtonGroup aria-label="Preferences">
+          <Button isIconOnly size="medium" aria-label="View options"><AppIcon icon="settings" /></Button>
+        </ButtonGroup>
+      </Case>
+      <Case name="Split button (action, divider, menu)">
+        <ButtonGroup aria-label="Create">
+          <Button isIconOnly size="medium" aria-label="New"><AppIcon icon="plus" /></Button>
+          <ButtonGroupDivider />
+          <Button isIconOnly size="medium" aria-label="Add options" aria-haspopup="menu" style={{ width: 'var(--space-16)' }}>
+            <AppIcon icon="caretDown" size={12} />
+          </Button>
+        </ButtonGroup>
+      </Case>
+      <Case name="Several buttons">
+        <ButtonGroup aria-label="Layout">
+          <Button isIconOnly size="medium" aria-label="List"><AppIcon icon="multiLine" /></Button>
+          <Button isIconOnly size="medium" isActive aria-label="Table"><AppIcon icon="table" /></Button>
+          <Button isIconOnly size="medium" aria-label="Card"><AppIcon icon="card" /></Button>
+        </ButtonGroup>
+      </Case>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const groups = within(canvasElement).getAllByRole('group');
+    await expect(groups).toHaveLength(3);
+    await expect(within(groups[1]).getAllByRole('button')).toHaveLength(2);
+    await expect(groups[1].querySelector('.button-group__divider')).not.toBeNull();
+  },
+};
+
+export const GroupSizes = {
+  render: () => (
+    <div style={{ display: 'grid', gap: '16px' }}>
+      {['xs', 'small', 'medium', 'large'].map((size) => (
+        <div key={size} style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+          <Case name={`${size}: one button`}>
+            <ButtonGroup aria-label={`Preferences ${size}`}>
+              <Button isIconOnly size={size} aria-label={`View options ${size}`}><AppIcon icon="settings" /></Button>
+            </ButtonGroup>
+          </Case>
+          <Case name={`${size}: split button`}>
+            <ButtonGroup aria-label={`Create ${size}`}>
+              <Button isIconOnly size={size} aria-label={`New ${size}`}><AppIcon icon="plus" /></Button>
+              <ButtonGroupDivider />
+              <Button isIconOnly size={size} aria-label={`Add options ${size}`} aria-haspopup="menu" style={{ width: 'var(--space-16)' }}>
+                <AppIcon icon="caretDown" size={12} />
+              </Button>
+            </ButtonGroup>
+          </Case>
+          <Case name={`${size}: several buttons`}>
+            <ButtonGroup aria-label={`Layout ${size}`}>
+              <Button isIconOnly size={size} aria-label={`List ${size}`}><AppIcon icon="multiLine" /></Button>
+              <Button isIconOnly size={size} isActive aria-label={`Table ${size}`}><AppIcon icon="table" /></Button>
+              <Button isIconOnly size={size} aria-label={`Card ${size}`}><AppIcon icon="card" /></Button>
+            </ButtonGroup>
+          </Case>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const heights = ['xs', 'small', 'medium', 'large'].map((size) => within(canvasElement).getByRole('group', { name: `Preferences ${size}` }).getBoundingClientRect().height);
+    // The group grows with its buttons: each size is taller than the one before.
+    await expect(heights[0]).toBeLessThan(heights[1]);
+    await expect(heights[1]).toBeLessThan(heights[2]);
+    await expect(heights[2]).toBeLessThan(heights[3]);
   },
 };

@@ -8,6 +8,7 @@ import type { Command } from './contracts.ts';
 export type MediaReference =
   | { readonly kind: 'page-icon'; readonly spaceId: string; readonly pageId: string; readonly hash: string }
   | { readonly kind: 'folder-icon'; readonly spaceId: string; readonly folderId: string; readonly hash: string }
+  | { readonly kind: 'folder-cover'; readonly spaceId: string; readonly folderId: string; readonly hash: string }
   | { readonly kind: 'space-avatar'; readonly spaceId: string; readonly hash: string }
   | {
       readonly kind: 'page-attachment';
@@ -29,6 +30,7 @@ function identities(reference: MediaReference): string[] {
     case 'page-icon':
       return [reference.spaceId, reference.pageId];
     case 'folder-icon':
+    case 'folder-cover':
       return [reference.spaceId, reference.folderId];
     case 'space-avatar':
       return [reference.spaceId];
@@ -54,7 +56,7 @@ export function parseMediaReferencePath(pathname: string): MediaReference | null
   if (!hash || !HASH.test(hash) || !rest.every((part) => ID.test(part))) return null;
   if (kind === 'page-icon' && rest.length === 2)
     return { kind, spaceId: rest[0], pageId: rest[1], hash };
-  if (kind === 'folder-icon' && rest.length === 2)
+  if ((kind === 'folder-icon' || kind === 'folder-cover') && rest.length === 2)
     return { kind, spaceId: rest[0], folderId: rest[1], hash };
   if (kind === 'space-avatar' && rest.length === 1)
     return { kind, spaceId: rest[0], hash };
@@ -72,6 +74,8 @@ export function mediaReadCommand(reference: MediaReference, { payload }: { paylo
       return { apiVersion: 1, method: 'page.icon.read', spaceId: reference.spaceId, pageId: reference.pageId, hash: reference.hash, ...mode };
     case 'folder-icon':
       return { apiVersion: 1, method: 'folder.icon.read', spaceId: reference.spaceId, folderId: reference.folderId, hash: reference.hash, ...mode };
+    case 'folder-cover':
+      return { apiVersion: 1, method: 'folder.cover.read', spaceId: reference.spaceId, folderId: reference.folderId, hash: reference.hash, ...mode };
     case 'space-avatar':
       return { apiVersion: 1, method: 'space.avatar.read', spaceId: reference.spaceId, hash: reference.hash, ...mode };
     case 'page-attachment':

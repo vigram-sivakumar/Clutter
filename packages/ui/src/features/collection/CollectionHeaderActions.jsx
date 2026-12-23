@@ -1,0 +1,135 @@
+import React, { useRef, useState } from 'react';
+import { Button } from '../../components/button/Button.jsx';
+import { ButtonGroup, ButtonGroupDivider } from '../../components/button/ButtonGroup.jsx';
+import { AppIcon } from '../../components/icon/AppIcon.jsx';
+import { OverflowMenuBody } from '../../components/menu/OverflowMenu';
+import { Overlay } from '../../components/overlay/Overlay';
+import { buildCollectionCreateMenu, buildCollectionPreferencesMenu } from '../resource-actions/buildResourceMenu.ts';
+import { folderSortMenu, sortKeyFromAction } from '../resource-actions/sortChoices.mjs';
+import { ReorderList } from '../../components/reorder-list/ReorderList.jsx';
+import { propertyItems } from '../resource-actions/propertyChoices.mjs';
+
+/** The collection Preferences control: a settings button and its menu. What the menu lists, its order and its
+ * dividers come from the resource action catalog (`collectionPreferencesMenuProfile`); this only supplies the
+ * handlers. An action with no handler is drawn unavailable until Core supports it. `view.layouts` are the layouts the collection offers and `onLayoutChange(layout)` chooses one. `view.sort` and `onSortChange`
+ * are the folder's own order, shared with the notes sidebar; `view.properties` is the resolved property view,
+ * `onPropertyChange(id, visible)` turns one on or off and `onPropertyOrderChange(ids)` saves a new order. `hasChoices` puts the accent dot on the button while the view differs
+ * from its default (the same condition that enables Reset view). Sort by and Properties are panels that stay open between choices. */
+export function CollectionPreferences({ resourceId, view, onSortChange, onPropertyChange, onPropertyOrderChange, onLayoutChange, onResetView, hasChoices = false }) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef(null);
+  const suppressReturnFocusRef = useRef(false);
+  const layout = view?.layout ?? 'list';
+  const menu = buildCollectionPreferencesMenu({ id: resourceId, kind: 'folder' }, {
+    // Only the layouts the collection offers are available; the others stay unavailable.
+    ...(onLayoutChange && Object.fromEntries((view?.layouts ?? []).map(offered => [`layout-${offered}`, () => onLayoutChange(offered)]))),
+    ...(onPropertyChange && view?.properties && {
+      // The panel: the properties that have a place (each switches on or off and drags, or Alt+Arrow, into a new order), then a
+      // divider and the ones that have no place (a table's Description, drawn under the title): an eye only, no grip.
+      'view-properties': { panel: { title: 'Properties', items: [], content: (() => {
+        const { ordered, detached } = propertyItems(view.properties);
+        const toggle = id => onPropertyChange(id, !view.properties.visible.includes(id));
+        return (
+          <>
+            {ordered.length > 0 && <ReorderList label="Properties" rowRole="menuitemcheckbox" items={ordered} onToggle={toggle} onReorder={onPropertyOrderChange} />}
+            {ordered.length > 0 && detached.length > 0 && <div className="menu__divider" role="separator" />}
+            {detached.length > 0 && <ReorderList label={ordered.length ? 'Title options' : 'Properties'} rowRole="menuitemcheckbox" items={detached} onToggle={toggle} alignGrip={ordered.length > 0} />}
+          </>
+        );
+      })() }, onSelect: () => {} },
+    }),
+    ...(onSortChange && {
+      'sort-by': { panel: { title: 'Sort by', items: folderSortMenu(view?.sort) }, onSelect: (id, action) => { const key = sortKeyFromAction(action); if (key) onSortChange(key); } },
+    }),
+    ...(onResetView && { 'reset-view': onResetView }),
+  }, layout);
+  return (
+    <>
+      <ButtonGroup aria-label="Preferences">
+        <Button ref={anchorRef} isIconOnly size="medium" aria-label={hasChoices ? 'View options, changed from default' : 'View options'}
+          hasIndicator={hasChoices} aria-haspopup="menu" aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}>
+          <AppIcon icon="settings" />
+        </Button>
+      </ButtonGroup>
+      <Overlay open={open} onClose={() => setOpen(false)} anchorRef={anchorRef} side="bottom" alignment="end"
+        suppressReturnFocusRef={suppressReturnFocusRef}>
+        <OverflowMenuBody items={menu.items} menuLabel="View options" onSelect={menu.onSelect} onOpenChange={setOpen}
+          suppressReturnFocusRef={suppressReturnFocusRef} />
+      </Overlay>
+    </>
+  );
+}
+
+/** The collection Create control: a plus that runs the default creation straight away (New note), and a caret with
+ * its menu. The menu's entries come from the catalog (`collectionCreateMenuProfile`); this supplies the handlers.
+ * From template and the default template stay unavailable until Core has templates. */
+export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplate, onSelectDefaultTemplate, addLabel = 'New note' }) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef(null);
+  const suppressReturnFocusRef = useRef(false);
+  const menu = buildCollectionCreateMenu({ id: resourceId, kind: 'folder' }, {
+    ...(onAddFolder && { 'add-folder': () => onAddFolder(anchorRef.current) }),
+    ...(onFromTemplate && { 'from-template': () => onFromTemplate(anchorRef.current) }),
+    ...(onSelectDefaultTemplate && { 'select-default-template': () => onSelectDefaultTemplate(anchorRef.current) }),
+  });
+  return (
+    <>
+      <ButtonGroup aria-label="Create">
+        <Button isIconOnly size="medium" aria-label={addLabel} disabled={!onAdd} onClick={onAdd}>
+          <AppIcon icon="plus" />
+        </Button>
+        <ButtonGroupDivider />
+        <Button ref={anchorRef} className="collection-header-actions__caret" isIconOnly size="medium"
+          aria-label="Add options" aria-haspopup="menu" aria-expanded={open}
+          onClick={() => { suppressReturnFocusRef.current = false; setOpen((value) => !value); }}>
+          <AppIcon icon="caretDown" size={12} />
+        </Button>
+      </ButtonGroup>
+      <Overlay open={open} onClose={() => setOpen(false)} anchorRef={anchorRef} side="bottom" alignment="end"
+        suppressReturnFocusRef={suppressReturnFocusRef}>
+        <OverflowMenuBody items={menu.items} menuLabel="Add options" onSelect={menu.onSelect} onOpenChange={setOpen}
+          suppressReturnFocusRef={suppressReturnFocusRef} />
+      </Overlay>
+    </>
+  );
+}
+
+/** The actions on the current selection, shown as their own raised group before Preferences while anything is selected: a
+ * ghost icon button showing the checkbox glyph: half selected while some items are selected (a click selects all), checked when
+ * all are (a click deselects all, which ends selection mode), the count, Add to or Remove from favorites, Move to and Move to Trash. An action with no
+ * handler is left out. `allFavorite` makes the favorite button read Remove from favorites. */
+export function CollectionSelectionActions({ count, total = count, allFavorite = false, onSelectAll, onClear, moveOpen = false, onFavorite, onMove, onTrash }) {
+  const moveRef = useRef(null);
+  return (
+    <ButtonGroup aria-label="Selection actions" className="collection-header-actions__selection">
+      <Button isIconOnly size="medium" role="checkbox" aria-checked={count >= total ? 'true' : 'mixed'} aria-label={count >= total ? 'Deselect all' : 'Select all'}
+        className="collection-header-actions__clear" onClick={count >= total ? onClear : onSelectAll}>
+        <AppIcon icon={count >= total ? 'checkboxChecked' : 'checkboxIndeterminate'} />
+      </Button>
+      <span className="collection-header-actions__count" role="status">{count} selected</span>
+      {onFavorite && <Button isIconOnly size="medium" aria-label={allFavorite ? 'Remove from favorites' : 'Add to favorites'} onClick={onFavorite}>
+        <AppIcon icon={allFavorite ? 'favouriteFilled' : 'favouriteOutline'} />
+      </Button>}
+      {onMove && <Button ref={moveRef} isIconOnly size="medium" aria-label="Move to…" aria-haspopup="menu" aria-expanded={moveOpen} onClick={() => onMove(moveRef.current)}>
+        <AppIcon icon="folder" />
+      </Button>}
+      {onTrash && <Button isIconOnly size="medium" aria-label="Move to Trash" className="collection-header-actions__trash" onClick={onTrash}>
+        <AppIcon icon="trash" />
+      </Button>}
+    </ButtonGroup>
+  );
+}
+
+/** The one collection header-actions block: the selection actions (only while something is selected), Preferences, then
+ * Create, each in its own raised group. Every collection fills the title actions slot with this, so the controls, their order
+ * and their look are defined once; a collection changes what they do (the handlers), never which controls exist. */
+export function CollectionHeaderActions({ resourceId, selection, preferences, create }) {
+  return (
+    <>
+      {selection && <CollectionSelectionActions {...selection} />}
+      <CollectionPreferences resourceId={resourceId} {...preferences} />
+      <CollectionCreate resourceId={resourceId} {...create} />
+    </>
+  );
+}

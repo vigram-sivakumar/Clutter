@@ -1,0 +1,14 @@
+/*
+ * The marquee-selection rectangle: a plain element in `document.body`, positioned by the hook. Translucent brand fill and a
+ * 35% brand border (derived from the shared accent), with the shared selection highlight, above the collection's
+ * content and below menus and dialogs (`--z-overlay`), and never a pointer target. Same rule as main's `marquee.css`, plus the smallest radius token (`--radius-xs`). No `margin`.
+ */
+.collection-marquee {
+  position: fixed;
+  z-index: calc(var(--z-overlay) - 1);
+  box-sizing: border-box;
+  border-radius: var(--radius-xs);
+  border: 1px solid color-mix(in srgb, var(--border-accent) 35%, transparent);
+  background: var(--surface-selected-accent);
+  pointer-events: none;
+}

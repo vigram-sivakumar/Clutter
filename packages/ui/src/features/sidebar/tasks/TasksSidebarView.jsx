@@ -17,8 +17,8 @@ import { useSidebarMenus } from '../useSidebarMenus.ts';
 
 const shortcuts = [
   { title: 'New', icon: 'plus' },
-  { title: 'Inbox', icon: 'tray' },
-  { title: 'Tasks', icon: 'circleTick' },
+  { title: 'Inbox', icon: 'tray', view: 'task-inbox' },
+  { title: 'Tasks', icon: 'circleTick', view: 'tasks' },
 ];
 const sections = [
   { id: 'today', title: 'Today' },
@@ -109,7 +109,7 @@ function TaskRow({ task, today, onComplete, menu }) {
   );
 }
 
-export function TasksSidebarView({ groups, count, today, state, setState }) {
+export function TasksSidebarView({ groups, count, today, state, setState, selectedViewId, onOpenView }) {
   const menu = useSidebarMenus();
   const visibleSections = sections
     .filter(({ id }) => id === 'today' || groups[id].length > 0)
@@ -149,11 +149,13 @@ export function TasksSidebarView({ groups, count, today, state, setState }) {
       rowNavigation={rowNavigation}
       navigation={
         <SidebarSection>
-          {shortcuts.map(({ title, icon }) => (
+          {shortcuts.map(({ title, icon, view }) => (
             <SidebarNavigation
               key={title}
               title={title}
               leading={<AppIcon icon={icon} />}
+              selected={view !== undefined && selectedViewId === view}
+              onClick={view && onOpenView ? () => onOpenView(view) : undefined}
               trailing={
                 title === 'Tasks' && (
                   <CountBadge

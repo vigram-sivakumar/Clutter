@@ -160,6 +160,9 @@
      --collection-width-max are the per-body-type caps layered on top. */
   --content-width: calc(100% - 80px);
   --editor-width-max: 720px;
+  /* The one width every part of a page (title, description, divider, body) is capped at. A note page keeps the editor
+     width; a collection page sets it to --collection-width-max (CollectionBody.css). */
+  --page-width-max: var(--editor-width-max);
 
   /* Collection width — same side-inset as every other body (--content-width),
      wider cap: collection Table rows (the columns' own widths,

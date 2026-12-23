@@ -10,6 +10,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { MAX_ASSET_BYTES, MAX_COMMAND_FRAME_BYTES, isCalendarDay } from '../../core/src/contracts.ts';
 import { pageContent, paragraph } from '@clutter/editor/schema';
 import { readAccess, setAccess } from './host/session.mjs';
+import { COLLECTION_LAYOUTS, FOLDER_COLLECTION, isPropertyId, normalizePropertySettings, resolveLayout, resolveProperties, setPropertyOrder, setPropertyVisible } from '../../core/src/collection-properties.ts';
 
 const clean = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x1f\x7f]/g, ' ');
 const failure = (code, message) => Object.assign(new Error(message), { code });
@@ -294,6 +295,22 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     result(await execute({ ...base('folder.update', options, space.spaceId), folderId,
       expectedRevision: options.revision, patch: { icon } }));
   }, true);
+  action(folderRevision(folders.command('cover <folder>')).description('Set or clear a folder cover image')
+    .option('--file <path>', 'Use an image file (up to 20 MiB), like pages edit --cover-file')
+    .option('--url <url>', 'Use an HTTP(S) image link')
+    .option('--clear', 'Remove the folder cover'), async ([folderId], options) => {
+    const sources = ['file', 'url', 'clear'].filter(key => options[key]);
+    if (sources.length === 0) throw failure('INPUT_REQUIRED', 'Choose --file, --url or --clear.');
+    if (sources.length > 1) throw failure('INVALID_ARGUMENT', 'Choose one cover source.');
+    let cover = null;
+    if (options.file) {
+      const { mime, payload } = imageFileInput(options.file);
+      cover = { provider: 'upload', name: basename(options.file).slice(0, 256), mime, payload };
+    } else if (options.url) cover = { provider: 'link', src: options.url };
+    const space = await target(options.space, options);
+    result(await execute({ ...base('folder.update', options, space.spaceId), folderId,
+      expectedRevision: options.revision, patch: { cover } }));
+  }, true);
   action(folderRevision(folders.command('description <folder> [text]'))
     .description('Set or clear a folder description').option('--clear', 'Remove the description'), async ([folderId, text], options) => {
     if (options.clear && text !== undefined) throw failure('INVALID_ARGUMENT', 'Choose description text or --clear.');
@@ -345,6 +362,70 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     result(await execute({ ...base('collection.view.update', options, space.spaceId), area: options.area,
       parentFolderId: options.parent ?? null, expectedRevision: options.revision,
       sort: { key: 'manual', descending: false }, manualOrder }));
+  }, true);
+  // Properties are the columns a folder's table shows. The registry (ids, labels, order, defaults) is Core's; these two
+  // commands only translate arguments, and the write is the same collection.view.update the app uses.
+  const layoutOption = options => {
+    const layout = options.layout ?? 'table';
+    if (!COLLECTION_LAYOUTS.includes(layout)) throw failure('INVALID_ARGUMENT', 'Layout must be ' + COLLECTION_LAYOUTS.join(', ') + '.');
+    return layout;
+  };
+  const propertyIds = (value, label) => (value ? value.split(',').map(id => id.trim()).filter(Boolean) : []).map(id => {
+    if (!isPropertyId(id)) throw failure('INVALID_ARGUMENT', label + ' has an unknown property: ' + id);
+    return id;
+  });
+  const savedView = async (space, options) => (await execute({ apiVersion: 1, method: 'collection.view.list', spaceId: space.spaceId, area: options.area }))
+    .views?.find(view => (view.parentFolderId ?? null) === (options.parent ?? null));
+  action(folderOptions(folders.command('properties').description('Show which properties a folder shows, and which can be turned on or off'))
+    .option('--parent <id>', 'The folder; omit for top level').option('--layout <layout>', 'table (default), list or card'), async (_, options) => {
+    const space = await target(options.space, options);
+    const layout = layoutOption(options);
+    const view = await savedView(space, options);
+    result({ parentFolderId: options.parent ?? null, layout, revision: view?.revision ?? 0,
+      ...resolveProperties(FOLDER_COLLECTION, layout, view?.properties?.[layout], view?.properties?.order?.[layout]),
+      overrides: view?.properties?.[layout] ?? {}, order: view?.properties?.order?.[layout] ?? [] });
+  });
+  action(folderOptions(folders.command('set-properties').description('Show, hide or reorder properties for one layout of a folder'))
+    .option('--parent <id>', 'The folder; omit for top level').option('--layout <layout>', 'table (default), list or card')
+    .option('--show <ids>', 'Comma-separated property IDs to show').option('--hide <ids>', 'Comma-separated property IDs to hide')
+    .option('--order <ids>', 'Comma-separated property IDs in the order to show them; a property left out follows; in a table Description stays in its place')
+    .option('--reset', 'Return this layout to its default properties and order')
+    .requiredOption('--revision <number>', 'Expected settings revision; zero before the first saved setting', Number), async (_, options) => {
+    const layout = layoutOption(options);
+    const show = propertyIds(options.show, '--show'), hide = propertyIds(options.hide, '--hide'), order = propertyIds(options.order, '--order');
+    if (options.reset && (show.length || hide.length || order.length)) throw failure('INVALID_ARGUMENT', 'Choose --reset or --show/--hide/--order.');
+    if (!options.reset && !show.length && !hide.length && !order.length) throw failure('INPUT_REQUIRED', 'Choose --show, --hide, --order or --reset.');
+    if (show.some(id => hide.includes(id))) throw failure('INVALID_ARGUMENT', 'A property cannot be both shown and hidden.');
+    const space = await target(options.space, options);
+    const view = await savedView(space, options);
+    let overrides = options.reset ? undefined : view?.properties?.[layout];
+    for (const id of show) overrides = setPropertyVisible(FOLDER_COLLECTION, layout, overrides, id, true);
+    for (const id of hide) overrides = setPropertyVisible(FOLDER_COLLECTION, layout, overrides, id, false);
+    const { [layout]: _previous, order: orders, ...others } = view?.properties ?? {};
+    const saved = options.reset ? undefined : order.length ? setPropertyOrder(FOLDER_COLLECTION, layout, order) : orders?.[layout];
+    const { [layout]: _replaced, ...otherOrders } = orders ?? {};
+    const properties = normalizePropertySettings({ ...others, ...(overrides ? { [layout]: overrides } : {}),
+      order: { ...otherOrders, ...(saved ? { [layout]: saved } : {}) } }) ?? null;
+    result(await execute({ ...base('collection.view.update', options, space.spaceId), area: options.area,
+      parentFolderId: options.parent ?? null, expectedRevision: options.revision, properties }));
+  }, true);
+  action(folderOptions(folders.command('layout').description('Show the layout a folder opens in, and the layouts it offers'))
+    .option('--parent <id>', 'The folder; omit for top level'), async (_, options) => {
+    const space = await target(options.space, options);
+    const view = await savedView(space, options);
+    result({ parentFolderId: options.parent ?? null, layout: resolveLayout(FOLDER_COLLECTION, view?.layout), saved: view?.layout ?? null,
+      default: FOLDER_COLLECTION.defaultLayout, offered: FOLDER_COLLECTION.layouts, revision: view?.revision ?? 0 });
+  });
+  action(folderOptions(folders.command('set-layout').description('Choose the layout a folder opens in, or return it to the default'))
+    .option('--parent <id>', 'The folder; omit for top level').option('--layout <layout>', 'list or table')
+    .option('--reset', 'Return to the default layout')
+    .requiredOption('--revision <number>', 'Expected settings revision; zero before the first saved setting', Number), async (_, options) => {
+    if (Boolean(options.reset) === Boolean(options.layout)) throw failure('INVALID_ARGUMENT', 'Choose --layout or --reset.');
+    if (options.layout && !FOLDER_COLLECTION.layouts.includes(options.layout))
+      throw failure('INVALID_ARGUMENT', '--layout must be one of: ' + FOLDER_COLLECTION.layouts.join(', ') + '.');
+    const space = await target(options.space, options);
+    result(await execute({ ...base('collection.view.update', options, space.spaceId), area: options.area,
+      parentFolderId: options.parent ?? null, expectedRevision: options.revision, layout: options.reset ? null : options.layout }));
   }, true);
   const resourceCommands = program.command('resources').description('Read item dates or record explicit page-opening activity');
   action(resourceCommands.command('list').option('--space <id>', 'Space ID or unique name'), async (_, options) => {
@@ -543,7 +624,7 @@ export async function runInteractiveCli(options) {
   const { input = process.stdin, output = process.stdout } = options;
   const state = { spaceId: null, name: null };
   output.write('Clutter\nType help for commands, or exit to leave.\n');
-  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders description', 'folders edit', 'pages create', 'pages daily', 'pages list', 'pages read', 'pages edit', 'pages metadata', 'pages description', 'pages icon', 'access status', 'help', 'exit'];
+  const completions = ['spaces list', 'spaces create', 'spaces rename', 'spaces delete', 'spaces avatar', 'spaces use', 'folders create', 'folders list', 'folders rename', 'folders move', 'folders sort', 'folders sorts', 'folders order', 'resources list', 'resources opened', 'folders icon', 'folders cover', 'folders description', 'folders edit', 'pages create', 'pages daily', 'pages list', 'pages read', 'pages edit', 'pages metadata', 'pages description', 'pages icon', 'access status', 'help', 'exit'];
   // Node's public readline owns editing, completion, history and cancellation.
   const rl = createInterface({ input, output, terminal: true,
     completer: line => [completions.filter(value => value.startsWith(line)), line] });

@@ -1,13 +1,21 @@
 import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
 import { parseWindowState } from './windowState.mjs';
 import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
-import { pickCollectionSort, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
+import { FOLDER_COLLECTION, defaultCollectionSort, normalizePropertySettings, pickCollectionSort, resolveLayout, setPropertyOrder, setPropertyVisible, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 import { dailyTitle } from './features/sidebar/daily-notes/dailyTitle.mjs';
 import { EditorWorkspace } from './editor-workspace.mjs';
-import { WindowNavigation } from './navigation.mjs';
+import { WindowNavigation, folderEntry } from './navigation.mjs';
 /** Window-local navigation/lifecycle. Core owns accepted page content. */
+/** The cover a picker choice stands for: the chosen cover, or the upload shape for a local image file. */
+async function coverInput(cover, file) {
+  if (!file) return cover;
+  if (!file.size || file.size > MAX_ASSET_BYTES) throw Error('Choose an image up to 20 MiB.');
+  return { provider: 'upload', name: file.name.slice(0, 256) || 'cover',
+    mime: imageFileMime(file), payload: toBase64(new Uint8Array(await file.arrayBuffer())) };
+}
+
 export class WindowWorkspace {
   constructor({
     client,
@@ -54,6 +62,9 @@ export class WindowWorkspace {
     this.editors = new Map();
     this.pages = [];
     this.folders = [];
+    // Trashed folders are not in the sidebar tree, but their own page still needs the record (banner, Restore).
+    this.trashedFolders = [];
+    this.folderRecords = [];
     this.sidebarState = initialSidebarState();
     this.resourceMetadata = [];
     this.collectionViews = [];
@@ -661,12 +672,62 @@ export class WindowWorkspace {
     const target = 'view:' + (parentFolderId ?? 'root');
     const pending = this.resourceWrites.get(target);
     if (pending) {
-      if (pending.command.sort.key !== key) throw Error(changeFeedback.pending);
+      if (pending.command.sort?.key !== key) throw Error(changeFeedback.pending);
       return this.submitResourceChange(target, pending.input);
     }
     const view = this.collectionViews.find(view => view.parentFolderId === parentFolderId);
     return this.submitResourceChange(target, { apiVersion: 1, method: 'collection.view.update', spaceId: this.spaceId,
       area: 'notes', parentFolderId, expectedRevision: view?.revision ?? 0, sort: pickCollectionSort(view?.sort, key) });
+  }
+  /** One write of a folder's saved view (sort, property choices), through the same `collection.view.update` as Sort by.
+   * `build(view)` returns the fields to change, or nothing when there is nothing to do. A property change that is still
+   * settling is awaited first, so turning several properties on in a row works; an uncertain one must be retried first. */
+  async changeCollectionView(parentFolderId, build) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const target = 'view:' + (parentFolderId ?? 'root');
+    const pending = this.resourceWrites.get(target);
+    if (pending?.promise && !pending.uncertain) await pending.promise.catch(() => {});
+    const view = this.collectionViews.find(view => view.parentFolderId === parentFolderId);
+    const change = build(view);
+    if (!change) return view;
+    return this.submitResourceChange(target, { apiVersion: 1, method: 'collection.view.update', spaceId: this.spaceId,
+      area: 'notes', parentFolderId, expectedRevision: view?.revision ?? 0, ...change });
+  }
+  /** Show or hide one property (a table column) of a layout. A choice equal to the default is not stored. */
+  setCollectionProperty(parentFolderId, layout, id, visible) {
+    return this.changeCollectionView(parentFolderId, view => {
+      const settings = view?.properties ?? {};
+      const overrides = setPropertyVisible(FOLDER_COLLECTION, layout, settings[layout], id, visible);
+      const { [layout]: _previous, ...others } = settings;
+      const properties = normalizePropertySettings({ ...others, ...(overrides ? { [layout]: overrides } : {}) });
+      return stable(properties ?? null) === stable(view?.properties ?? null) ? undefined : { properties: properties ?? null };
+    });
+  }
+  /** Arrange a layout's properties as `ids` (every property, first to last). Pinned properties keep their place, and an
+   * arrangement equal to the default order is not stored, so a changed default reaches everyone who has not chosen. */
+  setCollectionPropertyOrder(parentFolderId, layout, ids) {
+    return this.changeCollectionView(parentFolderId, view => {
+      const { order, ...rest } = view?.properties ?? {};
+      const { [layout]: _previous, ...otherOrders } = order ?? {};
+      const saved = setPropertyOrder(FOLDER_COLLECTION, layout, ids);
+      const properties = normalizePropertySettings({ ...rest, order: { ...otherOrders, ...(saved ? { [layout]: saved } : {}) } });
+      return stable(properties ?? null) === stable(view?.properties ?? null) ? undefined : { properties: properties ?? null };
+    });
+  }
+  /** Choose a folder's layout. The default layout is stored as no choice, so a changed default reaches everyone who has
+   * not chosen. */
+  setCollectionLayout(parentFolderId, layout) {
+    return this.changeCollectionView(parentFolderId, view => {
+      if (!FOLDER_COLLECTION.layouts.includes(layout) || resolveLayout(FOLDER_COLLECTION, view?.layout) === layout) return undefined;
+      return { layout: layout === FOLDER_COLLECTION.defaultLayout ? null : layout };
+    });
+  }
+  /** Reset view: the default sort and every property (and their order) at its default, in one write. The chosen layout and the
+   * manual order are kept: the layout is where the user is looking, not a setting of how it is shown. */
+  resetCollectionView(parentFolderId) {
+    return this.changeCollectionView(parentFolderId, view =>
+      view && (view.properties || stable(view.sort) !== stable(defaultCollectionSort))
+        ? { sort: defaultCollectionSort, properties: null } : undefined);
   }
   recordPageOpened(pageId) {
     if (this.spaceName === undefined || this.frozen) return Promise.resolve();
@@ -676,12 +737,20 @@ export class WindowWorkspace {
   async refreshFolders() {
     const version = ++this.folderListVersion;
     const result = await this.client.execute({
-      apiVersion: 1, method: 'folder.list', spaceId: this.spaceId, area: 'notes',
+      apiVersion: 1, method: 'folder.list', spaceId: this.spaceId, area: 'notes', status: 'all',
     });
-    if (!result.ok || version !== this.folderListVersion ||
-        stable(result.value.folders) === stable(this.folders)) return;
-    this.folders = result.value.folders;
+    if (!result.ok || version !== this.folderListVersion) return;
+    const active = result.value.folders.filter(folder => folder.status !== 'trashed');
+    const trashed = result.value.folders.filter(folder => folder.status === 'trashed');
+    if (stable(active) === stable(this.folders) && stable(trashed) === stable(this.trashedFolders)) return;
+    this.setFolders(active, trashed);
     this.changed();
+  }
+  /** Keep the active list, the trashed records and their union in step. */
+  setFolders(active, trashed = this.trashedFolders) {
+    this.folders = active;
+    this.trashedFolders = trashed;
+    this.folderRecords = [...active, ...trashed];
   }
   duplicateFolder(folderId, expectedRevision) {
     return this.duplicateResource('folder', folderId, expectedRevision);
@@ -690,13 +759,22 @@ export class WindowWorkspace {
     return this.duplicateResource('page', pageId);
   }
   duplicateAndOpenNote(pageId) {
+    return this.duplicateThenOpen(() => this.duplicateNote(pageId), saved => saved.resourceId);
+  }
+  /** The page top bar's Duplicate: copy the folder, then open the copy in the invoking pane. */
+  duplicateAndOpenFolder(folderId, expectedRevision) {
+    return this.duplicateThenOpen(() => this.duplicateFolder(folderId, expectedRevision),
+      saved => { const copy = saved.folders?.find(item => item.sourceId === folderId)?.resourceId; return copy && folderEntry(copy); });
+  }
+  duplicateThenOpen(makeCopy, entryOf) {
     const location = this.navigation.location(), epoch = ++this.focusEpoch;
-    let saved, copy = () => this.duplicateNote(pageId);
+    let saved, copy = makeCopy;
     const attempt = async () => {
       try {
         saved ??= await copy();
-        if (epoch === this.focusEpoch)
-          await this.navigate(nav => nav.open(saved.resourceId, location), { route: JSON.stringify(location), epoch });
+        const entry = entryOf(saved);
+        if (entry && epoch === this.focusEpoch)
+          await this.navigate(nav => nav.open(entry, location), { route: JSON.stringify(location), epoch });
         return saved;
       } catch (error) {
         if (typeof error.retryChange === 'function') copy = error.retryChange;
@@ -780,7 +858,7 @@ export class WindowWorkspace {
       const { operationId: _, ...folder } = result.value;
       ++this.folderListVersion;
       if (spaceId === this.spaceId && !this.folders.some(value => value.folderId === folder.folderId))
-        this.folders = [...this.folders, folder];
+        this.setFolders([...this.folders, folder]);
       this.changed();
       void Promise.all([this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {})]);
       return folder;
@@ -814,6 +892,14 @@ export class WindowWorkspace {
   trashFolder(folderId, expectedRevision) {
     if (this.frozen) throw Error('Wait until the window is ready.');
     const task = this.submitFolderChange({ apiVersion: 1, method: 'folder.trash',
+      spaceId: this.spaceId, folderId, expectedRevision });
+    const entry = this.resourceWrites.get('folder:' + folderId);
+    if (entry) entry.retryOnClose = true;
+    return task;
+  }
+  restoreFolder(folderId, expectedRevision) {
+    if (this.frozen) throw Error('Wait until the window is ready.');
+    const task = this.submitFolderChange({ apiVersion: 1, method: 'folder.restore',
       spaceId: this.spaceId, folderId, expectedRevision });
     const entry = this.resourceWrites.get('folder:' + folderId);
     if (entry) entry.retryOnClose = true;
@@ -922,7 +1008,7 @@ export class WindowWorkspace {
       }
       ++this.folderListVersion;
       if (input.method === 'folder.update') {
-        this.folders = this.folders.map(current => current.folderId === folderId ? saved : current);
+        this.setFolders(this.folders.map(current => current.folderId === folderId ? saved : current));
         this.changed();
       }
       await Promise.all([this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {})]);
@@ -1253,9 +1339,29 @@ export class WindowWorkspace {
     const unavailable = [...new Set(pageIds)];
     return this.navigate(nav => nav.removeUnavailablePages(unavailable), { focus: false, requireCheckpoint: true });
   }
+  /** The folder counterpart of reconcileUnavailablePages: call it only after a confirmed folder deletion.
+   * Folder entries have no editor context, so there is nothing to settle or retire first. */
+  reconcileUnavailableFolders(folderIds) {
+    const unavailable = [...new Set(folderIds)];
+    return this.navigate(nav => nav.removeUnavailableFolders(unavailable), { focus: false, requireCheckpoint: true });
+  }
   open(pageId) {
     const location = this.navigation.location();
     return this.navigate((nav) => nav.open(pageId, location), {
+      route: JSON.stringify(location),
+    });
+  }
+  /** Open a folder's page in the active pane, like opening a note. */
+  openFolder(folderId) {
+    const location = this.navigation.location();
+    return this.navigate((nav) => nav.openFolder(folderId, location), {
+      route: JSON.stringify(location),
+    });
+  }
+  /** Open a system view (Inbox ...) in the active pane. Views read the same Core projections as the CLI. */
+  openView(viewId) {
+    const location = this.navigation.location();
+    return this.navigate((nav) => nav.openView(viewId, location), {
       route: JSON.stringify(location),
     });
   }
@@ -1356,10 +1462,14 @@ export class WindowWorkspace {
             else this.covers.delete(pageId);
           }
           const index = this.pages.findIndex((p) => p.pageId === pageId);
-          if (index >= 0 && this.pages[index].title !== title) {
-            this.pages = this.pages.map((p, i) =>
-              i === index ? { ...p, title } : p
-            );
+          // The page list carries each note's cover too, so a collection table follows an open editor.
+          const listCoverChanged = index >= 0 && JSON.stringify(this.pages[index].cover) !== JSON.stringify(cover);
+          if (index >= 0 && (this.pages[index].title !== title || listCoverChanged)) {
+            this.pages = this.pages.map((p, i) => {
+              if (i !== index) return p;
+              const { cover: _previous, ...rest } = p;
+              return { ...rest, title, ...(cover ? { cover } : {}) };
+            });
             this.changed();
           } else if (coverChanged) {
             this.changed();
@@ -1470,15 +1580,16 @@ export class WindowWorkspace {
       });
     return this.creating;
   }
+  /** A folder cover goes through the same folder.update path as its name, icon and description (the CLI and
+   * MCP use it too). Like a note cover it is an Unsplash photo, an HTTP(S) link or an uploaded image file;
+   * null with no file removes it. */
+  setFolderCover(folderId, expectedRevision, cover, file) {
+    return this.updateFolder(folderId, expectedRevision, async () => ({ cover: await coverInput(cover, file) }));
+  }
   async setCover(pageId, cover, file) {
     if(this.isPageReadOnly(pageId))throw Error('This note is read-only.');
     if (!this.canSelectView || pageId !== this.pageId) throw Error('PAGE_CHANGED');
-    const prepare = async () => {
-      if (!file) return cover;
-      if (!file.size || file.size > MAX_ASSET_BYTES) throw Error('Choose an image up to 20 MiB.');
-      return { provider: 'upload', name: file.name.slice(0, 256) || 'cover',
-        mime: imageFileMime(file), payload: toBase64(new Uint8Array(await file.arrayBuffer())) };
-    };
+    const prepare = () => coverInput(cover, file);
     const existing = this.coverWrites.get(pageId);
     if (existing) {
       if (existing.inflight) throw Error('COVER_PENDING');

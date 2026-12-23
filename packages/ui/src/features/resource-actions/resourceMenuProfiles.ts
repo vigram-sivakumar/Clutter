@@ -36,6 +36,24 @@ export const pageHeaderMenuProfile = [
   'add-property',
 ] as const satisfies readonly ResourceActionId[];
 
+/** A collection page's title row menu. Properties stay out until a collection has them. */
+export const collectionHeaderMenuProfile = ['change-icon', 'add-description'] as const satisfies readonly ResourceActionId[];
+
+/** The same menu for a collection page whose host owns a cover (a folder in the active pane). A pane without
+ * a cover host keeps the profile above, so it never shows a cover item that has nothing to run. */
+export const collectionCoverHeaderMenuProfile = ['change-icon', 'add-cover-image', 'show-cover-image', 'add-description'] as const satisfies readonly ResourceActionId[];
+
+/** A collection page's Preferences menu (the settings button right of the title). The catalog supplies the order and
+ * dividers: Layout, Properties, Sort by, Reset view. An entry with no handler is drawn unavailable. */
+export const collectionPreferencesMenuProfile = [
+  'layout-list', 'layout-table', 'layout-card', 'view-properties', 'sort-by', 'reset-view',
+] as const satisfies readonly ResourceActionId[];
+
+/** A collection page's Create menu (the caret beside the plus): New folder, From template, Default template. */
+export const collectionCreateMenuProfile = [
+  'add-folder', 'from-template', 'select-default-template',
+] as const satisfies readonly ResourceActionId[];
+
 export const pageCoverMenuProfile = [
   'change-cover-image', 'cover-right', 'cover-top', 'reposition-cover-image',
   'copy-cover-image', 'copy-cover-url', 'download', 'hide-cover-image', 'remove-cover-image',
@@ -83,11 +101,20 @@ export const resourceMenuProfiles = {
   ],
 } as const satisfies Record<string, readonly ResourceActionId[]>;
 
+/** The right-click menu of a note or a folder on a collection page (a table row, a list row or a card). Edit is the one identity
+ * action: it changes the name, icon and description together, so there is no Rename or Change icon beside it. */
+export const collectionItemMenuProfiles = {
+  note: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'create-template', 'copy-path', 'trash'],
+  folder: ['new-subfolder', 'edit', 'toggle-favorite', 'duplicate', 'move-to', 'copy-path', 'trash'],
+} as const satisfies Partial<Record<ResourceKind, readonly ResourceActionId[]>>;
+
 /** The page top bar menu. The page already edits the title, icon and description in place, and the star
  * button owns Favorite, so Rename, Edit, Change icon and Favorite stay with the sidebar's lists above. */
 export const pageMenuProfiles = {
   note: ['duplicate', 'move-to', 'create-template', 'copy-path', 'trash'],
   'daily-note': ['create-template', 'copy-path', 'trash'],
+  // Copy link has no handler yet, as for notes. Rename, Edit, Change icon and Favorite stay with the page and the star.
+  folder: ['new-subfolder', 'duplicate', 'move-to', 'sort-by', 'copy-path', 'trash'],
 } as const satisfies Partial<Record<keyof typeof resourceMenuProfiles, readonly ResourceActionId[]>>;
 
 export type ResourceKind = keyof typeof resourceMenuProfiles;

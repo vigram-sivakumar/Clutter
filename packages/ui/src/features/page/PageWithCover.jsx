@@ -15,19 +15,31 @@ import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
 
 const defaultLayout = { placement: 'side', hidden: false, positions: { side: 50, above: 50 } };
 
-export function PageWithCover({ page, topBar, banner, onIconChange, model, ownerDocument, coverSuppressed, titlebarOverlay, dailyNav, children }) {
+/** Where a page's cover is saved and displayed from. A note's cover lives in its document; a folder's is a
+ * Core folder field. Everything else (placement, picker, hide, recovery) is shared. `coverOwner` is
+ * `{ key, mediaReference(cover), setCover(cover, file), isActive() }`; without one the page is a note. */
+function noteCoverOwner(model, page) {
+  return {
+    key: page.id,
+    mediaReference: (cover) => ({ kind: 'page-attachment', pageId: page.id, attachmentId: cover.attachmentId, hash: cover.hash }),
+    setCover: (cover, file) => model.setCover(page.id, cover, file),
+    isActive: () => model.pageId === page.id,
+  };
+}
+
+export function PageWithCover({ page, topBar, banner, onIconChange, model, ownerDocument, coverSuppressed, titlebarOverlay, dailyNav, coverOwner, titleActions: titleSlot, children }) {
   const savedNote = Boolean(children);
+  const owner = coverOwner ?? noteCoverOwner(model, page);
   const [preview, setPreview] = useState(null);
   const [layouts, setLayouts] = useState(() => new Map());
   const [failedCover, setFailedCover] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [picker, setPicker] = useState(null);
-  const layout = layouts.get(page.id) ?? defaultLayout;
+  const layout = layouts.get(owner.key) ?? defaultLayout;
   const { placement, hidden } = layout;
   const asset = savedNote && page.cover?.provider === 'asset' ? page.cover : null;
   // A stored cover has a display URL from its first render, like an external one.
-  const assetUrl = useMediaUrl(asset
-    ? { kind: 'page-attachment', pageId: page.id, attachmentId: asset.attachmentId, hash: asset.hash } : null);
+  const assetUrl = useMediaUrl(asset ? owner.mediaReference(asset) : null);
   const savedCover = useMemo(() => {
     if (!page.cover) return null;
     // Identical stored bytes are one presentation identity across pages, so a
@@ -75,8 +87,8 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   }, [placement]);
 
   function updateLayout(change) {
-    setLayouts((current) => new Map(current).set(page.id, {
-      ...(current.get(page.id) ?? defaultLayout),
+    setLayouts((current) => new Map(current).set(owner.key, {
+      ...(current.get(owner.key) ?? defaultLayout),
       ...change,
     }));
   }
@@ -117,9 +129,9 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
     }
     if (savedNote) {
       if (image.isLocal) {
-        await model.setCover(page.id, null, detail);
+        await owner.setCover(null, detail);
         URL.revokeObjectURL(image.src);
-      } else await model.setCover(page.id, image.unsplash ?? { provider: 'link', src: image.src });
+      } else await owner.setCover(image.unsplash ?? { provider: 'link', src: image.src });
     } else setPreview(image);
     updateLayout({ hidden: false, positions: defaultLayout.positions });
     if (!fromCover || !image.unsplash) closePicker();
@@ -135,7 +147,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   async function removeCover() {
     try {
       const returnToTitle = !pickerOpen && getLastInputModality() === 'keyboard';
-      if (savedNote) await model.setCover(page.id, null);
+      if (savedNote) await owner.setCover(null);
       else setPreview(null);
       if (returnToTitle) headerActions.current?.focus({ preventScroll: true });
       setFailedCover(null);
@@ -159,7 +171,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
 
   const titleActions = {
     'add-cover-image': (handoff) => openPicker('header', handoff),
-    'add-description': savedNote && page.descriptionAvailable && !page.hasDescription
+    'add-description': !coverOwner && savedNote && page.descriptionAvailable && !page.hasDescription
       ? (id) => model.openDescription(id) : undefined,
     'show-cover-image': hidden && cover && !coverFailed
       ? () => updateLayout({ hidden: false }) : undefined,
@@ -169,7 +181,7 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
   // tree. Preserve the pane's existing focus/explicit-input notification.
   function selectCoverPane(userIntent = false) {
     const tab = model.navigation.activeTab, pane = model.navigation.activePane;
-    if (tab && pane && model.pageId === page.id) model.selectPane(tab.id, pane.id, false, userIntent);
+    if (tab && pane && owner.isActive()) model.selectPane(tab.id, pane.id, false, userIntent);
   }
   const inNotePane = savedNote && placement === 'above';
   const coverView = cover && (cover.pending ? (
@@ -212,7 +224,8 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
     </div>
   );
 
-  const controls = (
+  // A host that supplies its own owner (a folder) draws its own title controls from the pieces below.
+  const controls = coverOwner ? undefined : (
     <PageHeaderControls key={page.id} page={page} actionsButton={headerActions}
       coverActions={titleActions} dailyNav={dailyNav} hasCover={hasCover && !coverFailed} saved={savedNote}
       prepareIcon={savedNote ? () => model.preparePageIcon(page.id, page.metadataRevision) : undefined}
@@ -247,9 +260,13 @@ export function PageWithCover({ page, topBar, banner, onIconChange, model, owner
           controls,
           hasTopCover,
           recovery,
+          titleSlot,
+          coverActions: titleActions,
+          hasCover: hasCover && !coverFailed,
+          actionsButton: headerActions,
         }) : (
           <>
-            <PageTitleSection title={page.title} controls={controls} bannerWithoutTopCover={bannerWithoutTopCover} />
+            <PageTitleSection title={page.title} controls={controls} actions={titleSlot} bannerWithoutTopCover={bannerWithoutTopCover} />
             {recovery}
           </>
         )}

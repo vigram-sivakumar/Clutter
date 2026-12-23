@@ -1,0 +1,18 @@
+/* The look of `useSortableDrag`. A row that is not the dragged one slides to its new slot; the dragged one follows the
+   pointer, so it takes no transition while it is held (the hook sets its own when it settles). It is drawn as it is: no
+   background or shadow, the movement is the feedback. It only rises above the rows it passes. */
+[data-sortable-id] {
+  transition: transform 150ms ease;
+}
+
+[data-sortable-id][data-sortable-active] {
+  position: relative;
+  z-index: 2;
+  transition: none;
+  cursor: grabbing;
+}
+
+/* The frame in which the order changes and the shifts clear together: nothing animates between the two states. */
+[data-sortable-commit] [data-sortable-id] {
+  transition: none !important;
+}

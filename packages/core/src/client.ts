@@ -1,3 +1,4 @@
+import { normalizePropertySettings } from './collection-properties.ts';
 import { parsePageMetadata, parsePageDeletion, parsePageIconFile, parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
@@ -15,6 +16,7 @@ import {
   parseFolderList,
   parseFolderCreation,
   parseFolderIconFile,
+  parseFolderCoverFile,
   parseSpaceAvatarFile,
   parseSpaceDeletion,
   stable,
@@ -138,7 +140,9 @@ export class CoreClient {
           const view = parseCollectionViewUpdate(v);
           if (view.spaceId !== c.spaceId || view.area !== c.area || view.parentFolderId !== c.parentFolderId ||
               view.operationId !== c.operationId || view.revision !== c.expectedRevision + 1 ||
-              stable(view.sort) !== stable(c.sort) || (c.manualOrder && stable(view.manualOrder) !== stable(c.manualOrder)))
+              (c.sort && stable(view.sort) !== stable(c.sort)) || (c.manualOrder && stable(view.manualOrder) !== stable(c.manualOrder)) ||
+              (c.properties !== undefined && stable(view.properties ?? null) !== stable(normalizePropertySettings(c.properties ?? undefined) ?? null)) ||
+              (c.layout !== undefined && (view.layout ?? null) !== c.layout))
             throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
@@ -240,6 +244,23 @@ export class CoreClient {
               : icon ?? undefined;
             if (stable(folder.icon) !== stable(expected)) throw Error('INVALID_REPLY');
           }
+          if (c.method === 'folder.update' && c.patch.cover !== undefined) {
+            const cover = c.patch.cover;
+            // An upload becomes a stored asset; a link or Unsplash photo is kept exactly as given.
+            if (cover === null) { if (folder.cover !== undefined) throw Error('INVALID_REPLY'); }
+            else if (cover.provider === 'upload') {
+              const bytes = fromBase64(cover.payload);
+              const stored = folder.cover;
+              if (stored?.provider !== 'asset' || stored.hash !== await sha256(bytes) || stored.mime !== cover.mime ||
+                  stored.bytes !== bytes.length) throw Error('INVALID_REPLY');
+            } else if (stable(folder.cover) !== stable(cover)) throw Error('INVALID_REPLY');
+          }
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'folder.cover.read') {
+          const file = parseFolderCoverFile(v);
+          if (file.spaceId !== c.spaceId || file.folderId !== c.folderId || file.hash !== c.hash ||
+              !await matchesPayload(c, file)) throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
         if (c.method === 'folder.icon.read') {

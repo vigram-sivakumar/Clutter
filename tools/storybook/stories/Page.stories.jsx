@@ -5,8 +5,11 @@ import { PageBanner } from '../../../packages/ui/src/components/page/PageBanner.
 import { PageTopBar } from '../../../packages/ui/src/components/page/PageTopBar.jsx';
 import { PageBreadcrumb } from '../../../packages/ui/src/components/page/PageBreadcrumb.jsx';
 import { PageTitleSection } from '../../../packages/ui/src/components/page/PageTitleSection.jsx';
+import { PageDivider } from '../../../packages/ui/src/components/page/PageDivider.jsx';
 import { PageDescription } from '../../../packages/ui/src/components/page/PageDescription';
 import { PageCover } from '../../../packages/ui/src/features/page/PageCover.jsx';
+import { ButtonGroup, ButtonGroupDivider } from '../../../packages/ui/src/components/button/ButtonGroup.jsx';
+import { CollectionHeaderActions } from '../../../packages/ui/src/features/collection/CollectionHeaderActions.jsx';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
 import { sampleWide } from '../sampleMedia.mjs';
@@ -129,6 +132,7 @@ export const Breadcrumbs = {
     <div style={{ display: 'grid', gap: 16, minHeight: 220 }}>
       <Case name="single item (static)"><PageBreadcrumb items={crumbs.slice(0, 1)} /></Case>
       <Case name="path (menu trigger)"><PageBreadcrumb items={crumbs} /></Case>
+      <Case name="no icon (no space reserved)"><PageBreadcrumb items={[{ id: 'view:inbox', title: 'Inbox' }]} /></Case>
     </div>
   ),
 };
@@ -166,5 +170,89 @@ export const DescriptionEditing = {
     await userEvent.click(field);
     await userEvent.keyboard('{End} second{Enter}');
     expect(field).toHaveTextContent('First second');
+  },
+};
+
+export const Dividers = {
+  render: () => (
+    <Viewport>
+      <Page>
+        {['solid', 'wavy', 'dotted'].map((variant) => (
+          <div key={variant} style={{ padding: '0 var(--space-40)', color: 'var(--foreground-primary)' }}>
+            <p>{variant}</p>
+            <PageDivider variant={variant} style={{ margin: 0 }} />
+          </div>
+        ))}
+      </Page>
+    </Viewport>
+  ),
+  play: async ({ canvasElement }) => {
+    const rules = within(canvasElement).getAllByRole('separator');
+    await expect(rules.map((rule) => rule.dataset.variant)).toEqual(['solid', 'wavy', 'dotted']);
+  },
+};
+
+const createActions = (
+  <>
+    <ButtonGroup aria-label="Preferences">
+      <Button isIconOnly size="medium" aria-label="View options"><AppIcon icon="settings" /></Button>
+    </ButtonGroup>
+    <ButtonGroup aria-label="Create">
+      <Button isIconOnly size="medium" aria-label="New"><AppIcon icon="plus" /></Button>
+      <ButtonGroupDivider />
+      <Button isIconOnly size="medium" aria-label="Add options" aria-haspopup="menu" style={{ width: 'var(--space-16)' }}>
+        <AppIcon icon="caretDown" size={12} />
+      </Button>
+    </ButtonGroup>
+  </>
+);
+
+export const TitleActions = {
+  render: () => (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <Case name="Title and actions (any content fits the slot)">
+        <Viewport><Page><PageTitleSection title="Fruit" actions={createActions} />{body}</Page></Viewport>
+      </Case>
+      <Case name="Long title wraps; actions keep their size and stay on the first line">
+        <Viewport><Page><PageTitleSection title="A very long collection name that has to wrap onto a second line to prove the actions stay put" actions={createActions} />{body}</Page></Viewport>
+      </Case>
+      <Case name="With a description">
+        <Viewport><Page><PageTitleSection title="Fruit" description={<PageDescription>All the fruit notes.</PageDescription>} actions={createActions} />{body}</Page></Viewport>
+      </Case>
+      <Case name="No actions (nothing reserved)">
+        <Viewport><Page><PageTitleSection title="Fruit" />{body}</Page></Viewport>
+      </Case>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const slots = canvasElement.querySelectorAll('.page-title-section__actions');
+    await expect(slots).toHaveLength(3);
+    const title = canvasElement.querySelector('.page-title-section__title').getBoundingClientRect();
+    const slot = slots[0].getBoundingClientRect();
+    // Right of the title, and one title line tall (40px) with its content centered.
+    await expect(slot.left).toBeGreaterThanOrEqual(title.right - 1);
+    await expect(slot.height).toBeGreaterThanOrEqual(40);
+  },
+};
+
+export const CollectionActions = {
+  render: () => (
+    <Viewport>
+      <Page>
+        <PageTitleSection title="Fruit" actions={
+          <CollectionHeaderActions
+            preferences={{ view: { sort: { key: 'name', descending: false } }, onSortChange: () => {} }}
+            create={{ onAdd: () => {}, onAddFolder: () => {} }} />
+        } />
+        {body}
+      </Page>
+    </Viewport>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Add options' }));
+    const menu = within(document.body);
+    await expect(await menu.findByRole('menuitem', { name: 'New folder' })).not.toHaveAttribute('aria-disabled');
+    await expect(menu.getByRole('menuitem', { name: 'From template' })).toHaveAttribute('aria-disabled', 'true');
   },
 };

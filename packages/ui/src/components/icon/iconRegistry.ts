@@ -59,6 +59,10 @@ import Exclamation from './svg/exclamation.jsx';
 import ExclamationMark from './svg/exclamation-mark.jsx';
 import Description from './svg/description.jsx';
 import ExpandDiagonal from './svg/expand-diagonal.jsx';
+import Eye from './svg/eye.jsx';
+import EyeClosed from './svg/eye-closed.jsx';
+import EyeOutline from './svg/eye-outline.jsx';
+import EyeSlash from './svg/eye-slash.jsx';
 import FavouriteFilled from './svg/favourite-filled.jsx';
 import FavouriteOutline from './svg/favourite-outline.jsx';
 import Flag from './svg/flag.jsx';
@@ -124,6 +128,7 @@ import Table from './svg/table.jsx';
 import Tag from './svg/tag.jsx';
 import TeaCup from './svg/tea-cup.jsx';
 import Template from './svg/template.jsx';
+import TextAa from './svg/text-aa.jsx';
 import Tick from './svg/tick.jsx';
 import Tray from './svg/tray.jsx';
 import Unsplash from './svg/unsplash.jsx';
@@ -196,6 +201,10 @@ export const iconRegistry = {
   description: Description,
   discord: Discord,
   expandDiagonal: ExpandDiagonal,
+  eye: Eye,
+  eyeClosed: EyeClosed,
+  eyeOutline: EyeOutline,
+  eyeSlash: EyeSlash,
   favouriteFilled: FavouriteFilled,
   favouriteOutline: FavouriteOutline,
   flag: Flag,
@@ -261,6 +270,7 @@ export const iconRegistry = {
   tag: Tag,
   teaCup: TeaCup,
   template: Template,
+  textAa: TextAa,
   tick: Tick,
   tray: Tray,
   unsplash: Unsplash,

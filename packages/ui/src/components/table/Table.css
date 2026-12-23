@@ -1,0 +1,234 @@
+/* The one grid that owns the columns (its template is set inline); the header and the rows repeat its template (the body is `display: contents`).
+   No margin: spacing is padding only. */
+.table {
+  display: grid;
+  /* Rows keep their natural height: a taller container must not stretch the auto row tracks. */
+  align-content: start;
+  width: 100%;
+  /* The table is the sideways scroller, not the page, and only while it overflows (--scrolls). Vertical scrolling
+     stays with the page; overscroll-behavior-y restores chaining, which the global `none` would swallow. */
+  overflow-x: hidden;
+  overflow-y: hidden;
+  overscroll-behavior-y: auto;
+  /* Room for the last focused row's bottom separator. */
+  padding-block-end: var(--space-2);
+  /* As a flex item, overflow != visible would let flex-shrink squeeze the table. */
+  flex-shrink: 0;
+}
+
+/* The scrollbar draws over the bottom of the scroll box, so keep room under the last row for it. */
+.table--scrolls {
+  overflow-x: auto;
+  padding-block-end: var(--space-8);
+}
+
+.table__header {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: var(--table-columns);
+}
+
+/* The body adds no grid of its own. The header and every row repeat the table's column template (`--table-columns`) instead of
+   being subgrids of it: a subgrid shares tracks sized from every row's cells, and in WebKit a focused row drifted off the
+   others' columns. With widths that do not depend on content, each row resolves to the same columns on its own. */
+.table__body {
+  display: contents;
+}
+
+.table__header {
+  align-items: center;
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  letter-spacing: var(--ls-ui);
+  color: var(--foreground-tertiary);
+}
+
+.table__header-cell {
+  padding-block: var(--space-8);
+  padding-inline: var(--space-6);
+}
+
+.table__header-cell--sorted {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--foreground-primary);
+}
+
+/* The button hugs the label and arrow: the cell's padding and unused space stay inert. */
+.table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  border-radius: var(--radius-xs);
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.table__sort:focus-visible {
+  outline: 2px solid var(--border-accent);
+  outline-offset: 2px;
+}
+
+.table__sort-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Reserved whether or not the column is sorted. */
+  width: var(--space-12);
+  height: var(--space-12);
+  flex-shrink: 0;
+}
+
+.table__row {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: var(--table-columns);
+  align-items: center;
+}
+
+.table__row[tabindex] {
+  cursor: pointer;
+}
+
+.table__row:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+}
+
+.table__row--selected,
+.table__row--selected:is(:hover, :focus-visible) {
+  background: var(--surface-selected);
+}
+
+/* Checked for selection: the accent tint the editor's block selection uses. */
+.table__row--checked,
+.table__row--checked:is(:hover, :focus-visible) {
+  background: var(--surface-selected-accent);
+}
+
+/* The divider above every row. */
+.table__row::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+
+/* Focus follows the horizontal separators rather than framing the row: the 2px accent is centred on the
+   separator above the row and on the boundary below it. */
+.table__row:focus-visible {
+  outline: none;
+}
+
+.table__row:focus-visible::after {
+  top: -0.5px;
+  height: 2px;
+  background: var(--border-accent);
+  z-index: 1;
+}
+
+.table__row:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1.5px;
+  height: 2px;
+  background: var(--border-accent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.table__cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--height-lg);
+  padding: var(--space-6);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  letter-spacing: var(--ls-ui);
+  color: var(--foreground-secondary);
+}
+
+/* A plain value never wraps: it truncates inside its cell. */
+.table__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--foreground-tertiary);
+}
+
+.table-name {
+  display: flex;
+  /* The icon belongs to the title line, not to the title and description block. */
+  align-items: flex-start;
+  gap: var(--space-6);
+  min-width: 0;
+  width: 100%;
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
+}
+
+.table-name__leading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: var(--space-20);
+  min-height: var(--space-20);
+}
+
+.table-name__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.table-name__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--foreground-primary);
+}
+
+.table-name__description {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  color: var(--foreground-tertiary);
+}
+
+/* The same media frame size every collection layout uses for a small picture. */
+.table-thumbnail {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: var(--space-32);
+  height: var(--space-20);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-hover);
+}
+
+.table-thumbnail > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

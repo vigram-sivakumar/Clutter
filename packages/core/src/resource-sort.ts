@@ -1,7 +1,8 @@
 import { Fault } from './contracts.ts';
 import type { CollectionSort, ResourceRef } from './contracts.ts';
 
-export const defaultCollectionSort: CollectionSort = { key: 'manual', descending: false };
+/** A level with no saved choice is ordered by Last edited, newest first. Dragging an item saves Manual. */
+export const defaultCollectionSort: CollectionSort = { key: 'updated', descending: true };
 export const resourceOrderId = (resource: ResourceRef): string => `${resource.resourceType}:${resource.resourceId}`;
 export function pickCollectionSort(previous: CollectionSort = defaultCollectionSort, key: CollectionSort['key']): CollectionSort {
   return { key, descending: key === 'manual' ? false

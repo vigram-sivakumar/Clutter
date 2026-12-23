@@ -6,7 +6,7 @@ import { buildPageHeaderMenu } from '../resource-actions/buildResourceMenu.ts';
 // Actions that open a picker hand off from this menu: Escape in the picker returns here, like every resource menu.
 const pickerActions = ['add-cover-image', 'change-icon'];
 
-export function PageHeaderActions({ resource, handlers, hasCover, hasDescription, triggerRef }) {
+export function PageHeaderActions({ resource, handlers, hasCover, hasDescription, triggerRef, profile }) {
   const [open, setOpen] = useState(false);
   const ownTrigger = useRef(null);
   const trigger = triggerRef ?? ownTrigger;
@@ -16,9 +16,12 @@ export function PageHeaderActions({ resource, handlers, hasCover, hasDescription
     if (handlers[id]) menuHandlers[id] = () => handoff.openChild(handlers[id]);
   }
 
+  const menu = buildPageHeaderMenu(resource, menuHandlers, hasCover, hasDescription, profile);
+  // Nothing to offer (every item already lives on the page), so there is no button.
+  if (!menu.items.length) return null;
   return (
     <OverflowMenu
-      {...buildPageHeaderMenu(resource, menuHandlers, hasCover, hasDescription)}
+      {...menu}
       triggerRef={trigger}
       open={open}
       onOpenChange={setOpen}

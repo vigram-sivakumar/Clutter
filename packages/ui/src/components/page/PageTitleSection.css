@@ -24,7 +24,7 @@
 .page-title-section:not([data-unified-editor]),
 .page-title-section[data-unified-editor] > .page-title-section__controls {
   width: var(--content-width);
-  max-width: var(--editor-width-max);
+  max-width: var(--page-width-max);
   min-width: 0;
 }
 
@@ -53,4 +53,36 @@
   line-height: var(--lh-md-title);
   letter-spacing: var(--ls-md-title);
   overflow-wrap: anywhere;
+}
+
+/* The title and its actions share one row: the title takes the free width and wraps, the actions keep their size and
+   sit on the right. The actions slot is one title line tall and centers its content on that line. */
+.page-title-section__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-8);
+  width: 100%;
+  min-width: 0;
+}
+.page-title-section__row > .page-title-section__title {
+  flex: 1 1 auto;
+}
+/* On a note the title is a ProseMirror heading, so the slot is a non-document widget floated to the right of it: the title
+   text wraps around it and the slot keeps the same one-title-line height and centering. */
+.editor-surface > .ProseMirror > .page-title-section__actions {
+  float: inline-end;
+  margin-inline-start: var(--space-8);
+}
+.page-title-section__actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--space-6);
+  min-height: var(--lh-md-title);
+}
+
+/* A plain-title page puts its description four pixels under the title, as the editor page does. */
+.page-title-section__row:has(+ .page-description-slot) {
+  margin-bottom: var(--space-4);
 }

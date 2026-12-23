@@ -1,0 +1,26 @@
+/* Shared raised action group. The child Button size determines the compact group height; feature-specific placement
+   and visibility stay with the caller. */
+.button-group--raised {
+  --group-radius: var(--radius-lg);
+  --group-padding: var(--space-2);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  border-radius: var(--group-radius);
+  padding: var(--group-padding);
+  background: var(--surface-raised);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
+}
+
+.button-group--raised > .button {
+  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
+}
+
+.button-group__divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: var(--space-16);
+  border-radius: var(--space-2);
+  background: var(--border-strong);
+}

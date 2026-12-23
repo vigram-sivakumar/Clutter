@@ -1,0 +1,13 @@
+.collection-header-actions__caret { width: var(--space-16); }
+
+/* The selection group: the count reads as quiet text between the clear button and the actions; the clear button shows the checkbox glyph in the accent;
+   Trash is the danger colour. */
+.collection-header-actions__count {
+  padding-inline: var(--space-4);
+  font-size: var(--text-ui-body);
+  color: var(--foreground-tertiary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.collection-header-actions__clear { color: var(--accent); }
+.collection-header-actions__trash { color: var(--foreground-danger); }

@@ -338,7 +338,7 @@ For an uncertain result, retry the original head, operation ID and inputs.
 | Named MCP tool | Core operation and input |
 | --- | --- |
 | `clutter_page_create` | `page.create`: spaceId, pageId, kind, content, properties, optional parentFolderId, operationId |
-| `clutter_page_list` | `page.list`: spaceId, optional limit/afterId |
+| `clutter_page_list` | `page.list`: spaceId, optional limit/afterId; each page includes its `cover` when it has one |
 | `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence or atHead |
 | `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch (including plain-title shortcut), optional metadata { expectedRevision, patch }, operationId |
 | `clutter_page_metadata_list` | `page.metadata.list`: spaceId (current notes only) |
@@ -530,6 +530,9 @@ clutter folders rename <folder-id> "Client projects" --space "Studio" --revision
 clutter folders icon <folder-id> --space "Studio" --revision 2 --emoji "🍊"
 clutter folders icon <folder-id> --space "Studio" --revision 3 --file /path/to/icon.png
 clutter folders icon <folder-id> --space "Studio" --revision 4 --clear
+clutter folders cover <folder-id> --space "Studio" --revision 5 --file /path/to/cover.jpg
+clutter folders cover <folder-id> --space "Studio" --revision 6 --url https://example.com/cover.jpg
+clutter folders cover <folder-id> --space "Studio" --revision 7 --clear
 clutter folders description <folder-id> "Client work" --space "Studio" --revision 5
 clutter folders edit <folder-id> --space "Studio" --revision 6 --name "Projects" --description "Planning" --emoji "🍋"
 clutter folders edit <folder-id> --space "Studio" --revision 7 --clear-description --clear-icon
@@ -552,9 +555,16 @@ the folder first. Keep the same revision, inputs and `--operation-id` when
 retrying an uncertain result. `clutter_folder_rename` takes `folderId`, `spaceId`,
 `expectedRevision`, `name` and `operationId`. `clutter_folder_update` takes those
 identity/revision fields and a nonempty `patch` with optional `name`, `description`
-and `icon`. Omitted fields stay unchanged. Null clears description or icon; an
-empty or whitespace-only description also clears it. Icon accepts an emoji,
-image link or upload. The sidebar Edit dialog and `folders edit` save all changed
+`icon` and `cover`. Omitted fields stay unchanged. Null clears description, icon or
+cover; an empty or whitespace-only description also clears it. Icon accepts an
+emoji, image link or upload. Cover accepts exactly what a note cover accepts: an
+Unsplash photo, an HTTP(S) image link or an uploaded image (original bytes, up to
+20 MiB). `folders cover` takes one of `--file`, `--url` or `--clear`; an Unsplash
+photo is set through MCP or the UI (or `clutter command`). An upload is stored
+once by hash like a folder icon, never in a note document, and a folder in Trash
+refuses cover edits. `clutter_folder_cover_read` reads the current uploaded cover
+by Space ID, folder ID and hash (schema 24). The folder page sets and clears the cover
+through the same `folder.update` patch. The sidebar Edit dialog and `folders edit` save all changed
 fields in one transaction and advance the revision once. `folders rename`,
 `folders description` (text or `--clear`) and `folders icon` edit one field using
 the same Core path. `clutter_folder_icon_read` reads the current uploaded image by
@@ -624,7 +634,11 @@ descendants. The originals remain in Favorites. Task completion, dates and
 properties remain unchanged.
 CLI/MCP and sidebar duplication keep graphical navigation unchanged. The note
 topbar opens the accepted copy in its invoking pane unless newer user navigation
-supersedes it. Folder pages/topbars are not yet implemented. Folder disclosure
+supersedes it. Folder pages open from the sidebar with a shared collection page
+shell (title, icon, description, cover, top bar menu, and a title actions slot holding
+Preferences and Create); the body is the folder's notes as a table or a list (see Collection table and list in architecture.md; empty folders say "No notes yet"). Notes and daily
+notes share the slot and the page divider; see the page title section in
+docs/architecture.md. Folder disclosure
 stays unchanged; no copy starts inline renaming. Identical folder names are
 allowed for all operations; use IDs to distinguish them. Schema 22 removes the
 earlier sibling-name restriction.
@@ -646,14 +660,29 @@ clutter folders sorts --space "Studio"
 clutter folders sort --space "Studio" --by created --revision 0
 clutter folders sort --space "Studio" --parent FOLDER_ID --by opened --ascending --revision 0
 clutter folders order --space "Studio" --items "folder:FOLDER_ID,folder:ANOTHER_FOLDER_ID" --revision 1
+clutter folders properties --space "Studio" --parent FOLDER_ID
+clutter folders set-properties --space "Studio" --parent FOLDER_ID --show opened --hide cover --revision 0
+clutter folders set-properties --space "Studio" --parent FOLDER_ID --order cover,updated --revision 1
+clutter folders layout --space "Studio" --parent FOLDER_ID
+clutter folders set-layout --space "Studio" --parent FOLDER_ID --layout list --revision 0
 clutter resources list --space "Studio"
 ```
 
 `folders sorts` exposes saved revision values; unsaved containers have revision
 zero. `--area` defaults to notes. Omit `--parent` for the Space top level.
 `folders order --items ""` clears an explicit order. Changing only the sort
-preserves the order. Drag-to-reorder is the next slice; it will use the same
-operation. Retry every mutation with the original inputs, revision and
+preserves the order.
+
+`folders properties` reports which properties (the table's columns) a folder shows:
+`available`, `visible`, `locked` (Name is always shown) and `sortable`, resolved from
+Core's property registry and the saved choice. `folders set-properties` shows or
+hides properties for one `--layout` (table by default, list or card) with `--show`
+and `--hide` (comma-separated IDs: name, description, created, updated, opened,
+cover), puts them in an order with `--order` (a property left out follows; in a table Description keeps its
+place, in a list Name divides the leading properties from the trailing ones; `folders properties` reports `order`) or returns the layout to its defaults and default order with `--reset`. `folders layout` reports the layout a folder opens in (`layout`, what is `saved`, the `default` and the `offered` layouts) and `folders set-layout` chooses `list`, `table` or `card` with `--layout`, or returns to the default with `--reset`; MCP does the same with `layout` (null returns to the default). It is the same
+`collection.view.update` the app uses; a saved choice is only what differs from the
+default, and it is kept when the sort or order changes. The app's Properties panel reorders by drag or Alt+Arrow and
+saves through the same operation. Retry every mutation with the original inputs, revision and
 `--operation-id`. If sorting is uncertain, select the same key again to retry
 its admitted command. The short toast messages are “Changed elsewhere. Try
 again.”, “Couldn’t confirm the change. Try again.” and “Finish the previous
@@ -662,16 +691,19 @@ change first.”
 Named MCP tools `clutter_collection_view_list` and
 `clutter_collection_view_update` expose `spaceId`, `area`, nullable
 `parentFolderId`, `sort: {key, descending}`, `expectedRevision`, `operationId`,
-and optional `manualOrder: [{resourceType: "folder" | "page", resourceId}]`.
+optional `manualOrder: [{resourceType: "folder" | "page", resourceId}]` and optional
+`properties` (`{table: {opened: true, cover: false}}`, per layout, true shows and
+false hides; null clears every choice; omitted keeps them). `sort` is optional too,
+and an update must change at least one of sort, manualOrder or properties.
 View listing needs only the Space and area. Manual uses descending false.
 `clutter_resource_metadata_list` returns createdAt, lastEditedAt and lastOpenedAt
 for every folder/page in the Space. Unknown historical page dates are null;
 upgrading never substitutes the upgrade time. Existing folder dates are retained.
 
 Last opened changes only for an actual explicit page opening, never for a list,
-passive read, restored/background editor or folder expansion. Folder pages are
-not wired yet; selecting a folder row does not pretend one opened. Future folder
-pages call the same `resource.opened` path as notes. Explicit integrations that
+passive read, restored/background editor or folder expansion. Folder pages do not
+record an opening yet; when they do they will call the same `resource.opened`
+path as notes. Explicit integrations that
 have opened an item may record it with `clutter resources opened folder FOLDER_ID
 --space SPACE_ID` or MCP `clutter_resource_opened` (Space, resourceType,
 resourceId and operationId). This records activity; it does not open a desktop

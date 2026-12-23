@@ -1,0 +1,255 @@
+import React, { memo, useMemo, useRef, useState } from 'react';
+import { FOLDER_COLLECTION, defaultCollectionSort, resolveLayout, resolveProperties, stable } from '@clutter/core';
+import { PageDescription } from '../../components/page/PageDescription';
+import { EmptyEntry } from '../../components/entry/EmptyEntry.jsx';
+import { Table } from '../../components/table/Table.jsx';
+import { List } from '../../components/list/List.jsx';
+import { avatarInput } from '../../components/space-avatar/spaceAvatarInput';
+import { useResourceIconSource } from '../../components/icon/useResourceIconSource';
+import { useToast } from '../../components/toast/ToastProvider';
+import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.jsx';
+import { collectionCoverHeaderMenuProfile, collectionHeaderMenuProfile } from '../resource-actions/resourceMenuProfiles.ts';
+import { CollectionPage } from './CollectionPage.jsx';
+import { CollectionHeaderActions } from './CollectionHeaderActions.jsx';
+import { folderDescriptor } from './collectionDescriptors.mjs';
+import { folderTrashBanner } from './folderBanner.jsx';
+import { folderNotes, noteTableColumns } from './noteTableData.mjs';
+import { noteTableRows } from './noteTable.jsx';
+import { noteListItems } from './noteList.jsx';
+import { NoteCardGrid } from './noteCards.jsx';
+import { notePreviewSource } from './notePreviewSource.mjs';
+import { FolderCardGrid, childFolders } from './folderCards.jsx';
+import { useCollectionSelection } from './useCollectionSelection.js';
+import { useMarqueeSelection } from '../../interaction/useMarqueeSelection';
+import { useContextMenu } from '../../components/context-menu/ContextMenu.jsx';
+import { buildSelectionMenu } from './selectionMenu.js';
+import { hasOpenOverlay } from '../../components/overlay/overlayLayers';
+import { buildCollectionItemMenu } from '../resource-actions/buildResourceMenu.ts';
+
+/** What a dialog an item's menu opened needs: the element it anchors to, and where focus goes when it closes (the same element). */
+const returnFocusTo = (element, alignment) => ({ trigger: element, ...(alignment && { alignment }), onClose: () => element?.focus?.(), onEscape: () => element?.focus?.() });
+
+/** A folder in a pane: the shared collection page with the folder descriptor and, as its body, the folder's notes as a
+ * table or a list (the folder's saved layout). Opening a note and sorting go through the sidebar's own paths (`model.open`,
+ * `model.setCollectionSort`). The folder's subfolders are a row of compact cards above the notes, in every layout (opening one
+ * is `model.openFolder`; there is no create card, a folder is made from the header). Name, icon and description
+ * changes go through the existing folder.update path (the one the sidebar, the CLI and MCP use); there is no
+ * second writer. */
+export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folderId, folder, folders, itemActions, active, visible, heading, view, pages, pageMetadata, resourceMetadata, onNewFolder }) {
+  const toast = useToast();
+  const descriptor = folderDescriptor(folder);
+  const iconSrc = useResourceIconSource(folder?.icon, { kind: 'folder-icon', folderId });
+  const latest = useRef(folder);
+  latest.current = folder;
+  // "Description" in the title row menu reveals an empty editor for this folder.
+  const [requestedFor, setRequestedFor] = useState(null);
+  const editable = !model.frozen && !descriptor.missing;
+  const identity = descriptor.icon || descriptor.iconEditable ? {
+    id: folderId, kind: 'folder', status: folder?.status,
+    emoji: descriptor.icon?.type === 'emoji' ? descriptor.icon.emoji : undefined,
+    image: descriptor.icon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined,
+    configuredIcon: Boolean(descriptor.icon), icon: 'folder',
+    hasDescription: Boolean(descriptor.description),
+  } : undefined;
+  const banner = folderTrashBanner(folder,
+    () => runResourceMenuChange(toast, () => model.restoreFolder(folderId, latest.current.revision), 'restore'), model.frozen);
+  const canEditDescription = editable && descriptor.descriptionEditable;
+  const showDescription = Boolean(descriptor.description) || (canEditDescription && requestedFor === folderId);
+  const commitDescription = value => {
+    const next = value.trim() || null;
+    if (next === (latest.current.description?.trim() || null)) return;
+    runResourceMenuChange(toast, () => model.updateFolder(folderId, latest.current.revision, { description: next }), 'folder');
+  };
+  const description = showDescription && (
+    <PageDescription editable={canEditDescription} isDisabled={model.frozen}
+      autoFocus={requestedFor === folderId && !descriptor.description} onCommit={commitDescription}>
+      {descriptor.description ?? ''}
+    </PageDescription>
+  );
+  // Create and Preferences, as in Markdown main. New note, New folder and Sort by run through the same Core commands as
+  // the sidebar; Layout, Properties, From template and the default template stay unavailable until Core supports them.
+  const writable = editable && folder?.status !== 'trashed';
+  const sort = view?.sort;
+  // One sort writer for the Preferences menu and the table headers.
+  const changeSort = !model.frozen ? key => runResourceMenuChange(toast, () => model.setCollectionSort(folderId, key), 'folder') : undefined;
+  // The layout is the folder's saved choice (the definition's default until chosen); each layout has its own properties.
+  // What it shows is the registry's resolution of the folder's saved choices.
+  const layout = resolveLayout(FOLDER_COLLECTION, view?.layout);
+  const properties = useMemo(() => resolveProperties(FOLDER_COLLECTION, layout, view?.properties?.[layout], view?.properties?.order?.[layout]), [layout, view?.properties]);
+  const changePropertyOrder = !model.frozen ? ids => runResourceMenuChange(toast, () => model.setCollectionPropertyOrder(folderId, layout, ids), 'folder') : undefined;
+  const changeProperty = !model.frozen ? (id, visible) => runResourceMenuChange(toast, () => model.setCollectionProperty(folderId, layout, id, visible), 'folder') : undefined;
+  const changeLayout = !model.frozen ? next => runResourceMenuChange(toast, () => model.setCollectionLayout(folderId, next), 'folder') : undefined;
+  // The header arrow marks a sort the user chose; the default order (Last edited, newest first) shows none, as in main.
+  const explicitSort = view && stable(view.sort) !== stable(defaultCollectionSort) ? view.sort : undefined;
+  // The chosen layout is not part of this: Reset view and the dot are about sort and properties only.
+  const hasChoices = Boolean(view && (view.properties || stable(view.sort) !== stable(defaultCollectionSort)));
+  const resetView = !model.frozen && hasChoices ? () => runResourceMenuChange(toast, () => model.resetCollectionView(folderId), 'folder') : undefined;
+  const notes = useMemo(() => folderNotes({ folderId, pages, pageMetadata, resourceMetadata, view }),
+    [folderId, pages, pageMetadata, resourceMetadata, view]);
+  const subfolders = useMemo(() => childFolders({ folderId, folders, pages, pageMetadata, resourceMetadata, view }),
+    [folderId, folders, pages, pageMetadata, resourceMetadata, view]);
+  // Selecting: one selection across the subfolder cards and the notes, in the order they are drawn.
+  const selection = useCollectionSelection(useMemo(() => [...subfolders.map(child => 'folder:' + child.folderId), ...notes.map(note => 'note:' + note.pageId)], [subfolders, notes]));
+  const marquee = useMarqueeSelection(selection);
+  const noteSelection = note => selection.selectionFor('note:' + note.pageId, note.title);
+  const folderSelection = child => selection.selectionFor('folder:' + child.folderId, child.title);
+  // Right-click on a note (a row or a card) or on a subfolder card: the same actions as the sidebar, minus Rename (Edit changes
+  // the name, icon and description together). The handlers are the window's own (`itemActions`, from the app); a frozen
+  // window has none, so its items keep the platform's menu.
+  const { show: showItemMenu, element: itemMenuElement } = useContextMenu();
+  // Right-click on a checked item while several are selected opens one menu for the whole selection. The actions are offered
+  // when the window has handlers; each runs the same single-item handler per item, one after the other.
+  const selectedTargets = () => selection.selectedIds.map(id => {
+    if (id.startsWith('note:')) {
+      const saved = pageMetadata.find(item => item.pageId === id.slice(5));
+      return saved && { kind: 'note', id: saved.pageId, saved, favorite: saved.favorite === true };
+    }
+    const record = folders?.find(item => item.folderId === id.slice(7));
+    return record && { kind: 'folder', id: record.folderId, saved: record, favorite: record.favorite === true };
+  }).filter(Boolean);
+  const runOnSelection = async (action) => {
+    for (const target of selectedTargets()) await action(target);
+  };
+  const favoriteSelection = () => {
+    const targets = selectedTargets();
+    const favorite = !targets.every(target => target.favorite);
+    return runOnSelection(target => target.favorite === favorite ? undefined : target.kind === 'note'
+      ? itemActions.favoriteNote(target.id, target.saved.revision, favorite)
+      : itemActions.favoriteFolder(target.id, target.saved.revision, favorite));
+  };
+  const trashSelection = () => runOnSelection(target => target.kind === 'note'
+    ? itemActions.noteAction('trash', target.id) : itemActions.trashFolder(target.id, target.saved.revision));
+  // While the move picker opened from the header button is open, the button shows its open state (as Preferences does).
+  const [moveOpen, setMoveOpen] = useState(false);
+  const moveSelection = trigger => {
+    const header = Boolean(trigger?.closest?.('.page-title-section__actions'));
+    const handoff = returnFocusTo(trigger, header ? 'end' : undefined);
+    const opened = itemActions.moveItems(
+      selectedTargets().map(target => target.kind === 'note' ? { kind: 'note', id: target.id } : { kind: 'folder', record: target.saved }),
+      header ? { ...handoff, onClose: () => { setMoveOpen(false); handoff.onClose(); }, onEscape: () => { setMoveOpen(false); handoff.onEscape(); } } : handoff);
+    if (header && opened) setMoveOpen(true);
+  };
+  const openSelectionMenu = (event, id) => {
+    if (!itemActions || selection.selectedIds.length < 2 || !selection.isChecked(id)) return false;
+    const targets = selectedTargets();
+    if (targets.length < 2 || targets.some(target => target.saved.status === 'trashed')) return false;
+    showItemMenu(event, buildSelectionMenu({
+      count: targets.length, total: selection.total, allFavorite: targets.every(target => target.favorite),
+      onSelectAll: selection.selectAll, onClear: selection.clear,
+      onFavorite: favoriteSelection, onTrash: trashSelection,
+      onMove: () => moveSelection(event.currentTarget),
+    }));
+    return true;
+  };
+  // Delete or Backspace trashes the selection, only while selecting and only when the selection owns the keyboard.
+  const selectionKeys = event => {
+    selection.scopeProps.onKeyDown(event);
+    if (event.defaultPrevented || !itemActions || !selection.active) return;
+    if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || hasOpenOverlay() || !selection.ownsKeyboard(event.nativeEvent)) return;
+    event.preventDefault();
+    void trashSelection();
+  };
+  const noteMenu = itemActions && ((event, note) => {
+    if (openSelectionMenu(event, 'note:' + note.pageId)) return;
+    const saved = pageMetadata.find(item => item.pageId === note.pageId);
+    if (!saved) return;
+    const id = note.pageId, trigger = event.currentTarget;
+    showItemMenu(event, buildCollectionItemMenu({ kind: 'note', id, status: saved.status, favorite: saved.favorite }, {
+      'edit': () => itemActions.editNote(id, trigger),
+      'toggle-favorite': () => itemActions.favoriteNote(id, saved.revision, !saved.favorite),
+      'duplicate': () => itemActions.noteAction('duplicate', id),
+      'move-to': () => itemActions.noteAction('move-to', id, returnFocusTo(trigger)),
+      'trash': () => itemActions.noteAction('trash', id),
+    }));
+  });
+  const folderMenu = itemActions && ((event, child) => {
+    if (openSelectionMenu(event, 'folder:' + child.folderId)) return;
+    const record = folders?.find(item => item.folderId === child.folderId);
+    if (!record) return;
+    const id = record.folderId, trigger = event.currentTarget;
+    showItemMenu(event, buildCollectionItemMenu({ kind: 'folder', id, status: record.status, favorite: record.favorite === true }, {
+      'new-subfolder': () => itemActions.newSubfolder(id, trigger),
+      'edit': () => itemActions.editFolder(record, trigger),
+      'toggle-favorite': () => itemActions.favoriteFolder(id, record.revision, !record.favorite),
+      'duplicate': () => itemActions.duplicateFolder(id, record.revision),
+      'move-to': () => itemActions.moveFolder(record, returnFocusTo(trigger)),
+      'trash': () => itemActions.trashFolder(id, record.revision),
+    }));
+  });
+  const rows = layout === 'table' ? noteTableRows(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, visible: properties.visible }) : [];
+  const items = layout === 'list' ? noteListItems(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, visible: properties.visible }) : [];
+  const actions = !descriptor.missing && (
+    <CollectionHeaderActions resourceId={folderId}
+      selection={itemActions && selection.active && selectedTargets().length > 0 ? {
+        count: selectedTargets().length,
+        total: selection.total,
+        allFavorite: selectedTargets().every(target => target.favorite),
+        onSelectAll: selection.selectAll,
+        onClear: selection.clear,
+        onFavorite: favoriteSelection,
+        moveOpen,
+        onMove: moveSelection,
+        onTrash: trashSelection,
+      } : undefined}
+      preferences={{
+        view: { sort, layout, layouts: FOLDER_COLLECTION.layouts, properties },
+        onLayoutChange: changeLayout,
+        onSortChange: changeSort,
+        onPropertyChange: changeProperty,
+        onPropertyOrderChange: changePropertyOrder,
+        onResetView: resetView,
+        hasChoices,
+      }}
+      create={{
+        onAdd: writable && !model.resourceSettlements?.size ? () => runResourceMenuChange(toast, () => model.create(folderId), 'note') : undefined,
+        onAddFolder: writable && onNewFolder ? trigger => onNewFolder(folderId, trigger) : undefined,
+      }}
+    />
+  );
+  return (
+    <CollectionPage
+      label={'Folder pane: ' + descriptor.title}
+      visible={visible}
+      paneProps={{
+        'data-pane': paneId, 'data-folder': folderId, 'data-active': active,
+        onFocusCapture: () => model.selectPane(tabId, paneId),
+        onPointerDown: () => model.selectPane(tabId, paneId, false, true),
+      }}
+      title={descriptor.title}
+      titleLabel="Folder name"
+      titlePlaceholder="Untitled folder"
+      onTitleCommit={editable && descriptor.titleEditable ? name => {
+        const next = name.trim();
+        if (!next) return false;
+        if (next !== latest.current.name)
+          runResourceMenuChange(toast, () => model.updateFolder(folderId, latest.current.revision, { name: next }), 'folder');
+      } : undefined}
+      identity={descriptor.missing ? undefined : identity}
+      prepareIcon={editable && descriptor.iconEditable ? () => ({ revision: latest.current.revision }) : undefined}
+      onIconChange={editable && descriptor.iconEditable
+        ? async (choice, captured) => {
+          const { revision } = await captured;
+          await model.updateFolder(folderId, revision, async () => ({ icon: await avatarInput(choice) }));
+        } : undefined}
+      headerMenu={editable && descriptor.iconEditable ? (heading?.coverActions ? collectionCoverHeaderMenuProfile : collectionHeaderMenuProfile) : undefined}
+      headerHandlers={canEditDescription ? { 'add-description': () => setRequestedFor(folderId) } : undefined}
+      description={description || undefined}
+      actions={actions || undefined}
+      banner={banner}
+      heading={heading}
+    >
+      {!descriptor.missing && (notes.length || subfolders.length
+        ? <div className="collection-body" ref={marquee.ref} {...selection.scopeProps} onKeyDown={selectionKeys}>
+          {subfolders.length > 0 && <FolderCardGrid label={'Subfolders in ' + descriptor.title} folders={subfolders} onOpen={id => model.openFolder(id)} onContextMenu={folderMenu} selectionFor={folderSelection} />}
+          {notes.length > 0 && (layout === 'card'
+            ? <NoteCardGrid label={'Notes in ' + descriptor.title} notes={notes} onOpen={id => model.open(id)} onContextMenu={noteMenu} selectionFor={noteSelection} visible={properties.visible} previewSource={notePreviewSource(model)} />
+            : layout === 'list'
+              ? <List label={'Notes in ' + descriptor.title} items={items} />
+              : <Table label={'Notes in ' + descriptor.title} columns={noteTableColumns(explicitSort, changeSort, properties.visible)} rows={rows} />)}
+        </div>
+        : <div className="collection-body"><EmptyEntry>No notes yet</EmptyEntry></div>)}
+      {itemMenuElement}
+    </CollectionPage>
+  );
+});

@@ -3,6 +3,7 @@ export * from './ports.ts';
 export * from './core.ts';
 export * from './profile-spaces.ts';
 export * from './resource-sort.ts';
+export * from './collection-properties.ts';
 export * from './client.ts';
 export * from './command-diagnostics.ts';
 export * from './editor-session.ts';

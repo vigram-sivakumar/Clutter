@@ -2,6 +2,7 @@ import { showFolderMoveToast } from './folderChangeToast.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMediaUrlResolver } from '../../../components/image-picker/mediaUrl';
 import { avatarInput } from '../../../components/space-avatar/spaceAvatarInput';
+import { AppIcon } from '../../../components/icon/AppIcon.jsx';
 import { Button } from '../../../components/button/Button.jsx';
 import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
 import { IdentityImageContext } from '../../../components/icon/IdentityImageContext';
@@ -14,26 +15,33 @@ import { NewFolderDialog } from './NewFolderDialog.jsx';
 function destinationItems(folders, space, source) {
   const byId = new Map(folders.map(folder => [folder.folderId, folder]));
   const excluded = new Set();
-  if (source.kind!=='note' && space.spaceId === source.spaceId && source.folder.folderId !== null) {
-    const children = new Map();
-    for (const folder of folders) {
-      const siblings = children.get(folder.parentFolderId) ?? [];
-      siblings.push(folder.folderId);
-      children.set(folder.parentFolderId, siblings);
-    }
-    const pending = [source.folder.folderId];
-    while (pending.length) {
-      const id = pending.pop();
-      if (excluded.has(id)) continue;
-      excluded.add(id);
-      pending.push(...(children.get(id) ?? []));
+  // One source, or a batch (`source.batch`): a destination is left out when it is any source's own folder or descendant, or
+  // the place a source already is.
+  const sources = source.batch ?? [source];
+  const children = new Map();
+  for (const folder of folders) {
+    const siblings = children.get(folder.parentFolderId) ?? [];
+    siblings.push(folder.folderId);
+    children.set(folder.parentFolderId, siblings);
+  }
+  for (const item of sources) {
+    if (space.spaceId !== item.spaceId) continue;
+    if (item.kind !== 'note' && item.folder.folderId !== null) {
+      const pending = [item.folder.folderId];
+      while (pending.length) {
+        const id = pending.pop();
+        if (excluded.has(id)) continue;
+        excluded.add(id);
+        pending.push(...(children.get(id) ?? []));
+      }
     }
     // Omit the current location without excluding its other child folders.
-    if (source.folder.parentFolderId) excluded.add(source.folder.parentFolderId);
+    if (item.folder.parentFolderId) excluded.add(item.folder.parentFolderId);
   }
-  if(source.kind==='note'&&space.spaceId===source.spaceId&&source.folder.parentFolderId)excluded.add(source.folder.parentFolderId);
-  const root = space.spaceId === source.spaceId && source.folder.parentFolderId === null ? []
-    : [{ id: ROOT_DESTINATION_ID, title: source.kind==='note'?'Move to Inbox':`Move to ${space.displayName}`, icon: 'arrowDownRight',
+  const allAtRoot = sources.every(item => space.spaceId === item.spaceId && item.folder.parentFolderId === null);
+  const allNotes = sources.every(item => item.kind === 'note');
+  const root = allAtRoot ? []
+    : [{ id: ROOT_DESTINATION_ID, title: allNotes ? 'Move to Inbox' : `Move to ${space.displayName}`, icon: 'arrowDownRight',
       isRoot: true, level: 0, parentId: null }];
   return [...root, ...folders.filter(folder => !excluded.has(folder.folderId)).map(folder => {
     const ancestors = [];
@@ -66,6 +74,8 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
   const [moveError, setMoveError] = useState(null);
   const [retryDestination, setRetryDestination] = useState(null);
   const [createUncertain, setCreateUncertain] = useState(false);
+  // A batch moves its sources one after the other; one already moved is not moved again when a retry resumes.
+  const movedBatch = useRef(new Set());
   const close = () => { if (!pending.current && !retryDestination) onClose(); };
   const space = spaces.find(item => item.spaceId === spaceId);
   useEffect(() => {
@@ -104,9 +114,20 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
     setMoving(true);
     setMoveError(null);
     try {
-      const moved = await onMoveFolder(source.folder.folderId, source.folder.revision, destination.spaceId, destination.id);
-      onUseDestination(destination.spaceId, destination.id ?? ROOT_DESTINATION_ID);
-      showFolderMoveToast(toast, source, moved, onPrepareMoveUndo);
+      if (source.batch) {
+        for (const item of source.batch) {
+          if (movedBatch.current.has(item.folder.folderId)) continue;
+          await onMoveFolder(item.folder.folderId, item.folder.revision, destination.spaceId, destination.id);
+          movedBatch.current.add(item.folder.folderId);
+        }
+        onUseDestination(destination.spaceId, destination.id ?? ROOT_DESTINATION_ID);
+        // Each item has its own undo in a single move; a batch reports the count.
+        toast.show({ title: `Moved ${source.batch.length} items`, leading: <AppIcon icon="arrowDownRight" /> });
+      } else {
+        const moved = await onMoveFolder(source.folder.folderId, source.folder.revision, destination.spaceId, destination.id);
+        onUseDestination(destination.spaceId, destination.id ?? ROOT_DESTINATION_ID);
+        showFolderMoveToast(toast, source, moved, onPrepareMoveUndo);
+      }
       onClose();
     } catch (error) {
       // WindowWorkspace retains the admitted command for unknown outcomes.
@@ -133,7 +154,7 @@ export function FolderMoveDialog({ source, spaces, listFolders, recentDestinatio
         onSelect={id => { if (!retryDestination) void select(id); }} onCreate={ready && !moving && !retryDestination ? setCreateName : undefined}
         recentDestinationIds={recentDestinations[spaceId]}
         footer={(moving || moveError) && <div className="folder-move-dialog__status">
-          {moving && <span role="status">{source.kind==='note'?'Moving note…':'Moving folder…'}</span>}
+          {moving && <span role="status">{source.batch ? `Moving ${source.batch.length} items…` : source.kind==='note'?'Moving note…':'Moving folder…'}</span>}
           {moveError && <InlineMessage>{moveError}</InlineMessage>}
           {retryDestination && <Button size="small" onClick={() => void select(retryDestination.id)}>Retry move</Button>}
         </div>}

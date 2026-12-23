@@ -168,10 +168,11 @@ test('media references share one path codec and map to their existing scoped Cor
   const references = [
     { kind: 'page-icon', spaceId: 's1', pageId: 'p1', hash },
     { kind: 'folder-icon', spaceId: 's1', folderId: 'f1', hash },
+    { kind: 'folder-cover', spaceId: 's1', folderId: 'f1', hash },
     { kind: 'space-avatar', spaceId: 's1', hash },
     { kind: 'page-attachment', spaceId: 's1', pageId: 'p1', attachmentId: 'a_1-x', hash },
   ];
-  const methods = ['page.icon.read', 'folder.icon.read', 'space.avatar.read', 'media.read'];
+  const methods = ['page.icon.read', 'folder.icon.read', 'folder.cover.read', 'space.avatar.read', 'media.read'];
   references.forEach((reference, index) => {
     const path = mediaReferencePath(reference);
     assert.ok(path.startsWith('/media/v1/' + reference.kind + '/'));
@@ -185,7 +186,7 @@ test('media references share one path codec and map to their existing scoped Cor
       assert.equal(command.payload, payload ? undefined : false);
     }
   });
-  assert.equal(mediaReadCommand(references[3], { payload: true }).attachmentId, 'a_1-x');
+  assert.equal(mediaReadCommand(references[4], { payload: true }).attachmentId, 'a_1-x');
   for (const invalid of [
     '/media/v2/page-icon/s1/p1/' + hash, '/media/v1/page-icon/s1/' + hash, '/media/v1/page-icon/s1/p1/x/' + hash,
     '/media/v1/page-icon/s1/p1/' + hash.toUpperCase(), '/media/v1/other/s1/' + hash, '/media/v1/page-icon/s%201/p1/' + hash,
@@ -193,7 +194,7 @@ test('media references share one path codec and map to their existing scoped Cor
   ]) assert.equal(parseMediaReferencePath(invalid), null, invalid);
   assert.throws(() => mediaReferencePath({ kind: 'page-icon', spaceId: '../x', pageId: 'p', hash }), /INVALID_MEDIA_REFERENCE/);
   assert.throws(() => mediaReferencePath({ kind: 'space-avatar', spaceId: 's', hash: 'nothex' }), /INVALID_MEDIA_REFERENCE/);
-  assert.equal(mediaReplyMatches(references[3], { hash, mime: 'image/png' }), true);
+  assert.equal(mediaReplyMatches(references[4], { hash, mime: 'image/png' }), true);
   assert.equal(mediaReplyMatches(references[3], { hash: 'b'.repeat(64), mime: 'image/png' }), false);
   assert.equal(mediaReplyMatches(references[3], { hash, mime: 'application/pdf' }), false, 'display URLs serve images only');
 });
@@ -1935,7 +1936,8 @@ test('shared resource sorts handle all date directions, nulls, typed IDs and ret
   for (const key of ['created', 'updated', 'opened']) {
     assert.deepEqual(labels(sortResources(items, { key, descending: true })), ['Berry', 'Zebra', 'Apple']);
     assert.deepEqual(labels(sortResources(items, { key, descending: false })), ['Zebra', 'Berry', 'Apple']);
-    assert.deepEqual(pickCollectionSort(undefined, key), { key, descending: true });
+    // The default is Last edited, newest first, so choosing it again reverses it; the other date keys start newest first.
+    assert.deepEqual(pickCollectionSort(undefined, key), { key, descending: key !== 'updated' });
   }
   const order = [{ resourceType: 'folder', resourceId: 'same' }, { resourceType: 'page', resourceId: 'same' }];
   assert.deepEqual(labels(sortResources(items, { key: 'manual', descending: false }, order)), ['Zebra', 'Apple', 'Berry']);
@@ -2243,7 +2245,7 @@ test('schema 15 archive state migrates into single Trash without changing folder
   assert.deepEqual(profile.listFolders(space.spaceId,'notes').map(row=>row.folderId),[parent.folderId]);
   profile.close();
   const migrated=new DatabaseSync(join(directory,'clutter.sqlite'));
-  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,23);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version,26);
   assert.equal(migrated.prepare('PRAGMA table_info(folders)').all().some(column=>column.name==='archived_at'),false);
   migrated.close();profile=SqliteProfile.reopen(directory);
 });
@@ -2278,6 +2280,165 @@ test('folder purge removes historical cross-Space icon grants but retains prepar
   assert.equal((await run(b.spaceId,{method:'space.update',patch:{avatar:image(files[2])},operationId:'avatar'})).avatar.hash,folders[2].oldHash);
 });
 
+test('folder cover: link, Unsplash and upload go through folder.update; replay, conflicts, reads, duplicate, reopen and purge share one Core', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-cover-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory); t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Covers'), { spaceId } = space, principal = { scopes: ['read', 'write'], peerId: 'writer' };
+  const reports = [];
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine, undefined, { onCoverSelected: async cover => { reports.push(cover.photoId); } });
+  const run = input => core.execute({ apiVersion: 1, spaceId, ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  assert.equal(folder.cover, undefined, 'a new folder has no cover');
+  const same = (actual, expected) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), JSON.parse(JSON.stringify(expected)));
+  const flush = () => new Promise(resolve => setTimeout(resolve, 20));
+
+  // A link is kept exactly as given. Replaying the same operation returns the same result.
+  const link = { provider: 'link', src: 'https://example.com/fruit.png' };
+  const linked = ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 1, patch: { cover: link }, operationId: 'link' }));
+  same(linked.cover, link);
+  assert.equal(linked.revision, 2);
+  same(ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 1, patch: { cover: link }, operationId: 'link' })), linked);
+  code(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 1, patch: { cover: null }, operationId: 'stale' }), 'CONFLICT');
+  code(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 2, patch: { cover: { provider: 'link', src: 'ftp://example.com/x.png' } }, operationId: 'bad-link' }), 'INVALID_REQUEST');
+  code(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 2, patch: { cover: { provider: 'upload', name: 'x.txt', mime: 'text/plain', payload: '' } }, operationId: 'bad-mime' }), 'INVALID_REQUEST');
+
+  // An Unsplash selection reports once, and not again on replay.
+  const photo = { provider: 'unsplash', photoId: 'fruit-photo', src: 'https://images.unsplash.com/photo-1', photographer: 'Ana',
+    profile: 'https://unsplash.com/@ana', downloadLocation: 'https://api.unsplash.com/photos/fruit-photo/download?ixid=abc' };
+  const splashed = ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 2, patch: { cover: photo }, operationId: 'photo' }));
+  same(splashed.cover, photo);
+  ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 2, patch: { cover: photo }, operationId: 'photo' }));
+  await flush();
+  same(reports, ['fruit-photo'], 'reported once per accepted selection, never on replay');
+
+  // An upload is stored once by hash like a folder icon, and read back through the scoped read.
+  const png = screenshotPng(12, 7);
+  const uploaded = ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 3, operationId: 'upload',
+    patch: { cover: { provider: 'upload', name: 'fruit.png', mime: 'image/png', payload: toBase64(png) } } }));
+  assert.equal(uploaded.cover.provider, 'asset');
+  assert.equal(uploaded.cover.mime, 'image/png');
+  assert.equal(uploaded.cover.bytes, png.length);
+  assert.equal(reports.length, 1, 'an upload is never reported to Unsplash');
+  const { hash } = uploaded.cover;
+  const meta = ok(await run({ method: 'folder.cover.read', folderId: folder.folderId, hash, payload: false }));
+  assert.equal(meta.mime, 'image/png'); assert.equal('payload' in meta, false);
+  same([...fromBase64(ok(await run({ method: 'folder.cover.read', folderId: folder.folderId, hash })).payload)], [...png]);
+  code(await run({ method: 'folder.cover.read', folderId: folder.folderId, hash: 'f'.repeat(64) }), 'FOLDER_COVER_NOT_FOUND');
+  code(await run({ method: 'folder.icon.read', folderId: folder.folderId, hash }), 'FOLDER_ICON_NOT_FOUND');
+
+  // Other edits leave the cover alone; a listing carries it.
+  const described = ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 4, patch: { description: 'Sweet', favorite: true }, operationId: 'details' }));
+  same(described.cover, uploaded.cover);
+  same(ok(await run({ method: 'folder.list', area: 'notes' })).folders[0].cover, uploaded.cover);
+
+  // Duplicate copies the cover; the copy can read it too.
+  const duplicated = ok(await run({ method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: 5, operationId: 'duplicate' }));
+  const copyId = duplicated.folders.find(item => item.sourceId === folder.folderId).resourceId;
+  const copy = ok(await run({ method: 'folder.list', area: 'notes' })).folders.find(item => item.folderId === copyId);
+  same(copy.cover, uploaded.cover);
+  assert.equal(ok(await run({ method: 'folder.cover.read', folderId: copyId, hash, payload: false })).mime, 'image/png');
+
+  // Reopen validates the stored cover.
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  same(ok(await run({ method: 'folder.list', area: 'notes' })).folders.find(item => item.folderId === folder.folderId).cover, uploaded.cover);
+
+  // Clearing removes it; a trashed folder refuses edits.
+  const cleared = ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 5, patch: { cover: null }, operationId: 'clear' }));
+  assert.equal(cleared.cover, undefined);
+  code(await run({ method: 'folder.cover.read', folderId: folder.folderId, hash }), 'FOLDER_COVER_NOT_FOUND');
+  const trashed = ok(await run({ method: 'folder.trash', folderId: folder.folderId, expectedRevision: cleared.revision, operationId: 'trash' }));
+  code(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: trashed.revision, patch: { cover: link }, operationId: 'trashed-edit' }), 'FOLDER_INACTIVE');
+
+  // Purge keeps the image while the copy still uses it, and removes it with the last user.
+  const file = join(directory, 'media', 'objects', hash);
+  const purge = async (id, revision, name, operationId) => ok(await run({ method: 'folder.delete', folderId: id, expectedRevision: revision, confirmationName: name, operationId }));
+  await purge(folder.folderId, trashed.revision, 'Fruit', 'purge-source');
+  assert.equal(existsSync(file), true, 'the duplicate still uses the image');
+  const copyTrashed = ok(await run({ method: 'folder.trash', folderId: copyId, expectedRevision: copy.revision, operationId: 'trash-copy' }));
+  await purge(copyId, copyTrashed.revision, copy.name, 'purge-copy');
+  assert.equal(existsSync(file), false, 'the last reference is gone, so the image file is removed');
+});
+
+test('a folder cover moves with its folder across Spaces and survives the destination reopening', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-cover-move-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory); t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const a = profile.createSpace('A'), b = profile.createSpace('B'), principal = { scopes: ['read', 'write'], peerId: 'writer' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = (spaceId, input) => core.execute({ apiVersion: 1, spaceId, ...input }, principal);
+  const png = screenshotPng(13, 9);
+  const folder = ok(await run(a.spaceId, { method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Travel', operationId: 'create' }));
+  const covered = ok(await run(a.spaceId, { method: 'folder.update', folderId: folder.folderId, expectedRevision: 1, operationId: 'cover',
+    patch: { cover: { provider: 'upload', name: 'travel.png', mime: 'image/png', payload: toBase64(png) } } }));
+  const moved = ok(await run(a.spaceId, { method: 'folder.move', folderId: folder.folderId, expectedRevision: covered.revision,
+    destinationSpaceId: b.spaceId, parentFolderId: null, operationId: 'move' }));
+  assert.equal(JSON.stringify(moved.cover), JSON.stringify(covered.cover));
+  assert.equal(ok(await run(b.spaceId, { method: 'folder.cover.read', folderId: folder.folderId, hash: covered.cover.hash, payload: false })).mime, 'image/png');
+  code(await run(a.spaceId, { method: 'folder.cover.read', folderId: folder.folderId, hash: covered.cover.hash }), 'FOLDER_COVER_NOT_FOUND');
+  profile.close(); profile = SqliteProfile.reopen(directory); core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  assert.deepEqual([...fromBase64(ok(await run(b.spaceId, { method: 'folder.cover.read', folderId: folder.folderId, hash: covered.cover.hash })).payload)], [...png]);
+});
+
+test('the Core client checks folder cover replies for links, uploads, clearing and scoped reads', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-cover-client-')), directory = join(fixture, 'profile');
+  const profile = SqliteProfile.create(directory); t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Client'), principal = { scopes: ['read', 'write'], peerId: 'client' };
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine), client = new CoreClient(command => core.execute(command, principal));
+  const run = input => client.execute({ apiVersion: 1, spaceId, ...input });
+  const folder = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Client', operationId: 'create' }));
+  const png = screenshotPng(11, 8);
+  const linked = ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 1, operationId: 'link', patch: { cover: { provider: 'link', src: 'https://example.com/c.png' } } }));
+  const uploaded = ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: linked.revision, operationId: 'upload',
+    patch: { cover: { provider: 'upload', name: 'c.png', mime: 'image/png', payload: toBase64(png) } } }));
+  assert.equal(uploaded.cover.provider, 'asset');
+  const file = ok(await run({ method: 'folder.cover.read', folderId: folder.folderId, hash: uploaded.cover.hash }));
+  assert.deepEqual([...fromBase64(file.payload)], [...png]);
+  const cleared = ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: uploaded.revision, operationId: 'clear', patch: { cover: null } }));
+  assert.equal(cleared.cover, undefined);
+  // A reply that disagrees with the request is reported as an unknown outcome, never as a saved cover.
+  const lying = new CoreClient(async command => {
+    const reply = await core.execute(command, principal);
+    return command.method === 'folder.update' && reply.ok ? { ok: true, value: { ...reply.value, cover: { provider: 'link', src: 'https://example.com/other.png' } } } : reply;
+  });
+  code(await lying.execute({ apiVersion: 1, spaceId, method: 'folder.update', folderId: folder.folderId, expectedRevision: cleared.revision, operationId: 'lie',
+    patch: { cover: { provider: 'link', src: 'https://example.com/real.png' } } }), 'OUTCOME_UNKNOWN');
+});
+
+test('schema 24 upgrade adds folder cover columns to an existing schema 23 store', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-cover-upgrade-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Upgrade'), principal = { scopes: ['read', 'write'], peerId: 'upgrade' };
+  profile.close();
+  // A schema 23 store has no cover columns. The table is empty, so rebuilding it in the old shape is safe here.
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  const parts = legacy.prepare("SELECT type,sql FROM sqlite_master WHERE tbl_name='folders' AND sql IS NOT NULL").all();
+  const table = String(parts.find(part => part.type === 'table').sql)
+    .replace('    cover TEXT,\n', '').replace('    cover_hash TEXT,\n', '')
+    .replace(',\n    FOREIGN KEY (space_id,cover_hash) REFERENCES space_assets(space_id,hash)', '');
+  assert.equal(table.includes('cover'), false);
+  legacy.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON; DROP TABLE folders;');
+  legacy.exec(table);
+  for (const part of parts.filter(part => part.type !== 'table')) legacy.exec(String(part.sql));
+  legacy.exec('PRAGMA user_version=23;');
+  legacy.close();
+  const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.equal(check.prepare('PRAGMA table_info(folders)').all().some(row => row.name === 'cover'), false, 'the fixture really is the old shape');
+  check.close();
+  profile = SqliteProfile.reopen(directory);
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'After upgrade', operationId: 'create' }));
+  const link = { provider: 'link', src: 'https://example.com/upgrade.png' };
+  assert.equal(JSON.stringify(ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 1, patch: { cover: link }, operationId: 'cover' })).cover), JSON.stringify(link));
+  profile.close();
+  const after = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.equal(after.prepare('PRAGMA user_version').get().user_version, 26);
+  assert.deepEqual(['cover', 'cover_hash'].filter(name => after.prepare('PRAGMA table_info(folders)').all().some(row => row.name === name)), ['cover', 'cover_hash']);
+  after.close();
+  profile = SqliteProfile.reopen(directory);
+});
+
 test('folder Trash uses the same actual Core in human CLI and named MCP adapters over the test transport', async t => {
   const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-trash-peer-')), directory = join(fixture, 'profile');
   const profile = SqliteProfile.create(directory);
@@ -2307,7 +2468,7 @@ test('folder Trash uses the same actual Core in human CLI and named MCP adapters
   assert.equal(result.exit,0,result.err);
   const rows=result.out.trim().split('\n').map(JSON.parse);
   const listed=rows.find(row=>row.id===2).result.tools;
-  assert.equal(listed.length,33);
+  assert.equal(listed.length,34);
   assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
   assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
   const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
@@ -2358,7 +2519,7 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
     assert.equal(result.exit, 0, result.err);
     const rows = result.out.trim().split('\n').map(JSON.parse);
     const tools = rows.find(row => row.id === 2).result.tools;
-    assert.equal(tools.length, 33);
+    assert.equal(tools.length, 34);
     for (const method of ['page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.icon.read']) {
       const tool = tools.find(tool => tool.name === 'clutter_' + method.replaceAll('.', '_')), schema = catalogue[method].json;
       assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== 'method' && key !== 'apiVersion')));
@@ -3601,4 +3762,218 @@ test('folder purge treats sort fingerprints as opaque and preserves duplicate re
   core = new ProfileSpaces(profile, undefined, qualifiedEngine);
   assert.deepEqual(ok(await exec(deletion)), deleted);
   assert.deepEqual(ok(await exec(duplicate)), copy);
+});
+
+// Core results are null-prototype objects: compare their JSON.
+const sameJson = (actual, expected, message) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), JSON.parse(JSON.stringify(expected)), message);
+
+test('a folder view saves property choices through the shared Core, keeps them across sort and order changes, replays and copies with a duplicate', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-properties-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Properties'), principal = { scopes: ['read', 'write'], peerId: 'properties' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, area: 'notes', ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  const views = async () => ok(await run({ method: 'collection.view.list' })).views;
+  const view = async () => (await views()).find(item => item.parentFolderId === folder.folderId);
+  const update = (extra, revision, operationId) => run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: revision, operationId, ...extra });
+  assert.equal(await view(), undefined, 'no saved view: the default applies');
+
+  // Property choices alone create the view, starting from the default sort (Last edited, newest first).
+  const shown = ok(await update({ properties: { table: { opened: true, cover: false } } }, 0, 'show-opened'));
+  sameJson(shown.properties, { table: { opened: true, cover: false } });
+  sameJson(shown.sort, { key: 'updated', descending: true });
+  assert.equal(shown.revision, 1);
+  sameJson((await view()).properties, { table: { opened: true, cover: false } });
+  // The same request replays exactly; a changed one under the same operation id is refused.
+  sameJson(ok(await update({ properties: { table: { opened: true, cover: false } } }, 0, 'show-opened')), shown);
+  code(await update({ properties: { table: { opened: true } } }, 0, 'show-opened'), 'OPERATION_ID_REUSED');
+  code(await update({ properties: { table: { created: true } } }, 0, 'stale'), 'CONFLICT');
+
+  // A sort or a manual order change keeps the saved choices (an omitted field is unchanged).
+  const sorted = ok(await update({ sort: { key: 'name', descending: false } }, 1, 'sort'));
+  sameJson(sorted.properties, shown.properties); assert.equal(sorted.sort.key, 'name');
+  const manual = ok(await update({ sort: { key: 'manual', descending: false }, manualOrder: [] }, 2, 'manual'));
+  sameJson(manual.properties, shown.properties);
+
+  // Layouts are independent, and the whole object replaces the choices.
+  const replaced = ok(await update({ properties: { list: { description: false }, table: { opened: true } } }, 3, 'replace'));
+  sameJson(replaced.properties, { list: { description: false }, table: { opened: true } });
+  assert.equal(replaced.sort.key, 'manual', 'changing only properties leaves the sort alone');
+
+  // An empty layout is not stored, and null clears every choice; "no choices" has one stored form.
+  sameJson(ok(await update({ properties: { list: { description: false }, table: {} } }, 4, 'empty-layout')).properties, { list: { description: false } });
+  const cleared = ok(await update({ properties: null }, 5, 'clear'));
+  assert.equal('properties' in cleared, false);
+  assert.equal('properties' in (await view()), false);
+  assert.equal(cleared.sort.key, 'manual');
+
+  // Only known layouts and property ids are accepted, and an update must change something.
+  for (const properties of [{ table: { size: true } }, { grid: { name: true } }, { table: { cover: 'yes' } }, { table: { toString: true } }])
+    code(await update({ properties }, 6, 'invalid'), 'INVALID_REQUEST');
+  code(await update({}, 6, 'nothing'), 'INVALID_REQUEST');
+  code(await core.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.update', parentFolderId: folder.folderId,
+    expectedRevision: 6, operationId: 'read-only', properties: { table: { opened: true } } }, { ...principal, scopes: ['read'] }), 'FORBIDDEN');
+
+  // A folder copy carries its property choices, and they survive a restart.
+  ok(await update({ properties: { table: { opened: true } } }, 6, 'again'));
+  // The shared client validates the reply of a properties-only request (it names no sort) and of a clear.
+  const client = new CoreClient(command => core.execute(command, principal));
+  const viaClient = ok(await client.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.update', parentFolderId: folder.folderId,
+    expectedRevision: 7, operationId: 'client-props', properties: { table: { created: true } } }));
+  sameJson(viaClient.properties, { table: { created: true } });
+  assert.equal('properties' in ok(await client.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.update', parentFolderId: folder.folderId,
+    expectedRevision: 8, operationId: 'client-clear', properties: null })), false);
+  ok(await update({ properties: { table: { opened: true } } }, 9, 'client-restore'));
+  const duplicated = ok(await core.execute({ apiVersion: 1, spaceId, method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: 1, operationId: 'duplicate' }, principal));
+  const copyId = duplicated.folders.find(item => item.sourceId === folder.folderId).resourceId;
+  sameJson((await views()).find(item => item.parentFolderId === copyId).properties, { table: { opened: true } });
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  sameJson((await view()).properties, { table: { opened: true } });
+});
+
+test('schema 25 upgrade adds the property choices column to an existing schema 24 store without touching saved views', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-properties-upgrade-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Upgrade'), principal = { scopes: ['read', 'write'], peerId: 'upgrade' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, area: 'notes', ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  const saved = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 0, operationId: 'sort', sort: { key: 'name', descending: false } }));
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  legacy.exec('ALTER TABLE collection_views DROP COLUMN properties; PRAGMA user_version=24;');
+  assert.equal(legacy.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'properties'), false, 'the fixture really is the old shape');
+  legacy.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const list = async () => ok(await core.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.list' }, principal)).views;
+  const { operationId: _receipt, ...savedView } = JSON.parse(JSON.stringify(saved));
+  sameJson((await list())[0], savedView, 'an existing view reads back exactly as before');
+  const updated = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 1, operationId: 'props', properties: { table: { created: true } } }));
+  sameJson(updated.properties, { table: { created: true } }); assert.equal(updated.sort.key, 'name');
+  profile.close();
+  const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 26);
+  assert.equal(check.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'properties'), true);
+  check.close();
+  profile = SqliteProfile.reopen(directory);
+});
+
+test('a folder view saves its layout through the shared Core, keeps it across sort and property changes, replays, clears and copies with a duplicate', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-layout-')), directory = join(fixture, 'profile');
+  const profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Layout'), principal = { scopes: ['read', 'write'], peerId: 'layout' };
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, area: 'notes', ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  const view = async () => ok(await run({ method: 'collection.view.list' })).views.find(item => item.parentFolderId === folder.folderId);
+  const update = (extra, revision, operationId) => run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: revision, operationId, ...extra });
+  assert.equal(await view(), undefined, 'no saved view: the folder opens in its default layout');
+
+  // A layout alone creates the view, starting from the default sort.
+  const listed = ok(await update({ layout: 'list' }, 0, 'list'));
+  assert.equal(listed.layout, 'list'); sameJson(listed.sort, { key: 'updated', descending: true }); assert.equal(listed.revision, 1);
+  assert.equal((await view()).layout, 'list');
+  sameJson(ok(await update({ layout: 'list' }, 0, 'list')), listed, 'the same request replays exactly');
+  code(await update({ layout: 'table' }, 0, 'list'), 'OPERATION_ID_REUSED');
+  code(await update({ layout: 'table' }, 0, 'stale'), 'CONFLICT');
+
+  // Sort and property changes keep the layout; a layout change keeps the sort and the properties.
+  const sorted = ok(await update({ sort: { key: 'name', descending: false } }, 1, 'sort'));
+  assert.equal(sorted.layout, 'list');
+  const shown = ok(await update({ properties: { list: { created: true } } }, 2, 'props'));
+  assert.equal(shown.layout, 'list'); sameJson(shown.properties, { list: { created: true } });
+  const table = ok(await update({ layout: 'table' }, 3, 'table'));
+  assert.equal(table.layout, 'table'); assert.equal(table.sort.key, 'name'); sameJson(table.properties, { list: { created: true } });
+
+  // Null returns to the default (no stored layout); an unknown layout and an empty update are refused.
+  const cleared = ok(await update({ layout: null }, 4, 'clear'));
+  assert.equal(cleared.layout, undefined); assert.equal('layout' in (await view()), false);
+  code(await update({ layout: 'board' }, 5, 'bad'), 'INVALID_REQUEST');
+  code(await update({}, 5, 'empty'), 'INVALID_REQUEST');
+
+  // A folder copy carries the layout.
+  ok(await update({ layout: 'list' }, 5, 'list-again'));
+  const copy = ok(await core.execute({ apiVersion: 1, spaceId, method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: folder.revision, operationId: 'copy' }, principal));
+  const copyId = copy.folders.find(item => item.sourceId === folder.folderId).resourceId;
+  const copied = ok(await run({ method: 'collection.view.list' })).views.find(item => item.parentFolderId === copyId);
+  assert.equal(copied?.layout, 'list');
+});
+
+test('a folder view saves a property order through the shared Core, keeps it across other changes and a restart, clears it and copies it with a duplicate', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-order-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Order'), principal = { scopes: ['read', 'write'], peerId: 'order' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, area: 'notes', ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  const view = async () => ok(await run({ method: 'collection.view.list' })).views.find(item => item.parentFolderId === folder.folderId);
+  const update = (extra, revision, operationId) => run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: revision, operationId, ...extra });
+
+  // An order is part of the saved property choices, so it creates the view like any other choice.
+  const ordered = ok(await update({ properties: { order: { table: ['cover', 'updated', 'name'] } } }, 0, 'order'));
+  sameJson(ordered.properties, { order: { table: ['cover', 'updated', 'name'] } });
+  sameJson(ok(await update({ properties: { order: { table: ['cover', 'updated', 'name'] } } }, 0, 'order')), ordered, 'the same request replays exactly');
+  code(await update({ properties: { order: { table: ['name'] } } }, 0, 'order'), 'OPERATION_ID_REUSED');
+  // Other changes keep it, and it sits beside the show or hide choices.
+  const sorted = ok(await update({ sort: { key: 'name', descending: false } }, 1, 'sort'));
+  sameJson(sorted.properties, ordered.properties);
+  const both = ok(await update({ properties: { table: { created: true }, order: { table: ['cover', 'updated', 'name'], list: ['cover'] } } }, 2, 'both'));
+  sameJson(both.properties, { table: { created: true }, order: { table: ['cover', 'updated', 'name'], list: ['cover'] } });
+  // Empty orders are dropped, repeated ids collapse, and only known layouts and property ids are accepted.
+  sameJson(ok(await update({ properties: { order: { table: [], list: ['name', 'name'] } } }, 3, 'tidy')).properties, { order: { list: ['name'] } });
+  for (const properties of [{ order: { table: ['size'] } }, { order: { grid: ['name'] } }, { order: { table: 'name' } }, { order: { table: ['toString'] } }])
+    code(await update({ properties }, 4, 'invalid'), 'INVALID_REQUEST');
+
+  // The order survives closing and reopening the store: it is saved with the Space, not held by the window.
+  ok(await update({ properties: { order: { table: ['cover', 'updated', 'name'] } } }, 4, 'again'));
+  profile.close();
+  const raw = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.match(String(raw.prepare('SELECT properties FROM collection_views').get().properties), /"order"/, 'it is in the database file, so a copied or synced file carries it');
+  raw.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  sameJson((await view()).properties, { order: { table: ['cover', 'updated', 'name'] } }, 'the order is there after a restart');
+
+  // A folder copy carries it; null clears it with every other property choice.
+  const copy = ok(await core.execute({ apiVersion: 1, spaceId, method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: folder.revision, operationId: 'copy' }, principal));
+  const copyId = copy.folders.find(item => item.sourceId === folder.folderId).resourceId;
+  sameJson(ok(await run({ method: 'collection.view.list' })).views.find(item => item.parentFolderId === copyId)?.properties, { order: { table: ['cover', 'updated', 'name'] } });
+  const cleared = ok(await update({ properties: null }, 5, 'clear'));
+  assert.equal('properties' in cleared, false);
+});
+
+test('schema 26 upgrade adds the layout column to an existing schema 25 store without touching saved views', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-layout-upgrade-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Upgrade'), principal = { scopes: ['read', 'write'], peerId: 'upgrade' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, area: 'notes', ...input }, principal);
+  const folder = ok(await run({ method: 'folder.create', parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  const saved = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 0, operationId: 'props', properties: { table: { created: true } } }));
+  profile.close();
+  const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  legacy.exec('ALTER TABLE collection_views DROP COLUMN layout; PRAGMA user_version=25;');
+  assert.equal(legacy.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'layout'), false, 'the fixture really is the old shape');
+  legacy.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const list = async () => ok(await core.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.list' }, principal)).views;
+  const { operationId: _receipt, ...savedView } = JSON.parse(JSON.stringify(saved));
+  sameJson((await list())[0], savedView, 'an existing view reads back exactly as before');
+  const updated = ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 1, operationId: 'layout', layout: 'list' }));
+  assert.equal(updated.layout, 'list'); sameJson(updated.properties, { table: { created: true } });
+  profile.close();
+  const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 26);
+  assert.equal(check.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'layout'), true);
+  check.close();
+  profile = SqliteProfile.reopen(directory);
 });

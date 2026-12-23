@@ -1,27 +1,33 @@
 import { Selection, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 
-/** A non-document UI host at the canonical title boundary. PM owns both
- * editable document nodes; the caller owns the slot's contents and lifetime. */
-export function mountPageHeaderSlot(view, host, focusAtEdge) {
+/** Non-document UI hosts at the canonical title boundary. PM owns both
+ * editable document nodes; the caller owns each host's contents and lifetime.
+ * `description` (optional) sits first, then `divider` (optional) after it; `actions` (optional) sits at the right of
+ * the title. One
+ * owner mounts both so they cannot overwrite each other's decorations. */
+export function mountPageHeaderSlot(view, { description, divider, actions } = {}, focusAtEdge = () => false) {
   const previous = { decorations: view.props.decorations, handleKeyDown: view.props.handleKeyDown };
-  host.dataset.editorUi = '';
-  host.setAttribute('contenteditable', 'false');
-  const widget = {
-    side: -1,
-    stopEvent: () => true,
-    ignoreSelection: true,
-  };
+  const host = description;
+  for (const node of [description, divider, actions]) {
+    if (!node) continue;
+    node.dataset.editorUi = '';
+    node.setAttribute('contenteditable', 'false');
+  }
+  const widget = (side) => ({ side, stopEvent: () => true, ignoreSelection: true });
   view.setProps({
     decorations(state) {
       // Derive the boundary from the live document, not a cached title length.
       const position = state.doc.firstChild.nodeSize;
-      return DecorationSet.create(state.doc, [
-        Decoration.widget(position, host, widget),
-      ]);
+      const widgets = [];
+      // Before the title: the host floats to the right of it, so the title text wraps around it.
+      if (actions) widgets.push(Decoration.widget(0, actions, widget(-1)));
+      if (description) widgets.push(Decoration.widget(position, description, widget(-1)));
+      if (divider) widgets.push(Decoration.widget(position, divider, widget(1)));
+      return DecorationSet.create(state.doc, widgets);
     },
     handleKeyDown(current, event) {
-      if (current === view && host.isConnected && !host.closest('[inert]') &&
+      if (host && current === view && host.isConnected && !host.closest('[inert]') &&
           !event.isComposing && !view.composing && !event.shiftKey && !event.altKey &&
           !event.metaKey && !event.ctrlKey) {
         const { selection } = view.state;

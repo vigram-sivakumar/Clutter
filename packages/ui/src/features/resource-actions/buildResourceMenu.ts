@@ -12,6 +12,9 @@ import {
   type SpaceActionId,
 } from './resourceActions.ts';
 import {
+  collectionCreateMenuProfile,
+  collectionItemMenuProfiles,
+  collectionPreferencesMenuProfile,
   createMenuProfile,
   helpMenuProfile,
   pageHeaderMenuProfile,
@@ -89,6 +92,17 @@ export function buildResourceMenu(
   return buildTargetMenu(target,profile,handlers);
 }
 
+/** The right-click menu of a note or a folder on a collection page, or the shared Trash list for a trashed one. */
+export function buildCollectionItemMenu(
+  target: ResourceMenuTarget & { kind: keyof typeof collectionItemMenuProfiles },
+  handlers: ResourceActionHandlers = {}
+) {
+  const profile = target.status === 'trashed'
+    ? trashedResourceMenuProfiles[target.kind] ?? []
+    : collectionItemMenuProfiles[target.kind];
+  return buildTargetMenu(target, profile, handlers);
+}
+
 /** The menu in the page top bar: the page-specific list, or the shared Trash list for a trashed page. */
 export function buildPageMenu(
   target: ResourceMenuTarget,
@@ -104,10 +118,11 @@ export function buildPageHeaderMenu(
   target: ResourceMenuTarget,
   handlers: ResourceActionHandlers,
   hasCover: boolean,
-  hasDescription = false
+  hasDescription = false,
+  profileIds: readonly ResourceActionId[] = pageHeaderMenuProfile
 ) {
   if(target.status==='trashed')return buildTargetMenu(target,[],handlers);
-  const profile = pageHeaderMenuProfile.filter((id) => {
+  const profile = profileIds.filter((id) => {
     if (id === 'change-icon' || id === 'show-cover-image') return Boolean(handlers[id]);
     if (id === 'add-cover-image') return !hasCover;
     if (id === 'add-description') return !hasDescription;
@@ -116,6 +131,32 @@ export function buildPageHeaderMenu(
   const menu = buildTargetMenu(target, profile, handlers);
   for (const item of menu.items) {
     if (item.id === 'change-icon' || item.id === 'add-cover-image' || item.id === 'add-description') item.opensInlineEdit = true;
+  }
+  return menu;
+}
+
+/** A collection page's Preferences menu. `layout` is the current layout (its row is the selected one). */
+export function buildCollectionPreferencesMenu(
+  target: ResourceMenuTarget,
+  handlers: ResourceActionHandlers,
+  layout: 'list' | 'table' | 'card' = 'list'
+) {
+  const menu = buildTargetMenu(target, collectionPreferencesMenuProfile, handlers);
+  for (const item of menu.items) {
+    if (item.id === `layout-${layout}`) item.selected = true;
+    if (item.id === 'layout-list') item.groupTitle = 'Layout';
+  }
+  return menu;
+}
+
+/** A collection page's Create menu: New folder, From template, then the Default template group. */
+export function buildCollectionCreateMenu(
+  target: ResourceMenuTarget,
+  handlers: ResourceActionHandlers
+) {
+  const menu = buildTargetMenu(target, collectionCreateMenuProfile, handlers);
+  for (const item of menu.items) {
+    if (item.id === 'select-default-template') item.groupTitle = 'Default template';
   }
   return menu;
 }

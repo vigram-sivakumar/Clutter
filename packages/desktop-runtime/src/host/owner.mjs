@@ -545,7 +545,8 @@ server.listen(
         if (flags.failViewState) throw Error('WINDOW_STATE_WRITE_FAILED');
       });
       if (profile) {
-        profileSpaces = new ProfileSpaces(profile, undefined, qualifiedEngine, reportCoreFailure);
+        profileSpaces = new ProfileSpaces(profile, undefined, qualifiedEngine, reportCoreFailure,
+          { onCoverSelected: (cover) => unsplash.reportSelection(cover) });
         await Promise.all(profile.listSpaces().map(({ spaceId }) => routeProfileSpace(spaceId)));
       } else {
         vault = SqliteStore.reopenDisposable(m.vaultDir, storeHooks);

@@ -10,6 +10,7 @@ import { buttonClassName } from './buttonClassName';
  *   isActive?: boolean,
  *   isIconOnly?: boolean,
  *   isLink?: boolean,
+ *   hasIndicator?: boolean,
  *   leading?: React.ReactNode,
  *   trailing?: React.ReactNode,
  * }} ButtonProps
@@ -26,6 +27,7 @@ export const Button = forwardRef(
       disabled = false,
       isIconOnly = false,
       isLink = false,
+      hasIndicator = false,
       leading,
       trailing,
       className,
@@ -70,6 +72,8 @@ export const Button = forwardRef(
           {children}
           {!isIconOnly && trailing}
         </span>
+        {/* A visual-only mark that something here needs attention; the caller names the state in aria-label. */}
+        {hasIndicator && <span className="button__indicator" aria-hidden="true" data-indicator="" />}
       </button>
     );
   }

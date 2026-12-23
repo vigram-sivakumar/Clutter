@@ -1,4 +1,20 @@
 const ID = /^[a-zA-Z0-9_-]{1,128}$/;
+// A pane's history holds locations. A note is its plain page ID, exactly as before. A folder or a
+// system view (Inbox, Trash ...) is a prefixed entry. Only notes have editor contexts, so only notes
+// are "visited"; collection entries never create, retain or protect an editor view.
+const COLLECTION = /^(folder|view):[a-zA-Z0-9_-]{1,128}$/;
+export const folderEntry = (folderId) => `folder:${folderId}`;
+export const viewEntry = (viewId) => `view:${viewId}`;
+export const isCollectionEntry = (entry) => typeof entry === 'string' && COLLECTION.test(entry);
+/** The typed location a history entry stands for. */
+export function entryTarget(entry) {
+  if (typeof entry !== 'string') return null;
+  if (isCollectionEntry(entry)) {
+    const split = entry.indexOf(':');
+    return { kind: entry.slice(0, split), id: entry.slice(split + 1) };
+  }
+  return ID.test(entry) ? { kind: 'page', id: entry } : null;
+}
 /** Back/Forward entries per pane. Opening past it drops the oldest entries. */
 export const MAX_PANE_HISTORY = 128;
 const object = (value, keys) =>
@@ -9,7 +25,7 @@ const object = (value, keys) =>
 export function parseNavigation(value) {
   if (
     !object(value, 'version,tabs,activeTabId') ||
-    value.version !== 1 ||
+    ![1, 2].includes(value.version) ||
     !Array.isArray(value.tabs) ||
     value.tabs.length > 64
   )
@@ -42,7 +58,8 @@ export function parseNavigation(value) {
         pane.history.length > MAX_PANE_HISTORY ||
         pane.history.some(
           (id) =>
-            typeof id !== 'string' || !ID.test(id) || !pane.visited.includes(id)
+            typeof id !== 'string' ||
+            !(isCollectionEntry(id) || (ID.test(id) && pane.visited.includes(id)))
         ) ||
         !Number.isInteger(pane.index) ||
         pane.index < -1 ||
@@ -62,6 +79,8 @@ export function parseNavigation(value) {
   )
     throw Error('INVALID_WINDOW_LAYOUT');
   const result = structuredClone(value);
+  // Version 1 holds only note IDs, so it is already valid version 2. Saves write version 2.
+  result.version = 2;
   if (JSON.stringify(result).length > 524288)
     throw Error('WINDOW_LAYOUT_TOO_LARGE');
   return result;
@@ -70,7 +89,7 @@ export function parseNavigation(value) {
 export class WindowNavigation {
   constructor(
     nextId,
-    value = { version: 1, tabs: [], activeTabId: null },
+    value = { version: 2, tabs: [], activeTabId: null },
     { allowDuplicateNoteInTab = false } = {}
   ) {
     if (typeof allowDuplicateNoteInTab !== 'boolean')
@@ -90,8 +109,18 @@ export class WindowNavigation {
       (p) => p.id === this.activeTab.activePaneId
     );
   }
-  page(pane = this.activePane) {
+  /** The raw current history entry: a note ID, or a prefixed folder/view entry. */
+  entry(pane = this.activePane) {
     return pane?.history[pane.index] ?? null;
+  }
+  /** The current note ID, or null for an empty pane or a folder/view location. */
+  page(pane = this.activePane) {
+    const entry = this.entry(pane);
+    return entry !== null && !isCollectionEntry(entry) ? entry : null;
+  }
+  /** The current location as `{ kind: 'page' | 'folder' | 'view', id }`, or null for an empty pane. */
+  target(pane = this.activePane) {
+    return entryTarget(this.entry(pane));
   }
   location() {
     return this.activeTab
@@ -121,12 +150,12 @@ export class WindowNavigation {
       ),
     };
   }
-  newTab(pageId) {
+  newTab(entry) {
     return this.mutate((draft) => {
       const pane = {
         id: this.nextId(),
-        history: [pageId],
-        visited: [pageId],
+        history: [entry],
+        visited: isCollectionEntry(entry) ? [] : [entry],
         index: 0,
       };
       const tab = { id: this.nextId(), panes: [pane], activePaneId: pane.id };
@@ -135,17 +164,26 @@ export class WindowNavigation {
       return true;
     });
   }
+  openFolder(folderId, location) {
+    if (!ID.test(folderId)) throw Error('INVALID_FOLDER');
+    return this.open(folderEntry(folderId), location);
+  }
+  openView(viewId, location) {
+    if (!ID.test(viewId)) throw Error('INVALID_VIEW');
+    return this.open(viewEntry(viewId), location);
+  }
+  /** Open a note (its ID) or a prefixed folder/view entry in a pane. */
   open(pageId, location) {
     if (!this.activeTab) return this.newTab(pageId);
     return this.mutate((draft) => {
       const { tab, pane } = this.pane(draft, location);
       if (!pane) throw Error('VIEW_NOT_AVAILABLE');
-      if (this.page(pane) === pageId) return false;
+      if (this.entry(pane) === pageId) return false;
       // Like a browser, a full history drops its oldest Back entries so that
       // opening a note never fails. Visited references are kept.
       pane.history = [...pane.history.slice(0, pane.index + 1), pageId].slice(-MAX_PANE_HISTORY);
       pane.index = pane.history.length - 1;
-      if (!pane.visited.includes(pageId)) pane.visited.push(pageId);
+      if (!isCollectionEntry(pageId) && !pane.visited.includes(pageId)) pane.visited.push(pageId);
       draft.activeTabId = tab.id;
       tab.activePaneId = pane.id;
       return true;
@@ -156,7 +194,7 @@ export class WindowNavigation {
     return (
       !tab ||
       this.allowDuplicateNoteInTab ||
-      !tab.panes.some((p) => this.page(p) === pageId)
+      !tab.panes.some((p) => this.entry(p) === pageId)
     );
   }
   split(pageId, location) {
@@ -168,7 +206,7 @@ export class WindowNavigation {
       const pane = {
         id: this.nextId(),
         history: [pageId],
-        visited: [pageId],
+        visited: isCollectionEntry(pageId) ? [] : [pageId],
         index: 0,
       };
       tab.panes.push(pane);
@@ -214,6 +252,10 @@ export class WindowNavigation {
       }
       return changed;
     });
+  }
+  /** A folder is gone (trashed or deleted): drop its entries the same way as an unavailable note. */
+  removeUnavailableFolders(folderIds) {
+    return this.removeUnavailablePages(folderIds.map(folderEntry));
   }
   selectTab(id) {
     return this.mutate((draft) => {

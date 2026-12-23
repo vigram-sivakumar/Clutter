@@ -11,6 +11,7 @@ export const States = {
     <Section title="Checkbox">
       <Case name="unchecked"><Checkbox ariaLabel="Unchecked" /></Case>
       <Case name="checked"><Checkbox isChecked ariaLabel="Checked" /></Case>
+      <Case name="half selected"><Checkbox isIndeterminate ariaLabel="Half selected" /></Case>
       <Case name="filled"><Checkbox filled ariaLabel="Filled" /></Case>
       <Case name="filled checked"><Checkbox filled isChecked ariaLabel="Filled checked" /></Case>
       <Case name="disabled"><Checkbox disabled ariaLabel="Disabled" /></Case>

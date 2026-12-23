@@ -12,12 +12,16 @@ type ActionValue<T> = T | ((state: ResourceMenuState) => T);
 const groupOrder = [
   'create',
   'create-extras',
+  'default-template',
   'space',
   'preferences',
   'help',
   'identity',
   'organize',
+  'layout',
+  'properties',
   'view',
+  'reset',
   'location',
   'lifecycle',
   'destructive',
@@ -63,6 +67,16 @@ const helpDefinitions = [
 /** Actions in the same group keep their relative order here. */
 const resourceDefinitions = [
   { id: 'new-subfolder', label: 'New subfolder', icon: 'plus', group: 'create' },
+  // The collection Create menu (a folder page's caret): the page's own wording, as in Markdown main.
+  { id: 'add-folder', label: 'New folder', icon: 'folder', group: 'create' },
+  { id: 'from-template', label: 'From template', icon: 'template', group: 'create' },
+  { id: 'select-default-template', label: 'Select template', icon: 'plus', group: 'default-template' },
+  // The collection Preferences menu (a folder page's settings button): Layout, Properties, Sort by, Reset view.
+  { id: 'layout-list', label: 'List', icon: 'multiLine', group: 'layout' },
+  { id: 'layout-table', label: 'Table', icon: 'table', group: 'layout' },
+  { id: 'layout-card', label: 'Card', icon: 'card', group: 'layout' },
+  { id: 'view-properties', label: 'Properties', icon: 'info', group: 'properties' },
+  { id: 'reset-view', label: 'Reset view', icon: 'refresh', group: 'reset' },
   { id: 'rename', label: 'Rename', icon: 'notePencil', group: 'identity' },
   { id: 'edit', label: 'Edit', icon: 'edit', group: 'identity' },
   { id: 'change-icon', label: 'Change icon', icon: 'smile', group: 'identity' },

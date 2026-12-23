@@ -1,3 +1,4 @@
+import type { CollectionLayout, PropertySettings } from './collection-properties.ts';
 import type {
   PageContent,
   PageKind,
@@ -10,6 +11,7 @@ import type {
   TaskPlacement,
   PageCover,
   ExternalPageCover,
+  FolderCover,
   Space,
   SpaceAvatar,
   SpaceDeletion,
@@ -29,7 +31,7 @@ import type {
 } from './contracts.ts';
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
-export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
+export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; cover?: FolderCover | null; favorite?: boolean };
 export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
 /** A Core-projected exact set of current roots, including all owned tasks.
  * The storage transaction independently validates note membership and heads. */
@@ -58,7 +60,8 @@ export interface ProfileSpaceStore {
   recordResourceOpened(spaceId: string, resource: ResourceRef, operation: SpaceOperation, openedAt: string): ResourceMetadata;
   listCollectionViews(spaceId: string, area: FolderArea): CollectionView[];
   updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null,
-    expectedRevision: number, sort: CollectionSort, manualOrder: ResourceRef[] | undefined, operation: SpaceOperation): CollectionView;
+    expectedRevision: number, sort: CollectionSort | undefined, manualOrder: ResourceRef[] | undefined,
+    properties: PropertySettings | null | undefined, layout: CollectionLayout | null | undefined, operation: SpaceOperation): CollectionView;
   moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,
     parentFolderId: string | null, operation: SpaceOperation, updatedAt: string, position?: FolderPosition, pages?: readonly PageTransfer[], pageSiblings?: readonly PageSortProjection[]): Folder;
   updateFolder(spaceId: string, folderId: string, expectedRevision: number, patch: FolderPatch,
@@ -71,6 +74,9 @@ export interface ProfileSpaceStore {
   readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array };
   /** Authorizes the same reference as readFolderIcon without reading its bytes. */
   folderIconAsset(spaceId: string, folderId: string, hash: string): AssetMeta;
+  readFolderCover(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array };
+  /** Authorizes the same reference as readFolderCover without reading its bytes. */
+  folderCoverAsset(spaceId: string, folderId: string, hash: string): AssetMeta;
   listSpaces(): Space[];
   findSpace(spaceId: string): Space | undefined;
   assertSpaceCreationAvailable(operation: SpaceOperation): void;

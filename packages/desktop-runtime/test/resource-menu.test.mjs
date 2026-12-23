@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildCreateMenu, buildResourceMenu, buildSpaceMenu } from '../../ui/src/features/resource-actions/buildResourceMenu.ts';
+import { buildCollectionCreateMenu, buildCollectionPreferencesMenu, buildCreateMenu, buildResourceMenu, buildSpaceMenu } from '../../ui/src/features/resource-actions/buildResourceMenu.ts';
+import { folderSortMenu, sortKeyFromAction, sortKeys } from '../../ui/src/features/resource-actions/sortChoices.mjs';
 import { menuActions } from '../../ui/src/features/resource-actions/resourceActions.ts';
 import { createMenuProfile, resourceMenuProfiles } from '../../ui/src/features/resource-actions/resourceMenuProfiles.ts';
 
@@ -217,4 +218,50 @@ test('trashed notes and folders share Restore then permanent deletion and bind t
     menu.onSelect('restore'); menu.onSelect('delete-permanently');
     assert.deepEqual(calls, [['restore', 'trashed-clicked'], ['purge', 'trashed-clicked']]);
   }
+});
+
+test('collection Preferences and Create menus take their actions, order and dividers from the one catalog', () => {
+  const calls = [];
+  const target = { kind: 'folder', id: 'fruit' };
+  const preferences = buildCollectionPreferencesMenu(target, {
+    'layout-table': id => calls.push(['table', id]),
+    'view-properties': { panel: { title: 'Properties', items: [] }, onSelect() {} },
+    'sort-by': { panel: { title: 'Sort by', items: [{ id: 'sort:name', label: 'Name' }] }, onSelect: (id, action) => calls.push(['sort', id, action]) },
+  }, 'table');
+  assert.deepEqual(preferences.items.map(item => [item.id, item.label, item.disabled === true, item.separatorBefore === true]), [
+    ['layout-list', 'List', true, false],
+    ['layout-table', 'Table', false, false],
+    ['layout-card', 'Card', true, false],
+    ['view-properties', 'Properties', false, true],
+    ['sort-by', 'Sort by', false, true],
+    ['reset-view', 'Reset view', true, true],
+  ]);
+  assert.equal(preferences.items[0].groupTitle, 'Layout');
+  assert.deepEqual(preferences.items.filter(item => item.selected).map(item => item.id), ['layout-table']);
+  assert.equal(preferences.items[4].panel.items[0].id, 'sort-by:sort:name');
+  preferences.onSelect('layout-table'); preferences.onSelect('sort-by:sort:name'); preferences.onSelect('layout-list');
+  assert.deepEqual(calls, [['table', 'fruit'], ['sort', 'fruit', 'sort:name']]);
+
+  const create = buildCollectionCreateMenu(target, { 'add-folder': id => calls.push(['folder', id]) });
+  assert.deepEqual(create.items.map(item => [item.id, item.label, item.disabled === true, item.separatorBefore === true]), [
+    ['add-folder', 'New folder', false, false],
+    ['from-template', 'From template', true, false],
+    ['select-default-template', 'Select template', true, true],
+  ]);
+  assert.equal(create.items[2].groupTitle, 'Default template');
+  create.onSelect('add-folder'); create.onSelect('from-template');
+  assert.deepEqual(calls.at(-1), ['folder', 'fruit']);
+});
+
+test('Sort by choices live beside the catalog: one key list, one parser, the saved sort drives tick and trailing text', () => {
+  assert.deepEqual(sortKeys, ['name', 'created', 'updated', 'opened', 'manual']);
+  assert.equal(sortKeyFromAction('sort:created'), 'created');
+  assert.equal(sortKeyFromAction('sort:other'), undefined);
+  assert.equal(sortKeyFromAction('rename'), undefined);
+  const items = folderSortMenu({ key: 'updated', descending: true }, true);
+  assert.deepEqual(items.map(item => item.id), sortKeys.map(key => 'sort:' + key));
+  assert.equal(items[0].groupTitle, 'Sort by');
+  assert.deepEqual(items.filter(item => item.icon === 'tick').map(item => [item.id, item.trailing]), [['sort:updated', 'Newest first']]);
+  // No saved choice: Core's default (Last edited, newest first).
+  assert.equal(folderSortMenu().find(item => item.icon === 'tick').id, 'sort:updated');
 });

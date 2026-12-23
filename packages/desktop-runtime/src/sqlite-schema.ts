@@ -1,4 +1,4 @@
-export const schemaVersion = 23;
+export const schemaVersion = 26;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -134,12 +134,15 @@ export const profileFolderSchema = `
     description TEXT,
     icon TEXT,
     icon_hash TEXT,
+    cover TEXT,
+    cover_hash TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     revision INTEGER NOT NULL CHECK (revision >= 1),
     UNIQUE (space_id,area,folder_id),
     FOREIGN KEY (space_id,area,parent_folder_id) REFERENCES folders(space_id,area,folder_id),
-    FOREIGN KEY (space_id,icon_hash) REFERENCES space_assets(space_id,hash)
+    FOREIGN KEY (space_id,icon_hash) REFERENCES space_assets(space_id,hash),
+    FOREIGN KEY (space_id,cover_hash) REFERENCES space_assets(space_id,hash)
   );
   CREATE INDEX folders_by_parent ON folders(space_id,area,parent_folder_id,name_key,folder_id);
   CREATE TABLE folder_creations (
@@ -206,7 +209,11 @@ export const profileResourceSchema = `
     area TEXT NOT NULL CHECK(area IN ('notes','assets','templates')),
     parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
     descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
-    revision INTEGER NOT NULL CHECK(revision>=1), PRIMARY KEY(space_id,area,parent_id)
+    revision INTEGER NOT NULL CHECK(revision>=1),
+    -- Schema 25: the user's shown/hidden property choices per layout (JSON, intent only); NULL is no choices.
+    properties TEXT,
+    -- Schema 26: the layout the user chose (list, table or card); NULL is the collection's default.
+    layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','card')), PRIMARY KEY(space_id,area,parent_id)
   );
   CREATE TABLE IF NOT EXISTS resource_operations (
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,

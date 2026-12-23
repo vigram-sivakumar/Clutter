@@ -4,6 +4,8 @@ import { AppIcon } from '../icon/AppIcon.jsx';
 
 export function Checkbox({
   isChecked = false,
+  /** The half-selected state (some, not all): a dash in the box, `aria-checked="mixed"`. A click still reports `onCheckedChange(true)`. */
+  isIndeterminate = false,
   disabled = false,
   tabIndex,
   filled = false,
@@ -14,7 +16,8 @@ export function Checkbox({
   const className = [
     'checkbox',
     filled && 'checkbox--filled',
-    isChecked && 'checkbox--checked',
+    (isChecked || isIndeterminate) && 'checkbox--checked',
+    isIndeterminate && 'checkbox--indeterminate',
     disabled && 'checkbox--disabled',
   ]
     .filter(Boolean)
@@ -24,14 +27,14 @@ export function Checkbox({
     <button
       type="button"
       role="checkbox"
-      aria-checked={isChecked}
+      aria-checked={isIndeterminate ? 'mixed' : isChecked}
       aria-label={ariaLabel}
       disabled={disabled}
       tabIndex={tabIndex ?? rowTabIndex}
       className={className}
-      onClick={() => onCheckedChange?.(!isChecked)}
+      onClick={() => onCheckedChange?.(isIndeterminate ? true : !isChecked)}
     >
-      <AppIcon icon={isChecked ? 'checkboxChecked' : 'checkboxUnchecked'} />
+      <AppIcon icon={isIndeterminate ? 'checkboxIndeterminate' : isChecked ? 'checkboxChecked' : 'checkboxUnchecked'} />
     </button>
   );
 }

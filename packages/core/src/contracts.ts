@@ -1,4 +1,6 @@
 /** The I1a catalogue is the single source for request types and runtime schemas. */
+import { COLLECTION_LAYOUTS, PROPERTY_IDS } from './collection-properties.ts';
+import type { CollectionLayout, PropertyId, PropertyOverrides, PropertySettings } from './collection-properties.ts';
 export type Json =
   null | boolean | number | string | Json[] | { [key: string]: Json };
 type Schema<T> = { json: Record<string, unknown>; parse(value: unknown): T };
@@ -378,6 +380,12 @@ const folderMetadata = {
   area: folderArea,
   description: optional(text(4096)),
 };
+// A folder cover is the shared external cover (Unsplash or link), or an uploaded image stored once by hash,
+// exactly as a folder icon is. Notes keep their cover in the document; a folder has none, so it lives here.
+const folderCoverAsset = object({ provider: literal('asset'), hash: head, mime: imageMime, bytes: assetBytes });
+const folderCover = union(externalCover, folderCoverAsset);
+export type FolderCover = Infer<typeof folderCover>;
+export const parseFolderCover = folderCover.parse;
 const folderStatus = union(literal('active'), literal('trashed'));
 export type FolderStatus = Infer<typeof folderStatus>;
 export type FolderStatusFilter = FolderStatus | 'all';
@@ -385,6 +393,7 @@ const folderFields = {
   ...folderMetadata, folderId: id, spaceId: id,
   createdAt: utcTimestamp, updatedAt: utcTimestamp, revision: sequence,
   icon: optional(avatar),
+  cover: optional(folderCover),
   favorite: optional(boolean),
   status: optional(folderStatus), trashedAt: optional(utcTimestamp),
 };
@@ -393,6 +402,10 @@ export const parseFolderCreation = object({ ...folderFields, operationId: id }).
 export const parseFolderIconFile = object({
   spaceId: id, folderId: id, hash: head, mime: imageMime, payload: optional(mediaBinary), bytes: assetBytes,
 }).parse;
+export const parseFolderCoverFile = object({
+  spaceId: id, folderId: id, hash: head, mime: imageMime, payload: optional(mediaBinary), bytes: assetBytes,
+}).parse;
+export type FolderCoverFile = ReturnType<typeof parseFolderCoverFile>;
 export type Folder = ReturnType<typeof parseFolder>;
 export type FolderCreation = ReturnType<typeof parseFolderCreation>;
 export const parseFolderDeletion = object({ spaceId: id, folderId: id, operationId: id, deleted: literal(true), deletedFolders: sequence }).parse;
@@ -413,6 +426,8 @@ const folderPatchFields = object({
   favorite: optional(boolean),
   description: optional(union(text(4096), literalNull())),
   icon: optional(union(avatarInput, literalNull())),
+  // The same three inputs a note cover accepts; null clears it.
+  cover: optional(union(externalCover, coverUpload, emptyCover)),
 });
 const folderUpdatePatch: Schema<Infer<typeof folderPatchFields>> = {
   json: { ...folderPatchFields.json, minProperties: 1 },
@@ -489,9 +504,22 @@ export type PageMetadata = ReturnType<typeof parsePageMetadata>;
 export type PageMetadataList = ReturnType<typeof parsePageMetadataList>;
 export type PageMetadataUpdate = ReturnType<typeof parsePageMetadataUpdate>;
 const collectionSort = object({ key: union(literal('name'), literal('created'), literal('updated'), literal('opened'), literal('manual')), descending: boolean });
+// A saved choice per layout, per property: only a known layout and a known property id is accepted (the registry in
+// collection-properties.ts is the one list), and the value is true (show) or false (hide).
+const propertyOverrides = object(Object.fromEntries(PROPERTY_IDS.map(key => [key, optional(boolean)])) as Record<PropertyId, Schema<boolean | undefined>>);
+const propertyId = union(...PROPERTY_IDS.map(key => literal(key))) as Schema<PropertyId>;
+const propertyOrders = object(Object.fromEntries(COLLECTION_LAYOUTS.map(layout => [layout, optional(arrayOf(propertyId, PROPERTY_IDS.length))])) as Record<CollectionLayout, Schema<readonly PropertyId[] | undefined>>);
+const collectionProperties = object({
+  ...Object.fromEntries(COLLECTION_LAYOUTS.map(layout => [layout, optional(propertyOverrides)])) as Record<CollectionLayout, Schema<PropertyOverrides | undefined>>,
+  // The order each layout shows its properties in (intent only; the registry's order when absent).
+  order: optional(propertyOrders),
+}) as Schema<PropertySettings>;
+const collectionLayout = union(...COLLECTION_LAYOUTS.map(layout => literal(layout))) as Schema<CollectionLayout>;
 const collectionFields = {
   spaceId: id, area: folderArea, parentFolderId: union(id, literalNull()),
   sort: collectionSort, manualOrder: arrayOf(resourceRef, 10000), revision: nonnegative,
+  properties: optional(collectionProperties),
+  layout: optional(collectionLayout),
 };
 export const parseCollectionView = object(collectionFields).parse;
 export const parseCollectionViewUpdate = object({ ...collectionFields, operationId: id }).parse;
@@ -522,7 +550,11 @@ export const catalogue = {
   'resource.opened': object({ ...base, method: literal('resource.opened'), operationId: id, resourceType, resourceId: id }),
   'collection.view.list': object({ ...base, method: literal('collection.view.list'), area: folderArea }),
   'collection.view.update': object({ ...base, method: literal('collection.view.update'), area: folderArea,
-    parentFolderId: union(id, literalNull()), sort: collectionSort, manualOrder: optional(arrayOf(resourceRef, 10000)),
+    parentFolderId: union(id, literalNull()), sort: optional(collectionSort), manualOrder: optional(arrayOf(resourceRef, 10000)),
+    // Omitted keeps the saved choices; null clears them; an object replaces them (a layout's overrides, by property id).
+    properties: optional(union(collectionProperties, literalNull())),
+    // Omitted keeps the saved layout; null returns to the collection's default.
+    layout: optional(union(collectionLayout, literalNull())),
     expectedRevision: nonnegative, operationId: id }),
   'folder.list': object({ ...base, method: literal('folder.list'), area: folderArea,
     parentFolderId: optional(union(id, literalNull())), status: optional(union(folderStatus, literal('all'))) }),
@@ -539,6 +571,7 @@ export const catalogue = {
   'folder.restore': object({ ...base, method: literal('folder.restore'), folderId: id, expectedRevision: sequence, operationId: id }),
   'folder.delete': object({ ...base, method: literal('folder.delete'), folderId: id, expectedRevision: sequence, operationId: id, confirmationName: folderName }),
   'folder.icon.read': object({ ...base, method: literal('folder.icon.read'), folderId: id, hash: head, payload: mediaPayloadOption }),
+  'folder.cover.read': object({ ...base, method: literal('folder.cover.read'), folderId: id, hash: head, payload: mediaPayloadOption }),
   'space.list': object({ apiVersion: literal(1), method: literal('space.list') }),
   'space.create': object({
     apiVersion: literal(1),
@@ -700,7 +733,7 @@ export type PageSnapshot = PageContent & {
 export type PageSummary = Pick<
   PageSnapshot,
   'pageId' | 'kind' | 'title' | 'head' | 'sequence'
-> & { pageEnabled?: boolean };
+> & { pageEnabled?: boolean; cover?: PageCover };
 export type PageList = { pages: PageSummary[]; next?: string };
 export function parsePageList(
   value: unknown,
@@ -725,6 +758,7 @@ export function parsePageList(
       head,
       sequence,
       pageEnabled: optional(boolean),
+      cover: optional(pageCover),
     }).parse(page);
     if (page.kind !== 'task' && page.pageEnabled !== undefined) return bad();
     if (page.pageId <= previous) return bad();
@@ -796,7 +830,9 @@ type FolderResultFor<C extends Command> = C extends { method: 'folder.delete' } 
     ? FolderCreation
     : C extends { method: 'folder.icon.read' }
       ? FolderIconFile
-      : SpaceResultFor<C>;
+      : C extends { method: 'folder.cover.read' }
+        ? FolderCoverFile
+        : SpaceResultFor<C>;
 type SpaceResultFor<C extends Command> = C extends { method: 'space.list' }
   ? SpaceList
   : C extends { method: 'space.create' | 'space.update' | 'space.rename' }

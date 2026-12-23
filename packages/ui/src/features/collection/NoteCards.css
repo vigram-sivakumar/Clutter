@@ -1,0 +1,119 @@
+/* A note card's cover banner: a 2 / 1 strip above the preview (it keeps its shape as the card's width changes; about 88px at the
+   narrowest card), the picture cropped to fill it. */
+.note-cover-banner {
+  display: block;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+}
+
+.note-cover-banner > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The preview fills what the cover leaves and is clipped at the card's edge. The bottom fade is a mask, not an overlay colored
+   like the card, so it fades into whatever the card surface is (the surface is translucent, so a solid gradient could never
+   match it). --note-page-canvas-fade is the fade's height, named and sized as in main. */
+.note-preview {
+  --note-page-canvas-fade: 56px;
+
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--note-page-canvas-fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--note-page-canvas-fade)), transparent);
+}
+
+/* The note itself, laid out at 480px (--note-preview-width) and scaled down to the card (--note-preview-scale is set from the card's
+   width). It is a picture of the note: not selectable, not clickable. The title is the card's own, so the document's is
+   hidden, and the table's add buttons are editing chrome. The editor's own stylesheet draws everything else. */
+.note-preview .note-preview__canvas {
+  /* It also carries .editor-content (the editor's stylesheet keys off it), which is a centering flex box at 100% width, so
+     both are set again here: the note is laid out at its full width, and its column fills that width. */
+  display: block;
+  flex: none;
+  width: var(--note-preview-width, 480px);
+  transform: scale(var(--note-preview-scale, 1));
+  transform-origin: top left;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: note-preview-reveal 200ms ease both;
+}
+
+.note-preview__canvas .ProseMirror {
+  width: 100%;
+  min-height: 0;
+}
+
+.note-preview__canvas [data-title],
+.note-preview__canvas :is(.table-add-row, .table-add-column) {
+  display: none;
+}
+
+@keyframes note-preview-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-preview__canvas { animation: none; }
+}
+
+/* The loading skeleton, as in main: two groups of bars on the foreground at 3%, with a moving highlight at 5% (the same
+   gradient and phase on every bar, so equal-width bars shimmer together). */
+.note-preview__skeleton {
+  --note-preview-skeleton-base: color-mix(in srgb, var(--foreground-primary) 3%, transparent);
+  --note-preview-skeleton-highlight: color-mix(in srgb, var(--foreground-primary) 5%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+}
+
+.note-preview__skeleton-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.note-preview__skeleton-group > span {
+  display: block;
+  width: 100%;
+  height: var(--space-16);
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--note-preview-skeleton-base) 25%,
+    var(--note-preview-skeleton-highlight) 50%,
+    var(--note-preview-skeleton-base) 75%
+  );
+  background-size: 300% 100%;
+  animation: note-preview-shimmer 1.6s linear infinite;
+}
+
+@keyframes note-preview-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+/* A card that is not on screen or is being refreshed shows the skeleton still. */
+.note-preview[data-preview-state='static'] .note-preview__skeleton-group > span {
+  animation: none;
+  background: var(--note-preview-skeleton-base);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-preview__skeleton-group > span {
+    animation: none;
+    background: var(--note-preview-skeleton-base);
+  }
+}

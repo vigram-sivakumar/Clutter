@@ -561,7 +561,7 @@ test('live Daily Notes sidebar lists only noted days, keeps Today, opens any dat
     await wait(() => dom.window.prepared.length === 1);
     assert.equal(JSON.stringify(dom.window.prepared[0]), '["d-noted",1]', 'the picker captures the note revision, as a Note row does');
     dom.window.renderSidebar('notes');
-    await wait(() => doc.body.textContent.includes('Inbox') && !row(noted));
+    await wait(() => doc.body.textContent.includes('Unsorted') && !row(noted));
     assert.equal(doc.body.textContent.includes('Planning'), false, 'daily notes stay out of the Notes tree');
     assert.deepEqual(errors, []);
   } finally { dom.window.close(); }
@@ -577,7 +577,8 @@ test('breadcrumb lists parent folders as a dropdown and a folder choice runs its
       window.revealed=[];
       const items=[{id:'folder:a',title:'Fruit',icon:'folder',iconSource:{icon:{type:'emoji',emoji:'🍋'},ref:{kind:'folder-icon',folderId:'a'}},onClick:()=>window.revealed.push('a')},
         {id:'folder:b',title:'Citrus',icon:'folder',onClick:()=>window.revealed.push('b')},{id:'page',title:'Lemon',icon:'note'}];
-      createRoot(document.querySelector('#root')).render(<><PageBreadcrumb items={items} /><div id="solo"><PageBreadcrumb items={[items[2]]} /></div></>);
+      const plain=[{id:'view:x',title:'Plain'}];
+      createRoot(document.querySelector('#root')).render(<><PageBreadcrumb items={items} /><div id="solo"><PageBreadcrumb items={[items[2]]} /></div><div id="plain"><PageBreadcrumb items={plain} /></div></>);
     ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
   });
   const errors = [], virtual = new VirtualConsole(); virtual.on('jsdomError', error => errors.push(error.message));
@@ -589,6 +590,9 @@ test('breadcrumb lists parent folders as a dropdown and a folder choice runs its
     dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
     await wait(() => doc.querySelector('button.page-breadcrumb'));
     assert.equal(doc.querySelector('#solo button'), null, 'a page with no parent folders has no dropdown');
+    assert.equal(doc.querySelector('#plain .page-breadcrumb__icon'), null, 'a crumb with no icon, emoji or image reserves no icon space');
+    assert.equal(doc.querySelector('#plain .page-breadcrumb__title').textContent, 'Plain');
+    assert.notEqual(doc.querySelector('#solo .page-breadcrumb__icon'), null, 'a crumb with an icon keeps its slot');
     doc.querySelector('button.page-breadcrumb').click();
     const item = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim().endsWith(label));
     await wait(() => item('Fruit'));
@@ -698,4 +702,351 @@ test('shared rendered sidebar Trash menu binds the actual folder in tree and Fav
     ]);
     assert.deepEqual(errors,[]);
   }finally{dom.window.close()}
+});
+
+test('ReorderList toggles rows, keeps a locked row on but movable, holds a pinned row in place and moves rows from the keyboard with focus kept', async () => {
+  const output = await build({
+    stdin: {
+      resolveDir: resolve('packages/ui/src'), loader: 'jsx',
+      contents: `
+        import React, { useState } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { ReorderList } from './components/reorder-list/ReorderList.jsx';
+        import './App.css';
+        window.reorders = []; window.toggles = [];
+        function Host() {
+          const [order, setOrder] = useState(['name', 'description', 'created', 'updated']);
+          const [shown, setShown] = useState(['name', 'updated']);
+          const label = { name: 'Name', description: 'Description', created: 'Created', updated: 'Last edited' };
+          return <ReorderList label="Properties"
+            items={order.map(id => ({ id, label: label[id], icon: id === 'name' ? 'textAa' : undefined, checked: shown.includes(id), locked: id === 'name', pinned: id === 'updated' }))}
+            onToggle={id => { window.toggles.push(id); setShown(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]); }}
+            onReorder={(ids, moved) => { window.reorders.push([ids, moved]); setOrder(ids); }} />;
+        }
+        createRoot(document.querySelector('#root')).render(<Host />);
+      `,
+    },
+    bundle: true, write: false, outfile: 'fixture.js', format: 'iife', platform: 'browser',
+  });
+  const errors = [];
+  const console = new VirtualConsole();
+  console.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: console });
+  try {
+    const doc = dom.window.document;
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    for (let n = 0; n < 100 && !doc.querySelector('[role=checkbox]'); n++) await new Promise(resolve => setTimeout(resolve, 5));
+    const rows = () => [...doc.querySelectorAll('[role=checkbox]')];
+    const labels = () => rows().map(row => row.textContent);
+    const row = name => rows().find(item => item.textContent === name);
+    const key = (node, name, extra = {}) => node.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...extra }));
+    const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(labels(), ['Name', 'Description', 'Created', 'Last edited']);
+    assert.deepEqual(rows().map(item => item.getAttribute('aria-checked')), ['true', 'false', 'false', 'true']);
+
+    // A row with an icon draws it after the grip (the Aa glyph for Name); the others draw none.
+    assert.deepEqual([...doc.querySelectorAll('.reorder-list__row')].map(item => item.querySelectorAll('.reorder-list__icon svg').length), [1, 0, 0, 0]);
+    assert.equal(doc.querySelector('.reorder-list__icon [data-icon=textAa]') !== null, true);
+    // A click or Enter toggles; the locked Name does nothing.
+    // Shown is an eye, hidden a struck-through eye; a hidden row is dimmed.
+    const state = name => row(name).closest('.reorder-list__row').querySelector('.reorder-list__state [data-icon]')?.getAttribute('data-icon') ?? 'none';
+    // A locked row (Name) cannot be switched off, so it draws no eye (its slot stays so the rows line up).
+    assert.deepEqual(['Name', 'Description', 'Created', 'Last edited'].map(state), ['none', 'eyeSlash', 'eyeSlash', 'eyeOutline']);
+    assert.ok(row('Name').closest('.reorder-list__row').querySelector('.reorder-list__state') !== null);
+    assert.ok(row('Created').closest('.reorder-list__row').classList.contains('reorder-list__row--hidden'));
+    assert.ok(!row('Last edited').closest('.reorder-list__row').classList.contains('reorder-list__row--hidden'));
+    row('Created').click(); await settle();
+    assert.equal(state('Created'), 'eyeOutline');
+    assert.ok(!row('Created').closest('.reorder-list__row').classList.contains('reorder-list__row--hidden'));
+    assert.equal(row('Created').getAttribute('aria-checked'), 'true');
+    key(row('Created'), 'Enter'); await settle();
+    assert.equal(row('Created').getAttribute('aria-checked'), 'false');
+    row('Name').click(); await settle();
+    assert.deepEqual(JSON.parse(JSON.stringify(dom.window.toggles)), ['created', 'created']);
+    assert.equal(row('Name').getAttribute('aria-disabled'), 'true');
+
+    // Alt+ArrowDown / Alt+ArrowUp move the focused row; the pinned row keeps its place and focus stays on the moved row.
+    row('Description').focus();
+    key(row('Description'), 'ArrowDown', { altKey: true }); await settle();
+    assert.deepEqual(labels(), ['Name', 'Created', 'Description', 'Last edited']);
+    assert.deepEqual(JSON.parse(JSON.stringify(dom.window.reorders.at(-1))), [['name', 'created', 'description', 'updated'], 'description']);
+    assert.equal(doc.activeElement, row('Description'), 'focus follows the moved row');
+    key(row('Description'), 'ArrowUp', { altKey: true }); await settle();
+    assert.deepEqual(labels(), ['Name', 'Description', 'Created', 'Last edited']);
+    // The locked Name is movable: a row can go above it.
+    key(row('Description'), 'ArrowUp', { altKey: true }); await settle();
+    assert.deepEqual(labels(), ['Description', 'Name', 'Created', 'Last edited']);
+    assert.equal(dom.window.reorders.length, 3);
+    key(row('Description'), 'ArrowUp', { altKey: true }); await settle();
+    assert.equal(dom.window.reorders.length, 3, 'a move past the top is not reported');
+    row('Name').focus();
+    key(row('Name'), 'ArrowDown', { altKey: true }); await settle();
+    assert.deepEqual(labels(), ['Description', 'Created', 'Name', 'Last edited']);
+    assert.equal(row('Name').getAttribute('aria-checked'), 'true', 'moving Name leaves it on');
+    // The movable rows end before the pinned one: Name cannot go past it, and the pinned row itself does not move.
+    key(row('Name'), 'ArrowDown', { altKey: true }); await settle();
+    assert.equal(dom.window.reorders.length, 4);
+    key(row('Last edited'), 'ArrowUp', { altKey: true }); key(row('Last edited'), 'ArrowDown', { altKey: true }); await settle();
+    assert.equal(dom.window.reorders.length, 4);
+    // Arrow without Alt does nothing, and only unpinned rows can start a drag.
+    key(row('Created'), 'ArrowUp'); await settle();
+    assert.equal(dom.window.reorders.length, 4);
+    assert.deepEqual([...doc.querySelectorAll('.reorder-list__row')].map(item => item.hasAttribute('data-reorder-row')), [true, true, true, false]);
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});
+
+test('useSortableDrag rearranges rows live while one is dragged, settles into the new slot, and cancels with Escape', async () => {
+  const output = await build({
+    stdin: {
+      resolveDir: resolve('packages/ui/src'), loader: 'jsx',
+      contents: `
+        import React, { useState } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { ReorderList } from './components/reorder-list/ReorderList.jsx';
+        import './App.css';
+        window.reorders = [];
+        function Host() {
+          const [order, setOrder] = useState(['name', 'description', 'created', 'updated']);
+          const label = { name: 'Name', description: 'Description', created: 'Created', updated: 'Last edited' };
+          return <ReorderList label="Properties" items={order.map(id => ({ id, label: label[id] }))}
+            onReorder={(ids, moved) => { window.reorders.push([ids, moved]); setOrder(ids); }} />;
+        }
+        createRoot(document.querySelector('#root')).render(<Host />);
+      `,
+    },
+    bundle: true, write: false, outfile: 'fixture.js', format: 'iife', platform: 'browser',
+  });
+  const errors = [];
+  const console = new VirtualConsole();
+  console.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: console });
+  try {
+    const { window } = dom, doc = window.document;
+    // jsdom has no layout: rows are 28px tall in a 30px pitch, in DOM order, and pointer capture is a no-op.
+    Object.defineProperty(window.HTMLElement.prototype, 'offsetTop', { get() { return [...this.parentElement.children].indexOf(this) * 30; } });
+    Object.defineProperty(window.HTMLElement.prototype, 'offsetHeight', { get() { return 28; } });
+    window.Element.prototype.setPointerCapture = () => {};
+    window.Element.prototype.releasePointerCapture = () => {};
+    window.Element.prototype.hasPointerCapture = () => false;
+    window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    for (let n = 0; n < 100 && !doc.querySelector('[role=checkbox]'); n++) await new Promise(resolve => setTimeout(resolve, 5));
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const labels = () => [...doc.querySelectorAll('[role=checkbox]')].map(row => row.textContent);
+    const rowOf = name => [...doc.querySelectorAll('.reorder-list__row')].find(row => row.textContent === name);
+    const pointer = (target, type, y) => {
+      const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: y });
+      Object.defineProperty(event, 'pointerId', { value: 1 }); Object.defineProperty(event, 'isPrimary', { value: true });
+      target.dispatchEvent(event);
+    };
+    const shifts = () => Object.fromEntries([...doc.querySelectorAll('.reorder-list__row')].map(row => [row.textContent, row.style.transform]));
+    assert.deepEqual(labels(), ['Name', 'Description', 'Created', 'Last edited']);
+
+    // Press Description (the second row) and drag it down past two rows: it follows the pointer and the rows it passes move up.
+    pointer(rowOf('Description'), 'pointerdown', 44);
+    pointer(doc, 'pointermove', 52);
+    await wait(10);
+    assert.equal(rowOf('Description').getAttribute('data-sortable-active'), 'true', 'the dragged row is marked');
+    pointer(doc, 'pointermove', 44 + 55);
+    await wait(10);
+    assert.equal(rowOf('Description').style.transform, 'translateY(55px)', 'the dragged row follows the pointer');
+    assert.equal(rowOf('Created').style.transform, 'translateY(-30px)', 'a row it passed moves up into the gap');
+    assert.equal(rowOf('Last edited').style.transform, 'translateY(-30px)');
+    assert.equal(rowOf('Name').style.transform, '', 'a row it did not pass stays');
+    assert.equal(window.reorders.length, 0, 'nothing is reported until it is released');
+    // The pointer cannot take it beyond the last slot.
+    pointer(doc, 'pointermove', 400);
+    await wait(10);
+    assert.equal(rowOf('Description').style.transform, 'translateY(60px)');
+    // Release: it settles into the slot, then the move is reported once and every shift is cleared.
+    pointer(doc, 'pointerup', 400);
+    await wait(250);
+    assert.deepEqual(JSON.parse(JSON.stringify(window.reorders)), [[['name', 'created', 'updated', 'description'], 'description']]);
+    assert.deepEqual(labels(), ['Name', 'Created', 'Last edited', 'Description']);
+    assert.deepEqual(Object.values(shifts()).filter(Boolean), [], 'no shift is left behind');
+    assert.equal(doc.querySelector('[data-sortable-active]'), null);
+
+    // Escape puts everything back and reports nothing.
+    pointer(rowOf('Name'), 'pointerdown', 14);
+    pointer(doc, 'pointermove', 60);
+    await wait(10);
+    assert.ok(rowOf('Created').style.transform, 'rows move aside while it is held');
+    doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await wait(250);
+    pointer(doc, 'pointerup', 60);
+    await wait(20);
+    assert.equal(window.reorders.length, 1, 'a cancelled drag reports nothing');
+    assert.deepEqual(labels(), ['Name', 'Created', 'Last edited', 'Description']);
+    assert.deepEqual(Object.values(shifts()).filter(Boolean), []);
+
+    // A press that never travels is a click, not a drag.
+    pointer(rowOf('Created'), 'pointerdown', 44);
+    pointer(doc, 'pointerup', 44);
+    await wait(20);
+    assert.equal(doc.querySelector('[data-sortable-active]'), null);
+    assert.equal(window.reorders.length, 1);
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});
+
+test('useMarqueeSelection selects the items a dragged rectangle touches, adds with Ctrl, restores on Escape, and a click on empty space leaves selection mode', async () => {
+  const output = await build({
+    stdin: {
+      resolveDir: resolve('packages/ui/src'), loader: 'jsx',
+      contents: `
+        import React from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { useItemSelection } from './interaction/useItemSelection';
+        import { useMarqueeSelection } from './interaction/useMarqueeSelection';
+        import './App.css';
+        const ids = ['a', 'b', 'c', 'd'];
+        function Host() {
+          const selection = useItemSelection(ids);
+          const marquee = useMarqueeSelection(selection);
+          return <div id="scroller" style={{ overflowY: 'auto' }}>
+            <div ref={marquee.ref} {...selection.scopeProps}>
+              {ids.map(id => <div key={id} id={'item-' + id} data-selection-id={id}>{id}</div>)}
+              <output id="out">{selection.selectedIds.join(',')}</output>
+            </div>
+          </div>;
+        }
+        createRoot(document.querySelector('#root')).render(<Host />);
+      `,
+    },
+    bundle: true, write: false, outfile: 'fixture.js', format: 'iife', platform: 'browser',
+  });
+  const errors = [];
+  const console = new VirtualConsole();
+  console.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: console });
+  try {
+    const { window } = dom, doc = window.document;
+    // jsdom has no layout: each item is a 100 x 30 box in a 40px pitch.
+    window.Element.prototype.getBoundingClientRect = function () {
+      const index = this.dataset?.selectionId ? 'abcd'.indexOf(this.dataset.selectionId) : -1;
+      return index < 0 ? { left: 0, top: 0, right: 400, bottom: 400, width: 400, height: 400 }
+        : { left: 0, top: index * 40, right: 100, bottom: index * 40 + 30, width: 100, height: 30 };
+    };
+    window.Element.prototype.setPointerCapture = () => {};
+    window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    for (let n = 0; n < 100 && !doc.querySelector('#out'); n++) await new Promise(resolve => setTimeout(resolve, 5));
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const scroller = doc.querySelector('#scroller');
+    const selected = () => doc.querySelector('#out').textContent;
+    const pointer = (target, type, x, y, extra = {}) => {
+      const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, ...extra });
+      Object.defineProperty(event, 'pointerId', { value: 1 }); Object.defineProperty(event, 'isPrimary', { value: true });
+      target.dispatchEvent(event);
+    };
+    // Press on empty space (right of the items) and drag up-left over the first two: they are selected, and the rectangle is drawn.
+    pointer(scroller, 'pointerdown', 200, 5);
+    pointer(doc, 'pointermove', 50, 60);
+    await wait(10);
+    assert.equal(selected(), 'a,b');
+    const rectangle = doc.querySelector('.collection-marquee');
+    assert.ok(rectangle !== null && rectangle.getAttribute('aria-hidden') === 'true', 'the rectangle is drawn');
+    // Growing it takes in a third; shrinking it lets go of one.
+    pointer(doc, 'pointermove', 50, 100);
+    await wait(10);
+    assert.equal(selected(), 'a,b,c');
+    pointer(doc, 'pointermove', 50, 45);
+    await wait(10);
+    assert.equal(selected(), 'a,b');
+    pointer(doc, 'pointerup', 50, 45);
+    await wait(10);
+    assert.equal(doc.querySelector('.collection-marquee'), null, 'the rectangle is removed on release');
+    assert.equal(selected(), 'a,b', 'the selection stays after release');
+    // Ctrl or Cmd at the press adds to the selection.
+    pointer(scroller, 'pointerdown', 200, 85, { ctrlKey: true, metaKey: false });
+    pointer(doc, 'pointermove', 50, 130);
+    await wait(10);
+    assert.equal(selected(), 'a,b,c,d');
+    // Escape mid-drag restores what the press found and ends the gesture.
+    doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await wait(10);
+    assert.equal(selected(), 'a,b');
+    assert.equal(doc.querySelector('.collection-marquee'), null);
+    pointer(doc, 'pointerup', 50, 130);
+    // A press on an item never starts one (an item has its own click).
+    pointer(doc.querySelector('#item-d'), 'pointerdown', 10, 125);
+    pointer(doc, 'pointermove', 90, 10);
+    await wait(10);
+    assert.equal(doc.querySelector('.collection-marquee'), null);
+    assert.equal(selected(), 'a,b');
+    pointer(doc, 'pointerup', 90, 10);
+    // A plain click on empty space leaves selection mode.
+    pointer(scroller, 'pointerdown', 300, 300);
+    pointer(doc, 'pointerup', 300, 300);
+    await wait(10);
+    assert.equal(selected(), '');
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});
+
+test('Card draws its header, divider and content, opens by click or key only when it has onOpen, and CardGrid lays items out as a list of cells', async () => {
+  const output = await build({
+    stdin: {
+      resolveDir: resolve('packages/ui/src'), loader: 'jsx',
+      contents: `
+        import React from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { Card } from './components/card/Card.jsx';
+        import { CardGrid } from './components/card-grid/CardGrid.jsx';
+        import './App.css';
+        window.opened = [];
+        createRoot(document.querySelector('#root')).render(
+          <CardGrid label="Notes" columns={{ min: 120, max: 3 }}>
+            <Card title="Fruit" emoji="🍎" description="Apples" metadata={['Created Oct 3', '', 'Last edited Dec 22']} divider aspectRatio="4 / 5" onOpen={() => window.opened.push('fruit')}>
+              <div className="body">Body</div>
+            </Card>
+            <Card title="Inert" />
+            {false}
+            <Card title="Selected" selected onOpen={() => window.opened.push('selected')} />
+          </CardGrid>
+        );
+      `,
+    },
+    bundle: true, write: false, outfile: 'fixture.js', format: 'iife', platform: 'browser',
+  });
+  const errors = [];
+  const console = new VirtualConsole();
+  console.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: console });
+  try {
+    const doc = dom.window.document;
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    for (let n = 0; n < 100 && !doc.querySelector('.card'); n++) await new Promise(resolve => setTimeout(resolve, 5));
+    const cards = [...doc.querySelectorAll('.card')];
+    // The grid is a labelled list with one cell per card; a false child draws no cell.
+    assert.equal(doc.querySelector('ul.card-grid').getAttribute('aria-label'), 'Notes');
+    assert.equal(doc.querySelectorAll('.card-grid > li.card-grid__item').length, 3);
+    assert.equal(doc.querySelector('.card-grid').style.getPropertyValue('--card-grid-min'), '120px');
+    assert.equal(doc.querySelector('.card-grid').style.getPropertyValue('--card-grid-max'), '3');
+    // Header: icon box, title, description and only the non-empty metadata lines; the divider sits between header and content.
+    const [fruit, inert, selected] = cards;
+    assert.equal(fruit.querySelector('.card__title').textContent, 'Fruit');
+    assert.equal(fruit.querySelector('.card__leading') !== null, true);
+    assert.equal(fruit.querySelector('.card__description').textContent, 'Apples');
+    assert.deepEqual([...fruit.querySelectorAll('.card__metadata-item')].map(node => node.textContent), ['Created Oct 3', 'Last edited Dec 22']);
+    assert.deepEqual([...fruit.querySelector('.card__main').children].map(node => node.className), ['card__header card__header--with-leading', 'card__divider', 'card__content']);
+    assert.equal(fruit.style.aspectRatio, '4 / 5');
+    // A card without content has no divider or content region, and no icon means no leading box.
+    assert.equal(inert.querySelector('.card__divider'), null);
+    assert.equal(inert.querySelector('.card__content'), null);
+    assert.equal(inert.querySelector('.card__leading'), null);
+    // Only a card with onOpen is a target; Enter and Space open it; the selected one is marked current.
+    assert.equal(inert.hasAttribute('tabindex'), false);
+    assert.equal(fruit.getAttribute('role'), 'button');
+    fruit.click();
+    fruit.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    selected.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    assert.deepEqual(JSON.parse(JSON.stringify(dom.window.opened)), ['fruit', 'fruit', 'selected']);
+    assert.equal(selected.getAttribute('aria-current'), 'true');
+    assert.equal(fruit.getAttribute('aria-current'), null);
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+  // The stylesheets use no margins (spacing is gap and padding), as the shared contract requires.
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['components/card/Card.css', 'components/card-grid/CardGrid.css'])
+    assert.equal(/(^|[\s;{])margin(-[a-z]+)?\s*:/m.test(readFileSync(resolve('packages/ui/src', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/margin\s*:\s*0\s*;/g, '')), false, file + ' sets a margin');
 });

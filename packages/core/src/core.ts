@@ -233,7 +233,7 @@ class PageOperations {
         const roots = this.vault.list(afterId, limit + 1);
         for (const p of roots) {
           afterId = p.pageId;
-          const { title, task } = this.engine.project(p);
+          const { title, task, cover } = this.engine.project(p);
           if (task?.active === false) continue;
           pages.push({
             pageId: p.pageId,
@@ -242,6 +242,8 @@ class PageOperations {
             sequence: p.sequence,
             title,
             ...(task ? { pageEnabled: task.pageEnabled } : {}),
+            // Already projected for the title, so a list shows each note's cover with no second read.
+            ...(cover ? { cover } : {}),
           });
           if (pages.length > limit)
             return {

@@ -1,0 +1,75 @@
+.reorder-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  /* No drag-selecting the labels. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.reorder-list__row {
+  min-width: 0;
+}
+
+/* The same size, color and corner a menu row has. */
+.reorder-list__entry {
+  font-size: var(--text-ui-control);
+  line-height: var(--lh-ui-control);
+  color: var(--foreground-primary);
+  border-radius: max(0px, calc(var(--group-radius, var(--radius-xxl)) - var(--group-padding, var(--space-6))));
+}
+
+.reorder-list__label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* What kind of thing the row is: the shared 20px icon slot, in the secondary color so the label leads. */
+.reorder-list__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--foreground-secondary);
+}
+
+/* The state sits at the row's end (an eye or a closed eye). Its slot is always there, so a row never shifts when it
+   is switched on or off. */
+.reorder-list__state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--space-20);
+  height: var(--space-20);
+  color: var(--foreground-primary);
+}
+
+/* Only the eye says a row is off: a closed eye in the quiet color. The rest of the row stays as it is. */
+.reorder-list__row--hidden .reorder-list__state {
+  color: var(--foreground-tertiary);
+  opacity: var(--opacity-medium);
+}
+
+/* The grip: always drawn on a row that can move, and its slot is reserved on every row of a reorderable list (a locked row
+   keeps the empty slot), so labels line up. The whole row drags; the grip says so. */
+.reorder-list__handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--space-16);
+  height: var(--space-20);
+  color: var(--foreground-tertiary);
+}
+.reorder-list__row[data-reorder-row] {
+  touch-action: none;
+}
+.reorder-list__handle[data-movable] {
+  cursor: grab;
+}
+.reorder-list__row:is(:hover, :focus-within) .reorder-list__handle[data-movable] {
+  color: var(--foreground-secondary);
+}

@@ -64,7 +64,7 @@ test('installed CLI help and MCP discovery work offline without creating a profi
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 33);
+  assert.equal(tools.length, 34);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
@@ -243,7 +243,7 @@ test('combined and independent folder edits share one guarded patch across insta
   const tools = await client.listTools();
   const patchSchema = tools.tools.find(tool => tool.name === 'clutter_folder_update').inputSchema.properties.patch;
   assert.equal(patchSchema.minProperties, 1);
-  assert.deepEqual(Object.keys(patchSchema.properties), ['name', 'favorite', 'description', 'icon']);
+  assert.deepEqual(Object.keys(patchSchema.properties), ['name', 'favorite', 'description', 'icon', 'cover']);
   const description = (await tool({ description: 'Only description' }, 2, 'description')).value;
   assert.equal(description.name, edited.name);
   assert.equal(description.revision, 3);
@@ -283,6 +283,63 @@ test('combined and independent folder edits share one guarded patch across insta
   } }));
   assert.equal(denied.error.code, 'FORBIDDEN');
   assert.equal((await json(f, ['folders', 'list', ...common])).folders[0].name, nameOnly.name);
+});
+
+test('installed CLI and MCP set, read, replace and clear a folder cover through the same Core as the app', async t => {
+  const f = fixture();
+  const space = await json(f, ['spaces', 'create', 'Covers']);
+  const folder = await json(f, ['folders', 'create', 'Fruit', '--space', space.spaceId]);
+  const common = ['--space', space.spaceId];
+  const png = screenshotPng(10, 6), file = join(base, 'folder-cover.png');
+  writeFileSync(file, png);
+  const listed = async () => (await json(f, ['folders', 'list', ...common])).folders.find(item => item.folderId === folder.folderId);
+  const client = await mcp(t, f);
+  const tools = (await client.listTools()).tools;
+  assert.equal(tools.find(tool => tool.name === 'clutter_folder_cover_read').annotations.readOnlyHint, true);
+  assert.ok(/cover/i.test(tools.find(tool => tool.name === 'clutter_folder_update').description));
+
+  // CLI upload: stored once by hash, listed with its metadata, readable through MCP.
+  const uploaded = await json(f, ['folders', 'cover', folder.folderId, ...common, '--revision', '1', '--file', file, '--operation-id', 'cover-file']);
+  assert.equal(uploaded.revision, 2);
+  assert.equal(uploaded.cover.provider, 'asset');
+  assert.equal(uploaded.cover.mime, 'image/png');
+  assert.equal(uploaded.cover.bytes, png.length);
+  assert.deepEqual((await listed()).cover, uploaded.cover);
+  assert.deepEqual(await json(f, ['folders', 'cover', folder.folderId, ...common, '--revision', '1', '--file', file, '--operation-id', 'cover-file']), uploaded, 'replay returns the original receipt');
+  const read = value(await client.callTool({ name: 'clutter_folder_cover_read', arguments: { spaceId: space.spaceId, folderId: folder.folderId, hash: uploaded.cover.hash } }));
+  assert.equal(read.ok, true);
+  assert.deepEqual(Buffer.from(read.value.payload, 'base64'), png);
+  assert.equal(value(await client.callTool({ name: 'clutter_folder_cover_read', arguments: { spaceId: space.spaceId, folderId: folder.folderId, hash: 'e'.repeat(64) } })).error.code, 'FOLDER_COVER_NOT_FOUND');
+
+  // MCP sets a link and an Unsplash photo with the same patch; the CLI list shows each.
+  const update = (cover, expectedRevision, operationId) => client.callTool({ name: 'clutter_folder_update', arguments: {
+    spaceId: space.spaceId, folderId: folder.folderId, patch: { cover }, expectedRevision, operationId } }).then(value);
+  const link = { provider: 'link', src: 'https://example.com/fruit.png' };
+  assert.deepEqual((await update(link, 2, 'mcp-link')).value.cover, link);
+  assert.deepEqual((await listed()).cover, link);
+  const photo = { provider: 'unsplash', photoId: 'fruit-photo', src: 'https://images.unsplash.com/photo-1', photographer: 'Ana',
+    profile: 'https://unsplash.com/@ana', downloadLocation: 'https://api.unsplash.com/photos/fruit-photo/download?ixid=abc' };
+  assert.deepEqual((await update(photo, 3, 'mcp-photo')).value.cover, photo);
+  assert.equal((await update(link, 3, 'mcp-stale')).error.code, 'CONFLICT');
+
+  // CLI link and clear; the CLI refuses missing, conflicting and unusable sources before calling Core.
+  const urlSet = await json(f, ['folders', 'cover', folder.folderId, ...common, '--revision', '4', '--url', link.src]);
+  assert.deepEqual(urlSet.cover, link);
+  for (const invalid of [[], ['--file', file, '--url', link.src], ['--clear', '--url', link.src], ['--file', join(base, 'cover.txt')]])
+    assert.equal((await json(f, ['folders', 'cover', folder.folderId, ...common, '--revision', '5', ...invalid], 1)).ok, false, invalid.join(' '));
+  assert.equal((await json(f, ['folders', 'cover', folder.folderId, ...common, '--revision', '5', '--url', 'ftp://example.com/x.png'], 1)).ok, false);
+  const cleared = await json(f, ['folders', 'cover', folder.folderId, ...common, '--revision', '5', '--clear']);
+  assert.equal(cleared.cover, undefined);
+  assert.equal((await listed()).cover, undefined);
+
+  // A folder in Trash refuses cover edits, and a read-only grant cannot change a cover.
+  const trashed = await json(f, ['folders', 'trash', folder.folderId, ...common, '--revision', '6']);
+  assert.equal((await update(link, trashed.revision, 'trashed-cover')).ok, false);
+  await json(f, ['access', 'enable', '--read-only']);
+  const reader = await mcp(t, f);
+  const denied = value(await reader.callTool({ name: 'clutter_folder_update', arguments: {
+    spaceId: space.spaceId, folderId: folder.folderId, expectedRevision: trashed.revision, operationId: 'denied-cover', patch: { cover: link } } }));
+  assert.equal(denied.error.code, 'FORBIDDEN');
 });
 
 test('installed access revocation and read-only grants apply to already connected MCP and CLI', async t => {
@@ -329,7 +386,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 33);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 34);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });
@@ -703,6 +760,10 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
   const coverRead = await json(f, ['pages', 'read', created.pageId, ...flags]);
   assert.deepEqual(coverRead, (await call('clutter_page_read', readArgs)).value);
   assert.deepEqual(coverRead.cover, linked);
+  // The page list carries the cover too, the same through the installed CLI and MCP.
+  const listed = (pages) => pages.pages.find((page) => page.pageId === created.pageId).cover;
+  assert.deepEqual(listed(await json(f, ['pages', 'list', ...flags])), linked);
+  assert.deepEqual(listed((await call('clutter_page_list', { spaceId: space.spaceId })).value), linked);
   assert.deepEqual(coverRead.content, saved.content);
   assert.equal((await call('clutter_page_read', { ...readArgs, atHead: saved.head })).value.cover, undefined);
   const rename = await json(f, ['pages', 'rename', created.pageId, 'New name', '--head', coverSaved.head, '--operation-id', 'installed-rename', ...flags]);
@@ -717,4 +778,100 @@ test('installed page CLI, named MCP and resource dates use one profile owner', a
   const denied = value(await reader.callTool({ name: 'clutter_page_update', arguments: { ...request, expectedHead: retitled.head, operationId: 'denied' } }));
   assert.equal(denied.error.code, 'FORBIDDEN');
   assert.equal((await json(f, ['pages', 'create', 'Denied', ...flags], 1)).error.code, 'FORBIDDEN');
+});
+
+test('installed CLI and MCP show, hide, reset and report folder properties through the same Core as the app', async t => {
+  const f = fixture();
+  const space = await json(f, ['spaces', 'create', 'Properties']);
+  const folder = await json(f, ['folders', 'create', 'Fruit', '--space', space.spaceId]);
+  const common = ['--space', space.spaceId, '--parent', folder.folderId];
+  const client = await mcp(t, f);
+  const tools = (await client.listTools()).tools;
+  assert.ok(/properties/i.test(tools.find(tool => tool.name === 'clutter_collection_view_update').description));
+  const viewOf = async () => (await json(f, ['folders', 'sorts', '--space', space.spaceId])).views.find(item => item.parentFolderId === folder.folderId);
+
+  // Nothing saved: the report is the folder default (Name locked; Description, Last edited and Cover image on).
+  const initial = await json(f, ['folders', 'properties', ...common]);
+  assert.deepEqual(initial.visible, ['name', 'description', 'updated', 'cover']);
+  assert.deepEqual(initial.locked, ['name']);
+  assert.deepEqual(initial.available, ['name', 'description', 'created', 'updated', 'opened', 'cover']);
+  assert.deepEqual(initial.sortable, ['name', 'created', 'updated', 'opened']);
+  assert.equal(initial.revision, 0);
+
+  // The CLI turns Last opened on and Cover image off for the table; the saved choice holds only what differs from the default.
+  const shown = await json(f, ['folders', 'set-properties', ...common, '--revision', '0', '--show', 'opened', '--hide', 'cover', '--operation-id', 'cli-properties']);
+  assert.deepEqual(shown.properties, { table: { opened: true, cover: false } });
+  assert.equal(shown.revision, 1);
+  assert.deepEqual(await json(f, ['folders', 'set-properties', ...common, '--revision', '0', '--show', 'opened', '--hide', 'cover', '--operation-id', 'cli-properties']), shown, 'replay returns the original receipt');
+  assert.deepEqual((await viewOf()).properties, shown.properties);
+  assert.deepEqual((await json(f, ['folders', 'properties', ...common])).visible, ['name', 'description', 'updated', 'opened']);
+  // Turning something back to its default removes the entry. Name cannot be hidden.
+  const back = await json(f, ['folders', 'set-properties', ...common, '--revision', '1', '--show', 'cover', '--hide', 'name', '--operation-id', 'cli-back']);
+  assert.deepEqual(back.properties, { table: { opened: true } });
+
+  // MCP reads the same choice and changes it with the same command; the CLI report follows.
+  const listed = value(await client.callTool({ name: 'clutter_collection_view_list', arguments: { spaceId: space.spaceId, area: 'notes' } })).value.views;
+  assert.deepEqual(listed.find(item => item.parentFolderId === folder.folderId).properties, { table: { opened: true } });
+  const viaMcp = value(await client.callTool({ name: 'clutter_collection_view_update', arguments: { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
+    expectedRevision: 2, operationId: 'mcp-properties', properties: { list: { description: false }, table: { opened: true } } } })).value;
+  assert.deepEqual(viaMcp.properties, { list: { description: false }, table: { opened: true } });
+  assert.equal(viaMcp.sort.key, 'updated', 'a properties-only change leaves the sort alone');
+  assert.deepEqual((await json(f, ['folders', 'properties', ...common, '--layout', 'list'])).visible, ['name']);
+  // Unknown ids and layouts are refused by the CLI and by Core.
+  assert.equal((await json(f, ['folders', 'set-properties', ...common, '--revision', '3', '--show', 'size'], 1)).error.code, 'INVALID_ARGUMENT');
+  assert.equal(value(await client.callTool({ name: 'clutter_collection_view_update', arguments: { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
+    expectedRevision: 3, operationId: 'mcp-bad', properties: { table: { size: true } } } })).error.code, 'INVALID_REQUEST');
+
+  // Reset clears one layout and leaves the others; a sort change through the CLI keeps the choices.
+  const reset = await json(f, ['folders', 'set-properties', ...common, '--revision', '3', '--layout', 'table', '--reset', '--operation-id', 'cli-reset']);
+  assert.deepEqual(reset.properties, { list: { description: false } });
+  const sorted = await json(f, ['folders', 'sort', ...common, '--revision', '4', '--by', 'name', '--operation-id', 'cli-sort']);
+  assert.deepEqual(sorted.properties, { list: { description: false } });
+  assert.equal(sorted.sort.key, 'name');
+
+  // --order arranges a layout's properties: the saved order is the whole resolved order (Description keeps its place), it
+  // is reported with the properties, and a reset of that layout clears it while the other layouts' choices stay.
+  const ordered = await json(f, ['folders', 'set-properties', ...common, '--revision', '5', '--order', 'cover,updated', '--operation-id', 'cli-order']);
+  assert.deepEqual(ordered.properties, { list: { description: false }, order: { table: ['cover', 'description', 'updated', 'name', 'created', 'opened'] } });
+  const report = await json(f, ['folders', 'properties', ...common]);
+  assert.deepEqual(report.available, ['cover', 'description', 'updated', 'name', 'created', 'opened']);
+  assert.deepEqual(report.visible, ['cover', 'description', 'updated', 'name']);
+  assert.deepEqual(report.sortable, ['name', 'created', 'updated', 'opened'], 'Sort by keeps the registry order');
+  assert.equal((await json(f, ['folders', 'set-properties', ...common, '--revision', '6', '--order', 'size'], 1)).error.code, 'INVALID_ARGUMENT');
+  assert.equal((await json(f, ['folders', 'set-properties', ...common, '--revision', '6', '--order', 'cover', '--reset'], 1)).error.code, 'INVALID_ARGUMENT');
+  const cleared = await json(f, ['folders', 'set-properties', ...common, '--revision', '6', '--reset', '--operation-id', 'cli-order-reset']);
+  assert.deepEqual(cleared.properties, { list: { description: false } });
+});
+
+test('installed CLI and MCP read, choose and clear a folder layout through the same Core as the app', async t => {
+  const f = fixture();
+  const space = await json(f, ['spaces', 'create', 'Layout']);
+  const folder = await json(f, ['folders', 'create', 'Fruit', '--space', space.spaceId]);
+  const common = ['--space', space.spaceId, '--parent', folder.folderId];
+  const client = await mcp(t, f);
+  assert.ok(/layout/i.test((await client.listTools()).tools.find(tool => tool.name === 'clutter_collection_view_update').description));
+
+  // Nothing saved: the folder opens as a table and offers list, table and card.
+  const initial = await json(f, ['folders', 'layout', ...common]);
+  assert.deepEqual([initial.layout, initial.saved, initial.default, initial.offered, initial.revision], ['table', null, 'table', ['list', 'table', 'card'], 0]);
+
+  const chosen = await json(f, ['folders', 'set-layout', ...common, '--revision', '0', '--layout', 'list', '--operation-id', 'cli-layout']);
+  assert.equal(chosen.layout, 'list'); assert.equal(chosen.revision, 1);
+  assert.deepEqual(await json(f, ['folders', 'set-layout', ...common, '--revision', '0', '--layout', 'list', '--operation-id', 'cli-layout']), chosen, 'replay returns the original receipt');
+  const read = await json(f, ['folders', 'layout', ...common]);
+  assert.deepEqual([read.layout, read.saved, read.revision], ['list', 'list', 1]);
+
+  // MCP reads the same choice and returns to the default with the same command.
+  const listed = value(await client.callTool({ name: 'clutter_collection_view_list', arguments: { spaceId: space.spaceId, area: 'notes' } })).value.views;
+  assert.equal(listed.find(item => item.parentFolderId === folder.folderId).layout, 'list');
+  const viaMcp = value(await client.callTool({ name: 'clutter_collection_view_update', arguments: { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
+    expectedRevision: 1, operationId: 'mcp-layout', layout: null } })).value;
+  assert.equal(viaMcp.layout, undefined);
+  assert.deepEqual((await json(f, ['folders', 'layout', ...common])).saved, null);
+
+  // A layout a folder does not offer is refused by the CLI, and by Core as well.
+  assert.equal((await json(f, ['folders', 'set-layout', ...common, '--revision', '2', '--layout', 'board'], 1)).error.code, 'INVALID_ARGUMENT');
+  assert.equal((await json(f, ['folders', 'set-layout', ...common, '--revision', '2'], 1)).error.code, 'INVALID_ARGUMENT');
+  assert.equal(value(await client.callTool({ name: 'clutter_collection_view_update', arguments: { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
+    expectedRevision: 2, operationId: 'mcp-bad', layout: 'board' } })).error.code, 'INVALID_REQUEST');
 });

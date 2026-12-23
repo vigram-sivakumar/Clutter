@@ -1,0 +1,40 @@
+/* Columns, gap and optional fixed rows, nothing about the items. --card-grid-min, --card-grid-max and --card-grid-row-height
+   are set by the component. */
+.card-grid {
+  --card-grid-gap: var(--space-16);
+
+  display: grid;
+  width: 100%;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: var(--card-grid-gap);
+  /* Each item at least 1/max of the row (minus the gaps), never narrower than min; fewer columns as the container narrows. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      max(var(--card-grid-min), calc((100% - (var(--card-grid-max) - 1) * var(--card-grid-gap)) / var(--card-grid-max))),
+      1fr
+    )
+  );
+}
+
+.card-grid--compact {
+  --card-grid-gap: var(--space-12);
+}
+
+.card-grid--fixed-rows {
+  grid-auto-rows: var(--card-grid-row-height);
+}
+
+.card-grid__item {
+  min-width: 0;
+}
+
+/* A block item lets a card's own aspect ratio set its height from its width, as a direct grid item would. A flex item would be
+   stretched to the row and the percentage width would not resolve while the row is sized, so the ratio would not hold. Only
+   fixed rows need the card to fill the item. */
+.card-grid--fixed-rows > .card-grid__item {
+  display: flex;
+}

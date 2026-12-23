@@ -1983,7 +1983,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.equal(panel.getAttribute('aria-labelledby'), selected.id);
     assert.deepEqual(
       [...sidebar.querySelectorAll('.sidebar__navigation')].map((row) => row.textContent),
-      ['New', 'Inbox', 'Templates', 'Assets']
+      ['New', 'Unsorted', 'Templates', 'Assets']
     );
     assert.ok(sidebar.querySelector('[data-icon=calendarToday] svg'));
     assert.deepEqual(
@@ -2808,8 +2808,11 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.ok(graph.styleInputs.some((path) => path.endsWith('components/page/PageBanner.css')));
   assert.ok(graph.styleInputs.some((path) => path.endsWith('features/page/PageHeaderControls.css')));
   assert.match(styles, /\.page-title-section\s*\{[^}]*gap:\s*var\(--space-12\);/);
-  assert.match(styles, /\.page-column,[^}]*width:\s*var\(--content-width\);[^}]*max-width:\s*var\(--editor-width-max\);/);
+  assert.match(styles, /\.page-column,[^}]*width:\s*var\(--content-width\);[^}]*max-width:\s*var\(--page-width-max\);/);
   assert.match(styles, /\.page-title-section__title\s*\{[^}]*font-size:\s*var\(--text-md-title\);/);
+  // The title actions slot sits right of the title in the same row, one title line tall, content centered on it.
+  assert.match(styles, /\.page-title-section__row\s*\{[^}]*justify-content:\s*space-between;/);
+  assert.match(styles, /\.page-title-section__actions\s*\{[^}]*align-items:\s*center;[^}]*flex-shrink:\s*0;[^}]*min-height:\s*var\(--lh-md-title\);/);
   assert.match(styles, /\.editor-surface > \.ProseMirror > h1\[data-title\]\s*\{[^}]*font-size:\s*var\(--text-md-title\);[^}]*font-weight:\s*var\(--fw-bold\);[^}]*margin:\s*0 0 var\(--space-32\);/);
   assert.match(styles, /\.page-banner--inset\s*\{[^}]*margin-bottom:[^;]*--page-content-gap/);
   assert.doesNotMatch(styles, /\.page-cover-title-actions|padding:\s*10px 36px 0/);
@@ -5109,7 +5112,8 @@ test('bundled per-level resource sorting persists across windows, preserves manu
     await ui.wait(() => !menu());
   };
   await ui.wait(() => displayed(ui).length === 3 && displayed(other).length === 3);
-  assert.deepEqual(displayed(ui), ['A folder', 'B folder', 'Container']);
+  // A level with no saved choice shows Last edited, newest first (the Core default).
+  assert.deepEqual(displayed(ui), ['Container', 'B folder', 'A folder']);
   assert.ok((await metadata()).resources.every(resource => resource.lastOpenedAt === null), 'restoration and background preparation do not record an opening');
   await sortBy('Created');
   await ui.wait(() => ui.doc.querySelector('.toast')?.textContent.includes('Couldn’t confirm the change. Try again.'));
@@ -5212,6 +5216,9 @@ test('bundled single-folder drag matches main targets, sort transitions, More re
   for (let n = 0; n < 11; n++) await folder('Other' + String(n).padStart(2, '0'));
   await command({ method: 'collection.view.update', spaceId: space.spaceId, area: 'notes', parentFolderId: b.folderId,
     operationId: 'beta-sort', expectedRevision: 0, sort: { key: 'created', descending: true } });
+  // This test is about drag mechanics, so the root keeps a stable name order instead of the Last edited default.
+  await command({ method: 'collection.view.update', spaceId: space.spaceId, area: 'notes', parentFolderId: null,
+    operationId: 'root-name-sort', expectedRevision: 0, sort: { key: 'name', descending: false } });
   const config = { url: owner.url, spaceId: session.spaceId, initialSpaceId: space.spaceId, token: session.tokens.ui, bootNonce: 'drag-ui' };
   const moves = []; let loseNext = false;
   const ui = renderBundledBrowser({ ...config, windowId: 'drag-ui' }, { async request(address, options) {
@@ -5506,7 +5513,8 @@ test('bundled title-section Description uses the saved note metadata path and re
   await openField();
   const slot = field(ui).closest('.page-description-slot');
   assert.equal(slot.previousElementSibling.dataset.title !== undefined, true);
-  assert.equal(slot.nextElementSibling.textContent, 'Body a');
+  assert.ok(slot.nextElementSibling.matches('.page-divider-slot'));
+  assert.equal(slot.nextElementSibling.nextElementSibling.textContent, 'Body a');
   assert.equal(slot.getAttribute('contenteditable'), 'false');
   assert.equal(field(ui).getAttribute('contenteditable'), 'true');
   // The canvas marquee must not take over a click into the description.
@@ -5762,9 +5770,8 @@ test('bundled saved-note Favorites use topbar catalogue, mixed shortcuts and exa
   const nested=(await command({method:'folder.list',spaceId,area:'notes'})).folders.find(item=>item.name==='Nested');
   assert.equal(nested.parentFolderId,folder.folderId);
   lose=true;
-  ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
-  const addFromMenu=()=>[...ui.doc.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()==='Add to favorites');
-  await ui.wait(addFromMenu);addFromMenu().click();await ui.wait(retry);
+  // Favorite is the star button in the top bar, not a menu item.
+  await ui.wait(()=>top(ui,'Add to favorites'));top(ui,'Add to favorites').click();await ui.wait(retry);
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe,true);
   assert.deepEqual(writes.at(-1),writes.at(-2),'close retries exactly');
   await peer.wait(()=>shortcut(peer));
@@ -5901,6 +5908,12 @@ test('bundled saved page shares the title section and centered column without re
   assert.equal(editor.querySelector('h1[data-title]').textContent, 'Project kickoff');
   assert.ok(editor.querySelector('h1[data-title]').nextElementSibling.matches('.page-description-slot'));
   assert.equal(editor.querySelector('.page-description').textContent, 'A shared space for the project.');
+  // The page divider (solid by default) sits after the title and description, before the body; it is not document content.
+  const divider = editor.querySelector('.page-divider-slot > .page-divider');
+  assert.ok(divider);
+  assert.equal(divider.dataset.variant, 'solid');
+  assert.equal(divider.getAttribute('role'), 'separator');
+  assert.ok(editor.querySelector('.page-description-slot').nextElementSibling.matches('.page-divider-slot'));
   assert.equal(editor.closest('.note-scroll').parentElement.dataset.page, pageId);
   assert.equal(editor.closest('.page__content').hasAttribute('data-scroll-viewport'), false);
   assert.equal(editor.closest('.note-scroll').hasAttribute('data-scroll-viewport'), true);
@@ -5915,6 +5928,8 @@ test('bundled saved page shares the title section and centered column without re
     !initial.querySelector('.page-header-controls__identity'));
   assert.equal(section(), initial);
   assert.equal(initial.querySelector('.ProseMirror'), editor);
+  // With the description gone the divider stays, right after the title.
+  assert.ok(editor.querySelector('h1[data-title]').nextElementSibling.matches('.page-divider-slot'));
   assert.deepEqual(await command({ method: 'page.read', pageId }), before);
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
   assert.deepEqual(ui.errors, []);
@@ -6296,7 +6311,7 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   const move = () => ui.doc.querySelector('[role="dialog"][aria-label="Move to"]');
   const icon = () => ui.doc.querySelector('[role="dialog"][aria-label="Choose icon"]');
   const escape = node => node.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  const inbox = () => [...ui.doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Inbox'));
+  const inbox = () => [...ui.doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Unsorted'));
   const folderRow = () => ui.doc.querySelector('[data-drag-id="' + folder.folderId + '"]');
   const noteRow = section => [...ui.doc.querySelectorAll('.section')].find(node => node.querySelector('.section-header__title')?.textContent === section)?.querySelector('.sidebar__note-title')?.closest('.entry');
   await ui.wait(() => ui.active()?.querySelector('h1')?.textContent === 'Apricot' && folderRow());
@@ -6426,7 +6441,7 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   identity.click(); assert.equal(icon(), null);
   const restore = [...ui.doc.querySelectorAll('.page-banner button')].find(node => node.textContent === 'Restore');
   assert.ok(restore.classList.contains('button--outline'));
-  assert.equal(inbox().querySelector('.count-badge').textContent, '1', 'Trash is excluded from Inbox count');
+  assert.equal(inbox().querySelector('.count-badge').textContent, '1', 'Trash is excluded from Unsorted count');
   restore.click(); await ui.wait(() => !ui.doc.querySelector('.page-banner') && inbox().querySelector('.count-badge')?.textContent === '2');
   assert.deepEqual(ui.errors, []);
 
@@ -6800,11 +6815,12 @@ test('bundled Note Rename and Edit reuse shared fields and Core guards without n
   const retries = writes.filter(command => command.patch.title === 'Cranberry');
   assert.equal(retries.length, 2); assert.deepEqual(retries[0], retries[1]);
   assert.equal(ui.active(), retained);
+  // The title is edited in the page, so the top bar menu no longer offers Rename or Edit.
   ui.doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
-  const topRename = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === 'Rename');
-  await ui.wait(topRename); topRename().click();
-  await ui.wait(() => ui.doc.activeElement === retained);
-  assert.ok(retained.querySelector('h1').contains(ui.dom.window.getSelection().anchorNode));
+  const topItems = () => [...ui.doc.querySelectorAll('[role="menuitem"]')].map(node => node.textContent.trim());
+  await ui.wait(() => topItems().includes('Move to Trash'));
+  assert.ok(!topItems().includes('Rename') && !topItems().includes('Edit'));
+  key(ui.doc.activeElement, 'Escape'); await ui.wait(() => topItems().length === 0);
   await open('Cranberry', 'Edit'); await ui.wait(dialog);
   input(dialog().querySelector('input[aria-label="Note title"]'), 'Dialog draft');
   input(dialog().querySelector('[aria-label="Description"]'), 'Dialog description');
@@ -6876,4 +6892,877 @@ test('packed owner records original purge failure and safe client diagnostics wi
   assert.ok(policy.includes("connect-src 'self' ipc://localhost http://ipc.localhost;"));
   assert.ok(policy.includes("img-src 'self' blob: data: https: http:;"), 'owner media URLs and approved HTTP(S) cover links can reach the image loader');
   assert.ok(!policy.includes('connect-src *'));
+});
+
+test('bundled Unsorted opens from the sidebar as a title-only page and its count comes from the shared Core projection', async t => {
+  // Real emitted application, SQLite and Core. The Inbox page has no writer; its count and later body read
+  // page.metadata.list (parentFolderId null), the same projection the CLI and MCP list.
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'inbox-page');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Inbox page'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'inbox-page', initialPageId: 'a', windowId: 'inbox-page-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc;
+  const inbox = () => [...doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Unsorted'));
+  await ui.wait(() => doc.querySelector('.ProseMirror') && inbox());
+  assert.equal(inbox().textContent.includes('1'), true, 'the Unsorted count shows the one unfiled note');
+  const metadata = (await accepted({ method: 'page.metadata.list' })).metadata;
+  assert.equal(JSON.stringify(metadata.filter(item => item.parentFolderId === null).map(item => item.pageId)), JSON.stringify(['a']));
+  inbox().click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Unsorted pane"]'));
+  assert.equal(doc.querySelector('.page-title-section__title').textContent, 'Unsorted');
+  assert.equal(doc.querySelector('.page-topbar .page-breadcrumb'), null, 'a system view has no parent, so no breadcrumb is drawn');
+  assert.equal(doc.querySelector('.page-topbar [aria-label="Back"]') !== null, true, 'the top bar itself stays');
+  assert.equal(doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]'), null, 'a system view has no menu yet');
+  assert.equal(doc.querySelector('button[aria-label="Title section actions"]'), null, 'and no icon or title row menu');
+  assert.equal((inbox().closest('.entry') ?? inbox()).classList.contains('entry-selected'), true);
+  assert.equal(doc.querySelector('section[aria-label="Unsorted pane"] .ProseMirror'), null, 'a view never creates an editor');
+});
+
+test('bundled folder page cover: add a link, move it, upload an image and remove it from the page; the CLI reads and sets the same cover', async t => {
+  // Real emitted application, SQLite and Core. The page writes folder.update { cover }; the CLI and MCP use that command.
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'folder-cover-page');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Folder cover page'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const fruit = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  const current = async () => (await accepted({ method: 'folder.list', area: 'notes', status: 'all' })).folders.find(item => item.folderId === fruit.folderId);
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'folder-cover-page', initialPageId: 'a', windowId: 'folder-cover-page-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc;
+  const menuItem = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+  const picker = () => doc.querySelector('[role=dialog][aria-label="Cover image"]');
+  const cover = () => doc.querySelector('.page-area > .page .page-cover');
+  const coverMenu = () => doc.querySelector('[role=menu][aria-label="Cover actions"]');
+  const inPicker = label => [...picker().querySelectorAll('button')].find(button => button.textContent.trim() === label);
+
+  await ui.wait(() => doc.querySelector('.ProseMirror') && [...doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Fruit'));
+  [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').closest('.entry').click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Folder pane: Fruit"]'));
+  assert.equal(cover(), null, 'a folder starts with no cover');
+
+  // "Cover image" in the title row menu opens the shared picker; a link is saved through folder.update.
+  doc.querySelector('button[aria-label="Title section actions"]').click();
+  await ui.wait(() => menuItem('Cover image')); menuItem('Cover image').click();
+  await ui.wait(picker);
+  inPicker('Link').click();
+  await ui.wait(() => picker().querySelector('form'));
+  const OriginalImage = ui.dom.window.Image; let probe;
+  ui.dom.window.Image = function ProbeImage() { probe = new OriginalImage(); return probe; };
+  const input = picker().querySelector('input[aria-label="Image URL"]');
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(input, 'https://example.test/folder-cover.png');
+  input.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  input.form.dispatchEvent(new ui.dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  await ui.wait(() => probe && probe.src === 'https://example.test/folder-cover.png');
+  probe.dispatchEvent(new ui.dom.window.Event('load'));
+  await ui.wait(() => !picker() && cover());
+  assert.equal(cover().querySelector('img').src, 'https://example.test/folder-cover.png');
+  for (let i = 0; i < 100 && !(await current()).cover; i++) await new Promise(r => setTimeout(r, 20));
+  assert.equal(JSON.stringify((await current()).cover), JSON.stringify({ provider: 'link', src: 'https://example.test/folder-cover.png' }));
+  assert.equal((await current()).revision, 2, 'one accepted folder.update');
+
+  // The cover menu moves the cover above the title, then it is removed through the same command.
+  cover().querySelector('button[aria-label="Cover actions"]').click();
+  await ui.wait(coverMenu);
+  [...coverMenu().querySelectorAll('[role=menuitem]')].find(item => item.querySelector('.menu__item-label')?.textContent === 'Top').click();
+  await ui.wait(() => !coverMenu() && cover().closest('.page__content'));
+  assert.notEqual(doc.querySelector('section[aria-label="Folder pane: Fruit"] .page-cover'), null, 'the top cover is drawn inside the folder page');
+
+  // The real CLI, over the same Core, reads the cover the page wrote.
+  const { runHumanCli } = await import('../src/cli.mjs');
+  const { CoreClient } = await import('@clutter/core');
+  const cli = new CoreClient(input => route(input));
+  const human = async args => {
+    let out = '', err = '';
+    const result = await runHumanCli([...args, '--space', spaceId, '--json'], {
+      connect: async () => cli, input: { isTTY: false },
+      output: { write: value => { out += value; } }, errorOutput: { write: value => { err += value; } },
+    });
+    assert.equal(result.ok, true, err + out);
+    return JSON.parse(out);
+  };
+  const listed = (await human(['folders', 'list'])).folders.find(item => item.folderId === fruit.folderId);
+  assert.equal(listed.cover.src, 'https://example.test/folder-cover.png', 'the CLI sees the cover set on the page');
+
+  // Change cover image: an uploaded file is stored by hash through the same folder.update, and the page shows it.
+  const png = screenshotPng(5, 3);
+  cover().querySelector('button[aria-label="Cover actions"]').click();
+  await ui.wait(coverMenu);
+  [...coverMenu().querySelectorAll('[role=menuitem]')].find(item => item.querySelector('.menu__item-label')?.textContent === 'Change cover image').click();
+  await ui.wait(picker);
+  ui.dom.window.URL.createObjectURL = () => 'blob:folder-cover-upload';
+  ui.dom.window.URL.revokeObjectURL = () => {};
+  const file = new ui.dom.window.File([png], 'folder-cover.png', { type: 'image/png' });
+  file.arrayBuffer = async () => png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
+  inPicker('Images').click();
+  await ui.wait(() => picker().querySelector('input[type=file]'));
+  const fileInput = picker().querySelector('input[type=file]');
+  Object.defineProperty(fileInput, 'files', { value: [file] });
+  fileInput.dispatchEvent(new ui.dom.window.Event('change', { bubbles: true }));
+  await ui.wait(() => probe && probe.src === 'blob:folder-cover-upload');
+  probe.dispatchEvent(new ui.dom.window.Event('load'));
+  ui.dom.window.Image = OriginalImage;
+  for (let i = 0; i < 100 && (await current()).cover?.provider !== 'asset'; i++) await new Promise(r => setTimeout(r, 20));
+  const stored = (await current()).cover;
+  assert.equal(stored.provider, 'asset'); assert.equal(stored.mime, 'image/png'); assert.equal(stored.bytes, png.length);
+  const read = await accepted({ method: 'folder.cover.read', folderId: fruit.folderId, hash: stored.hash });
+  assert.deepEqual([...Buffer.from(read.payload, 'base64')], [...png], 'the stored bytes are the uploaded file');
+  await ui.wait(() => !picker() && cover());
+  assert.equal(cover().querySelector('img').src.includes('/folder-cover/'), true, 'the page displays the stored cover through its scoped media URL');
+  assert.equal((await human(['folders', 'list'])).folders.find(item => item.folderId === fruit.folderId).cover.hash, stored.hash);
+
+  // Remove from the cover menu: the same command with cover null.
+  cover().querySelector('button[aria-label="Cover actions"]').click();
+  await ui.wait(coverMenu);
+  [...coverMenu().querySelectorAll('[role=menuitem]')].find(item => item.querySelector('.menu__item-label')?.textContent === 'Remove').click();
+  await ui.wait(() => !cover());
+  for (let i = 0; i < 100 && (await current()).cover; i++) await new Promise(r => setTimeout(r, 20));
+  assert.equal((await current()).cover, undefined, 'the Core record has no cover');
+
+  // The CLI sets a link through the same command.
+  const set = await human(['folders', 'cover', fruit.folderId, '--url', 'https://example.test/from-cli.png', '--revision', String((await current()).revision)]);
+  assert.equal(set.cover.src, 'https://example.test/from-cli.png');
+  assert.equal((await current()).cover.src, 'https://example.test/from-cli.png');
+  assert.deepEqual(ui.errors, []);
+});
+
+test('bundled folder page Create and Preferences: New note, New folder and Sort by run through the shared Core; the rest are unavailable', async t => {
+  // Real emitted application, SQLite and Core; only the host transport is injected. CLI and MCP call these same
+  // folder.update, folder.create, folder.duplicate and collection.view.update commands.
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'folder-actions');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Folder page'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const fruit = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  const folders = async () => (await accepted({ method: 'folder.list', area: 'notes' })).folders;
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'folder-actions', initialPageId: 'a', windowId: 'folder-actions-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc;
+  const key = (node, name, extra = {}) => node.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...extra }));
+  const pane = name => doc.querySelector(`section[aria-label="Folder pane: ${name}"]`);
+  const menuItem = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+  const topMenu = () => doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]');
+
+  const group = name => doc.querySelector(`.page-title-section__actions [role="group"][aria-label="${name}"]`);
+  const open = async (button, label) => { button.click(); await ui.wait(() => menuItem(label)); };
+
+  await ui.wait(() => doc.querySelector('.ProseMirror') && [...doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Fruit'));
+  [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').closest('.entry').click();
+  await ui.wait(() => pane('Fruit') && group('Create'));
+
+  // Both controls sit in the title actions slot, right of the title, Preferences first (as in main).
+  const slot = doc.querySelector('.page-title-section__actions');
+  assert.deepEqual([...slot.querySelectorAll('[role="group"]')].map(node => node.getAttribute('aria-label')), ['Preferences', 'Create']);
+  assert.equal(slot.previousElementSibling.matches('.page-title-section__title'), true);
+
+  // Sort by (the folder's own order, shared with the sidebar) is written through collection.view.update.
+  await open(group('Preferences').querySelector('button'), 'Sort by');
+  // A folder offers List, Table and Card. Reset view is unavailable while the view is at its defaults.
+  assert.deepEqual(['List', 'Table', 'Card'].map(label => menuItem(label).getAttribute('aria-disabled')), [null, null, null]);
+  assert.equal(menuItem('Reset view').getAttribute('aria-disabled'), 'true');
+  // Each sub menu has a title row with a dismiss circle that goes back to the root view.
+  const back = () => doc.querySelector('.menu__group-title button[aria-label="Back"]');
+  menuItem('Properties').click();
+  await ui.wait(() => back());
+  assert.equal(doc.querySelector('.menu__group-title').textContent, 'Properties');
+  back().click();
+  await ui.wait(() => menuItem('Sort by'));
+  menuItem('Sort by').click();
+  await ui.wait(() => [...doc.querySelectorAll('[role="menuitem"]')].some(node => node.textContent.startsWith('Last edited')));
+  assert.equal(doc.querySelector('.menu__group-title').textContent, 'Sort by');
+  back().click();
+  await ui.wait(() => menuItem('Sort by'));
+  menuItem('Sort by').click();
+  await ui.wait(() => [...doc.querySelectorAll('[role="menuitem"]')].some(node => node.textContent.startsWith('Last edited')));
+  menuItem('Name').click();
+  await ui.wait(async () => (await accepted({ method: 'collection.view.list', area: 'notes' })).views
+    .some(view => view.parentFolderId === fruit.folderId && view.sort.key === 'name'));
+  // Choosing a sort keeps the menu open so the order can be tried out; the tick follows the saved sort.
+  const sortItem = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim().startsWith(label));
+  await ui.wait(() => sortItem('Name')?.querySelector('[data-icon=tick]'));
+  assert.ok(sortItem('Created'));
+  sortItem('Created').click();
+  await ui.wait(async () => (await accepted({ method: 'collection.view.list', area: 'notes' })).views
+    .some(view => view.parentFolderId === fruit.folderId && view.sort.key === 'created'));
+  await ui.wait(() => sortItem('Created')?.querySelector('[data-icon=tick]'));
+  assert.ok(sortItem('Name'), 'the menu is still open after two sort choices');
+  key(doc.querySelector('.menu'), 'Escape');
+
+  // The plus creates a note in this folder through the same command as the sidebar.
+  const before = (await accepted({ method: 'page.metadata.list' })).metadata.length;
+  group('Create').querySelector('button[aria-label="New note"]').click();
+  await ui.wait(async () => (await accepted({ method: 'page.metadata.list' })).metadata.length === before + 1);
+  const created = (await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId !== 'a');
+  assert.equal(created.folderId ?? created.parentFolderId, fruit.folderId);
+
+  // The caret menu has New folder, From template and Default template; only New folder is live today.
+  await ui.wait(() => pane('Fruit') && group('Create'));
+  const caret = () => group('Create').querySelector('button[aria-label="Add options"]');
+  await open(caret(), 'New folder');
+  assert.equal(menuItem('New folder').getAttribute('aria-disabled'), null);
+  assert.equal(menuItem('From template').getAttribute('aria-disabled'), 'true');
+  assert.equal(menuItem('Select template').getAttribute('aria-disabled'), 'true');
+  assert.ok([...doc.querySelectorAll('.menu__group-title')].some(node => node.textContent === 'Default template'));
+  menuItem('New folder').click();
+  await ui.wait(() => doc.querySelector('[role="dialog"] input'));
+  assert.deepEqual(ui.errors, []);
+});
+
+test('bundled folder page opens from the sidebar; description and top bar actions go through the shared Core', async t => {
+  // Real emitted application, SQLite and Core; only the host transport is injected. CLI and MCP call these same
+  // folder.update, folder.create, folder.duplicate and collection.view.update commands.
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'folder-page');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Folder page'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const fruit = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  const folders = async () => (await accepted({ method: 'folder.list', area: 'notes' })).folders;
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'folder-page', initialPageId: 'a', windowId: 'folder-page-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc;
+  const key = (node, name, extra = {}) => node.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...extra }));
+  const pane = name => doc.querySelector(`section[aria-label="Folder pane: ${name}"]`);
+  const menuItem = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+  const topMenu = () => doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]');
+
+  // Clicking the folder row opens its page.
+  await ui.wait(() => doc.querySelector('.ProseMirror') && [...doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Fruit'));
+  [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').closest('.entry').click();
+  await ui.wait(() => pane('Fruit'));
+  assert.equal(doc.querySelector('.page-title-section__title').textContent, 'Fruit');
+  assert.equal(doc.querySelector('.page-topbar').textContent.includes('Fruit'), true, 'the breadcrumb follows the open folder');
+
+  // Description: reveal the editor from the title row menu; Enter saves it through folder.update.
+  assert.equal(doc.querySelector('[aria-label="Description"]'), null);
+  doc.querySelector('button[aria-label="Title section actions"]').click();
+  await ui.wait(() => menuItem('Description')); menuItem('Description').click();
+  await ui.wait(() => doc.querySelector('[aria-label="Description"]'));
+  const field = doc.querySelector('[aria-label="Description"]');
+  field.focus(); field.textContent = 'Sweet things'; field.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true })); key(field, 'Enter');
+  await ui.wait(async () => false, 0).catch(() => {});
+  for (let i = 0; i < 100 && (await folders()).find(item => item.folderId === fruit.folderId).description !== 'Sweet things'; i++) await new Promise(r => setTimeout(r, 20));
+  assert.equal((await folders()).find(item => item.folderId === fruit.folderId).description, 'Sweet things');
+
+  // The top bar menu: every action runs through Core.
+  topMenu().click();
+  await ui.wait(() => menuItem('New subfolder'));
+  assert.deepEqual([...doc.querySelectorAll('[role="menuitem"]')].map(node => node.textContent.trim()),
+    ['New subfolder', 'Duplicate', 'Move to…', 'Sort by', 'Copy link', 'Move to Trash']);
+  assert.equal(menuItem('Copy link').getAttribute('aria-disabled'), 'true', 'Copy link semantics stay deferred');
+  menuItem('Sort by').click();
+  await ui.wait(() => [...doc.querySelectorAll('[role="menuitem"]')].some(node => node.textContent.startsWith('Last edited')));
+  [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.startsWith('Last edited')).click();
+  for (let i = 0; i < 100; i++) {
+    const views = (await accepted({ method: 'collection.view.list', area: 'notes' })).views;
+    if (views?.some(view => view.parentFolderId === fruit.folderId && view.sort.key === 'updated')) break;
+    await new Promise(r => setTimeout(r, 20));
+  }
+  const views = (await accepted({ method: 'collection.view.list', area: 'notes' })).views;
+  assert.ok(views.some(view => view.parentFolderId === fruit.folderId && view.sort.key === 'updated'), JSON.stringify(views));
+  // Like the sidebar's Sort by, the menu stays open after a choice; its backdrop closes it.
+  doc.querySelector('body > .overlay .overlay__backdrop').click();
+  await ui.wait(() => ![...doc.querySelectorAll('[role="menuitem"]')].some(node => node.textContent.startsWith('Last edited')));
+
+  topMenu().click();
+  await ui.wait(() => menuItem('New subfolder')); menuItem('New subfolder').click();
+  const dialog = () => doc.querySelector('[role="dialog"][aria-label="New folder"]');
+  await ui.wait(dialog);
+  const input = dialog().querySelector('input[aria-label="Folder name"]');
+  Object.getOwnPropertyDescriptor(ui.dom.window.HTMLInputElement.prototype, 'value').set.call(input, 'Berries');
+  input.dispatchEvent(new ui.dom.window.Event('input', { bubbles: true }));
+  dialog().querySelector('button[type="submit"]').click();
+  await ui.wait(() => pane('Berries'));
+  assert.equal((await folders()).find(item => item.name === 'Berries').parentFolderId, fruit.folderId);
+
+  // Duplicate opens the copy in the same pane.
+  doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
+  await ui.wait(() => menuItem('Duplicate')); menuItem('Duplicate').click();
+  await ui.wait(() => pane('Copy of Berries'));
+  assert.ok((await folders()).some(item => item.name === 'Copy of Berries'));
+
+  // Trash shows the banner with Restore.
+  doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]').click();
+  await ui.wait(() => menuItem('Move to Trash')); menuItem('Move to Trash').click();
+  await ui.wait(() => doc.body.textContent.includes('This folder is in Trash.'));
+  assert.ok(pane('Copy of Berries'), 'the page stays open on the trashed folder');
+  const all = (await accepted({ method: 'folder.list', area: 'notes', status: 'all' })).folders;
+  assert.equal(all.find(item => item.name === 'Copy of Berries').status, 'trashed');
+  // Restore from the banner goes through folder.restore.
+  [...doc.querySelectorAll('button')].find(node => node.textContent === 'Restore').click();
+  await ui.wait(() => !doc.body.textContent.includes('This folder is in Trash.'));
+  assert.equal((await folders()).find(item => item.name === 'Copy of Berries').folderId.length > 0, true);
+
+  // CLI parity: the real CLI, over the same Core, reads and edits what the page wrote (MCP exposes the same commands).
+  const { runHumanCli } = await import('../src/cli.mjs');
+  const { CoreClient } = await import('@clutter/core');
+  const cli = new CoreClient(input => route(input));
+  const human = async args => {
+    let out = '', err = '';
+    const result = await runHumanCli([...args, '--space', spaceId, '--json'], {
+      connect: async () => cli, input: { isTTY: false },
+      output: { write: value => { out += value; } }, errorOutput: { write: value => { err += value; } },
+    });
+    assert.equal(result.ok, true, err + out);
+    return JSON.parse(out);
+  };
+  const listed = (await human(['folders', 'list', '--status', 'all'])).folders;
+  const cliFruit = listed.find(item => item.folderId === fruit.folderId);
+  assert.equal(cliFruit.description, 'Sweet things', 'CLI sees the description written on the page');
+  assert.equal(listed.find(item => item.name === 'Berries').parentFolderId, fruit.folderId, 'and the subfolder made from the top bar');
+  assert.equal(listed.find(item => item.name === 'Copy of Berries').status, 'active', 'and the duplicate restored from the banner');
+  const sorts = JSON.stringify(await human(['folders', 'sorts']));
+  assert.ok(sorts.includes(fruit.folderId) && sorts.includes('"updated"'), 'and the sort chosen from the top bar');
+  const cleared = await human(['folders', 'description', fruit.folderId, '--clear', '--revision', String(cliFruit.revision)]);
+  assert.equal(cleared.description, undefined, 'the CLI clears it through the same folder.update');
+  assert.equal((await folders()).find(item => item.folderId === fruit.folderId).description, undefined);
+  assert.deepEqual(ui.errors, []);
+});
+
+test('bundled folder page notes table: a folder shows its notes with dates and cover, headers sort through Core, a row opens the note', async t => {
+  // Real emitted application, SQLite and Core; only the host transport is injected. The rows come from page.list (with each
+  // note cover) and the saved resource dates; the sort is the same collection.view.update the sidebar and the CLI/MCP use.
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'folder-table');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('Folder table'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  const fruit = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Empty', operationId: 'empty' });
+  const berries = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: fruit.folderId, name: 'Berries', operationId: 'berries' });
+  await accepted({ method: 'page.create', pageId: 'd', operationId: 'create-d', kind: 'note', parentFolderId: berries.folderId, content: pageContent('Blueberry', 'Body'), properties: {} });
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  for (const [pageId, title] of [['b', 'Banana'], ['c', 'Cherry']])
+    await accepted({ method: 'page.create', pageId, operationId: 'create-' + pageId, kind: 'note', parentFolderId: fruit.folderId, content: pageContent(title, 'Body'), properties: {} });
+  await accepted({ method: 'page.metadata.update', pageId: 'b', operationId: 'describe-b', expectedRevision: 1, patch: { description: 'Ripe and yellow' } });
+  const cover = { provider: 'link', src: 'https://example.test/cherry.png' };
+  const read = await accepted({ method: 'page.read', pageId: 'c' });
+  await accepted({ method: 'page.update', pageId: 'c', operationId: 'cherry-cover', expectedHead: read.head, patch: { cover } });
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'folder-table', initialPageId: 'a', windowId: 'folder-table-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc;
+  const key = (node, name, extra = {}) => node.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...extra }));
+  const pane = name => doc.querySelector(`section[aria-label="Folder pane: ${name}"]`);
+  const folderRow = name => [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === name)?.closest('.entry');
+  const rows = () => [...pane('Fruit').querySelectorAll('[role="table"] [role="rowgroup"] [role="row"]')];
+  const titles = () => rows().map(row => row.querySelector('.table-name__title').textContent);
+  const headerLabel = name => [...pane('Fruit').querySelectorAll('[role="columnheader"]')].find(node => node.textContent.trim() === name);
+  const savedSort = async () => (await accepted({ method: 'collection.view.list', area: 'notes' })).views.find(view => view.parentFolderId === fruit.folderId)?.sort;
+
+  await ui.wait(() => doc.querySelector('.ProseMirror') && folderRow('Fruit') && folderRow('Empty'));
+  folderRow('Fruit').click();
+  await ui.wait(() => pane('Fruit') && rows().length === 2);
+  // Subfolders are a row of compact cards above the notes (here, with the table), with their counts and no create card.
+  const folderCards = () => [...pane('Fruit').querySelectorAll('ul.card-grid[aria-label^="Subfolders in"] > li > .card')];
+  await ui.wait(() => folderCards().length === 1);
+  assert.equal(folderCards()[0].querySelector('.card__title').textContent, 'Berries');
+  assert.equal(folderCards()[0].querySelector('.card__description').textContent, '0 Subfolders · 1 Notes');
+  assert.ok(pane('Fruit').querySelector('.collection-body > ul.card-grid') !== null && pane('Fruit').querySelector('.collection-body > ul.card-grid').nextElementSibling.matches('[role="table"]'), 'the folder cards sit above the notes');
+  assert.equal(folderCards().length + rows().length, 3, 'one folder card and two note rows: nothing else is drawn, no create card');
+  folderCards()[0].click();
+  await ui.wait(() => pane('Berries') && !pane('Fruit'));
+  folderRow('Fruit').click();
+  await ui.wait(() => pane('Fruit') && rows().length === 2);
+  // Right-click on an item opens its actions menu in every layout: Edit (never Rename), Favorite, Duplicate, Move to and Trash.
+  const contextMenu = node => node.dispatchEvent(new ui.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 30, clientY: 30 }));
+  const menuLabels = () => [...doc.querySelectorAll('.menu [role="menuitem"]')].map(node => node.textContent);
+  const closeMenu = async () => { key(doc.querySelector('.menu'), 'Escape'); await ui.wait(() => !doc.querySelector('.menu')); };
+  contextMenu(rows()[0]);
+  await ui.wait(() => doc.querySelector('.menu'));
+  assert.ok(menuLabels().includes('Edit') && menuLabels().includes('Add to favorites') && menuLabels().includes('Duplicate') && !menuLabels().includes('Rename'), menuLabels().join());
+  assert.ok(menuLabels().some(label => label.startsWith('Move to')) && menuLabels().some(label => label.includes('Trash')), menuLabels().join());
+  [...doc.querySelectorAll('.menu [role="menuitem"]')].find(node => node.textContent === 'Edit').click();
+  await ui.wait(() => doc.querySelector('[role="dialog"]'));
+  key(doc.querySelector('[role="dialog"]'), 'Escape');
+  await ui.wait(() => !doc.querySelector('[role="dialog"]'));
+  // A subfolder card has its own: New subfolder, Edit, Favorite, Duplicate, Move to and Trash.
+  contextMenu(folderCards()[0]);
+  await ui.wait(() => doc.querySelector('.menu'));
+  assert.ok(menuLabels().some(label => label.includes('subfolder')) && menuLabels().includes('Edit') && !menuLabels().includes('Rename'), menuLabels().join());
+  await closeMenu();
+  // Favorite writes through Core like the sidebar's.
+  contextMenu(rows()[0]);
+  await ui.wait(() => doc.querySelector('.menu'));
+  const choose = label => [...doc.querySelectorAll('.menu [role="menuitem"]')].find(node => node.textContent === label).click();
+  choose('Add to favorites');
+  await ui.wait(() => !doc.querySelector('.menu'));
+  for (let attempt = 0; attempt < 40; attempt++) {
+    contextMenu(rows()[0]);
+    await ui.wait(() => doc.querySelector('.menu'));
+    if (menuLabels().includes('Remove from favorites')) break;
+    await closeMenu();
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.ok(menuLabels().includes('Remove from favorites'), 'Favorite was saved: the menu now offers to remove it');
+  choose('Remove from favorites');
+  await ui.wait(() => !doc.querySelector('.menu'));
+  // Selecting: a checkbox on each item (one selection across the subfolder cards and the notes). Checking one puts every item in
+  // selection mode, and while it lasts an ordinary click flips the item instead of opening it.
+  const boxOf = name => pane('Fruit').querySelector(`[role="checkbox"][aria-label="Select ${name}"]`);
+  const rowOf = name => boxOf(name).closest('[data-selection-id]');
+  const checkedNow = () => [...pane('Fruit').querySelectorAll('[data-selection-id][data-checked]')].map(node => node.getAttribute('data-selection-id'));
+  assert.ok(boxOf('Cherry') && boxOf('Banana') && boxOf('Berries'), 'every item has a checkbox');
+  assert.deepEqual(checkedNow(), []);
+  assert.ok(pane('Fruit').querySelector('[data-selecting]') === null, 'no selection mode until something is checked');
+  boxOf('Cherry').click();
+  await ui.wait(() => checkedNow().length === 1);
+  assert.equal(rowOf('Cherry').getAttribute('aria-selected'), 'true');
+  assert.ok([...pane('Fruit').querySelectorAll('[data-selection-id]')].every(node => node.getAttribute('data-selecting') === 'true'), 'every item is in selection mode');
+  rowOf('Banana').click();
+  await ui.wait(() => checkedNow().length === 2);
+  assert.ok(pane('Fruit') !== null && rows().length === 2, 'a plain click while selecting selects, it does not open the note');
+  const pressKey = (name, extra = {}) => doc.body.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...extra }));
+  pressKey('Escape');
+  await ui.wait(() => checkedNow().length === 0);
+  assert.ok(pane('Fruit').querySelector('[data-selecting]') === null, 'Escape leaves selection mode');
+  // A Ctrl or Cmd click selects without opening; Shift extends a range across the sections (subfolders, then notes).
+  const modifierClick = (node, extra) => node.dispatchEvent(new ui.dom.window.MouseEvent('click', { bubbles: true, cancelable: true, ...extra }));
+  modifierClick(rowOf('Berries'), { ctrlKey: true, metaKey: false });
+  await ui.wait(() => checkedNow().length === 1);
+  modifierClick(rowOf('Banana'), { shiftKey: true });
+  await ui.wait(() => checkedNow().length === 3);
+  assert.deepEqual(checkedNow(), ['folder:' + berries.folderId, 'note:c', 'note:b']);
+  pressKey('Escape');
+  await ui.wait(() => checkedNow().length === 0);
+  // Select all is scoped to the body: with focus inside it, Ctrl or Cmd+A checks everything.
+  pane('Fruit').querySelector('.collection-body').dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }));
+  await ui.wait(() => checkedNow().length === 3);
+  // The selection actions sit in the title actions slot as their own group before Preferences, with the count.
+  const group = () => doc.querySelector('[role="group"][aria-label="Selection actions"]');
+  assert.ok(group() !== null, 'the selection group is shown while items are selected');
+  assert.equal(group().querySelector('[role="status"]').textContent, '3 selected');
+  assert.deepEqual([...group().querySelectorAll('button')].map(node => node.getAttribute('aria-label')),
+    ['Deselect all', 'Add to favorites', 'Move to…', 'Move to Trash']);
+  assert.ok(group().compareDocumentPosition(doc.querySelector('[role="group"][aria-label="Preferences"]')) & ui.dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'it comes before Preferences');
+  // Right-click on a checked item while several are selected: one menu for the whole selection (no Edit, no single-item Move to).
+  contextMenu(rows()[0]);
+  await ui.wait(() => doc.querySelector('.menu'));
+  assert.deepEqual(menuLabels(), ['3 selected', 'Add to favorites', 'Move to…', 'Move to Trash']);
+  choose('Add to favorites');
+  await ui.wait(() => !doc.querySelector('.menu'));
+  for (let attempt = 0; attempt < 60; attempt++) {
+    contextMenu(rows()[0]);
+    await ui.wait(() => doc.querySelector('.menu'));
+    if (menuLabels().includes('Remove from favorites')) break;
+    await closeMenu();
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.ok(menuLabels().includes('Remove from favorites'), 'every selected item was favorited: ' + menuLabels().join());
+  assert.equal(checkedNow().length, 3, 'the selection survives the action');
+  choose('Remove from favorites');
+  await ui.wait(() => !doc.querySelector('.menu'));
+  contextMenu(rows()[0]);
+  await ui.wait(() => doc.querySelector('.menu'));
+  choose('3 selected');
+  await ui.wait(() => checkedNow().length === 0 && group() === null);
+  // The header group follows the selection: it appears with one checked item, counts it, and Clear selection removes it.
+  modifierClick(rowOf('Berries'), { ctrlKey: true, metaKey: false });
+  await ui.wait(() => checkedNow().length === 1 && group() !== null);
+  assert.equal(group().querySelector('[role="status"]').textContent, '1 selected');
+  // Half selected: a click selects all (the box then reads checked); a click again deselects all and the group goes.
+  const toggleAll = () => group().querySelector('[role="checkbox"]');
+  assert.equal(toggleAll().getAttribute('aria-checked'), 'mixed');
+  assert.equal(toggleAll().getAttribute('aria-label'), 'Select all');
+  toggleAll().click();
+  await ui.wait(() => checkedNow().length === 3);
+  assert.equal(toggleAll().getAttribute('aria-checked'), 'true');
+  toggleAll().click();
+  await ui.wait(() => checkedNow().length === 0 && group() === null);
+  // Move to from the group opens the move dialog for the selection.
+  modifierClick(rowOf('Berries'), { ctrlKey: true, metaKey: false });
+  modifierClick(rowOf('Banana'), { ctrlKey: true, metaKey: false });
+  await ui.wait(() => checkedNow().length === 2);
+  assert.equal(group().querySelector('[aria-label="Move to…"]').getAttribute('aria-expanded'), 'false');
+  group().querySelector('[aria-label="Move to…"]').click();
+  await ui.wait(() => doc.querySelector('.overlay [role="dialog"], [role="dialog"]'));
+  assert.equal(group().querySelector('[aria-label="Move to…"]').getAttribute('aria-expanded'), 'true', 'the trigger shows its open state while the picker is open');
+  key(doc.querySelector('[role="dialog"]'), 'Escape');
+  await ui.wait(() => !doc.querySelector('[role="dialog"]'));
+  assert.equal(group().querySelector('[aria-label="Move to…"]').getAttribute('aria-expanded'), 'false', 'and drops it when the picker closes');
+  pressKey('Escape');
+  await ui.wait(() => checkedNow().length === 0);
+
+  // The columns, in the requested order, and only this folder's notes (not the unfiled Apricot).
+  assert.deepEqual([...pane('Fruit').querySelectorAll('[role="columnheader"]')].map(node => node.textContent.trim()),
+    ['Name', 'Last edited', 'Cover image']);
+  // Default sort is Last edited, newest first: Cherry was edited last (its cover was set after creation).
+  assert.deepEqual(titles(), ['Cherry', 'Banana']);
+  // A fresh folder is in its default view: no dot on Preferences, no header arrow.
+  assert.ok(!doc.querySelector('.page-title-section__actions [role="group"][aria-label="Preferences"] .button__indicator'), 'a default view has no dot');
+  // The default order draws no header arrow (as in main); one appears only once a header or Sort by chooses an order.
+  assert.equal(pane('Fruit').querySelector('[role="columnheader"][aria-sort]'), null);
+  // The date cell is filled from the saved resource date. Created and Last opened are off by default (as in main).
+  const cells = row => [...row.querySelectorAll('[role="cell"]')];
+  assert.match(cells(rows()[0])[1].textContent, /^[A-Z][a-z]{2} \d{1,2}/);
+  // The cover comes from the page list: Cherry has a thumbnail, Banana an empty cell.
+  assert.equal(rows()[0].querySelector('.table-thumbnail img').getAttribute('src'), cover.src);
+  assert.equal(rows()[1].querySelector('.table-thumbnail'), null);
+
+  // A header click writes the same collection view the sidebar and Sort by menu write, and the rows follow it.
+  headerLabel('Name').querySelector('button').click();
+  await ui.wait(async () => (await savedSort())?.key === 'name');
+  assert.deepEqual(await savedSort(), { key: 'name', descending: false });
+  await ui.wait(() => titles().join() === 'Banana,Cherry');
+  assert.equal(headerLabel('Name').getAttribute('aria-sort'), 'ascending');
+  headerLabel('Name').querySelector('button').click();
+  await ui.wait(() => titles().join() === 'Cherry,Banana');
+  assert.equal((await savedSort()).descending, true);
+  // Cover image is not a sortable column.
+  assert.equal(headerLabel('Cover image').querySelector('button'), null);
+
+  // Properties: one global panel on Preferences. Name is locked; the ticks match the defaults; nothing is stored yet.
+  const savedView = async () => (await accepted({ method: 'collection.view.list', area: 'notes' })).views.find(view => view.parentFolderId === fruit.folderId);
+  const headers = () => [...pane('Fruit').querySelectorAll('[role="columnheader"]')].map(node => node.textContent.trim());
+  const item = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+  // The Properties panel is a reorderable list: a row's eye is on (aria-checked) when the property is shown.
+  const propertyRow = label => [...doc.querySelectorAll('.reorder-list__row')].find(node => node.querySelector('.reorder-list__label').textContent === label);
+  const propertyEntry = label => propertyRow(label)?.querySelector('.entry');
+  const ticked = label => propertyEntry(label)?.getAttribute('aria-checked') === 'true';
+  const propertyOrder = () => [...doc.querySelectorAll('.reorder-list[aria-label="Properties"] .reorder-list__label')].map(node => node.textContent);
+  const preferences = () => doc.querySelector('.page-title-section__actions [role="group"][aria-label="Preferences"] button');
+  // A saved sort already differs from the default, so the dot is on (the header clicks above wrote one).
+  assert.ok(preferences().querySelector('.button__indicator'), 'a chosen sort shows the dot');
+  assert.equal(preferences().getAttribute('aria-label'), 'View options, changed from default');
+  preferences().click();
+  await ui.wait(() => item('Properties'));
+  item('Properties').click();
+  await ui.wait(() => propertyRow('Last opened'));
+  assert.deepEqual(['Name', 'Description', 'Created', 'Last edited', 'Last opened', 'Cover image'].map(ticked), [true, true, false, true, false, true]);
+  assert.deepEqual(propertyOrder(), ['Name', 'Created', 'Last edited', 'Last opened', 'Cover image']);
+  // Description is listed apart, below a divider, with an eye and no grip (it is drawn under the title, so it has no place to move to).
+  const titleOptions = doc.querySelector('.reorder-list[aria-label="Title options"]');
+  assert.equal(titleOptions.querySelector('.reorder-list__label').textContent, 'Description');
+  assert.equal(titleOptions.querySelector('[data-movable]'), null);
+  assert.equal(titleOptions.previousElementSibling.getAttribute('role'), 'separator');
+  assert.equal(titleOptions.querySelectorAll('.reorder-list__row').length, 1);
+  assert.equal(propertyEntry('Name').getAttribute('aria-disabled'), 'true');
+  assert.equal(propertyEntry('Created').getAttribute('aria-disabled'), null);
+  // Name can move in a table; Description has no grip.
+  assert.equal(propertyRow('Name').hasAttribute('data-reorder-row'), true);
+  assert.equal(propertyRow('Description').hasAttribute('data-reorder-row'), false);
+  assert.equal((await savedView())?.properties, undefined);
+
+  // Showing Created and Last opened writes the choice through collection.view.update; the columns follow in registry order.
+  propertyEntry('Created').click();
+  await ui.wait(() => headers().includes('Created'));
+  propertyEntry('Last opened').click();
+  await ui.wait(() => headers().includes('Last opened'));
+  assert.deepEqual(headers(), ['Name', 'Created', 'Last edited', 'Last opened', 'Cover image']);
+  assert.ok(preferences().querySelector('.button__indicator'), 'a saved choice shows the dot');
+  assert.equal(preferences().getAttribute('aria-label'), 'View options, changed from default');
+  assert.equal(ticked('Created'), true);
+  assert.deepEqual(JSON.parse(JSON.stringify((await savedView()).properties)), { table: { created: true, opened: true } });
+  // The Name column cannot be hidden: choosing it changes nothing.
+  propertyEntry('Name').click();
+  // Hiding Cover image removes its column and its thumbnails; hiding Description removes the line under the titles.
+  propertyEntry('Cover image').click();
+  await ui.wait(() => !headers().includes('Cover image'));
+  assert.equal(pane('Fruit').querySelector('.table-thumbnail'), null);
+  propertyEntry('Description').click();
+  await ui.wait(async () => (await savedView()).properties.table.description === false);
+  assert.deepEqual(JSON.parse(JSON.stringify((await savedView()).properties)), { table: { created: true, opened: true, cover: false, description: false } });
+  assert.equal(headers()[0], 'Name');
+
+  // Reordering: Alt+ArrowDown on Last edited moves it after Last opened, the table columns follow
+  // and the order is saved with the property choices; moving it back to its default place stores nothing.
+  const moveDown = label => key(propertyEntry(label), 'ArrowDown', { altKey: true });
+  const moveUp = label => key(propertyEntry(label), 'ArrowUp', { altKey: true });
+  moveDown('Last edited');
+  await ui.wait(() => headers().join() === 'Name,Created,Last opened,Last edited');
+  assert.deepEqual(propertyOrder(), ['Name', 'Created', 'Last opened', 'Last edited', 'Cover image']);
+  await ui.wait(async () => JSON.stringify((await savedView()).properties.order) === JSON.stringify({ table: ['name', 'description', 'created', 'opened', 'updated', 'cover'] }));
+  assert.equal(doc.activeElement, propertyEntry('Last edited'), 'a keyboard move keeps focus on the row');
+  moveUp('Last edited');
+  await ui.wait(() => headers().join() === 'Name,Created,Last edited,Last opened');
+  await ui.wait(async () => !(await savedView()).properties.order);
+  // Name can move in a table: moved down one, Created leads the columns.
+  moveDown('Name');
+  await ui.wait(() => headers().join() === 'Created,Name,Last edited,Last opened');
+  moveUp('Name');
+  await ui.wait(() => headers().join() === 'Name,Created,Last edited,Last opened');
+  assert.ok(preferences().querySelector('.button__indicator'), 'a saved choice keeps the dot');
+  // Sort and properties are one saved view; Reset view clears both in one write and restores the default columns.
+  key(doc.querySelector('.menu'), 'Escape');
+  await ui.wait(() => item('Reset view'));
+  assert.equal(item('Reset view').getAttribute('aria-disabled'), null);
+  item('Reset view').click();
+  await ui.wait(() => headers().join() === 'Name,Last edited,Cover image');
+  const reset = await savedView();
+  assert.equal(reset.properties, undefined);
+  assert.ok(!preferences().querySelector('.button__indicator'), 'Reset view removes the dot');
+  assert.deepEqual(JSON.parse(JSON.stringify(reset.sort)), { key: 'updated', descending: true });
+  assert.deepEqual(titles(), ['Cherry', 'Banana']);
+  assert.equal(pane('Fruit').querySelector('[role="columnheader"][aria-sort]'), null, 'Reset view returns to the default order with no arrow');
+  await ui.wait(() => !doc.querySelector('.menu'));
+
+  // Layout: List, Table and Card are live; the choice is saved through Core, each layout keeps its
+  // own properties, and the list opens a note like a table row.
+  const listItems = () => [...pane('Fruit').querySelectorAll('ul.list > li .list__row')];
+  const listTitles = () => listItems().map(row => row.querySelector('.list__title').textContent);
+  preferences().click();
+  await ui.wait(() => item('List'));
+  assert.deepEqual(['List', 'Table', 'Card'].map(label => item(label).getAttribute('aria-disabled')), [null, null, null]);
+  item('List').click();
+  await ui.wait(() => listItems().length === 2);
+  assert.equal((await savedView()).layout, 'list');
+  assert.ok(!pane('Fruit').querySelector('[role="table"]'), 'the table is replaced by the list');
+  assert.deepEqual(listTitles(), ['Cherry', 'Banana']);
+  contextMenu(listItems()[0]);
+  await ui.wait(() => doc.querySelector('.menu'));
+  assert.ok(menuLabels().includes('Edit') && !menuLabels().includes('Rename'), 'a list row has the item menu: ' + menuLabels().join());
+  await closeMenu();
+  boxOf('Cherry').click();
+  await ui.wait(() => checkedNow().length === 1 && rowOf('Cherry').classList.contains('list__row--checked'));
+  boxOf('Cherry').click();
+  await ui.wait(() => checkedNow().length === 0);
+  // The list starts as Name only (the list default); no dates, no cover, no description.
+  assert.ok(!pane('Fruit').querySelector('.list__values'), 'a list starts with the title only');
+  assert.ok(!preferences().querySelector('.button__indicator'), 'a chosen layout alone shows no dot');
+  // Properties are the list's own: Last edited and Cover image appear as values; the table's choices are not touched.
+  preferences().click();
+  await ui.wait(() => item('Properties'));
+  item('Properties').click();
+  await ui.wait(() => propertyRow('Last opened'));
+  assert.deepEqual(['Name', 'Description', 'Created', 'Last edited', 'Last opened', 'Cover image'].map(ticked), [true, false, false, false, false, false]);
+  // In a list nothing is pinned: Name and Description move like the rest, and no property is listed apart.
+  assert.deepEqual(['Name', 'Description'].map(label => propertyRow(label).hasAttribute('data-reorder-row')), [true, true]);
+  assert.equal(doc.querySelector('.reorder-list[aria-label="Title options"]'), null);
+  assert.deepEqual(propertyOrder(), ['Name', 'Description', 'Created', 'Last edited', 'Last opened', 'Cover image']);
+  propertyEntry('Last edited').click();
+  await ui.wait(() => pane('Fruit').querySelectorAll('.list__value').length === 2);
+  propertyEntry('Cover image').click();
+  await ui.wait(() => pane('Fruit').querySelector('.list__value .table-thumbnail img'));
+  assert.equal(pane('Fruit').querySelector('.list__value .table-thumbnail img').getAttribute('src'), cover.src);
+  assert.deepEqual(JSON.parse(JSON.stringify((await savedView()).properties)), { list: { updated: true, cover: true } });
+  // Description is an ordinary trailing text value in a list. Name is the divider: moved down one, the description (now above
+  // it) is a leading value; moved back, it trails again. Nothing is stored once the order is the default again.
+  propertyEntry('Description').click();
+  await ui.wait(() => pane('Fruit').querySelector('.list__values:not(.list__values--leading) .list__text'));
+  assert.equal(pane('Fruit').querySelector('.list__values--leading'), null);
+  key(propertyEntry('Name'), 'ArrowDown', { altKey: true });
+  await ui.wait(() => pane('Fruit').querySelector('.list__values--leading .list__text'));
+  assert.equal(pane('Fruit').querySelector('.list__body > .list__values--leading + .list__leading') !== null, true, 'the leading values come before the note icon and title');
+  assert.equal(pane('Fruit').querySelector('.list__values:not(.list__values--leading) .list__text'), null);
+  await ui.wait(async () => JSON.stringify((await savedView()).properties.order) === JSON.stringify({ list: ['description', 'name', 'created', 'updated', 'opened', 'cover'] }));
+  key(propertyEntry('Name'), 'ArrowUp', { altKey: true });
+  await ui.wait(() => pane('Fruit').querySelector('.list__values:not(.list__values--leading) .list__text'));
+  await ui.wait(async () => !(await savedView()).properties.order);
+  propertyEntry('Description').click();
+  await ui.wait(() => !pane('Fruit').querySelector('.list__text'));
+  assert.deepEqual(JSON.parse(JSON.stringify((await savedView()).properties)), { list: { updated: true, cover: true } });
+  key(doc.querySelector('.menu'), 'Escape');
+  await ui.wait(() => item('Reset view'));
+  preferences().click();
+  await ui.wait(() => !doc.querySelector('.menu'));
+  // A list row opens its note.
+  listItems().find(row => row.textContent.includes('Banana')).click();
+  await ui.wait(() => !pane('Fruit') && doc.querySelector('.ProseMirror h1[data-title]')?.textContent === 'Banana');
+  folderRow('Fruit').click();
+  await ui.wait(() => pane('Fruit') && listItems().length === 2);
+  // Back to Table: the default layout is stored as no choice; the list's property choices stay saved for next time.
+  preferences().click();
+  await ui.wait(() => item('Table'));
+  item('Table').click();
+  await ui.wait(() => rows().length === 2);
+  assert.equal((await savedView()).layout, undefined);
+  assert.deepEqual(headers(), ['Name', 'Last edited', 'Cover image']);
+  // Card: a grid of cards. The card default is Name and Cover image (Last edited is off); its properties are eye-only (no grips, no
+  // Last opened); each card draws its own lines, and a card opens its note like a row.
+  const cardEls = () => [...pane('Fruit').querySelectorAll('ul.card-grid[aria-label^="Notes in"] > li > .card')];
+  const cardTitles = () => cardEls().map(card => card.querySelector('.card__title').textContent);
+  preferences().click();
+  await ui.wait(() => item('Card'));
+  item('Card').click();
+  await ui.wait(() => cardEls().length === 2);
+  assert.equal((await savedView()).layout, 'card');
+  assert.ok(!pane('Fruit').querySelector('[role="table"], ul.list'), 'the table and the list are replaced by the grid');
+  assert.deepEqual(cardTitles(), ['Cherry', 'Banana']);
+  contextMenu(cardEls()[0]);
+  await ui.wait(() => doc.querySelector('.menu'));
+  assert.ok(menuLabels().includes('Edit') && !menuLabels().includes('Rename'), 'a note card has the item menu: ' + menuLabels().join());
+  await closeMenu();
+  boxOf('Cherry').click();
+  await ui.wait(() => checkedNow().length === 1 && rowOf('Cherry').classList.contains('card--checked'));
+  boxOf('Cherry').click();
+  await ui.wait(() => checkedNow().length === 0);
+  assert.deepEqual(cardEls().map(card => [...card.querySelectorAll('.card__metadata-item')].map(line => line.textContent)), [[], []], 'no date line by default: Last edited is off on a card');
+  assert.deepEqual(cardEls().map(card => card.querySelector('.card__description')?.textContent), [undefined, undefined], 'the description is off by default on a card');
+  assert.equal(cardEls()[0].querySelector('.note-cover-banner img').getAttribute('src'), cover.src, 'Cherry has a cover banner');
+  assert.ok(cardEls()[1].querySelector('.note-cover-banner') === null, 'Banana has none');
+  // The preview area shows the note's own body, drawn by the editor's read-only view (not editable); the document title is the
+  // card's own title, so it is not repeated in the preview's text.
+  await ui.wait(() => cardEls().every(card => card.querySelector('.note-preview[data-preview-state="ready"] .note-preview__canvas .ProseMirror p')?.textContent === 'Body'));
+  assert.ok(cardEls().every(card => card.querySelector('.note-preview__canvas .ProseMirror').getAttribute('contenteditable') === 'false'), 'a preview cannot be edited');
+  assert.ok(cardEls().every(card => card.querySelector('.note-preview__skeleton') === null), 'the skeleton is gone once the body is drawn');
+  // Properties on a card: every property. Name, Description and the dates can be placed (Name has no eye: it
+  // cannot be hidden); the cover banner has one place, so it is listed apart below a divider with an eye and no grip.
+  preferences().click();
+  await ui.wait(() => item('Properties'));
+  item('Properties').click();
+  await ui.wait(() => propertyRow('Cover image'));
+  assert.deepEqual(propertyOrder(), ['Name', 'Description', 'Created', 'Last edited', 'Last opened']);
+  assert.deepEqual(['Name', 'Description', 'Created', 'Last edited', 'Last opened', 'Cover image'].map(ticked), [true, false, false, false, false, true]);
+  assert.ok(propertyRow('Name').querySelector('.reorder-list__state svg') === null, 'Name cannot be hidden, so it has no eye');
+  assert.ok(propertyRow('Last edited').querySelector('.reorder-list__state svg') !== null);
+  assert.equal(doc.querySelectorAll('.reorder-list [data-movable]').length, 5, 'a grip on each header part, none on the cover');
+  assert.ok(propertyRow('Cover image').querySelector('[data-movable]') === null);
+  assert.equal(doc.querySelectorAll('.menu [role="separator"]').length, 2, 'the title divider and the one before the cover');
+  propertyEntry('Last edited').click();
+  await ui.wait(() => cardEls().every(card => card.querySelectorAll('.card__metadata-item').length === 1 && card.querySelector('.card__metadata-item').textContent.startsWith('Last edited ')));
+  // Moving Last edited above Name puts the date line above the title on every card, and it is saved for the card layout.
+  for (const before of ['Created', 'Description', 'Name']) { moveUp('Last edited'); await ui.wait(() => propertyOrder().indexOf('Last edited') < propertyOrder().indexOf(before)); }
+  await ui.wait(() => propertyOrder()[0] === 'Last edited');
+  await ui.wait(() => cardEls().every(card => card.querySelector('.card__header').firstElementChild.classList.contains('card__metadata')));
+  assert.deepEqual(JSON.parse(JSON.stringify((await savedView()).properties.order.card)), ['updated', 'name', 'description', 'created', 'opened', 'cover']);
+  for (const after of ['Name', 'Description', 'Created']) { moveDown('Last edited'); await ui.wait(() => propertyOrder().indexOf('Last edited') > propertyOrder().indexOf(after)); }
+  await ui.wait(() => propertyOrder()[0] === 'Name');
+  await ui.wait(() => cardEls().every(card => card.querySelector('.card__header').firstElementChild.classList.contains('card__heading')));
+  propertyEntry('Description').click();
+  await ui.wait(() => cardEls().some(card => card.querySelector('.card__description')?.textContent === 'Ripe and yellow'));
+  propertyEntry('Created').click();
+  await ui.wait(() => cardEls()[0].querySelectorAll('.card__metadata-item').length === 2); // Created, then Last edited
+  assert.ok(cardEls()[0].querySelector('.card__metadata-item').textContent.startsWith('Created '));
+  assert.deepEqual(JSON.parse(JSON.stringify((await savedView()).properties.card)), { description: true, created: true, updated: true });
+  for (const label of ['Description', 'Created', 'Last edited']) { propertyEntry(label).click(); await ui.wait(() => !ticked(label)); }
+  await ui.wait(() => cardEls().every(card => !card.querySelector('.card__description') && card.querySelectorAll('.card__metadata-item').length === 0));
+  await ui.wait(async () => (await savedView()).properties.card === undefined);
+  key(doc.querySelector('.menu'), 'Escape');
+  await ui.wait(() => item('Reset view'));
+  preferences().click();
+  await ui.wait(() => !doc.querySelector('.menu'));
+  cardEls().find(card => card.textContent.includes('Banana')).click();
+  await ui.wait(() => !pane('Fruit') && doc.querySelector('.ProseMirror h1[data-title]')?.textContent === 'Banana');
+  folderRow('Fruit').click();
+  await ui.wait(() => pane('Fruit') && cardEls().length === 2);
+  // Reset view clears the sort and the properties, not the layout: the layout is where the user is looking. (The first List
+  // choice above showed that a chosen layout alone does not light the dot; here the list also has its own properties.)
+  preferences().click();
+  await ui.wait(() => item('List'));
+  item('List').click();
+  await ui.wait(() => listItems().length === 2);
+  assert.ok(preferences().querySelector('.button__indicator'), 'the list has its own properties, so the dot is on');
+  preferences().click();
+  await ui.wait(() => item('Reset view'));
+  assert.equal(item('Reset view').getAttribute('aria-disabled'), null);
+  item('Reset view').click();
+  await ui.wait(async () => (await savedView()).properties === undefined);
+  const clean = await savedView();
+  assert.equal(clean.layout, 'list', 'Reset view keeps the chosen layout');
+  assert.equal(listItems().length, 2, 'and the list stays on screen');
+  await ui.wait(() => !preferences().querySelector('.button__indicator')); // the layout alone leaves no dot
+  await ui.wait(() => !doc.querySelector('.menu'));
+  preferences().click();
+  await ui.wait(() => item('Reset view'));
+  assert.equal(item('Reset view').getAttribute('aria-disabled'), 'true', 'a chosen layout alone leaves Reset view unavailable');
+  key(doc.querySelector('.menu'), 'Escape');
+  await ui.wait(() => !doc.querySelector('.menu'));
+  preferences().click();
+  await ui.wait(() => item('Table'));
+  item('Table').click();
+  await ui.wait(() => rows().length === 2);
+  await ui.wait(async () => (await savedView()).layout === undefined);
+  await ui.wait(() => !doc.querySelector('.menu'));
+
+  // A row opens its note in the pane, like a sidebar click.
+  rows().find(row => row.textContent.includes('Banana')).click();
+  await ui.wait(() => !pane('Fruit') && doc.querySelector('.ProseMirror h1[data-title]')?.textContent === 'Banana');
+
+  // A folder with no notes says so instead of drawing an empty table.
+  folderRow('Empty').click();
+  await ui.wait(() => pane('Empty'));
+  assert.match(pane('Empty').textContent, /No notes yet/);
+  assert.equal(pane('Empty').querySelector('[role="table"]'), null);
 });

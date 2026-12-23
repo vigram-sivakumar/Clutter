@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CoreClient } from '@clutter/core';
-import { MAX_PANE_HISTORY, WindowNavigation, parseNavigation } from '../../ui/src/navigation.mjs';
+import { MAX_PANE_HISTORY, WindowNavigation, entryTarget, folderEntry, parseNavigation } from '../../ui/src/navigation.mjs';
 import { WindowWorkspace } from '../../ui/src/window-workspace.mjs';
 import { WindowStateStore } from '../src/host/view-state.mjs';
 import { hash } from '../src/host/session.mjs';
@@ -208,6 +208,69 @@ test('unavailable history reconciles while Back is active, with eligible earlier
   assert.throws(() => parseNavigation({
     ...nav.snapshot(), tabs: [{ ...nav.activeTab, panes: [{ ...nav.activePane, index: 0 }] }],
   }), /INVALID_WINDOW_LAYOUT/);
+});
+
+test('folder and view locations share Back/Forward and tabs but never become editor contexts', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('note-a');
+  assert.equal(nav.openFolder('fruit'), true);
+  assert.equal(nav.openFolder('fruit'), false, 'the same location is not pushed twice');
+  assert.equal(nav.page(), null, 'a folder pane has no note, so no editor surface');
+  assert.equal(JSON.stringify(nav.target()), JSON.stringify({ kind: 'folder', id: 'fruit' }));
+  assert.equal(nav.entry(), 'folder:fruit');
+  nav.openView('inbox');
+  assert.equal(JSON.stringify(nav.target()), JSON.stringify({ kind: 'view', id: 'inbox' }));
+  assert.equal(JSON.stringify(nav.activePane.visited), JSON.stringify(['note-a']), 'only notes are visited');
+  nav.travel(-1);
+  assert.equal(nav.entry(), 'folder:fruit');
+  nav.travel(-1);
+  assert.equal(nav.page(), 'note-a');
+  nav.travel(1); nav.travel(1);
+  assert.equal(nav.target().kind, 'view');
+  nav.open('note-b');
+  assert.equal(JSON.stringify(nav.activePane.visited), JSON.stringify(['note-a', 'note-b']));
+  assert.equal(nav.newTab(folderEntry('veg')), true);
+  assert.equal(JSON.stringify(nav.activePane.visited), '[]');
+  assert.equal(nav.canSplit(folderEntry('veg')), false, 'the same folder cannot be split twice in a tab');
+  assert.equal(nav.canSplit(folderEntry('fruit')), true);
+  assert.equal(nav.split(folderEntry('fruit')), true);
+  assert.equal(nav.page(), null);
+  assert.equal(entryTarget('note-a').kind, 'page');
+  assert.equal(entryTarget('folder:x_1').id, 'x_1');
+  assert.equal(entryTarget('folder:'), null);
+  assert.throws(() => nav.openFolder('bad:id'), /INVALID_FOLDER/);
+  assert.throws(() => nav.openView('bad id'), /INVALID_VIEW/);
+  const restored = new WindowNavigation(ids(), JSON.parse(JSON.stringify(nav.snapshot())));
+  assert.equal(JSON.stringify(restored.snapshot()), JSON.stringify(nav.snapshot()));
+});
+
+test('version 1 layouts still load, save as version 2 and reject malformed locations', () => {
+  const v1 = { version: 1, tabs: [{ id: 't', activePaneId: 'p', panes: [{ id: 'p', history: ['a', 'b'], visited: ['a', 'b'], index: 1 }] }], activeTabId: 't' };
+  const nav = new WindowNavigation(ids(), v1);
+  assert.equal(nav.page(), 'b');
+  assert.equal(nav.snapshot().version, 2);
+  assert.equal(parseNavigation(JSON.parse(JSON.stringify(nav.snapshot()))).version, 2);
+  const withEntry = entry => ({ ...v1, tabs: [{ ...v1.tabs[0], panes: [{ ...v1.tabs[0].panes[0], history: ['a', entry], visited: ['a'], index: 1 }] }] });
+  assert.equal(new WindowNavigation(ids(), withEntry('folder:fruit')).target().id, 'fruit');
+  for (const bad of ['folder:', 'folder:a b', 'view:', 'other:x', 'b', 'folder:' + 'x'.repeat(129)])
+    assert.throws(() => parseNavigation(withEntry(bad)), /INVALID_WINDOW_LAYOUT/, bad);
+  assert.throws(() => parseNavigation({ ...v1, version: 3 }), /INVALID_WINDOW_LAYOUT/);
+});
+
+test('a confirmed folder deletion prunes only its entries and keeps notes and tabs', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('keep');
+  nav.openFolder('gone');
+  nav.open('after');
+  nav.openFolder('stay');
+  const location = nav.location();
+  assert.equal(nav.removeUnavailableFolders(['gone']), true);
+  assert.equal(JSON.stringify(nav.activePane.history), JSON.stringify(['keep', 'after', 'folder:stay']));
+  assert.equal(nav.entry(), 'folder:stay');
+  assert.equal(JSON.stringify(nav.location()), JSON.stringify(location));
+  assert.equal(nav.removeUnavailableFolders(['gone']), false);
+  assert.equal(nav.removeUnavailableFolders(['stay']), true);
+  assert.equal(nav.page(), 'after', 'falls back to the latest earlier entry');
 });
 
 test('confirmed fallback is checkpointed before publication, restores an empty tab and reopens in place', async t => {
@@ -823,3 +886,82 @@ for (const phase of ['navigation', 'editor'])
     assert.equal(preparations, phase === 'navigation' ? 0 : 1);
     assert.equal((await model.prepareClose()).safe, true);
   });
+
+test('a deleted folder is reconciled through the checkpointed navigation path', async t => {
+  const { data } = store(t);
+  const options = { client: client(), spaceId: 's', windowId: 'w', nextId: ids(), stateStore: port(data) };
+  const model = unitWindow(options);
+  await model.start();
+  await model.open('keep');
+  await model.navigate(nav => nav.openFolder('gone'), { focus: false, requireCheckpoint: true });
+  assert.equal(model.pageId, null, 'a folder pane has no editor');
+  assert.equal(model.navigation.entry(), 'folder:gone');
+  assert.equal(await model.reconcileUnavailableFolders(['gone']), true);
+  assert.equal(model.pageId, 'keep');
+  const restored = unitWindow({ ...options, nextId: () => 'new_' + crypto.randomUUID() });
+  await restored.start();
+  assert.equal(restored.pageId, 'keep');
+  await restored.prepareClose();
+  await model.prepareClose();
+});
+
+test('opening a folder navigates the active pane and Back returns to the note', async t => {
+  const { data } = store(t);
+  const options = { client: client(), spaceId: 's', windowId: 'w', nextId: ids(), stateStore: port(data) };
+  const model = unitWindow(options);
+  await model.start();
+  await model.open('note-a');
+  const location = model.navigation.location();
+  assert.equal(await model.openFolder('fruit'), true);
+  assert.equal(model.pageId, null);
+  assert.equal(model.navigation.entry(), 'folder:fruit');
+  assert.equal(JSON.stringify(model.navigation.location()), JSON.stringify(location), 'same pane, no new tab');
+  assert.equal(await model.openFolder('fruit'), true, 'reopening the same folder is not an error');
+  assert.equal(model.navigation.activePane.history.length, 2);
+  assert.equal(await model.navigate(nav => nav.travel(-1)), true);
+  assert.equal(model.pageId, 'note-a');
+  await model.prepareClose();
+});
+
+test('opening a folder with no tab open starts a tab on it', async t => {
+  const { data } = store(t);
+  const model = unitWindow({ client: client(), spaceId: 's', windowId: 'w', nextId: ids(), stateStore: port(data) });
+  await model.start();
+  model.navigation.value.tabs.length === 0 || assert.fail('a fresh window has no tabs');
+  assert.equal(await model.openFolder('fruit'), true);
+  assert.equal(model.navigation.tabs.length, 1);
+  assert.equal(JSON.stringify(model.navigation.target()), JSON.stringify({ kind: 'folder', id: 'fruit' }));
+  await model.prepareClose();
+});
+
+test('trashed folders stay available to their own page without joining the active list', async () => {
+  const folder = (folderId, status) => ({ folderId, spaceId: 's', name: folderId, parentFolderId: null, area: 'notes', revision: 2,
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', status });
+  const requests = [];
+  const model = unitWindow({ client: new CoreClient(async command => {
+    requests.push(command.method + ':' + (command.status ?? ''));
+    return command.method === 'folder.list'
+      ? { ok: true, value: { folders: [folder('live', 'active'), folder('gone', 'trashed')] } }
+      : { ok: true, value: { pages: [] } };
+  }), spaceId: 's', windowId: 'w', nextId: ids() });
+  await model.refreshFolders();
+  assert.ok(requests.includes('folder.list:all'), 'one list call reads every status');
+  assert.equal(JSON.stringify(model.folders.map(item => item.folderId)), JSON.stringify(['live']), 'the sidebar list stays active only');
+  assert.equal(JSON.stringify(model.trashedFolders.map(item => item.folderId)), JSON.stringify(['gone']));
+  assert.equal(JSON.stringify(model.folderRecords.map(item => item.folderId)), JSON.stringify(['live', 'gone']));
+});
+
+test('Duplicate from a folder page opens the copy in the invoking pane', async t => {
+  const { data } = store(t);
+  const model = unitWindow({ client: client(), spaceId: 's', windowId: 'w', nextId: ids(), stateStore: port(data) });
+  await model.start();
+  await model.openFolder('fruit');
+  const location = model.navigation.location();
+  model.duplicateFolder = async (id, revision) => ({ folders: [{ sourceId: id, resourceId: 'copy' }, { sourceId: 'child', resourceId: 'copy-child' }], pages: [], revision });
+  const saved = await model.duplicateAndOpenFolder('fruit', 3);
+  assert.equal(saved.revision, 3);
+  assert.equal(model.navigation.entry(), 'folder:copy');
+  assert.equal(JSON.stringify(model.navigation.location()), JSON.stringify(location));
+  assert.equal(model.pageId, null);
+  await model.prepareClose();
+});

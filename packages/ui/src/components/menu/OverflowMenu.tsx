@@ -93,6 +93,9 @@ export interface OverflowMenuPanelConfig {
   /** The panel's title, and the back button's context. */
   title: string;
   items: Omit<OverflowMenuItemConfig, 'panel'>[];
+  /** A body drawn under the title after the items, for a panel that is not a list of choices (a reorderable list). It owns
+   * its own interaction; the menu only hosts it. */
+  content?: ReactNode;
   /** Keep preference panels open by default; one-shot action panels close
    * through the same selection and focus-return path as root actions. */
   closeOnSelect?: boolean;
@@ -389,6 +392,7 @@ export function OverflowMenuBody({
         </>
       )}
       {!openPanel && children}
+      {openPanel?.content}
       {visibleItems.map((item: OverflowMenuItemConfig) => (
         <Fragment key={item.id}>
           {item.separatorBefore && (

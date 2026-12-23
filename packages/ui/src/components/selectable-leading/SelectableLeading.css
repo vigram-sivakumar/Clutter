@@ -1,0 +1,34 @@
+/* The icon and the checkbox share one cell, so the swap never moves anything. The item's element carries
+   data-selection-id / data-checked / data-selecting (selectionRowProps); that, plus hover and focus inside, decides which shows. */
+.selectable-leading {
+  display: grid;
+  place-items: center;
+}
+
+.selectable-leading__rest,
+.selectable-leading__box {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.selectable-leading__box {
+  visibility: hidden;
+}
+
+.selectable-leading__checkbox {
+  display: inline-flex;
+}
+
+[data-selection-id]:is(:hover, :focus-within) .selectable-leading__rest,
+[data-selection-id][data-checked] .selectable-leading__rest,
+[data-selection-id][data-selecting] .selectable-leading__rest {
+  visibility: hidden;
+}
+
+[data-selection-id]:is(:hover, :focus-within) .selectable-leading__box,
+[data-selection-id][data-checked] .selectable-leading__box,
+[data-selection-id][data-selecting] .selectable-leading__box {
+  visibility: visible;
+}

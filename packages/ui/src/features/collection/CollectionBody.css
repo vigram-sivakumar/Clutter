@@ -1,0 +1,28 @@
+/* A collection page is one width: the section raises the page cap to the wider one the layouts need, so the title,
+   description, divider and body all read the same --page-width-max and line up. */
+.editor-pane[data-page-type="collection"] {
+  --page-width-max: var(--collection-width-max);
+}
+
+/* A collection page's body: the same side inset (--content-width) and cap (--page-width-max) as the title above it.
+   No margin: spacing is padding only. */
+.collection-body {
+  align-self: center;
+  flex: none;
+  width: var(--content-width);
+  max-width: var(--page-width-max);
+  min-width: 0;
+  padding-block: var(--space-16) var(--space-40);
+}
+
+/* The sections of a collection body (subfolder cards, then the notes) are one column with a gap between them. */
+.collection-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+/* The body is the selection's scope (Select all, Escape): focusable by script, never drawn as focused. */
+.collection-body[data-item-selection-scope]:focus {
+  outline: none;
+}

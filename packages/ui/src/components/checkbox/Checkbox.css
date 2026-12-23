@@ -39,7 +39,7 @@
 }
 
 /* Match the primary button's brand hover recipe; the checkmark stays unchanged. */
-.checkbox[aria-checked='true']:not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+.checkbox:is([aria-checked='true'], [aria-checked='mixed']):not(:disabled):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   color: color-mix(
     in srgb,
     var(--surface-brand),

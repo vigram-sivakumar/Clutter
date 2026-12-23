@@ -28,6 +28,9 @@ function PlainBreadcrumbIcon({ item }) {
   );
 }
 
+/** A crumb with no icon, emoji or image reserves no icon space at all, so its title sits at the edge. */
+const hasIcon = (item) => Boolean(item.icon || item.emoji || item.image || item.iconSource);
+
 export function PageBreadcrumb({ items }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
@@ -37,9 +40,11 @@ export function PageBreadcrumb({ items }) {
   const path = items.map(({ title }) => title).join(' / ');
   const label = (
     <>
-      <span className="page-breadcrumb__icon" aria-hidden="true">
-        <BreadcrumbIcon item={current} />
-      </span>
+      {hasIcon(current) && (
+        <span className="page-breadcrumb__icon" aria-hidden="true">
+          <BreadcrumbIcon item={current} />
+        </span>
+      )}
       <span className="page-breadcrumb__title">{current.title}</span>
     </>
   );
@@ -75,7 +80,7 @@ export function PageBreadcrumb({ items }) {
               key={item.id}
               onClick={() => { setOpen(false); item.onClick?.(); }}
               aria-current={item === current ? 'page' : undefined}
-              leading={<BreadcrumbIcon item={item} />}
+              leading={hasIcon(item) ? <BreadcrumbIcon item={item} /> : undefined}
               trailing={item === current ? <AppIcon icon="tick" /> : undefined}
             >
               {item.title}

@@ -25,7 +25,10 @@ for file placement, names, and the dependency direction between features and sha
 
 Core's catalogue defines runtime validation and inferred command types together. The
 new page.list read uses the same admitted/serialized Core path as peer operations.
-It returns current accepted heads/title/kind/sequence, ordered by page identity with
+It returns current accepted heads/title/kind/sequence and, when the page has one, its cover
+(the same Unsplash, link or `{ provider: "asset", attachmentId, hash }` reference `page.read` returns; no
+bytes), projected from the same head as the title so a list needs no second read and no cached copy.
+A collection table draws its Cover image column from it. Pages are ordered by page identity with
 keyset pagination (default50, maximum100). It is an index of the real store, never a
 UI-maintained page database. Folder membership comes from current note metadata. Unfiled notes belong to
 their Space's Inbox conceptually; the Inbox view is deferred. The Folders tree
@@ -246,14 +249,17 @@ resource.opened records explicit actual page-opening activity separately, with
 an exact retry receipt and a nondecreasing timestamp. It never changes content
 heads, revision history or last-edited dates. Passive reads, editor preparation,
 restoration, search and caret expansion do not count. Current folder rows only
-select/expand: they do not fabricate a page opening before folder pages exist.
+open their folder page and select it; opening a folder page does not yet record
+`resource.opened`, so Last opened stays note-only until that is wired.
 The profile's activity is shared by its windows and remains separate from future
 shared content/sync. Folder moves atomically transfer their activity and attached
 container settings; deleting a Space purges the new records as well.
 
 collection.view.list/update shares one guarded configuration per Space, area and
 nullable parent. Each level has independent Name, Created, Last edited, Last
-opened and Manual selection; names start A–Z, dates newest first, and choosing
+opened and Manual selection. A level with no saved choice is ordered by Last
+edited, newest first (Core's `defaultCollectionSort`); dragging an item saves
+Manual. Names start A–Z, dates newest first, and choosing
 an active nonmanual key reverses it. Missing dates stay last in both directions;
 ties use name and typed identity. A manual order is a saved sequence of typed
 folder/page IDs, retained through other sorts; new/unlisted items follow by name.
@@ -506,9 +512,9 @@ the projections without expanding or renaming the result. Sidebar Duplicate
 keeps the current view; the note topbar opens the accepted copy in its invoking
 pane through existing navigation, unless newer user navigation supersedes it.
 An uncertain retry retains the exact operation and reveal intent. Accepted
-receipts replay without settling or reinspecting sources. Folder pages/topbars
-are not implemented; folder duplication currently runs from the sidebar or
-CLI/MCP. CLI/MCP never change graphical navigation.
+receipts replay without settling or reinspecting sources. The folder page
+top bar offers Duplicate through the same Core command. CLI/MCP never change
+graphical navigation.
 
 Create, Rename, Edit, Move and Duplicate consistently allow identical folder
 names. Schema 22 drops the old unique index on existing profiles; parent, area,
@@ -602,8 +608,11 @@ reference atomically; historical roots retain their original links. The
 existing media import/replace commands for the cover role clear an external
 cover in the same revision. Historical roots that had both sources retain
 their explicit external cover until a subsequent cover change.
-The same shared picker and contract can serve future resource hosts;
-folders do not yet expose a cover editor. Linked and uploaded images retain
+Folders use the same shared picker, `PageWithCover` host and cover vocabulary
+(Unsplash, link, upload, none) through `folder.update` patch `cover`, with
+`clutter folders cover` and `folder.cover.read` for CLI/MCP. An upload is stored
+as an asset reference like the folder icon; duplicate copies the cover and a
+cross-Space move registers it in the destination. Linked and uploaded images retain
 the existing image probe, error/retry and scoped pending-write path. They
 never enter Unsplash reporting or acquire invented provider attribution.
 Core checks the revision and admits the same change for UI, CLI, and MCP.
@@ -761,6 +770,120 @@ link action. Export produces a PNG of the displayed image. The desktop
 download handler accepts cover downloads from its own window origin and
 saves them to Downloads.
 
+## Page title section, divider and collection actions
+
+Every page draws its header through the shared `PageTitleSection`. A page with
+its own title (a folder or system view) renders the title and an optional
+`actions` slot in one row; the slot sits on the right of the title, is one
+title line tall (`--lh-md-title`) and centers its content. On a note or daily
+note the title is a ProseMirror heading, so the same slot is a non-document
+widget floated to the right of it. The host page passes `titleActions` to
+`PageWithCover` and every page kind receives it. Nothing is reserved when no
+actions are passed.
+
+`mountPageHeaderSlot` is the one owner of the non-document widgets at the title
+boundary: `actions` (before the title, floated right), `description` and
+`divider` (after it, in that order). `PageDivider` is page layout, not
+Markdown: it is drawn between the title/description and the body of a note or
+daily note in the solid, wavy or dotted shape (default solid), never saved in
+the document. There is no divider setting or Settings control yet, and
+collection pages draw none.
+
+`ButtonGroup` and `ButtonGroupDivider` (`components/button/`) are the shared
+raised group for a control made of several buttons; the child button size sets
+the group height. `CollectionHeaderActions` (`features/collection/`) fills the
+slot for a folder page with Preferences, then Create, as in Markdown main.
+Create's plus makes a note in the folder (`page.create` through the window
+workspace, as the sidebar does); its caret menu has New folder (the existing
+New folder dialog), From template and Default template. Preferences has Layout,
+Properties, Sort by and Reset view; Sort by is the folder's own order written
+through `collection.view.update`, shared with the notes sidebar. Both menus are
+built from the resource action catalog (`collectionPreferencesMenuProfile` and
+`collectionCreateMenuProfile` in `features/resource-actions/`): the catalog owns
+the actions, their order, groups and dividers, and the component only supplies
+handlers. Sort by and Properties are panels that stay open between choices. The choices
+inside Sort by (and the one list of valid sort keys) live in
+`features/resource-actions/sortChoices.mjs`, shared by the sidebar, the folder top
+bar menu and the folder page. An
+entry is live only when its handler is passed. Layout (List, Table and Card), Properties and
+Reset view are live on a folder page; From template and the default template are drawn
+unavailable until Core supports them, and system views do not get the controls yet.
+
+### Collection table and list
+
+A folder page's body is its notes as a table or a list, whichever layout the folder has
+saved (Table until chosen; see Collection layout below). `Table`
+(`components/table/`) is one shared control: the columns are the single source of
+the grid (header and rows repeat one column template, so no width depends on a row's cells), a cell is plain content (a string is a
+muted value), a sortable column is one with an `onSort` handler, and a row with
+`onOpen` opens on click or Enter/Space. It knows nothing about notes. The feature
+supplies the meaning in `features/collection/`: `noteTableData.mjs` selects and
+orders a folder's notes (active, not Daily Notes, with Core `sortResources`, the
+folder's saved sort and manual order) and declares the columns (Name, Created,
+Last edited, Last opened, Cover image; a column's id is its Core sort key);
+`noteTable.jsx` maps a note to a row. Data comes from the model's existing page
+list (which carries each note's cover), page metadata and resource dates, never a
+second store. A header click and the Preferences menu share one sort writer,
+`model.setCollectionSort` (`collection.view.update`), and a row opens through
+`model.open`, as a sidebar click does. Subfolders are not rows; they get their own
+card layout later.
+
+The list is `List` (`components/list/`), one shared control in the same spirit: a column
+of rows, each an icon, a title with its muted description beside it and any number of
+trailing values (a string is a muted caption; a pill or thumbnail is drawn as given); a
+row with `onOpen` opens on click or Enter/Space and a row without it is inert. It knows
+nothing about notes either. `noteList.jsx` maps a note to an item with the same
+`folderNotes` data, the same property registry and the same icon and cover cells as the
+table (`noteCells.jsx`), so the two layouts cannot disagree about what a note shows.
+In the list the description sits beside the title and the dates follow in registry order;
+a note with no value for a property (never opened, no cover) simply has no such value.
+
+### Collection properties
+
+A collection property is a column a user can show or hide (Name, Description, Created, Last edited, Last opened,
+Cover image). `packages/core/src/collection-properties.ts` is the one place they are defined: the declaration order of
+`COLLECTION_PROPERTIES` is the canonical order for the Properties menu, the table columns and the Sort by choices (there
+is no second ordering list), and each property carries its label, type and, when it can order a collection, the Core sort
+key it stands for. A `CollectionDefinition` is policy only: which properties a kind of collection offers, which are on by
+default (per layout) and which are required (Name is always shown). `FOLDER_COLLECTION` starts a folder table as Name,
+Description, Cover image and Last edited; Created and Last opened are offered but off until turned on.
+`resolveProperties` is the pure function every consumer reads (available, visible, locked, sortable), and
+`setPropertyVisible` produces the user's overrides: intent only, per layout, never a copy of a default and never a
+choice for a required property. Sort by (`features/resource-actions/sortChoices.mjs`) and the table columns
+(`noteTableData.mjs`) are derived from the registry. The choice is saved through Core, so the app, the CLI and MCP share it:
+`collection.view.update` takes an optional `properties` (per layout; omitted keeps the saved
+choices, null clears them, an object replaces them) and `sort` is optional, so either can change on
+its own and neither disturbs the other or the manual order (schema 25, a `properties` column on
+`collection_views`; a folder copy carries it). Only known layouts and property ids are accepted. The shared
+client validates a reply against what was requested, so a properties-only request is checked
+without a sort. `clutter folders properties` and `folders set-properties` are the CLI. In the app, the
+collection Preferences menu has one Properties panel: the shared `ReorderList` (rows from
+`features/resource-actions/propertyChoices.mjs`), an eye on each property to show or hide it, Name locked on, and rows that
+drag (or Alt+Arrow) into a new order; in a table Description is drawn under the title and has no place of its own, so it is listed below a divider with an eye and no grip; in a list nothing is pinned: Name is the divider between the row's leading slot (properties above it) and trailing slot (properties below it), and Description is an ordinary text value cut at a maximum width. The order is saved with the property choices, per layout and as intent only (under
+`properties.order`, so it needs no schema change and survives a restart): a layout left in the registry order stores
+nothing, a property the user never placed follows in registry order, and the pinned ones (a table's Description) keep their place. `resolveProperties` applies it and `setPropertyOrder` normalizes it; the table
+columns and the list values follow it, while Sort by stays in registry order. A choice goes through
+`WindowWorkspace.setCollectionProperty` or `setCollectionPropertyOrder`, the same `collection.view.update` writer, and the folder table (`FolderPane`) draws the columns from `resolveProperties`, so a
+fresh folder shows Name, Last edited and Cover image with the description under each title. Reset view
+(`resetCollectionView`) clears the sort and the properties in one write and keeps the manual order; it is unavailable
+while the view has no saved choice.
+
+### Collection layout
+
+A folder's layout is part of its saved collection view, like the sort and the property
+choices. `collection.view.update` takes an optional `layout` (`list`, `table` or `card`;
+omitted keeps the saved one, null returns to the default; schema 26, a `layout` column on
+`collection_views`; a folder copy carries it). The registry's `FOLDER_COLLECTION` says
+which layouts a folder offers (List, Table and Card) and its default (Table); `resolveLayout`
+falls back to the default for an unknown or not-offered layout. While anything is selected the title actions slot shows the selection group before Preferences (clear, count, favorite, Move to, Trash); Move to moves the whole selection through the move dialog's batch source (no undo). Dragging on empty space draws a marquee (`interaction/useMarqueeSelection`, rectangle styled by `interaction/marquee.css` with main's rule and the shared tokens `--border-accent`, `--surface-selected-accent`, `--z-overlay`) that selects the items it touches; Ctrl or Cmd adds, Escape restores, a click on empty space leaves selection mode. A right-click on a checked item while several are selected opens one menu for the selection (`features/collection/selectionMenu.js`): the count, Select all or Deselect all, Add to or Remove from favorites, Duplicate and Move to Trash. Each runs the single-item handler per item; Move to is not offered for several items. Delete or Backspace trashes the selection while selecting. Items on a folder page can be selected, as in main: one selection (`interaction/useItemSelection`, ported from main) across the subfolder cards and the notes in drawn order, never saved. The icon slot of a table row, list row or card is shared with a checkbox (`SelectableLeading`): the box shows on hover or focus inside, stays while the item is checked, and shows on every item once any is checked; the checked look is the selected surface. While selecting, a plain click (or one on a nested control such as the cover) toggles the item instead of opening it; Ctrl or Cmd click toggles, Shift click selects a range, Ctrl or Cmd+A inside the body selects all, and Escape clears. Selection actions, marquee selection and a selection menu are not built yet. Right-clicking a note (a table row, a list row or a card) or a subfolder card opens its actions menu at the pointer (`useContextMenu`, the "More actions" menu body opened at a point): Edit (the one identity action, never Rename or Change icon), Favorite, Duplicate, Move to, Save as template, Copy link and Trash for a note, with New subfolder first for a folder. The handlers are the window's own (`itemActions` in `app.jsx`: the same dialogs and model commands as the sidebar; the folder edit patch is `folderEditUpdate`, shared with the sidebar), and a frozen window has none. A folder's active subfolders are a row of compact header-only cards (`FolderCardGrid` over the shared `Card` and `CardGrid`, one row high, title and "N Subfolders · N Notes") above the notes in every layout, in the folder's saved sort; a card opens the folder (`model.openFolder`) and there is no create card (a folder is made from the header). The Card layout (`NoteCardGrid` over the shared `Card` and `CardGrid`) stacks Name, Description and the two dates in the user's saved order (the shared `Card` takes an `order` of header parts) above the cover banner, which has one place: a card offers every property the other layouts do (Last opened is a date line like the others), only Cover is pinned, so its Properties panel lists the four header parts in a reorderable group and Cover below a divider with an eye and no grip. A property that cannot be switched off (Name, `required`) shows no eye in any layout, and the body area under the cover is the `NotePreviewBody` seam: a loading skeleton (animated, still or empty by `state`) until the note body replaces it. The body is the note itself drawn by the editor package's non-editable `createReadOnlyBody` (a ProseMirror view of the note schema with the table and image node views, no Yjs, history or plugins) at 480px (main's snapshot layout is 420; 480 makes the text slightly smaller), scaled to the card and faded at the bottom; the first 40 blocks are drawn. `notePreviewSource` reads a note with `page.read` only when its card is on screen or near it (IntersectionObserver), caches by `pageId` and `head` (an LRU of 80, 3 reads at a time, failures not cached), and a card that scrolls far away lets its view go. Main renders that area as a captured native snapshot; Structured has no capture path yet, and the seam lets one replace this later. The default is stored as
+no choice, so changing it reaches everyone who has not chosen. Each layout has its own
+property choices (`properties.list`, `properties.table`), so switching layout never
+changes the other's columns. The Layout menu writes through
+`WindowWorkspace.setCollectionLayout`, the same writer; Reset view clears sort and
+properties (with their order) in one write and keeps the chosen layout. `clutter folders layout` and `folders set-layout` are the
+CLI, and `clutter_collection_view_update` takes `layout` for MCP. The Preferences button
+shows an accent dot while the sort or the properties differ from their defaults (the chosen layout does not count).
+
 ## Tab-owned navigation (P-40, implemented54)
 
 WindowNavigation is the shared UI owner of tabs, split panes, active selection and
@@ -775,6 +898,12 @@ window + page + the tab/pane view key. EditorSession retains document/context hi
 Back/Forward only chooses notes, never rolls back accepted content or issues another
 save policy. Detached views retain contexts and in-memory selection/viewport bookmarks.
 Navigation snapshots retain IDs for visited notes even after forward-history branching.
+A pane's history may also hold a folder or system-view location (22 December 2026). A note
+stays its plain page ID; a folder or view is a prefixed entry (`folder:<id>`, `view:<name>`).
+Only notes are visited and have editor contexts, so a collection entry never creates, retains
+or protects an editor view and `page()` is null there. A folder pane shows the shared collection page; its name, icon
+and description write through the same `folder.update` as the sidebar, CLI and MCP. Snapshots are version 2; version 1
+(note IDs only) still loads. A confirmed folder deletion prunes its entries like an unavailable note.
 
 A UI-injected window-state port loads/checkpoints versioned layout/ID/history JSON.
 The desktop runtime stores opaque snapshots in the private development session or local profile,

@@ -1,7 +1,8 @@
 import { resolveFolderStatuses } from '../../core/src/folder-lifecycle.ts';
 import { folderMoveError } from '../../core/src/folder-placement.ts';
 import { activeFolderCopySources } from '../../core/src/resource-duplication.ts';
-import { placeResource } from '../../core/src/resource-sort.ts';
+import { defaultCollectionSort, placeResource } from '../../core/src/resource-sort.ts';
+import type { CollectionLayout, PropertySettings } from '../../core/src/collection-properties.ts';
 import { purgeSpaceFiles } from './purge-space-files.mjs';
 import { hash } from './media-formats.mjs';
 import { directories, publish, readObject, syncDirectory, purgeAssetFiles } from './media-files.mjs';
@@ -28,6 +29,7 @@ import {
   parseAssetLinks,
   parseAssetMeta,
   parseSpaceAvatar,
+  parseFolderCover,
   parseFolder,
   parseFolderDeletion,
   parsePageDeletion,
@@ -157,7 +159,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== 22 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== 22 && version !== 23 && version !== 24 && version !== 25 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -175,10 +177,13 @@ export class SqliteProfile implements ProfileSpaceStore {
           if (existingDisposableId) this.insertSpace(existingDisposableId, 'Development');
         });
         syncDirectory(directory);
-      } else if (version === 21 || version === 22 || version === 23) {
+      } else if (version === 21 || version === 22 || version === 23 || version === 24 || version === 25) {
         atomic(this.db, () => {
           this.db.exec('DROP INDEX IF EXISTS folders_sibling_name');
           this.ensurePageRoleColumns();
+          this.ensureFolderCoverColumns();
+          this.ensureCollectionViewProperties();
+          this.ensureCollectionViewLayout();
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
@@ -236,6 +241,9 @@ export class SqliteProfile implements ProfileSpaceStore {
           if (!pageColumns.some(row=>row.name==='trashed_at')) this.db.exec('ALTER TABLE page_metadata ADD COLUMN trashed_at TEXT');
           this.db.exec(profilePagePlacementIndex);
           this.ensurePageRoleColumns();
+          this.ensureFolderCoverColumns();
+          this.ensureCollectionViewProperties();
+          this.ensureCollectionViewLayout();
           // Schema 17 receipts are still exactly replayable: their original
           // metadata snapshot had no icon, even if a later edit adds one.
           this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.icon',NULL)
@@ -268,6 +276,25 @@ export class SqliteProfile implements ProfileSpaceStore {
 
   /** Schema 23. Existing pages become plain notes; no day is invented. Fresh
    * stores already have the columns from the shared definitions. */
+  /** Schema 24: a folder cover, stored like the folder icon (JSON plus the hash of an uploaded image). */
+  private ensureFolderCoverColumns(): void {
+    const columns = this.db.prepare('PRAGMA table_info(folders)').all();
+    if (!columns.some(row => row.name === 'cover')) this.db.exec('ALTER TABLE folders ADD COLUMN cover TEXT');
+    if (!columns.some(row => row.name === 'cover_hash')) this.db.exec('ALTER TABLE folders ADD COLUMN cover_hash TEXT');
+  }
+
+  /** Schema 25: the user's property choices on a collection view (NULL: none). */
+  private ensureCollectionViewProperties(): void {
+    if (!this.db.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'properties'))
+      this.db.exec('ALTER TABLE collection_views ADD COLUMN properties TEXT');
+  }
+
+  /** Schema 26: the layout the user chose on a collection view (NULL: the collection's default). */
+  private ensureCollectionViewLayout(): void {
+    if (!this.db.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'layout'))
+      this.db.exec("ALTER TABLE collection_views ADD COLUMN layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','card'))");
+  }
+
   private ensurePageRoleColumns(): void {
     const columns = this.db.prepare('PRAGMA table_info(page_metadata)').all();
     if (!columns.some(row => row.name === 'role'))
@@ -570,9 +597,12 @@ export class SqliteProfile implements ProfileSpaceStore {
       for (const { copy } of plan.folders) {
         const icon = copy.icon;
         if (icon && 'hash' in icon) this.registerAsset(spaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
-        this.db.prepare(`INSERT INTO folders(folder_id,space_id,area,parent_folder_id,name,name_key,description,icon,icon_hash,created_at,updated_at,revision,favorite,trashed_at)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(copy.folderId, spaceId, copy.area, copy.parentFolderId, copy.name, folderNameKey(copy.name),
+        const cover = copy.cover;
+        if (cover?.provider === 'asset') this.registerAsset(spaceId, cover.hash, { mime: cover.mime, bytes: cover.bytes });
+        this.db.prepare(`INSERT INTO folders(folder_id,space_id,area,parent_folder_id,name,name_key,description,icon,icon_hash,cover,cover_hash,created_at,updated_at,revision,favorite,trashed_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(copy.folderId, spaceId, copy.area, copy.parentFolderId, copy.name, folderNameKey(copy.name),
             copy.description ?? null, icon ? stable(icon) : null, icon && 'hash' in icon ? icon.hash : null,
+            cover ? stable(cover) : null, cover?.provider === 'asset' ? cover.hash : null,
             timestamp, timestamp, 1, copy.favorite ? 1 : 0, copy.trashedAt ?? null);
       }
       if (plan.creation) {
@@ -592,8 +622,9 @@ export class SqliteProfile implements ProfileSpaceStore {
       for (const { source, copy } of plan.views) {
         const current = this.listCollectionViews(spaceId, source.area).find(view => view.parentFolderId === source.parentFolderId);
         if (stable(current) !== stable(source)) throw new Fault('CONFLICT');
-        this.db.prepare('INSERT INTO collection_views(space_id,area,parent_id,sort_key,descending,manual_order,revision) VALUES (?,?,?,?,?,?,?)')
-          .run(spaceId, copy.area, copy.parentFolderId!, copy.sort.key, copy.sort.descending ? 1 : 0, stable(copy.manualOrder), 1);
+        this.db.prepare('INSERT INTO collection_views(space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,layout) VALUES (?,?,?,?,?,?,?,?,?)')
+          .run(spaceId, copy.area, copy.parentFolderId!, copy.sort.key, copy.sort.descending ? 1 : 0, stable(copy.manualOrder), 1,
+            copy.properties ? stable(copy.properties) : null, copy.layout ?? null);
       }
       const sourceId = command.method === 'folder.duplicate' ? command.folderId : command.pageId;
       const folders = plan.folders.map(item => ({ sourceId: item.source.folderId, resourceId: item.copy.folderId }));
@@ -716,12 +747,18 @@ export class SqliteProfile implements ProfileSpaceStore {
     if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
     return this.db.prepare('SELECT * FROM collection_views WHERE space_id=? AND area=? ORDER BY parent_id').all(spaceId, area)
       .map(row => parseCollectionView({ spaceId, area, parentFolderId: row.parent_id || null,
-        sort: { key: row.sort_key, descending: Boolean(row.descending) }, manualOrder: JSON.parse(String(row.manual_order)), revision: row.revision }));
+        sort: { key: row.sort_key, descending: Boolean(row.descending) }, manualOrder: JSON.parse(String(row.manual_order)), revision: row.revision,
+        ...(row.properties === null || row.properties === undefined ? {} : { properties: JSON.parse(String(row.properties)) }),
+        ...(row.layout === null || row.layout === undefined ? {} : { layout: String(row.layout) }) }));
   }
 
   updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null, expectedRevision: number,
-    sort: CollectionSort, manualOrder: ResourceRef[] | undefined, operation: SpaceOperation): CollectionView {
-    return this.resourceOperation(spaceId, { method: 'collection.view.update', area, parentFolderId, expectedRevision, sort, manualOrder },
+    sort: CollectionSort | undefined, manualOrder: ResourceRef[] | undefined, properties: PropertySettings | null | undefined,
+    layout: CollectionLayout | null | undefined, operation: SpaceOperation): CollectionView {
+    // The request keeps its original shape when only the sort or order changes, so earlier receipts still replay exactly.
+    return this.resourceOperation(spaceId, { method: 'collection.view.update', area, parentFolderId, expectedRevision,
+      ...(sort ? { sort } : {}), manualOrder, ...(properties !== undefined ? { properties } : {}),
+      ...(layout !== undefined ? { layout } : {}) },
       operation, parseCollectionView, () => {
         if (parentFolderId) this.assertFolderParent(spaceId, area, parentFolderId);
         const previous = this.listCollectionViews(spaceId, area).find(view => view.parentFolderId === parentFolderId);
@@ -741,11 +778,18 @@ export class SqliteProfile implements ProfileSpaceStore {
             if (!sibling) throw new Fault('INVALID_ORDER');
           }
         }
-        const result = parseCollectionView({ spaceId, area, parentFolderId, sort,
-          manualOrder: manualOrder ?? previous?.manualOrder ?? [], revision: expectedRevision + 1 });
-        this.db.prepare(`INSERT INTO collection_views VALUES (?,?,?,?,?,?,?) ON CONFLICT(space_id,area,parent_id)
-          DO UPDATE SET sort_key=excluded.sort_key,descending=excluded.descending,manual_order=excluded.manual_order,revision=excluded.revision`)
-          .run(spaceId, area, parentFolderId ?? '', sort.key, sort.descending ? 1 : 0, stable(result.manualOrder), result.revision);
+        // Omitted fields keep what was saved; a view that only holds property choices starts from the default sort.
+        const nextSort = sort ?? previous?.sort ?? defaultCollectionSort;
+        const nextProperties = properties === undefined ? previous?.properties : properties ?? undefined;
+        const nextLayout = layout === undefined ? previous?.layout : layout ?? undefined;
+        const result = parseCollectionView({ spaceId, area, parentFolderId, sort: nextSort,
+          manualOrder: manualOrder ?? previous?.manualOrder ?? [], revision: expectedRevision + 1,
+          ...(nextProperties ? { properties: nextProperties } : {}), ...(nextLayout ? { layout: nextLayout } : {}) });
+        this.db.prepare(`INSERT INTO collection_views(space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,layout) VALUES (?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(space_id,area,parent_id) DO UPDATE SET sort_key=excluded.sort_key,descending=excluded.descending,
+          manual_order=excluded.manual_order,revision=excluded.revision,properties=excluded.properties,layout=excluded.layout`)
+          .run(spaceId, area, parentFolderId ?? '', nextSort.key, nextSort.descending ? 1 : 0, stable(result.manualOrder), result.revision,
+            result.properties ? stable(result.properties) : null, result.layout ?? null);
         return result;
       });
   }
@@ -760,6 +804,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       ...(row.trashed_at ? { trashedAt: row.trashed_at } : {}),
       ...(row.description === null ? {} : { description: row.description }),
       ...(row.icon === null ? {} : { icon: JSON.parse(String(row.icon)) }),
+      ...(row.cover === null || row.cover === undefined ? {} : { cover: JSON.parse(String(row.cover)) }),
     });
   }
 
@@ -989,6 +1034,13 @@ export class SqliteProfile implements ProfileSpaceStore {
         this.db.prepare('UPDATE folders SET icon=?,icon_hash=? WHERE folder_id=?')
           .run(icon ? stable(icon) : null, iconHash, folderId);
       }
+      if (patch.cover !== undefined) {
+        const cover = patch.cover;
+        const coverHash = cover?.provider === 'asset' ? cover.hash : null;
+        if (cover?.provider === 'asset') this.registerAsset(spaceId, cover.hash, { mime: cover.mime, bytes: cover.bytes });
+        this.db.prepare('UPDATE folders SET cover=?,cover_hash=? WHERE folder_id=?')
+          .run(cover ? stable(cover) : null, coverHash, folderId);
+      }
       this.db.prepare('UPDATE folders SET updated_at=?,revision=revision+1 WHERE folder_id=?').run(updatedAt, folderId);
       const saved = this.folderFromRow(this.db.prepare('SELECT * FROM folders WHERE folder_id=?').get(folderId)!);
       this.db.prepare('INSERT INTO folder_operations VALUES (?,?,?,?,?)')
@@ -1066,9 +1118,14 @@ export class SqliteProfile implements ProfileSpaceStore {
       if (spaceId !== destinationSpaceId) {
         this.transferFolderPages(spaceId, destinationSpaceId, descendants.map(row => String(row.folder_id)), pages, updatedAt);
         for (const child of descendants) {
-          if (child.icon_hash === null) continue;
-          const icon = parseSpaceAvatar(JSON.parse(String(child.icon)));
-          if ('hash' in icon) this.registerAsset(destinationSpaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
+          if (child.icon_hash !== null) {
+            const icon = parseSpaceAvatar(JSON.parse(String(child.icon)));
+            if ('hash' in icon) this.registerAsset(destinationSpaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
+          }
+          if (child.cover_hash !== null && child.cover_hash !== undefined) {
+            const cover = parseFolderCover(JSON.parse(String(child.cover)));
+            if (cover.provider === 'asset') this.registerAsset(destinationSpaceId, cover.hash, { mime: cover.mime, bytes: cover.bytes });
+          }
         }
         this.db.prepare(subtree + ` UPDATE resource_activity SET space_id=? WHERE space_id=? AND resource_type='folder'
           AND resource_id IN (SELECT folder_id FROM subtree)`).run(spaceId, folderId, spaceId, destinationSpaceId, spaceId);
@@ -1082,8 +1139,8 @@ export class SqliteProfile implements ProfileSpaceStore {
         this.db.prepare('UPDATE folders SET parent_folder_id=?,updated_at=?,revision=revision+1 WHERE folder_id=?')
           .run(parentFolderId, updatedAt, folderId);
       }
-      if (placement) this.db.prepare(`INSERT INTO collection_views VALUES (?,?,?,?,?,?,?) ON CONFLICT(space_id,area,parent_id)
-        DO UPDATE SET sort_key=excluded.sort_key,descending=excluded.descending,manual_order=excluded.manual_order,revision=excluded.revision`)
+      if (placement) this.db.prepare(`INSERT INTO collection_views(space_id,area,parent_id,sort_key,descending,manual_order,revision) VALUES (?,?,?,?,?,?,?)
+        ON CONFLICT(space_id,area,parent_id) DO UPDATE SET sort_key=excluded.sort_key,descending=excluded.descending,manual_order=excluded.manual_order,revision=excluded.revision`)
         .run(destinationSpaceId, folder.area, parentFolderId ?? '', 'manual', 0, stable(placement.manualOrder), placement.revision);
       const saved = this.folderFromRow(this.db.prepare('SELECT * FROM folders WHERE folder_id=?').get(folderId)!);
       this.db.prepare('INSERT INTO folder_operations VALUES (?,?,?,?,?)')
@@ -1144,7 +1201,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       const ids = new Set(subtree.map(row => String(row.folder_id)));
       const candidates = new Set<string>();
       const candidate = (hash: unknown) => { if (typeof hash === 'string') candidates.add(hash); };
-      for (const row of subtree) candidate(row.icon_hash);
+      for (const row of subtree) { candidate(row.icon_hash); candidate(row.cover_hash); }
       for (const hash of this.purgeFolderPages(spaceId, [...ids], pages)) candidate(hash);
       // Scrub earlier locations/metadata too: moved folders keep stable IDs.
       for (const table of ['folder_creations', 'folder_operations']) {
@@ -1152,6 +1209,7 @@ export class SqliteProfile implements ProfileSpaceStore {
           const previous = JSON.parse(String(row.result));
           if (!ids.has(previous.folderId)) continue;
           candidate(previous.icon?.hash);
+          candidate(previous.cover?.hash);
           this.db.prepare('INSERT INTO folder_retired_operations VALUES (?,?,?,?,?,NULL)').run(
             row.space_id!, row.operation_id!, row.actor_id!, digest(String(row.request)), 'retired');
           this.db.prepare('DELETE FROM ' + table + ' WHERE space_id=? AND operation_id=?').run(row.space_id!, row.operation_id!);
@@ -1259,12 +1317,15 @@ export class SqliteProfile implements ProfileSpaceStore {
       UNION ALL SELECT 1 FROM asset_refs WHERE space_id=? AND hash=?
       UNION ALL SELECT 1 FROM folder_creations WHERE space_id=? AND json_extract(result,'$.icon.hash')=?
       UNION ALL SELECT 1 FROM folder_operations WHERE space_id=? AND json_extract(result,'$.icon.hash')=?
+      UNION ALL SELECT 1 FROM folders WHERE space_id=? AND cover_hash=?
+      UNION ALL SELECT 1 FROM folder_creations WHERE space_id=? AND json_extract(result,'$.cover.hash')=?
+      UNION ALL SELECT 1 FROM folder_operations WHERE space_id=? AND json_extract(result,'$.cover.hash')=?
       UNION ALL SELECT 1 FROM space_creations WHERE space_id=? AND json_extract(avatar,'$.hash')=?
       UNION ALL SELECT 1 FROM space_updates WHERE space_id=? AND json_extract(avatar,'$.hash')=?
       UNION ALL SELECT 1 FROM space_operations WHERE json_extract(result,'$.spaceId')=? AND json_extract(result,'$.avatar.hash')=?
       UNION ALL SELECT 1 FROM commits WHERE prepared_space_id=? AND json_extract(receipt,'$.preparedAsset')=? LIMIT 1`);
     for (const { space_id: spaceId } of this.db.prepare('SELECT space_id FROM space_assets WHERE hash=?').all(hash)) {
-      const args = Array.from({ length: 11 }, () => [spaceId!, hash]).flat();
+      const args = Array.from({ length: 14 }, () => [spaceId!, hash]).flat();
       if (!referenced.get(...args))
         this.db.prepare('DELETE FROM space_assets WHERE space_id=? AND hash=?').run(spaceId!, hash);
     }
@@ -1289,6 +1350,20 @@ export class SqliteProfile implements ProfileSpaceStore {
     const icon = parseSpaceAvatar(JSON.parse(String(row.icon)));
     if (!('hash' in icon) || icon.hash !== hash) throw new Fault('FOLDER_ICON_NOT_FOUND');
     return { mime: icon.mime, bytes: icon.bytes };
+  }
+
+  folderCoverAsset(spaceId: string, folderId: string, hash: string): AssetMeta {
+    const row = this.db.prepare('SELECT cover FROM folders WHERE space_id=? AND folder_id=? AND cover_hash=?')
+      .get(spaceId, folderId, hash);
+    if (!row) throw new Fault('FOLDER_COVER_NOT_FOUND');
+    const cover = parseFolderCover(JSON.parse(String(row.cover)));
+    if (cover.provider !== 'asset' || cover.hash !== hash) throw new Fault('FOLDER_COVER_NOT_FOUND');
+    return { mime: cover.mime, bytes: cover.bytes };
+  }
+
+  readFolderCover(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array } {
+    const asset = this.folderCoverAsset(spaceId, folderId, hash);
+    return { mime: asset.mime, bytes: readObject({ dir: this.directory }, hash, asset) };
   }
 
   readFolderIcon(spaceId: string, folderId: string, hash: string): { mime: string; bytes: Uint8Array } {

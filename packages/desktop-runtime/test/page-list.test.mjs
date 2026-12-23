@@ -1,7 +1,7 @@
 import { pageContent } from '../../editor/src/schema.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import {
   SpaceService,
   CoreClient,
@@ -380,4 +380,50 @@ test('note icon admission and exact retry drain before description drafts on clo
   assert.equal(metadata.description,'After icon');
   assert.deepEqual({...metadata.icon},{type:'emoji',emoji:'🍋'});
   assert.equal(metadata.revision,4);
+});
+
+test('the page list carries each note cover with no second read, and drops it when cleared', async (t) => {
+  const x = setup(t);
+  assert((await x.client.execute(create(x, 'a'))).ok);
+  assert((await x.client.execute(create(x, 'c'))).ok);
+  const list = async () => (await x.client.execute({ ...x.base, method: 'page.list' })).value;
+  const cover = async (pageId) => {
+    const value = (await list()).pages.find((page) => page.pageId === pageId).cover;
+    return value && { ...value };
+  };
+  const update = async (pageId, operationId, patch) => {
+    const head = (await list()).pages.find((page) => page.pageId === pageId).head;
+    const reply = await x.client.execute({ ...x.base, method: 'page.update', pageId, operationId, expectedHead: head, patch });
+    assert(reply.ok, JSON.stringify(reply));
+  };
+  assert.equal(await cover('a'), undefined);
+  const link = { provider: 'link', src: 'https://example.test/fruit.png' };
+  await update('a', 'link-cover', { cover: link });
+  assert.deepEqual(await cover('a'), link);
+  assert.equal(await cover('c'), undefined);
+  // An uploaded image is a reference (attachment id and hash), never its bytes.
+  const png = readFileSync(new URL('./fixtures/tiny.png', import.meta.url));
+  await update('c', 'upload-cover', { cover: { provider: 'upload', name: 'tiny.png', mime: 'image/png', payload: png.toString('base64') } });
+  const stored = await cover('c');
+  assert.equal(stored.provider, 'asset');
+  assert.deepEqual(Object.keys(stored).sort(), ['attachmentId', 'hash', 'provider']);
+  // The page list result is valid for the shared contract, with a cover on a note.
+  const listed = await list();
+  assert.doesNotThrow(() => parsePageList(structuredClone(listed), 50));
+  // Changing and clearing follow the document.
+  await update('a', 'change-cover', { cover: { provider: 'link', src: 'https://example.test/vegetables.png' } });
+  assert.equal((await cover('a')).src, 'https://example.test/vegetables.png');
+  await update('a', 'clear-cover', { cover: null });
+  assert.equal(await cover('a'), undefined);
+  // Survives a restart: it is read from the saved document, not a cache.
+  const before = await list();
+  const dir = x.store.directory;
+  x.store.close();
+  const reopened = SqliteStore.reopenDisposable(dir);
+  try {
+    const service = new SpaceService(reopened, qualifiedEngine);
+    assert.deepEqual((await service.execute({ ...x.base, method: 'page.list' }, x.principal)).value, before);
+  } finally {
+    reopened.close();
+  }
 });

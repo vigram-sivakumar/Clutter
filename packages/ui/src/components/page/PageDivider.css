@@ -1,0 +1,44 @@
+/* One column with the title and the editor. All variants share this width and spacing; only the line differs.
+   Inside the editor the divider keeps 24px above and below (the description slot and title drop their own gap). */
+.page-divider {
+  align-self: center;
+  flex-shrink: 0;
+  width: var(--content-width, 100%);
+  max-width: var(--page-width-max);
+  min-width: 0;
+  height: 1px;
+  margin-block: var(--space-24);
+  background: var(--border-subtle);
+  border-radius: var(--space-2);
+}
+
+.page-divider--wavy,
+.page-divider--dotted {
+  border-top: 0;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+}
+.page-divider--wavy {
+  background-color: var(--border-subtle);
+  height: 6px;
+  -webkit-mask-image: var(--hr-wavy-mask);
+  mask-image: var(--hr-wavy-mask);
+  -webkit-mask-size: 16px 6px;
+  mask-size: 16px 6px;
+}
+.page-divider--dotted {
+  background-color: var(--border-subtle);
+  height: 2px;
+  -webkit-mask-image: var(--hr-dotted-mask);
+  mask-image: var(--hr-dotted-mask);
+  -webkit-mask-size: 6px 2px;
+  mask-size: 6px 2px;
+}
+
+/* In the retained editor the divider is a non-document widget right after the title (and description). */
+.editor-surface > .ProseMirror > .page-divider-slot { margin-block: var(--space-24); }
+.editor-surface > .ProseMirror > .page-divider-slot > .page-divider { margin-block: 0; width: 100%; }
+.editor-surface > .ProseMirror > h1[data-title]:has(+ .page-divider-slot),
+.editor-surface > .ProseMirror > .page-description-slot:has(+ .page-divider-slot) { margin-bottom: 0; }
