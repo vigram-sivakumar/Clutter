@@ -24,10 +24,10 @@ export function folderDescriptor(folder) {
 /** System views are fixed: a label only, no icon, no rename, no description and no menu for now. Anything a
  * later view needs (an icon, actions, a body) is one more field here, drawn by the same shell. */
 const systemViews = {
-  unsorted: { title: 'Unsorted' },
+  unsorted: { title: 'Inbox' },
   templates: { title: 'Templates' },
   assets: { title: 'Assets' },
-  'task-inbox': { title: 'Inbox' },
+  'task-inbox': { title: 'Task inbox' },
   tasks: { title: 'Tasks' },
 };
 

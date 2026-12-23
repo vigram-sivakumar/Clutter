@@ -521,8 +521,12 @@ const collectionProperties = object({
   order: optional(arrayOf(propertyId, PROPERTY_IDS.length)),
 }) as Schema<PropertySettings>;
 const collectionLayout = union(...COLLECTION_LAYOUTS.map(layout => literal(layout))) as Schema<CollectionLayout>;
+/** Where a saved collection view lives: a folder area, or `unsorted` for the Inbox page (the notes with no folder). It is not a
+ * folder area: no folder is ever stored in it, so it has its own saved view and never shares the Folders header's order. */
+const viewArea = union(literal('notes'), literal('assets'), literal('templates'), literal('unsorted'));
+export type CollectionViewArea = FolderArea | 'unsorted';
 const collectionFields = {
-  spaceId: id, area: folderArea, parentFolderId: union(id, literalNull()),
+  spaceId: id, area: viewArea, parentFolderId: union(id, literalNull()),
   sort: collectionSort, manualOrder: arrayOf(resourceRef, 10000), revision: nonnegative,
   properties: optional(collectionProperties),
   layout: optional(collectionLayout),
@@ -557,8 +561,8 @@ export const catalogue = {
   'page.icon.read': object({ ...base, method: literal('page.icon.read'), pageId: id, hash: head, payload: mediaPayloadOption }),
   'resource.metadata.list': object({ ...base, method: literal('resource.metadata.list') }),
   'resource.opened': object({ ...base, method: literal('resource.opened'), operationId: id, resourceType, resourceId: id }),
-  'collection.view.list': object({ ...base, method: literal('collection.view.list'), area: folderArea }),
-  'collection.view.update': object({ ...base, method: literal('collection.view.update'), area: folderArea,
+  'collection.view.list': object({ ...base, method: literal('collection.view.list'), area: viewArea }),
+  'collection.view.update': object({ ...base, method: literal('collection.view.update'), area: viewArea,
     parentFolderId: union(id, literalNull()), sort: optional(collectionSort), manualOrder: optional(arrayOf(resourceRef, 10000)),
     // Omitted keeps the saved choices; null clears them; an object replaces them (`visibility` by property id, and `order`).
     properties: optional(union(collectionProperties, literalNull())),

@@ -78,6 +78,7 @@ const savedResourceMetadata = (m) => m.resourceMetadata;
 const savedPageMetadata = (m) => m.pageMetadata;
 const savedCollectionViews = (m) => m.collectionViews;
 const savedTemplateViews = (m) => m.templateViews;
+const savedUnsortedViews = (m) => m.unsortedViews;
 const descriptionState = (m) => m.descriptionRevision;
 const savedSidebarState = (m) => m.sidebarState;
 const activePageId = (m) => m.pageId;
@@ -330,7 +331,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     const metadata=model.metadataFor(id),summary=model.pages.find(page=>page.pageId===id);
     if(!metadata)return false;
     if(action==='duplicate') return runResourceMenuChange(toast,()=>model.duplicateNote(id),'duplicate');
-    // From a template: an ordinary note at the top level of Notes (Unsorted), opened; the template is untouched.
+    // From a template: an ordinary note at the top level of Notes (Inbox), opened; the template is untouched.
     if(action==='new-from-template') return runResourceMenuChange(toast,()=>model.createNoteFromTemplate(id,null),'duplicate');
     if(action==='move-to'){
       setNoteMove({kind:'note',spaceId:model.spaceId,...handoff,folder:{...metadata,folderId:id,name:summary?.title||'New note'}});return true;
@@ -730,6 +731,7 @@ const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, i
   useModel(model, navigation);
   const allFolders = useModel(model, savedFolderRecords);
   const templateViews = useModel(model, savedTemplateViews);
+  const unsortedViews = useModel(model, savedUnsortedViews);
   // Every folder record has its area: Notes folders and Templates folders are separate trees.
   const folders = useMemo(() => allFolders.filter(folder => folder.area !== 'templates'), [allFolders]);
   const templateFolders = useMemo(() => allFolders.filter(folder => folder.area === 'templates'), [allFolders]);
@@ -758,6 +760,26 @@ const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, i
           active={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId}
           heading={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId ? heading : null}
           view={templateViews?.find(view => view.parentFolderId === null)}
+          pages={pages}
+          pageMetadata={pageMetadata}
+          resourceMetadata={resourceMetadata}
+          onNewFolder={onNewFolder}
+          itemActions={itemActions}
+        />
+      ) : model.navigation.target(item)?.kind === 'view' && model.navigation.target(item).id === 'unsorted' ? (
+        // Inbox: the same collection page for the notes with no folder, with its own saved view.
+        <FolderPane
+          key={item.id}
+          model={model}
+          tabId={tab.id}
+          paneId={item.id}
+          folderId={null}
+          rootView="unsorted"
+          folders={folders}
+          visible={tab.id === model.navigation.activeTab?.id}
+          active={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId}
+          heading={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId ? heading : null}
+          view={unsortedViews?.find(view => view.parentFolderId === null)}
           pages={pages}
           pageMetadata={pageMetadata}
           resourceMetadata={resourceMetadata}

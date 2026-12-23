@@ -235,8 +235,54 @@ test('schema 27 adds the default template column to an existing schema 26 store'
   assert.equal(listed.folders[0].folderId, folder.folderId);
   profile.close();
   const check = new DatabaseSync(join(path, 'clutter.sqlite'));
-  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 27);
+  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 28);
   assert.equal(check.prepare('PRAGMA table_info(folders)').all().some(row => row.name === 'default_template_id'), true);
+  check.close();
+  profile = SqliteProfile.reopen(path);
+});
+
+test('The Inbox keeps its own saved view, apart from the Notes top level, and has no parent folder', async t => {
+  const x = setup(t);
+  const fruit = ok(await x.folder('Fruit', 'notes'));
+  const update = (area, parentFolderId, expectedRevision, key, operationId) => x.run({ method: 'collection.view.update', area, parentFolderId, expectedRevision,
+    sort: { key, descending: false }, operationId });
+  ok(await update('notes', null, 0, 'name', 'notes-root'));
+  const unsorted = ok(await update('unsorted', null, 0, 'created', 'unsorted-root'));
+  assert.equal(unsorted.area, 'unsorted');
+  ok(await x.run({ method: 'collection.view.update', area: 'unsorted', parentFolderId: null, expectedRevision: 1, layout: 'gallery', operationId: 'unsorted-layout' }));
+  const read = async area => ok(await x.run({ method: 'collection.view.list', area })).views;
+  assert.deepEqual((await read('notes')).map(view => [view.parentFolderId, view.sort.key, view.layout ?? null]), [[null, 'name', null]]);
+  assert.deepEqual((await read('unsorted')).map(view => [view.parentFolderId, view.sort.key, view.layout]), [[null, 'created', 'gallery']]);
+  // A folder is never in the unsorted area, so its view cannot be there either.
+  code(await update('unsorted', fruit.folderId, 0, 'name', 'unsorted-folder'), 'FOLDER_PARENT_NOT_FOUND');
+});
+
+test('schema 28 lets an existing store keep its saved views and add the Inbox one', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const directory = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-unsorted-upgrade-'));
+  const path = join(directory, 'profile');
+  let profile = SqliteProfile.create(path);
+  t.after(() => { try { profile.close(); } catch {} rmSync(directory, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Upgrade');
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine), principal = { scopes: ['read', 'write'], peerId: 'upgrade' };
+  ok(await core.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.update', parentFolderId: null, expectedRevision: 0,
+    sort: { key: 'name', descending: false }, operationId: 'kept' }, principal));
+  profile.close();
+  // The older table did not allow the unsorted area.
+  const legacy = new DatabaseSync(join(path, 'clutter.sqlite'));
+  legacy.exec('PRAGMA legacy_alter_table=ON');
+  const sql = legacy.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql.replace(",'unsorted'", '');
+  legacy.exec('ALTER TABLE collection_views RENAME TO collection_views_old; ' + sql + '; INSERT INTO collection_views SELECT * FROM collection_views_old; DROP TABLE collection_views_old; PRAGMA user_version=27;');
+  legacy.close();
+  profile = SqliteProfile.reopen(path);
+  const again = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const kept = ok(await again.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.list' }, principal)).views;
+  assert.equal(kept[0].sort.key, 'name');
+  ok(await again.execute({ apiVersion: 1, spaceId, area: 'unsorted', method: 'collection.view.update', parentFolderId: null, expectedRevision: 0,
+    sort: { key: 'updated', descending: true }, operationId: 'new' }, principal));
+  profile.close();
+  const check = new DatabaseSync(join(path, 'clutter.sqlite'));
+  assert.equal(check.prepare('PRAGMA user_version').get().user_version, 28);
   check.close();
   profile = SqliteProfile.reopen(path);
 });

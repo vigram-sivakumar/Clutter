@@ -53,6 +53,7 @@ import type {
   SpaceDeletion,
   Folder,
   FolderArea,
+  CollectionViewArea,
   PageRole,
   ResourceMetadata,
   PageMetadata,
@@ -162,7 +163,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     try {
       const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
       const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== 22 && version !== 23 && version !== 24 && version !== 25 && version !== 26 && version !== schemaVersion)
+      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== 22 && version !== 23 && version !== 24 && version !== 25 && version !== 26 && version !== 27 && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -180,7 +181,7 @@ export class SqliteProfile implements ProfileSpaceStore {
           if (existingDisposableId) this.insertSpace(existingDisposableId, 'Development');
         });
         syncDirectory(directory);
-      } else if (version === 21 || version === 22 || version === 23 || version === 24 || version === 25 || version === 26) {
+      } else if (version === 21 || version === 22 || version === 23 || version === 24 || version === 25 || version === 26 || version === 27) {
         atomic(this.db, () => {
           this.db.exec('DROP INDEX IF EXISTS folders_sibling_name');
           this.ensurePageRoleColumns();
@@ -271,6 +272,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         return;
       }
       this.migrateGalleryLayout();
+      this.migrateCollectionViewAreas();
       this.verify(existingDisposableId);
       this.finishSpaceDeletions();
       this.finishUnreferencedAssets();
@@ -326,6 +328,31 @@ export class SqliteProfile implements ProfileSpaceStore {
           SELECT space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,CASE layout WHEN 'card' THEN 'gallery' ELSE layout END
           FROM collection_views_before_gallery`);
         this.db.exec('DROP TABLE collection_views_before_gallery');
+      });
+    } finally { this.db.exec('PRAGMA legacy_alter_table=OFF'); }
+  }
+
+  /** Schema 28: a saved view may live in the `unsorted` area (the Inbox page's own view). A store whose `collection_views` does not
+   * allow it yet is rebuilt to (SQLite cannot change a CHECK in place), keeping every saved row. A store already rebuilt is left alone. */
+  private migrateCollectionViewAreas(): void {
+    const table = this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='collection_views'").get();
+    if (!table || String(table.sql).includes("'unsorted'")) return;
+    this.db.exec('PRAGMA legacy_alter_table=ON');
+    try {
+      atomic(this.db, () => {
+        this.db.exec('ALTER TABLE collection_views RENAME TO collection_views_before_unsorted');
+        this.db.exec(`CREATE TABLE collection_views (
+          space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+          area TEXT NOT NULL CHECK(area IN ('notes','assets','templates','unsorted')),
+          parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
+          descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
+          revision INTEGER NOT NULL CHECK(revision>=1),
+          properties TEXT,
+          layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery')), PRIMARY KEY(space_id,area,parent_id)
+        )`);
+        this.db.exec(`INSERT INTO collection_views(space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,layout)
+          SELECT space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,layout FROM collection_views_before_unsorted`);
+        this.db.exec('DROP TABLE collection_views_before_unsorted');
       });
     } finally { this.db.exec('PRAGMA legacy_alter_table=OFF'); }
   }
@@ -788,7 +815,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     });
   }
 
-  listCollectionViews(spaceId: string, area: FolderArea): CollectionView[] {
+  listCollectionViews(spaceId: string, area: CollectionViewArea): CollectionView[] {
     if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
     return this.db.prepare('SELECT * FROM collection_views WHERE space_id=? AND area=? ORDER BY parent_id').all(spaceId, area)
       .map(row => {
@@ -802,7 +829,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       });
   }
 
-  updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null, expectedRevision: number,
+  updateCollectionView(spaceId: string, area: CollectionViewArea, parentFolderId: string | null, expectedRevision: number,
     sort: CollectionSort | undefined, manualOrder: ResourceRef[] | undefined, properties: PropertySettings | null | undefined,
     layout: CollectionLayout | null | undefined, operation: SpaceOperation): CollectionView {
     // The request keeps its original shape when only the sort or order changes, so earlier receipts still replay exactly.
@@ -810,7 +837,9 @@ export class SqliteProfile implements ProfileSpaceStore {
       ...(sort ? { sort } : {}), manualOrder, ...(properties !== undefined ? { properties } : {}),
       ...(layout !== undefined ? { layout } : {}) },
       operation, parseCollectionView, () => {
-        if (parentFolderId) this.assertFolderParent(spaceId, area, parentFolderId);
+        // Inbox is one page for the notes with no folder: it has no parent folder.
+        if (area === 'unsorted' && parentFolderId !== null) throw new Fault('FOLDER_PARENT_NOT_FOUND');
+        if (parentFolderId && area !== 'unsorted') this.assertFolderParent(spaceId, area, parentFolderId);
         const previous = this.listCollectionViews(spaceId, area).find(view => view.parentFolderId === parentFolderId);
         if ((previous?.revision ?? 0) !== expectedRevision) throw new Fault('CONFLICT');
         if (manualOrder) {

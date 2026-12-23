@@ -809,7 +809,7 @@ handlers. Sort by and Properties are panels that stay open between choices. The 
 inside Sort by (and the one list of valid sort keys) live in
 `features/resource-actions/sortChoices.mjs`, shared by the sidebar and the folder page. An
 entry is live only when its handler is passed. Layout (Table, Gallery and List), Properties and
-Reset view are live on a folder page, and so are From template and the default template (a Notes folder's `defaultTemplateId`, schema 27; the plus makes the note from it while it resolves to an active template). The Templates page is the same collection page for the `templates` area, and system views do not get the controls yet.
+Reset view are live on a folder page, and so are From template and the default template (a Notes folder's `defaultTemplateId`, schema 27; the plus makes the note from it while it resolves to an active template). The Templates page is the same collection page for the `templates` area. The Inbox (the notes with no folder; its view id and view area stay `unsorted`, and the task view is "Task inbox") is the same page (`FolderPane` with `rootView="unsorted"`): no subfolders, no From template or default template, Create is the plus alone, and the empty state offers New note. It keeps its own saved view in the `unsorted` view area (schema 28, which only saved views use: no folder is stored there), so it never shares the Folders header's sort. The other system views do not get the controls yet.
 
 ### Collection table and list
 

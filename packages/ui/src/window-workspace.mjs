@@ -70,6 +70,7 @@ export class WindowWorkspace {
     this.templateFolders = [];
     this.trashedTemplateFolders = [];
     this.templateViews = [];
+    this.unsortedViews = [];
     this.sidebarState = initialSidebarState();
     this.resourceMetadata = [];
     this.collectionViews = [];
@@ -193,20 +194,23 @@ export class WindowWorkspace {
   }
   async refreshResourceState() {
     const version = ++this.resourceStateVersion;
-    const [metadata, views, templateViews] = await Promise.all([
+    const [metadata, views, templateViews, unsortedViews] = await Promise.all([
       this.client.execute({ apiVersion: 1, method: 'resource.metadata.list', spaceId: this.spaceId }),
       this.client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: this.spaceId, area: 'notes' }),
       this.client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: this.spaceId, area: 'templates' }),
+      this.client.execute({ apiVersion: 1, method: 'collection.view.list', spaceId: this.spaceId, area: 'unsorted' }),
     ]);
     if (!metadata.ok || !views.ok || version !== this.resourceStateVersion) return;
-    // The Templates views are their own read: if only that one failed, the Notes views and metadata still update, and
-    // the Templates views stay as they were until the next refresh.
+    // The Templates and Inbox views are their own reads: if only one of them failed, the Notes views and metadata still update,
+    // and that one stays as it was until the next refresh.
     const nextTemplateViews = templateViews.ok ? templateViews.value.views : this.templateViews;
+    const nextUnsortedViews = unsortedViews.ok ? unsortedViews.value.views : this.unsortedViews;
     if (stable(metadata.value.resources) === stable(this.resourceMetadata) && stable(views.value.views) === stable(this.collectionViews)
-      && stable(nextTemplateViews) === stable(this.templateViews)) return;
+      && stable(nextTemplateViews) === stable(this.templateViews) && stable(nextUnsortedViews) === stable(this.unsortedViews)) return;
     this.resourceMetadata = metadata.value.resources;
     this.collectionViews = views.value.views;
     this.templateViews = nextTemplateViews;
+    this.unsortedViews = nextUnsortedViews;
     this.changed();
   }
   // Reads every note's status. A read overtaken by a newer one (a move is followed by several refreshes) answers with the newer
@@ -693,7 +697,7 @@ export class WindowWorkspace {
     return !this.pageMetadataTasks.size && ![...this.resourceWrites.keys()].some(key => key.startsWith('page-metadata-action:'));
   }
   /** The saved views of an area ('notes' by default), and the key a write of one is tracked under. */
-  viewsFor(area = 'notes') { return area === 'templates' ? this.templateViews : this.collectionViews; }
+  viewsFor(area = 'notes') { return area === 'templates' ? this.templateViews : area === 'unsorted' ? this.unsortedViews : this.collectionViews; }
   viewTarget(parentFolderId, area = 'notes') { return 'view:' + (area === 'notes' ? '' : area + ':') + (parentFolderId ?? 'root'); }
   setCollectionSort(parentFolderId, key, area = 'notes') {
     if (this.frozen) throw Error('Wait until the window is ready.');

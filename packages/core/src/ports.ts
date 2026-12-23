@@ -17,6 +17,7 @@ import type {
   SpaceDeletion,
   Folder,
   FolderArea,
+  CollectionViewArea,
   PageRole,
   ResourceMetadata,
   PageMetadata,
@@ -60,8 +61,8 @@ export interface ProfileSpaceStore {
   /** Authorizes the same reference as readPageIcon without reading its bytes. */
   pageIconAsset(spaceId: string, pageId: string, hash: string): AssetMeta;
   recordResourceOpened(spaceId: string, resource: ResourceRef, operation: SpaceOperation, openedAt: string): ResourceMetadata;
-  listCollectionViews(spaceId: string, area: FolderArea): CollectionView[];
-  updateCollectionView(spaceId: string, area: FolderArea, parentFolderId: string | null,
+  listCollectionViews(spaceId: string, area: CollectionViewArea): CollectionView[];
+  updateCollectionView(spaceId: string, area: CollectionViewArea, parentFolderId: string | null,
     expectedRevision: number, sort: CollectionSort | undefined, manualOrder: ResourceRef[] | undefined,
     properties: PropertySettings | null | undefined, layout: CollectionLayout | null | undefined, operation: SpaceOperation): CollectionView;
   moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,

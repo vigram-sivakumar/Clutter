@@ -222,7 +222,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   });
   const folders = program.command('folders').description('Create, list, edit, move and duplicate folders in a Space');
   const folderOptions = command => command.option('--space <id>', 'Space ID or unique name')
-    .option('--area <area>', 'notes, assets, or templates', 'notes');
+    .option('--area <area>', 'notes, assets, or templates (unsorted for the saved view of the Inbox page, with folders sorts, properties and layout)', 'notes');
   action(folderOptions(folders.command('list')).option('--parent <id>', 'List immediate children of a folder ID')
     .option('--root', 'List only root folders').option('--status <status>', 'active, trashed or all', 'active'), async (_, options) => {
     if (options.root && options.parent) throw failure('INVALID_ARGUMENT', 'Choose --root or --parent.');

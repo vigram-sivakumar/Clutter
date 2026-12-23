@@ -283,7 +283,7 @@ test('the folder page top bar menu hands Move to the folder with the menu contex
 });
 
 test('system views are title only, an unknown view is not found, and every sidebar shortcut opens and selects its view', async () => {
-  const titles = { unsorted: 'Unsorted', templates: 'Templates', assets: 'Assets', 'task-inbox': 'Inbox', tasks: 'Tasks' };
+  const titles = { unsorted: 'Inbox', templates: 'Templates', assets: 'Assets', 'task-inbox': 'Task inbox', tasks: 'Tasks' };
   for (const [id, title] of Object.entries(titles)) assert.deepEqual(viewDescriptor(id), { title }, id);
   assert.equal(viewDescriptor('unsorted').icon, undefined, 'system views show no icon for now');
   assert.equal(viewDescriptor('inbox').missing, true, 'the old notes Inbox id is gone');
@@ -315,28 +315,28 @@ test('system views are title only, an unknown view is not found, and every sideb
   const selected = label => (row(label).closest('.entry') ?? row(label)).classList.contains('entry-selected');
   try {
     dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
-    await wait(() => row('Unsorted'));
-    assert.equal(row('Inbox'), undefined, 'the notes Inbox is now Unsorted');
-    for (const label of ['Unsorted', 'Templates', 'Assets']) row(label).click();
+    await wait(() => row('Inbox'));
+    assert.equal(row('Task inbox'), undefined, 'the task inbox is on the Tasks sidebar');
+    for (const label of ['Inbox', 'Templates', 'Assets']) row(label).click();
     assert.equal(JSON.stringify(dom.window.opened), JSON.stringify(['unsorted', 'templates', 'assets']));
-    assert.equal(selected('Unsorted'), false);
+    assert.equal(selected('Inbox'), false);
     dom.window.render('templates');
     await wait(() => selected('Templates'));
-    assert.equal(selected('Unsorted') || selected('Assets'), false, 'only the open view is selected');
-    // The Tasks sidebar has its own Inbox and Tasks rows.
+    assert.equal(selected('Inbox') || selected('Assets'), false, 'only the open view is selected');
+    // The Tasks sidebar has its own Task inbox and Tasks rows.
     dom.window.opened.length = 0;
     doc.querySelector('[role="tab"][aria-label^="Tasks"]').click();
     await wait(() => row('Tasks'));
-    row('Inbox').click(); row('Tasks').click();
+    row('Task inbox').click(); row('Tasks').click();
     assert.equal(JSON.stringify(dom.window.opened), JSON.stringify(['task-inbox', 'tasks']));
     dom.window.render('tasks');
     await wait(() => selected('Tasks'));
-    assert.equal(selected('Inbox'), false);
+    assert.equal(selected('Task inbox'), false);
     // The page is the shared shell with a title only.
     dom.window.pane('unsorted');
-    await wait(() => doc.querySelector('section[aria-label="Unsorted pane"]'));
+    await wait(() => doc.querySelector('section[aria-label="Inbox pane"]'));
     assert.equal(doc.querySelector('[data-view="unsorted"]') !== null, true);
-    assert.equal(doc.querySelector('.page-title-section')?.textContent.includes('Unsorted'), true);
+    assert.equal(doc.querySelector('.page-title-section')?.textContent.includes('Inbox'), true);
     assert.equal(doc.querySelector('[aria-label="More actions"], [aria-label="Change icon"]'), null, 'no icon or menu is drawn');
     dom.window.pane('nope');
     await wait(() => doc.querySelector('section[aria-label="View not found pane"]'));

@@ -36,12 +36,15 @@ const returnFocusTo = (element, alignment) => ({ trigger: element, ...(alignment
  * is `model.openFolder`; there is no create card, a folder is made from the header). Name, icon and description
  * changes go through the existing folder.update path (the one the sidebar, the CLI and MCP use); there is no
  * second writer. */
-export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folderId = null, area = 'notes', folder, folders, itemActions, active, visible, heading, view, pages, pageMetadata, resourceMetadata, onNewFolder }) {
+export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folderId = null, area = 'notes', rootView, folder, folders, itemActions, active, visible, heading, view, pages, pageMetadata, resourceMetadata, onNewFolder }) {
   const toast = useToast();
   // The Templates top level is this page with no folder: titled Templates, nothing on it to rename or decorate.
+  // Inbox (the `unsorted` view) is the same page for the notes with no folder: no subfolders, no default template, and its own saved view.
   const isRoot = folderId === null;
   const templates = area === 'templates';
-  const descriptor = isRoot ? viewDescriptor('templates') : folderDescriptor(folder);
+  const unsorted = rootView === 'unsorted';
+  const viewArea = unsorted ? 'unsorted' : area;
+  const descriptor = isRoot ? viewDescriptor(unsorted ? 'unsorted' : 'templates') : folderDescriptor(folder);
   const iconSrc = useResourceIconSource(folder?.icon, { kind: 'folder-icon', folderId });
   const latest = useRef(folder);
   latest.current = folder;
@@ -74,23 +77,23 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   const writable = editable && folder?.status !== 'trashed';
   const sort = view?.sort;
   // One sort writer for the Preferences menu and the table headers.
-  const changeSort = !model.frozen ? key => runResourceMenuChange(toast, () => model.setCollectionSort(folderId, key, area), 'folder') : undefined;
+  const changeSort = !model.frozen ? key => runResourceMenuChange(toast, () => model.setCollectionSort(folderId, key, viewArea), 'folder') : undefined;
   // The layout is the folder's saved choice (the definition's default until chosen); every layout shares the folder's properties.
   // What it shows is the registry's resolution of the folder's saved choices.
   const layout = resolveLayout(FOLDER_COLLECTION, view?.layout);
   const properties = useMemo(() => resolveProperties(FOLDER_COLLECTION, view?.properties), [view?.properties]);
-  const changePropertyOrder = !model.frozen ? ids => runResourceMenuChange(toast, () => model.setCollectionPropertyOrder(folderId, ids, area), 'folder') : undefined;
-  const changeProperty = !model.frozen ? (id, visible) => runResourceMenuChange(toast, () => model.setCollectionProperty(folderId, id, visible, area), 'folder') : undefined;
-  const changeLayout = !model.frozen ? next => runResourceMenuChange(toast, () => model.setCollectionLayout(folderId, next, area), 'folder') : undefined;
+  const changePropertyOrder = !model.frozen ? ids => runResourceMenuChange(toast, () => model.setCollectionPropertyOrder(folderId, ids, viewArea), 'folder') : undefined;
+  const changeProperty = !model.frozen ? (id, visible) => runResourceMenuChange(toast, () => model.setCollectionProperty(folderId, id, visible, viewArea), 'folder') : undefined;
+  const changeLayout = !model.frozen ? next => runResourceMenuChange(toast, () => model.setCollectionLayout(folderId, next, viewArea), 'folder') : undefined;
   // The header arrow marks a sort the user chose; the default order (Last edited, newest first) shows none, as in main.
   const explicitSort = view && stable(view.sort) !== stable(defaultCollectionSort) ? view.sort : undefined;
   // The chosen layout is not part of this: Reset view and the dot are about sort and properties only.
   const hasChoices = Boolean(view && (view.properties || stable(view.sort) !== stable(defaultCollectionSort)));
-  const resetView = !model.frozen && hasChoices ? () => runResourceMenuChange(toast, () => model.resetCollectionView(folderId, area), 'folder') : undefined;
+  const resetView = !model.frozen && hasChoices ? () => runResourceMenuChange(toast, () => model.resetCollectionView(folderId, viewArea), 'folder') : undefined;
   const notes = useMemo(() => folderNotes({ folderId, pages, pageMetadata, resourceMetadata, view, template: templates }),
     [folderId, pages, pageMetadata, resourceMetadata, view, templates]);
-  const subfolders = useMemo(() => childFolders({ folderId, folders, pages, pageMetadata, resourceMetadata, view }),
-    [folderId, folders, pages, pageMetadata, resourceMetadata, view]);
+  const subfolders = useMemo(() => unsorted ? [] : childFolders({ folderId, folders, pages, pageMetadata, resourceMetadata, view }),
+    [unsorted, folderId, folders, pages, pageMetadata, resourceMetadata, view]);
   // Selecting: one selection across the subfolder cards and the notes, in the order they are drawn.
   const selection = useCollectionSelection(useMemo(() => [...subfolders.map(child => 'folder:' + child.folderId), ...notes.map(note => 'note:' + note.pageId)], [subfolders, notes]));
   const marquee = useMarqueeSelection(selection);
@@ -231,10 +234,11 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
         onAdd: createNote,
         addLabel: templates ? 'New template' : undefined,
         inTemplates: templates,
-        onFromTemplate: writable && !templates && itemActions?.fromTemplate ? handoff => itemActions.fromTemplate(folderId, handoff) : undefined,
-        onSelectDefaultTemplate: writable && !templates && folder && itemActions?.selectDefaultTemplate ? handoff => itemActions.selectDefaultTemplate(folder, handoff) : undefined,
+        hasOptions: !unsorted,
+        onFromTemplate: writable && !templates && !unsorted && itemActions?.fromTemplate ? handoff => itemActions.fromTemplate(folderId, handoff) : undefined,
+        onSelectDefaultTemplate: writable && !templates && !unsorted && folder && itemActions?.selectDefaultTemplate ? handoff => itemActions.selectDefaultTemplate(folder, handoff) : undefined,
         defaultTemplate: writable && defaultTemplate && itemActions ? { id: defaultTemplate.id, name: defaultTemplate.name, icon: defaultTemplate.icon, onEdit: () => itemActions.openTemplate(defaultTemplate.id), onRemove: () => itemActions.setDefaultTemplate(folder, null) } : undefined,
-        onAddFolder: writable && onNewFolder ? trigger => onNewFolder(folderId, trigger, area) : undefined,
+        onAddFolder: writable && !unsorted && onNewFolder ? trigger => onNewFolder(folderId, trigger, area) : undefined,
       }}
     />
   );
@@ -243,7 +247,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       label={'Folder pane: ' + descriptor.title}
       visible={visible}
       paneProps={{
-        'data-pane': paneId, 'data-folder': folderId ?? undefined, 'data-view': isRoot ? 'templates' : undefined, 'data-active': active,
+        'data-pane': paneId, 'data-folder': folderId ?? undefined, 'data-view': isRoot ? (unsorted ? 'unsorted' : 'templates') : undefined, 'data-active': active,
         onFocusCapture: () => model.selectPane(tabId, paneId),
         onPointerDown: () => model.selectPane(tabId, paneId, false, true),
       }}
@@ -280,7 +284,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
               : <Table label={'Notes in ' + descriptor.title} columns={noteTableColumns(explicitSort, changeSort, properties.visible)} rows={rows} />)}
         </div>
         // A folder with nothing in it: main's empty state, with a New note action where the header's Create is available.
-        : <div className="collection-body collection-body--empty"><CollectionEmptyState message={templates ? 'Create templates or folders to organize your templates' : 'Create notes or folders to organize your notes'} action={createNote ? { label: templates ? 'New template' : 'New note', onClick: createNote } : undefined} /></div>)}
+        : <div className="collection-body collection-body--empty"><CollectionEmptyState message={unsorted ? 'Notes that are not in a folder show up here' : templates ? 'Create templates or folders to organize your templates' : 'Create notes or folders to organize your notes'} action={createNote ? { label: templates ? 'New template' : 'New note', onClick: createNote } : undefined} /></div>)}
       {itemMenuElement}
       {moveDrag.overlay}
     </CollectionPage>

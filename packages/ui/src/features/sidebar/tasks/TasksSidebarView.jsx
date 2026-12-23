@@ -17,7 +17,7 @@ import { useSidebarMenus } from '../useSidebarMenus.ts';
 
 const shortcuts = [
   { title: 'New', icon: 'plus' },
-  { title: 'Inbox', icon: 'tray', view: 'task-inbox' },
+  { title: 'Task inbox', icon: 'tray', view: 'task-inbox' },
   { title: 'Tasks', icon: 'circleTick', view: 'tasks' },
 ];
 const sections = [

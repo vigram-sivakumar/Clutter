@@ -45,7 +45,7 @@ const views = [
 
 const shortcuts = [
   { label: 'New', icon: 'plus' },
-  { label: 'Unsorted', icon: 'tray', view: 'unsorted' },
+  { label: 'Inbox', icon: 'tray', view: 'unsorted' },
   { label: 'Templates', icon: 'template', view: 'templates' },
   { label: 'Assets', icon: 'layers', view: 'assets' },
 ];
@@ -116,7 +116,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     const notes=pages.filter(page=>page.kind==='note'&&saved.get(page.pageId)?.status!=='trashed'&&!['daily-note','template'].includes(saved.get(page.pageId)?.role))
       .map(page=>({...metadata.get('page:'+page.pageId),...saved.get(page.pageId),id:page.pageId,rawTitle:page.title,title:page.title||'New note',resourceType:'page',resourceId:page.pageId}));
     for(const note of notes)if(note.parentFolderId)rows.get(note.parentFolderId)?.children.push(note);
-    // A favorite template note is a Favorites row like any note (the Notes tree and Unsorted never list it); a favorite template
+    // A favorite template note is a Favorites row like any note (the Notes tree and Inbox never list it); a favorite template
     // folder is a plain row that opens its Templates page. Neither is part of the Notes tree.
     const templates = activeTemplates(pageMetadata, pages);
     const favoriteTemplates = templates.filter(({ metadata: entry }) => entry.favorite)

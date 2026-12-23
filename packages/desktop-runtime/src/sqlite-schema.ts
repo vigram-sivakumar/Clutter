@@ -1,4 +1,4 @@
-export const schemaVersion = 27;
+export const schemaVersion = 28;
 
 export const profileFolderLifecycleColumns = `
   ALTER TABLE folders ADD COLUMN trashed_at TEXT;
@@ -207,7 +207,8 @@ export const profileResourceSchema = `
   );
   CREATE TABLE IF NOT EXISTS collection_views (
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
-    area TEXT NOT NULL CHECK(area IN ('notes','assets','templates')),
+    -- Schema 28: unsorted is the Inbox page's own saved view (parent_id is always empty); it is not a folder area.
+    area TEXT NOT NULL CHECK(area IN ('notes','assets','templates','unsorted')),
     parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
     descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
     revision INTEGER NOT NULL CHECK(revision>=1),

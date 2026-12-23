@@ -673,7 +673,7 @@ clutter resources list --space "Studio"
 ```
 
 `folders sorts` exposes saved revision values; unsaved containers have revision
-zero. `--area` defaults to notes. Omit `--parent` for the Space top level.
+zero. `--area` defaults to notes; `--area unsorted` addresses the saved view of the Inbox page (the notes with no folder) in `folders sorts`, `properties` and `layout` (schema 28). Omit `--parent` for the Space top level.
 `folders order --items ""` clears an explicit order. Changing only the sort
 preserves the order.
 

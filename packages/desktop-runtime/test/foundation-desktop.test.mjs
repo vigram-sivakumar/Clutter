@@ -1983,7 +1983,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.equal(panel.getAttribute('aria-labelledby'), selected.id);
     assert.deepEqual(
       [...sidebar.querySelectorAll('.sidebar__navigation')].map((row) => row.textContent),
-      ['New', 'Unsorted', 'Templates', 'Assets']
+      ['New', 'Inbox', 'Templates', 'Assets']
     );
     assert.ok(sidebar.querySelector('[data-icon=calendarToday] svg'));
     assert.deepEqual(
@@ -2414,7 +2414,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.ok(tasks.querySelector('.tab__indicator'));
     const taskShortcuts = [...panel.querySelectorAll('.sidebar__navigation')];
     assert.deepEqual(taskShortcuts.map((row) => row.querySelector('.entry__content').textContent),
-      ['New', 'Inbox', 'Tasks']);
+      ['New', 'Task inbox', 'Tasks']);
     const taskCount = taskShortcuts[2].querySelector('.count-badge');
     assert.equal(taskCount.textContent, '18');
     assert.deepEqual(
@@ -6311,7 +6311,7 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   const move = () => ui.doc.querySelector('[role="dialog"][aria-label="Move to"]');
   const icon = () => ui.doc.querySelector('[role="dialog"][aria-label="Choose icon"]');
   const escape = node => node.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  const inbox = () => [...ui.doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Unsorted'));
+  const inbox = () => [...ui.doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Inbox'));
   const folderRow = () => ui.doc.querySelector('[data-drag-id="' + folder.folderId + '"]');
   const noteRow = section => [...ui.doc.querySelectorAll('.section')].find(node => node.querySelector('.section-header__title')?.textContent === section)?.querySelector('.sidebar__note-title')?.closest('.entry');
   await ui.wait(() => ui.active()?.querySelector('h1')?.textContent === 'Apricot' && folderRow());
@@ -6441,7 +6441,7 @@ test('bundled shared resource pickers keep stable menu anchors, Escape back, Inb
   identity.click(); assert.equal(icon(), null);
   const restore = [...ui.doc.querySelectorAll('.page-banner button')].find(node => node.textContent === 'Restore');
   assert.ok(restore.classList.contains('button--outline'));
-  assert.equal(inbox().querySelector('.count-badge').textContent, '1', 'Trash is excluded from Unsorted count');
+  assert.equal(inbox().querySelector('.count-badge').textContent, '1', 'Trash is excluded from the Inbox count');
   restore.click(); await ui.wait(() => !ui.doc.querySelector('.page-banner') && inbox().querySelector('.count-badge')?.textContent === '2');
   assert.deepEqual(ui.errors, []);
 
@@ -6866,7 +6866,7 @@ test('packed owner records original purge failure and safe client diagnostics wi
   assert.ok(!policy.includes('connect-src *'));
 });
 
-test('bundled Unsorted opens from the sidebar as a title-only page and its count comes from the shared Core projection', async t => {
+test('bundled Inbox is a collection page for notes with no folder: its own saved view, the plus alone, and an empty state that makes a note', async t => {
   // Real emitted application, SQLite and Core. The Inbox page has no writer; its count and later body read
   // page.metadata.list (parentFolderId null), the same projection the CLI and MCP list.
   const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
@@ -6895,20 +6895,45 @@ test('bundled Unsorted opens from the sidebar as a title-only page and its count
     bootNonce: 'inbox-page', initialPageId: 'a', windowId: 'inbox-page-ui' }, { request });
   t.after(() => { ui.dom.window.close(); profile.close(); });
   const doc = ui.doc;
-  const inbox = () => [...doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Unsorted'));
+  const inbox = () => [...doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Inbox'));
   await ui.wait(() => doc.querySelector('.ProseMirror') && inbox());
-  assert.equal(inbox().textContent.includes('1'), true, 'the Unsorted count shows the one unfiled note');
+  assert.equal(inbox().textContent.includes('1'), true, 'the Inbox count shows the one unfiled note');
   const metadata = (await accepted({ method: 'page.metadata.list' })).metadata;
   assert.equal(JSON.stringify(metadata.filter(item => item.parentFolderId === null).map(item => item.pageId)), JSON.stringify(['a']));
   inbox().click();
-  await ui.wait(() => doc.querySelector('section[aria-label="Unsorted pane"]'));
-  assert.equal(doc.querySelector('.page-title-section__title').textContent, 'Unsorted');
+  const pane = () => doc.querySelector('section[aria-label="Folder pane: Inbox"]');
+  await ui.wait(() => pane() && [...pane().querySelectorAll('[role="row"], tr')].some(row => row.textContent.includes('Apricot')));
+  assert.equal(doc.querySelector('.page-title-section__title').textContent, 'Inbox');
+  assert.equal(pane().getAttribute('data-view'), 'unsorted');
   assert.equal(doc.querySelector('.page-topbar .page-breadcrumb'), null, 'a system view has no parent, so no breadcrumb is drawn');
-  assert.equal(doc.querySelector('.page-topbar [aria-label="Back"]') !== null, true, 'the top bar itself stays');
-  assert.equal(doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]'), null, 'a system view has no menu yet');
+  assert.equal(doc.querySelector('.page-topbar__trailing button[aria-label="More actions"]'), null, 'a system view has no page menu');
   assert.equal(doc.querySelector('button[aria-label="Title section actions"]'), null, 'and no icon or title row menu');
   assert.equal((inbox().closest('.entry') ?? inbox()).classList.contains('entry-selected'), true);
-  assert.equal(doc.querySelector('section[aria-label="Unsorted pane"] .ProseMirror'), null, 'a view never creates an editor');
+  assert.equal(pane().querySelector('.ProseMirror'), null, 'a view never creates an editor');
+  // Create is the plus alone: no subfolder, template or default template, so no options menu.
+  const create = doc.querySelector('.page-title-section__actions [role="group"][aria-label="Create"]');
+  assert.deepEqual([...create.querySelectorAll('button')].map(button => button.getAttribute('aria-label')), ['New note']);
+  assert.equal(pane().querySelector('ul.card-grid[aria-label^="Subfolders"]'), null, 'and the top-level folders are not listed here');
+  // Preferences write the Inbox page's own saved view, not the Notes top level's.
+  const menuItem = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === label);
+  doc.querySelector('.page-title-section__actions [role="group"][aria-label="Preferences"] button').click();
+  await ui.wait(() => menuItem('Gallery')); menuItem('Gallery').click();
+  for (let i = 0; i < 100; i++) {
+    if ((await accepted({ method: 'collection.view.list', area: 'unsorted' })).views.some(view => view.layout === 'gallery')) break;
+    await new Promise(r => setTimeout(r, 20));
+  }
+  assert.equal((await accepted({ method: 'collection.view.list', area: 'unsorted' })).views[0].layout, 'gallery');
+  assert.deepEqual((await accepted({ method: 'collection.view.list', area: 'notes' })).views, [], 'the Notes top level keeps no view');
+  // The plus makes a note with no folder, so it appears here; with nothing left the page offers New note.
+  const apricot = (await accepted({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === 'a');
+  await accepted({ method: 'page.trash', pageId: 'a', operationId: 'trash-a', expectedRevision: apricot.revision });
+  await ui.wait(() => pane().textContent.includes('Notes that are not in a folder show up here'), 8000);
+  const before = (await accepted({ method: 'page.metadata.list' })).metadata.length;
+  [...pane().querySelectorAll('button')].find(button => button.textContent.trim() === 'New note').click();
+  for (let i = 0; i < 100 && (await accepted({ method: 'page.metadata.list' })).metadata.length === before; i++) await new Promise(r => setTimeout(r, 20));
+  const created = (await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.status !== 'trashed');
+  assert.equal(created.length, 1, 'the empty state made one note');
+  assert.equal(created[0].parentFolderId ?? null, null, 'with no folder, so it belongs to the Inbox');
 });
 
 test('bundled folder page cover: add a link, move it, upload an image and remove it from the page; the CLI reads and sets the same cover', async t => {
@@ -8178,7 +8203,7 @@ test('bundled Templates page: the top level and its folders are collection pages
   // Template folders and template notes are not in the Notes tree.
   assert.ok(!treeTitles().includes('Meetings') && !treeTitles().includes('Agenda') && !treeTitles().includes('Retro'), treeTitles().join());
 
-  // The Templates shortcut carries a count of template notes (the two templates, not the Meetings folder), shown on hover like Unsorted's.
+  // The Templates shortcut carries a count of template notes (the two templates, not the Meetings folder), shown on hover like the Inbox's.
   const templatesEntry = [...doc.querySelectorAll('.entry')].find(node => node.textContent.trim().startsWith('Templates'));
   assert.equal(templatesEntry.querySelector('.count-badge')?.textContent, '2', 'the badge counts template notes, not folders');
   assert.ok(templatesEntry.querySelector('.count-badge').className.includes('count-badge--on-sidebar-hover'));

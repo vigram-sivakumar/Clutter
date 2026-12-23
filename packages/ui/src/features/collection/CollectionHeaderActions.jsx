@@ -58,8 +58,9 @@ export function CollectionPreferences({ resourceId, view, onSortChange, onProper
 
 /** The collection Create control: a plus that runs the default creation straight away (New note), and a caret with
  * its menu. The menu's entries come from the catalog (`collectionCreateMenuProfile`); this supplies the handlers.
- * `defaultTemplate` ({ name, onEdit, onRemove }) is the folder's chosen default, when it has one. */
-export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplate, onSelectDefaultTemplate, defaultTemplate, addLabel = 'New note', inTemplates }) {
+ * `defaultTemplate` ({ name, onEdit, onRemove }) is the folder's chosen default, when it has one. `hasOptions` false leaves the caret out for a
+ * collection whose Create is the plus alone (Inbox). */
+export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplate, onSelectDefaultTemplate, defaultTemplate, addLabel = 'New note', inTemplates, hasOptions = true }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const suppressReturnFocusRef = useRef(false);
@@ -79,14 +80,17 @@ export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplat
         <Button isIconOnly size="medium" aria-label={addLabel} disabled={!onAdd} onClick={onAdd}>
           <AppIcon icon="plus" />
         </Button>
-        <ButtonGroupDivider />
-        <Button ref={anchorRef} className="collection-header-actions__caret" isIconOnly size="medium"
-          aria-label="Add options" aria-haspopup="menu" isActive={open || handoff.active} aria-expanded={open || handoff.active}
-          onClick={() => { suppressReturnFocusRef.current = false; setOpen((value) => !value); }}>
-          <AppIcon icon="caretDown" size={12} />
-        </Button>
+        {/* A collection with nothing beyond the plus (Inbox) has no options menu to open. */}
+        {hasOptions && <>
+          <ButtonGroupDivider />
+          <Button ref={anchorRef} className="collection-header-actions__caret" isIconOnly size="medium"
+            aria-label="Add options" aria-haspopup="menu" isActive={open || handoff.active} aria-expanded={open || handoff.active}
+            onClick={() => { suppressReturnFocusRef.current = false; setOpen((value) => !value); }}>
+            <AppIcon icon="caretDown" size={12} />
+          </Button>
+        </>}
       </ButtonGroup>
-      <Overlay open={open} onClose={() => setOpen(false)} anchorRef={anchorRef} side="bottom" alignment="end"
+      <Overlay open={open && hasOptions} onClose={() => setOpen(false)} anchorRef={anchorRef} side="bottom" alignment="end"
         suppressReturnFocusRef={suppressReturnFocusRef}>
         <OverflowMenuBody items={menu.items} menuLabel="Add options" onSelect={menu.onSelect} onOpenChange={setOpen}
           suppressReturnFocusRef={suppressReturnFocusRef} />

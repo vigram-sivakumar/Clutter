@@ -561,7 +561,7 @@ test('live Daily Notes sidebar lists only noted days, keeps Today, opens any dat
     await wait(() => dom.window.prepared.length === 1);
     assert.equal(JSON.stringify(dom.window.prepared[0]), '["d-noted",1]', 'the picker captures the note revision, as a Note row does');
     dom.window.renderSidebar('notes');
-    await wait(() => doc.body.textContent.includes('Unsorted') && !row(noted));
+    await wait(() => doc.body.textContent.includes('Inbox') && !row(noted));
     assert.equal(doc.body.textContent.includes('Planning'), false, 'daily notes stay out of the Notes tree');
     assert.deepEqual(errors, []);
   } finally { dom.window.close(); }
