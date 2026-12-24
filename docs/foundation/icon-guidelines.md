@@ -42,7 +42,7 @@ One chevron and caret set: the 12-viewBox `caret*` icons. At size 12, `AppIcon` 
 
 ## Calendar
 
-Frame 12×12, radius 3, solid header band. `calendarToday` draws the day as live `<text>` (7.5px, weight 600; two digits are condensed with `textLength`). `AppIcon.css` sets text smoothing to `auto` so the digits stay solid.
+Frame 12×12, radius 1.5 (sharper outside; the 1.25 stroke leaves the inner cutout corners softer), solid header band and two binder tabs (filled 1.75×3.25 rects at x 5 and 11, top at y 0.25). `calendarToday` draws the day as live `<text>` (7.5px, weight 600; two digits are condensed with `textLength`). `AppIcon.css` sets text smoothing to `auto` so the digits stay solid.
 
 ## Adding an icon
 
