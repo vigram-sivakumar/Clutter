@@ -50,7 +50,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, onOpenFolder, selectedFolderId, selectedPageId, prepareNoteIcon, onNoteIconChange, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders, templateActions, templateViews }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, onOpenFolder, selectedFolderId, selectedPageId, prepareNoteIcon, onNoteIconChange, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onOpenFolderInNewTab, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders, templateActions, templateViews }) {
   const favoritesHeader = useRef(null);
   const recentHeader = useRef(null);
   const foldersHeader = useRef(null);
@@ -80,6 +80,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
         {
           ...handlers,
           'duplicate': onDuplicateFolder ? () => onDuplicateFolder(row.id, row.revision) : undefined,
+          'open-in-new-tab': onOpenFolderInNewTab ? () => onOpenFolderInNewTab(row.id) : undefined,
           'trash': onTrashFolder ? () => onTrashFolder(row.id, row.revision) : undefined,
           'toggle-favorite': onFavoriteFolder ? () => onFavoriteFolder(row.id, row.revision, !row.favorite) : undefined,
           'sort-by': row.area === 'templates'

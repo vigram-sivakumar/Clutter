@@ -181,6 +181,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       'edit': () => itemActions.editNote(id, trigger),
       'toggle-favorite': () => itemActions.favoriteNote(id, saved.revision, !saved.favorite),
       'duplicate': () => itemActions.noteAction('duplicate', id),
+      'open-in-new-tab': () => itemActions.noteAction('open-in-new-tab', id),
       'move-to': () => itemActions.noteAction('move-to', id, returnFocusTo(trigger)),
       'trash': () => itemActions.noteAction('trash', id),
     }));
@@ -195,6 +196,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       'edit': () => itemActions.editFolder(record, trigger),
       'toggle-favorite': () => itemActions.favoriteFolder(id, record.revision, !record.favorite),
       'duplicate': () => itemActions.duplicateFolder(id, record.revision),
+      'open-in-new-tab': () => itemActions.openFolderInNewTab(id),
       'move-to': () => itemActions.moveFolder(record, returnFocusTo(trigger)),
       'trash': () => itemActions.trashFolder(id, record.revision),
     }));

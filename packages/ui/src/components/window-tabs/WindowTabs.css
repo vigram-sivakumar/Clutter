@@ -61,8 +61,6 @@
   flex: 1 1 0;
   min-width: 96px;
   color: inherit;
-  /* More room on the right than Entry's 6px, so a title does not run up to the tab's edge. */
-  padding-right: var(--space-12);
 }
 /* The minimum width belongs to each pane, and a tab shrinks no further than its panes add up to (the tab's own minimum is its
    content's). A single tab's pane is 96px; in a split each pane is 64px (an icon and a few letters). */

@@ -59,7 +59,7 @@ function SidebarAction({ label, icon }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -216,7 +216,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
       },
       live ? { ...handlers, 'toggle-favorite': saved && onFavoriteNote ? () => onFavoriteNote(noteId, saved.revision, !saved.favorite) : undefined,
         'new-note-from-template': onNoteAction && (() => onNoteAction('new-from-template', noteId)),
-        ...Object.fromEntries(['duplicate','trash','restore','delete-permanently'].map(action=>[action,onNoteAction&&(()=>onNoteAction(action,noteId))])) } : {
+        ...Object.fromEntries(['duplicate','trash','restore','delete-permanently','open-in-new-tab'].map(action=>[action,onNoteAction&&(()=>onNoteAction(action,noteId))])) } : {
         'toggle-favorite': (id) =>
           setNotesState((state) => ({
             ...state,
@@ -317,6 +317,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
             onFavoriteFolder={onFavoriteFolder && favoriteFolder}
             onTrashFolder={onTrashFolder && onPrepareTrashUndo && trashFolder}
             onDuplicateFolder={onDuplicateFolder}
+            onOpenFolderInNewTab={live ? onOpenFolderInNewTab : undefined}
             onMoveFolder={listFolders && onMoveFolder && showFolderMove}
             dropFolders={folders}
             templateActions={templateActions} templateViews={live ? templateViews : undefined}
@@ -340,7 +341,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
           prepareIcon={live ? prepareNoteIcon : undefined}
           onIconChange={live ? onNoteIconChange : undefined}
           buildEntryMenu={live ? (entry, handlers) => buildResourceMenu({ kind: 'daily-note', id: entry.pageId, status: 'active' },
-            { ...handlers, ...(onNoteAction ? { trash: () => onNoteAction('trash', entry.pageId) } : {}) }) : undefined}
+            { ...handlers, ...(onNoteAction ? { trash: () => onNoteAction('trash', entry.pageId), 'open-in-new-tab': () => onNoteAction('open-in-new-tab', entry.pageId) } : {}) }) : undefined}
         />
       )}
       {activeView === 'tasks' && (

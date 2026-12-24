@@ -73,7 +73,29 @@
 .workspace[data-sidebar-collapsed='true'] > .page-area .page-topbar {
   padding-inline-start: calc(var(--sidebar-toggle-inline-start) + var(--height-md));
 }
+/* The tab strip: above the page, outside it. The page area's own 8px margin already spaces the top and the right edge, so the
+   bar adds only the 8px below it, between the tabs and the page. The left is 0 (the sidebar edge). */
+.window-tabs-bar {
+  flex: none;
+  padding: 0 0 var(--space-8) 0;
+  transition: padding-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing);
+}
+/* The bar is a drag region (Tauri drags only from the element that carries the attribute). The strip's empty space lets the press
+   through to it; the tabs and buttons stay clickable. */
+.window-tabs-bar > .window-tabs {
+  pointer-events: none;
+}
+.window-tabs-bar .window-tabs__list,
+.window-tabs-bar .window-tabs__actions,
+.window-tabs-bar .window-tabs__overflow {
+  pointer-events: auto;
+}
+/* With the sidebar collapsed its toggle sits at the left, as it does over the page top bar. */
+.workspace[data-sidebar-collapsed='true'] > .page-area .window-tabs-bar {
+  padding-inline-start: calc(var(--sidebar-toggle-inline-start) + var(--height-md));
+}
 @media (prefers-reduced-motion: reduce) {
+  .window-tabs-bar,
   .workspace__sidebar-slot,
   .page-area,
   .workspace > .page-area .page-topbar {

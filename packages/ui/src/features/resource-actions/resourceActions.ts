@@ -149,6 +149,8 @@ const resourceDefinitions = [
     group: 'view',
     requiresHandler: true,
   },
+  // Opens the note, folder or template in a new tab. Shown only where the surface passes a handler.
+  { id: 'open-in-new-tab', label: 'Open in new tab', icon: 'arrowUpRight', group: 'location', requiresHandler: true },
   { id: 'copy-path', label: 'Copy link', icon: 'link', group: 'location' },
   { id: 'copy-cover-image', label: 'Copy image', icon: 'copy', group: 'location', requiresHandler: true },
   { id: 'copy-cover-url', label: 'Copy URL', icon: 'link', group: 'location', requiresHandler: true },

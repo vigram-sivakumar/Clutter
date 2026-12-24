@@ -77,6 +77,7 @@ export const resourceMenuProfiles = {
     'duplicate',
     'move-to',
     'create-template',
+    'open-in-new-tab',
     'copy-path',
     'trash',
   ],
@@ -88,6 +89,7 @@ export const resourceMenuProfiles = {
     'duplicate',
     'move-to',
     'new-note-from-template',
+    'open-in-new-tab',
     'copy-path',
     'trash',
   ],
@@ -99,12 +101,14 @@ export const resourceMenuProfiles = {
     'duplicate',
     'move-to',
     'sort-by',
+    'open-in-new-tab',
     'copy-path',
     'trash',
   ],
   'daily-note': [
     'change-icon',
     'create-template',
+    'open-in-new-tab',
     'copy-path',
     'trash',
   ],
@@ -123,9 +127,9 @@ export const resourceMenuProfiles = {
 /** The right-click menu of a note or a folder on a collection page (a table row, a list row or a card). Edit is the one identity
  * action: it changes the name, icon and description together, so there is no Rename or Change icon beside it. */
 export const collectionItemMenuProfiles = {
-  note: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'create-template', 'copy-path', 'trash'],
-  template: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'new-note-from-template', 'copy-path', 'trash'],
-  folder: ['new-subfolder', 'edit', 'toggle-favorite', 'duplicate', 'move-to', 'copy-path', 'trash'],
+  note: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'create-template', 'open-in-new-tab', 'copy-path', 'trash'],
+  template: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'new-note-from-template', 'open-in-new-tab', 'copy-path', 'trash'],
+  folder: ['new-subfolder', 'edit', 'toggle-favorite', 'duplicate', 'move-to', 'open-in-new-tab', 'copy-path', 'trash'],
 } as const satisfies Partial<Record<ResourceKind, readonly ResourceActionId[]>>;
 
 /** The page top bar menu. The page already edits the title, icon and description in place, and the star

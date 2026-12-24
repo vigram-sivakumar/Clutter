@@ -6,7 +6,97 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
-### Daily Notes — 22 December 2026 (active phase)
+### Window tabs, then split view — 24 December 2026 (planned, not started)
+
+**Read first (do not skip).** [AGENTS.md](AGENTS.md), then
+[architecture.md](docs/architecture.md) "Mandatory architecture rules" item 3 (Windows and context:
+`WindowNavigation` and `WindowWorkspace` own tabs, panes and navigation; async results respect target
+identity; close and quit guard every retained context), the closed-tabs paragraph in architecture.md
+(search "MAX_CLOSED_TABS"), [icon guidelines](docs/foundation/icon-guidelines.md) for any icon, and
+[docs/foundation/AGENTS.md](docs/foundation/AGENTS.md) (ledger rules).
+
+**State.** Icon system committed and pushed (56d8a851d, a13929a96): stroke 1.25 owned by `AppIcon`,
+keylines, 12px `Sm` assets, calendar with two binder tabs, `npm run check:icons`. Not run since
+4b3c6555b: the full suite, `test:browser`, Storybook build, any visual pass in the app.
+
+**What already exists (verified in code 24 December 2026).**
+- Model, `packages/ui/src/navigation.mjs` (`WindowNavigation`): a window has `tabs`; a tab has `panes`
+  (parse limit 8 per tab) and `activePaneId`; each pane has its own Back/Forward history (`MAX_PANE_HISTORY`
+  128), `index` and `visited`. Methods: `newTab(entry)`, `open(pageId, location)`, `split(pageId, location)`,
+  `canSplit` (refuses a note already in the tab unless `allowDuplicateNoteInTab`), `canTravel`, `travel`,
+  `closeTab`, `reopenClosedTab(index)` (last `MAX_CLOSED_TABS` = 5, saved as `closed`), `selectTab`,
+  `selectPane`, `removeUnavailablePages/Folders`. Entries are a page ID or `folder:<id>` / `view:<id>`.
+- Workspace, `packages/ui/src/window-workspace.mjs`: wraps these (`newTab`, `canSplit`, `split`,
+  `closeTab`, `reopenClosedTab`, `selectTab`, `selectPane`) through `navigate(...)`, which is the one path.
+- App, `packages/ui/src/app.jsx` (about line 748): already renders **every tab** as a `tab-panel`, hidden
+  unless active, and every pane of the tab inside it, each with its own retained view
+  (`navigation.viewKey(tab, pane)`). So switching tabs does not rebuild editors; per-tab and per-pane state
+  is already retained by the shared owners.
+- Strip, `packages/ui/src/components/window-tabs/` (`WindowTabs`, `WindowTab`, `WindowTabsMenu`,
+  `useFittingTabs`, `useScrollingTabs`) with `tools/storybook/stories/WindowTabs.stories.jsx`. Built on
+  `Entry` (`plain`), roving navigation shared with `Tabs`; a tab holds one `Entry` per pane and is compact
+  from three panes; `overflow="hide"|"scroll"`; the tab list is a searchable `PickerList` in a `Popover`
+  with open tabs and "Recently closed". It is **not mounted in the app**; the app is to feed it
+  `navigation.tabs` and `closedTabs`.
+
+**Decision (24 December 2026): tabs first, split after.** Corrected after reading the code: split is
+not new model work. The model already has panes and `split`; what is missing is UI (mount the strip,
+menu actions), a **two-pane cap** and the layout rules below. Do not add a second tab or pane model.
+
+**Architecture guard rails (do not break).**
+- One path: UI actions call `WindowWorkspace` methods that call `navigate(...)`. No new state in React,
+  no tab list kept in `app.jsx`, no parallel history. Feed the strip from `navigation.tabs`.
+- Pane identity: a view is keyed by `viewKey(tab, pane)`. Never reuse a pane ID across tabs. A reopened
+  closed tab gets new tab and pane IDs on purpose.
+- Close and quit must keep guarding every retained page and unresolved mutation in every tab and pane,
+  not only the visible editor. A closed tab keeps working through `closeTab`; do not bypass it.
+- Persistence is the existing saved layout (`parseNavigation`, `windowState.mjs`). A layout that is not
+  changed must save exactly as before. A layout change needs the version and parse checks updated and a
+  decision from the user.
+- Shared components: the strip stays in `components/window-tabs/`, CSS in `App.css`/component CSS,
+  a Storybook story for every change, hooks named `use…`. Read the component and a live usage before
+  using it. No per-screen spot fixes. Icons only through `AppIcon`; no stroke widths in SVG files.
+- Changes to accepted architecture, schema, or the saved navigation shape need an explicit user decision.
+
+**Done 24 December 2026 (uncommitted, no tests run by the user's instruction; only `typecheck` and
+`check:boundaries` passed).** `features/window-tabs/WorkspaceTabs.jsx` draws `navigation.tabs` with
+`WindowTabs`, mounted in `app.jsx` as the first child of `<main class="page-area">` (`.window-tabs-bar` in
+`Workspace.css`: padding 8px except the left, which is 0; extra left padding when the sidebar is collapsed).
+Plus = `model.create(null, undefined, undefined, '', { newTab: true })` (new optional argument; the created
+note opens through `nav.newTab`). New menu action `open-in-new-tab` ("Open in new tab", `arrowUpRight`, group
+`location`, `requiresHandler`) in `resourceActions.ts`, added to the note, template, folder and daily-note
+profiles and the collection item profiles; handlers in the sidebar (notes, folders, daily notes) and on
+collection pages call `model.openInNewTab(id)` / `openFolderInNewTab(id)`. A close button shows only when
+there is more than one tab. Not done: keyboard shortcuts, drag reorder, the tab list menu, Cmd+T/W, tests.
+
+**Tabs plan (each step needs the user's go-ahead; focused checks only).**
+1. Mount `WindowTabs` in the top bar from `navigation.tabs`; selection through `workspace.selectTab`.
+   Read the top bar (`PageTopBar`) and how Back/Forward are wired first.
+2. New tab, close tab (guarded), reopen closed tab, tab list with "Recently closed". Cmd+T, Cmd+W,
+   Cmd+Shift+T go through the existing shortcut owner. Decide tab list max height (recommend 7 rows),
+   keyboard closing, `showOverflowAction`.
+3. Drag reorder (needs a model method and saved order; ask the user first).
+4. Check what is not yet persisted or restored across restart; update the startup test only if behaviour
+   changes (it now expects Back enabled and Forward disabled for a restored window).
+5. Focused tests (`foundation-desktop`, `navigation`, `ui-components`), `typecheck`, `check:boundaries`,
+   `lint:hooks`. The full suite and `test:browser` only when the user says.
+
+**Split view (after tabs; direction agreed, layout not designed).**
+- Maximum **two panes** per tab, left and right (Chrome's model). The model allows up to 8 on parse;
+  the UI and `canSplit` enforce two. Decide whether to enforce it in `WindowNavigation.split` (preferred,
+  one owner) and whether a saved layout with more than two panes is trimmed or refused. Ask the user.
+- Entry: "Move tab into split view" in the tab menu; Swap with left or right view; "Close split" keeps
+  both pages open as ordinary tabs (the model needs a method that turns a pane into its own tab).
+- Width is decided by the container width, not the window: compact page layout below about 720px (side
+  cover moves above the content, then collapses); minimum pane about 480px, the split action is disabled
+  with a reason when two panes cannot fit; the sidebar collapses when a split opens. Not yet checked:
+  how the side cover is laid out today and its breakpoint. Check before designing.
+- The strip already shows two titles in a split tab (compact from three), so the two-pane cap fits it.
+
+**Open.** Wiring `folderOpen` into expanded sidebar folders (user said "not now"); the `WelcomeScreen`
+`strokeWidth={1.6}` override; `PageTopBar` back/forward arrows (9×9).
+
+### Daily Notes — 22 December 2026 (earlier phase)
 
 **Objective (approved 22 December 2026).** Make Daily Notes real through the
 shared Core, CLI, MCP and UI path, replacing the sample Daily Notes sidebar.

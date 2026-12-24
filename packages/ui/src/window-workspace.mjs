@@ -1422,8 +1422,12 @@ export class WindowWorkspace {
       route: JSON.stringify(location),
     });
   }
-  openInNewTab(pageId) {
-    return this.navigate((nav) => nav.newTab(pageId));
+  /** Open a note (its ID) or a folder/view entry (`folder:<id>`, `view:<id>`) in a new tab. */
+  openInNewTab(entry) {
+    return this.navigate((nav) => nav.newTab(entry));
+  }
+  openFolderInNewTab(folderId) {
+    return this.openInNewTab(folderEntry(folderId));
   }
   canSplit(pageId) {
     return this.canNavigate && this.navigation.canSplit(pageId);
@@ -1557,13 +1561,15 @@ export class WindowWorkspace {
     return existing ? this.open(existing.pageId) : this.create(null, day);
   }
   /** `title` names a note made with a name already chosen (a template made from the From template picker). */
-  create(parentFolderId=null, day, role, title='') {
+  create(parentFolderId=null, day, role, title='', { newTab = false } = {}) {
     if(this.resourceSettlements.size){this.notify('Wait until the current note change finishes.');return Promise.resolve();}
     if(this.pendingCreate&&((this.pendingCreate.parentFolderId??null)!==parentFolderId||(this.pendingCreate.day??null)!==(day??null)||(this.pendingCreate.role==='template')!==(role==='template')))return Promise.reject(Error('Retry the original note creation first.'));
     if (!this.canSelectView) return Promise.resolve();
     if (this.creating) return this.creating;
     if (!this.pendingCreate) {
       this.createTarget = this.navigation.location();
+      // A note made from the tab strip's plus opens in a new tab; a retry keeps where the first attempt meant to open it.
+      this.createInNewTab = newTab;
       this.pendingCreate = {
         apiVersion: 1,
         method: 'page.create',
@@ -1627,10 +1633,12 @@ export class WindowWorkspace {
       // Accepted creations remain in the index even if newer navigation supersedes
       // their reveal. Do not restore an obsolete destination or steal focus.
       if (epoch === this.focusEpoch)
-        await this.navigate((nav) => nav.open(pageId, location), {
-          route: JSON.stringify(location),
-          epoch,
-        });
+        await (this.createInNewTab
+          ? this.navigate((nav) => nav.newTab(pageId), { epoch })
+          : this.navigate((nav) => nav.open(pageId, location), {
+              route: JSON.stringify(location),
+              epoch,
+            }));
     })()
       .catch((error) => {
         this.creationState = this.pendingCreate ? 'uncertain' : 'failed';

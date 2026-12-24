@@ -54,6 +54,7 @@ import { NewFolderDialog } from './features/sidebar/notes/NewFolderDialog.jsx';
 import { editFolderLabels } from './features/sidebar/notes/NewFolderContent.jsx';
 import { folderEditUpdate } from './features/sidebar/notes/folderEditUpdate.mjs';
 import { folderPath } from './features/collection/collectionDescriptors.mjs';
+import { WorkspaceTabs } from './features/window-tabs/WorkspaceTabs.jsx';
 
 /** The note page's divider look: `solid` (line), `wavy` or `dotted`. */
 const DEFAULT_PAGE_DIVIDER = 'solid';
@@ -66,6 +67,7 @@ function useModel(model, select) {
   const snapshot = useCallback(() => select(model), [model, select]);
   return useSyncExternalStore(model.subscribe, snapshot);
 }
+const navigationValue = (m) => m.navigation.value;
 const lifecycle = (m) => JSON.stringify([m.ready, m.frozen]);
 const workspacePhase = (m) =>
   m.startupError ? 'error' : m.ready ? 'ready' : 'loading';
@@ -275,6 +277,9 @@ export function mountWelcome(target, options) {
 function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const workspace = useModel(model, workspacePhase);
   const editorOpen = useModel(model, hasOpenEditor);
+  // The strip redraws with the navigation; `WorkspaceTabs` reads the tabs from the one owner.
+  useModel(model, navigationValue);
+  const tabStripVisible = Boolean(spaceName) && editorOpen;
   const pageId = useModel(model, activePageId);
   const folderId = useModel(model, activeFolderId);
   const viewId = useModel(model, activeViewId);
@@ -334,6 +339,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const noteAction=(action,id,handoff)=>{
     const metadata=model.metadataFor(id),summary=model.pages.find(page=>page.pageId===id);
     if(!metadata)return false;
+    if(action==='open-in-new-tab'){void model.openInNewTab(id);return true;}
     if(action==='duplicate') return runResourceMenuChange(toast,()=>model.duplicateNote(id),'duplicate');
     // From a template: an ordinary note at the top level of Notes (Inbox), opened; the template is untouched.
     if(action==='new-from-template') return runResourceMenuChange(toast,()=>model.createNoteFromTemplate(id,null),'duplicate');
@@ -374,6 +380,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     editFolder: (folder, trigger) => { folderEditTrigger.current = trigger; setFolderEdit(folder); },
     favoriteFolder: (id, revision, favorite) => runResourceMenuChange(toast, () => model.setFolderFavorite(id, revision, favorite), 'favouriteOutline'),
     duplicateFolder: (id, revision) => runResourceMenuChange(toast, () => model.duplicateFolder(id, revision), 'duplicate'),
+    openFolderInNewTab: id => { void model.openFolderInNewTab(id); },
     moveFolder: (folder, handoff) => { setFolderMove({ folder, spaceId: model.spaceId, ...handoff, recentDestinations: {} }); return true; },
     // Several selected notes and subfolders to one destination: a batch source for the move dialog, each item as its own source.
     moveItems: (entries, handoff) => {
@@ -614,6 +621,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       onNewNote={!model.frozen&&!model.resourceSettlements.size ? id=>runResourceMenuChange(toast,()=>model.create(id),'note') : undefined}
                       onFavoriteNote={model.frozen ? undefined : favoriteNote}
                       prepareNoteIcon={model.frozen ? undefined : prepareNoteIcon} onNoteIconChange={model.frozen ? undefined : changeNoteIcon}
+                      onOpenFolderInNewTab={model.frozen ? undefined : id => void model.openFolderInNewTab(id)}
                       onDuplicateFolder={model.frozen ? undefined : (id, revision) => runResourceMenuChange(toast, () => model.duplicateFolder(id, revision), 'duplicate')}
                       onCreateFolder={(...input) => model.createFolder(...input)}
                       onUpdateFolder={(...input) => model.updateFolder(...input)}
@@ -641,6 +649,18 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
             </>
           )}
           <main className="page-area">
+            {/* The tab strip sits above the page, outside it. */}
+            {tabStripVisible && (
+              <div className="window-tabs-bar" data-tauri-drag-region={titlebarOverlay ? '' : undefined}>
+                <WorkspaceTabs
+                  model={model}
+                  pages={pages}
+                  pageMetadata={model.pageMetadata}
+                  folderRecords={folderRecords}
+                  onNewTab={() => runResourceMenuChange(toast, () => model.create(null, undefined, undefined, '', { newTab: true }), 'note')}
+                />
+              </div>
+            )}
             <WorkspaceStatus model={model} />
             {editorOpen && folderId && openFolder ? (
               <PageWithCover
