@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CoreClient } from '@clutter/core';
-import { MAX_PANE_HISTORY, WindowNavigation, entryTarget, folderEntry, parseNavigation } from '../../ui/src/navigation.mjs';
+import { MAX_CLOSED_TABS, MAX_PANE_HISTORY, WindowNavigation, entryTarget, folderEntry, parseNavigation } from '../../ui/src/navigation.mjs';
 import { WindowWorkspace } from '../../ui/src/window-workspace.mjs';
 import { WindowStateStore } from '../src/host/view-state.mjs';
 import { hash } from '../src/host/session.mjs';
@@ -49,6 +49,22 @@ test('ordinary note navigation stays in the current tab/pane and Back/Forward hi
   assert.deepEqual(nav.activePane.visited, ['a', 'b', 'c']);
   assert.equal(nav.travel(1), false);
 });
+test('canTravel says whether the active pane has a Back or Forward entry, pane by pane', () => {
+  const nav = new WindowNavigation(ids());
+  assert.equal(nav.canTravel(-1), false, 'no pane, nowhere to go');
+  nav.open('a');
+  assert.equal(nav.canTravel(-1), false); assert.equal(nav.canTravel(1), false);
+  nav.open('b');
+  assert.equal(nav.canTravel(-1), true); assert.equal(nav.canTravel(1), false);
+  nav.travel(-1);
+  assert.equal(nav.canTravel(-1), false); assert.equal(nav.canTravel(1), true);
+  assert.equal(nav.canTravel(0), false, 'only one step either way');
+  // A split pane has its own history; the active pane is the one asked.
+  nav.split('c', nav.location());
+  assert.equal(nav.canTravel(-1), false, 'the new pane has only its own page');
+  assert.equal(nav.canTravel(1, nav.activeTab.panes[0]), true, 'the first pane still has its Forward entry');
+});
+
 test('a full pane history drops its oldest Back entries instead of refusing navigation', () => {
   const nav = new WindowNavigation(ids());
   for (let n = 0; n < MAX_PANE_HISTORY; n++) nav.open(n % 2 ? 'a' : 'b');
@@ -965,4 +981,84 @@ test('Duplicate from a folder page opens the copy in the invoking pane', async t
   assert.equal(JSON.stringify(model.navigation.location()), JSON.stringify(location));
   assert.equal(model.pageId, null);
   await model.prepareClose();
+});
+
+test('closing a tab keeps the last five, newest first, and reopening restores its panes and history under new ids', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('a');
+  for (const page of ['b', 'c', 'd', 'e', 'f', 'g']) nav.newTab(page);
+  nav.open('g2');
+  assert.equal(nav.tabs.length, 7);
+  assert.deepEqual(nav.closedTabs, [], 'nothing is kept until a tab closes');
+  const closing = nav.tabs.map(tab => tab.id);
+  for (const id of closing.slice(0, 6)) assert.equal(nav.closeTab(id), true);
+  assert.equal(MAX_CLOSED_TABS, 5);
+  assert.equal(nav.closedTabs.length, 5, 'only the last five are kept');
+  assert.deepEqual(nav.closedTabs.map(tab => tab.id), closing.slice(1, 6).reverse(), 'newest first; the oldest was dropped');
+  assert.equal(nav.closeTab('missing'), false);
+  // The last tab is active, closing the active tab picks the one before it (it was last), and none is left when all are closed.
+  assert.equal(nav.activeTab.id, closing[6]);
+  assert.equal(nav.closeTab(closing[6]), true);
+  assert.equal(nav.activeTab, undefined);
+  assert.equal(nav.value.activeTabId, null);
+  // Reopen the newest: its history comes back with Back working, as the active tab, under new ids.
+  assert.equal(nav.reopenClosedTab(), true);
+  assert.deepEqual(nav.activePane.history, ['g', 'g2']);
+  assert.equal(nav.canTravel(-1), true);
+  assert.equal(closing.includes(nav.activeTab.id) || closing.includes(nav.activePane.id), false, 'new ids');
+  assert.equal(nav.closedTabs.length, 4, 'the reopened one leaves the list');
+  assert.equal(nav.reopenClosedTab(99), false);
+});
+
+test('a tab with no location is not kept, and closing a middle tab selects the next', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('a');
+  nav.newTab('b');
+  nav.newTab('c');
+  const [first, middle, last] = nav.tabs.map(tab => tab.id);
+  nav.selectTab(middle);
+  nav.closeTab(middle);
+  assert.equal(nav.activeTab.id, last, 'the tab after it');
+  nav.removeUnavailablePages(['b']);
+  assert.deepEqual(nav.closedTabs, [], 'a closed tab left with nothing to show is dropped');
+  assert.equal(nav.tabs.length, 2);
+  assert.equal(nav.tabs[0].id, first);
+});
+
+test('recently closed tabs survive a restart in the saved layout, and a layout without them is unchanged', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('a');
+  nav.newTab('b');
+  nav.closeTab(nav.tabs[1].id);
+  const saved = JSON.parse(JSON.stringify(nav.snapshot()));
+  let later = 100;
+  const restored = new WindowNavigation(() => 'later_' + later++, saved);
+  assert.deepEqual(restored.closedTabs.map(tab => tab.panes[0].history), [['b']]);
+  assert.equal(restored.reopenClosedTab(), true);
+  assert.equal(restored.entry(), 'b');
+  assert.equal(Object.hasOwn(restored.snapshot(), 'closed'), false, 'emptied: no key is saved');
+  assert.deepEqual(new WindowNavigation(ids()).snapshot(), { version: 2, tabs: [], activeTabId: null });
+  // A malformed closed list is rejected like any other bad layout.
+  assert.throws(() => parseNavigation({ ...saved, closed: [] }), /INVALID_WINDOW_LAYOUT/);
+  assert.throws(() => parseNavigation({ ...saved, closed: Array.from({ length: 6 }, (_, i) => ({ ...saved.closed[0], id: 't' + i, panes: [{ ...saved.closed[0].panes[0], id: 'p' + i }], activePaneId: 'p' + i })) }), /INVALID_WINDOW_LAYOUT/);
+  assert.throws(() => parseNavigation({ ...saved, closed: [{ id: 'x' }] }), /INVALID_WINDOW_LAYOUT/);
+});
+
+test('the workspace closes and reopens tabs through the one navigation path and saves them', async t => {
+  const { data } = store(t);
+  const model = unitWindow({ client: client(), spaceId: 's', windowId: 'w', nextId: ids(), stateStore: port(data) });
+  await model.start();
+  assert.equal(await model.openInNewTab('x'), true);
+  assert.equal(await model.openInNewTab('y'), true);
+  const closing = model.navigation.activeTab.id;
+  assert.equal(await model.closeTab(closing), true);
+  assert.equal(model.navigation.closedTabs.length, 1);
+  await model.prepareClose();
+  let later = 100;
+  const again = unitWindow({ client: client(), spaceId: 's', windowId: 'w', nextId: () => 'later_' + later++, stateStore: port(data) });
+  await again.start();
+  assert.equal(again.navigation.closedTabs.length, 1, 'saved with the layout');
+  assert.equal(await again.reopenClosedTab(), true);
+  assert.equal(again.navigation.entry(), 'y');
+  await again.prepareClose();
 });

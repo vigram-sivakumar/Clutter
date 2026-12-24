@@ -31,6 +31,37 @@ export const FolderTree = {
 export const FlatNotesWithSections = {
   render: () => <Frame><PickerList items={notes} leadingIcon="note" showPath sectionLimit={2} onSelect={() => {}} /></Frame>,
 };
+export const RowAction = {
+  name: 'A row with its own action (acts without choosing the row, focus stays in the search)',
+  args: { onSelect: fn(), onAction: fn() },
+  render: ({ onSelect, onAction }) => (
+    <Frame>
+      <PickerList
+        items={notes.slice(0, 3).map(item => ({ ...item, section: undefined, action: { label: `Close ${item.title}`, icon: 'dismiss', onAction: () => onAction(item.id) } }))}
+        leadingIcon="note"
+        onSelect={onSelect}
+      />
+    </Frame>
+  ),
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const search = canvas.getByRole('textbox');
+    await userEvent.type(search, 'p');
+    await userEvent.click(canvas.getByRole('button', { name: 'Close Weekly plan' }));
+    expect(args.onAction).toHaveBeenCalledWith('n2');
+    expect(args.onSelect).not.toHaveBeenCalled();
+    expect(search).toHaveFocus();
+  },
+};
+export const NoSearchMatch = {
+  name: 'Search with no match shows a message',
+  render: () => <Frame><PickerList items={notes} leadingIcon="note" noResultsText="No match found" onSelect={() => {}} /></Frame>,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole('textbox'), 'zzzz');
+    expect(canvas.getByRole('status')).toHaveTextContent('No match found');
+  },
+};
 export const EmptyAndStatus = {
   render: () => <Frame><PickerList items={[]} status="No folders" onSelect={() => {}} /></Frame>,
 };

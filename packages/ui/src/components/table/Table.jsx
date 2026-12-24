@@ -1,5 +1,6 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { buildActivationProps } from '../../interaction/buildActivationProps.ts';
+import { useHorizontalOverflow } from '../../interaction/useHorizontalOverflow.js';
 import { AppIcon } from '../icon/AppIcon.jsx';
 import { withSelectionToggle, selectionCaptureProps, selectionRowProps } from '../selectable-leading/SelectableLeading.jsx';
 
@@ -148,25 +149,4 @@ export function TableThumbnail({ src, label }) {
       )}
     </span>
   );
-}
-
-/**
- * Whether the table's content is genuinely wider than the table (more than a rounded pixel, so a fractional track
- * is not an overflow). The table scrolls sideways only while this is true: a scroller with nothing to scroll still
- * lets the platform flash its scrollbar when a trackpad touch begins over it.
- */
-function useHorizontalOverflow(ref) {
-  const [overflows, setOverflows] = useState(false);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return undefined;
-    const measure = () => setOverflows(element.scrollWidth - element.clientWidth > 1);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    Array.from(element.children).forEach((child) => observer.observe(child));
-    return () => observer.disconnect();
-  }, [ref]);
-  return overflows;
 }

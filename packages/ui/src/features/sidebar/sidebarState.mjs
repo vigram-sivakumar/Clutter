@@ -1,6 +1,6 @@
 const ID = /^[a-zA-Z0-9_-]{1,128}$/;
 export function initialSidebarState() {
-  return { activeView: 'notes', sections: { favorites: true, folders: true }, folders: {}, limits: {},
+  return { activeView: 'notes', sections: { favorites: true, recent: true, folders: true }, folders: {}, limits: {},
     selected: null, visible: true, width: null };
 }
 
@@ -11,11 +11,14 @@ export function parseSidebarState(value) {
     Object.entries(input).every(([key, flag]) => ID.test(key) && typeof flag === 'boolean');
   if (!object(value) || Object.keys(value).sort().join() !== 'activeView,folders,limits,sections,selected,visible,width' ||
       !['notes', 'daily-notes', 'tasks', 'tags'].includes(value.activeView) ||
-      !flags(value.sections) || Object.keys(value.sections).sort().join() !== 'favorites,folders' ||
+      // A state saved before Recent existed has no `recent` flag; it reads as open.
+      !flags(value.sections) || !['favorites,folders', 'favorites,folders,recent'].includes(Object.keys(value.sections).sort().join()) ||
       !flags(value.folders) || !flags(value.limits) ||
       !(value.selected === null || typeof value.selected === 'string' && ID.test(value.selected)) ||
       typeof value.visible !== 'boolean' ||
       !(value.width === null || Number.isFinite(value.width) && value.width > 0 && value.width <= 4096))
     throw Error('INVALID_SIDEBAR_STATE');
-  return structuredClone(value);
+  const state = structuredClone(value);
+  if (state.sections.recent === undefined) state.sections.recent = true;
+  return state;
 }

@@ -43,6 +43,11 @@ export interface PickerListItem {
   /** A small pill in the row's trailing slot, e.g. "Default" on a folder's default template. */
   pill?: string;
   /**
+   * A button in the row's actions slot (an `Entry`'s own, revealed while the row is hovered), e.g. a dismiss on an open tab. It
+   * acts on the row without choosing it, and is not a keyboard stop: the list keeps focus in its search box.
+   */
+  action?: { label: string; icon: SystemIcon; onAction: () => void };
+  /**
    * Marks the destination list's root row — the Space root, or Templates/Assets for a Move inside
    * one of those hierarchies. A flat destination list pins it first; selecting it is an ordinary
    * selection of its `id` (the Space root's sentinel id is the one that maps back to `null`).
@@ -70,6 +75,8 @@ export interface PickerListProps {
   items: PickerListItem[];
   /** The search box's placeholder. Default: "Search folders". */
   placeholder?: string;
+  /** The row shown when a search matches nothing (an `EmptyEntry`). Absent: nothing is drawn, as before. Not drawn when `onCreate` offers a "Create" row for the same case. */
+  noResultsText?: string;
   /**
    * Renders every row as a flat, non-expandable item led by this icon (or the
    * item's own emoji) instead of the folder tree's caret/folder leading — for a

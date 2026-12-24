@@ -37,6 +37,12 @@
   cursor: pointer;
 }
 
+/* plain: an Entry that paints no hover or selected surface of its own, for a group whose wrapper paints them (a window tab
+   of one or more panes). It stays clickable and keeps its focus ring. */
+.entry-plain:not(.entry-disabled) {
+  cursor: pointer;
+}
+
 .entry-interactive:not(.entry-disabled):not(.entry-selected):is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard'] .overlay) :focus, :where(html[data-overlay-input='keyboard']) :where([data-entry-row-navigation]):focus),
 .entry-force-hover:not(.entry-disabled):not(.entry-selected),
 /* A row whose own actions menu is open stays highlighted after the pointer moves onto the menu, like its open trigger. */

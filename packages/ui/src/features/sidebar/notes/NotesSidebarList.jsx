@@ -9,6 +9,7 @@ import { Button } from '../../../components/button/Button.jsx';
 import { AppIcon } from '../../../components/icon/AppIcon.jsx';
 import { Folder } from './Folder.jsx';
 import { ShowMoreEntry } from '../../../components/entry/ShowMoreEntry.jsx';
+import { SIDEBAR_PREVIEW } from './recentNotes.mjs';
 import { hasModalOverlay } from '../../../components/overlay/hooks/useOverlayInteractions';
 import { buildResourceMenu } from '../../resource-actions/buildResourceMenu.ts';
 import { folderSortMenu, sortKeyFromAction } from '../../resource-actions/sortChoices.mjs';
@@ -51,9 +52,11 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
 
 export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, onOpenFolder, selectedFolderId, selectedPageId, prepareNoteIcon, onNoteIconChange, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders, templateActions, templateViews }) {
   const favoritesHeader = useRef(null);
+  const recentHeader = useRef(null);
   const foldersHeader = useRef(null);
   const menu = useSidebarMenus();
   const { favorites, sorts } = state;
+  const recent = state.recent ?? [];
   const currentSort = parent => collectionViews?.find(view => view.parentFolderId === (parent === 'root' ? null : parent))?.sort ?? sorts[parent];
   const sortMenuSelection = (parent, action) => {
     const key = sortKeyFromAction(action);
@@ -67,6 +70,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
     if (key) templateActions?.sort(parent, key);
   };
   const favoriteKey = item => 'favorite:' + (item.children ? 'folder:' : 'page:') + item.id;
+  const recentKey = item => 'recent:page:' + item.id;
   const noteMenu = (item, key) => handlers => menu(key, buildNoteMenu(item.id, handlers));
   const folderMenu = (row, handlers, favoriteRow) =>
     menu(
@@ -107,19 +111,30 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
       ...value,
       sections: { ...value.sections, [id]: expanded },
     }));
+  // Favorites and Recent show a few rows and end with the shared "N more" row (the same one the folder lists use); Recent never lists
+  // more than RECENT_MAX notes, so it cannot grow into hundreds.
+  const toggleLimit = id => setState(value => ({ ...value, limits: { ...value.limits, [id]: !value.limits[id] } }));
+  const capped = (list, id) => list.length > SIDEBAR_PREVIEW && state.limits[id] !== true ? list.slice(0, SIDEBAR_PREVIEW) : list;
+  const shownFavorites = capped(favorites, 'favorites');
+  const shownRecent = capped(recent, 'recent');
   const selectedFavorite = favorites.find(item => item.children ? item.id === state.selected : item.id === (onOpenNote ? selectedPageId : state.selected));
-  const favoritesNavigation = useRovingNavigation(
-    favorites.map(favoriteKey),
-    selectedFavorite ? favoriteKey(selectedFavorite) : undefined,
+  const useListNavigation = (ids, more, selected, header) => useRovingNavigation(
+    more ? [...ids, more] : ids,
+    selected,
     'vertical',
     {
       rowControls: true,
       recoverFocus: {
         enabled: () => !hasModalOverlay(),
-        fallback: () => favoritesHeader.current,
+        fallback: () => header.current,
       },
     }
   );
+  const favoritesNavigation = useListNavigation(shownFavorites.map(favoriteKey), favorites.length > SIDEBAR_PREVIEW ? 'more:favorites' : null,
+    selectedFavorite ? favoriteKey(selectedFavorite) : undefined, favoritesHeader);
+  const selectedRecent = recent.find(item => item.id === (onOpenNote ? selectedPageId : state.selected));
+  const recentNavigation = useListNavigation(shownRecent.map(recentKey), recent.length > SIDEBAR_PREVIEW ? 'more:recent' : null,
+    selectedRecent ? recentKey(selectedRecent) : undefined, recentHeader);
   const folderNavigation = useRovingNavigation(
     rows.map(({ id }) => id),
     state.selected,
@@ -141,6 +156,21 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
     }
   );
 
+  // A note row in Favorites or Recent: the same row, menu and selection in both, each with its own navigation key.
+  const renderNote = (item, key) => (
+    <SidebarNoteEntry
+      key={key}
+      navigationId={key}
+      item={item}
+      onEdit={onEditNote}
+      onMove={onMoveNote}
+      prepareIcon={prepareNoteIcon}
+      onIconChange={onNoteIconChange}
+      menu={noteMenu(item, key)}
+      selected={onOpenNote ? selectedPageId === item.id : state.selected === item.id}
+      onSelect={() => { select(onOpenNote ? null : item.id); onOpenNote?.(item.id); }}
+    />
+  );
   // Main's Favorites reuse the folder row without a disclosure or child count.
   // Both placements share resource actions, but each owns its own menu trigger.
   const renderFolder = (row, favoriteRow = false) => (
@@ -185,20 +215,29 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
           onExpandedChange={(expanded) => setSection('favorites', expanded)}
           rowNavigation={favoritesNavigation}
         >
-          {favorites.map((item) => item.children ? renderFolder(item, true) : (
-            <SidebarNoteEntry
-              key={favoriteKey(item)}
-              navigationId={favoriteKey(item)}
-              item={item}
-              onEdit={onEditNote}
-              onMove={onMoveNote}
-              prepareIcon={prepareNoteIcon}
-              onIconChange={onNoteIconChange}
-              menu={noteMenu(item, favoriteKey(item))}
-              selected={onOpenNote ? selectedPageId === item.id : state.selected === item.id}
-              onSelect={() => { select(onOpenNote ? null : item.id); onOpenNote?.(item.id); }}
-            />
-          ))}
+          {shownFavorites.map((item) => item.children ? renderFolder(item, true) : renderNote(item, favoriteKey(item)))}
+          {favorites.length > SIDEBAR_PREVIEW && (
+            <ShowMoreEntry navigationId="more:favorites" hiddenCount={favorites.length - SIDEBAR_PREVIEW}
+              isExpanded={state.limits.favorites === true} onToggle={() => toggleLimit('favorites')} />
+          )}
+        </SidebarSection>
+      )}
+      {recent.length > 0 && (
+        <SidebarSection
+          hasHeader
+          title="Recents"
+          headerRef={recentHeader}
+          isCollapsible
+          isTitleToggle
+          isExpanded={state.sections.recent !== false}
+          onExpandedChange={(expanded) => setSection('recent', expanded)}
+          rowNavigation={recentNavigation}
+        >
+          {shownRecent.map((item) => renderNote(item, recentKey(item)))}
+          {recent.length > SIDEBAR_PREVIEW && (
+            <ShowMoreEntry navigationId="more:recent" hiddenCount={recent.length - SIDEBAR_PREVIEW}
+              isExpanded={state.limits.recent === true} onToggle={() => toggleLimit('recent')} />
+          )}
         </SidebarSection>
       )}
       <SidebarSection

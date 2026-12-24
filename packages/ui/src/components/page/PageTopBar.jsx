@@ -2,15 +2,17 @@ import React from 'react';
 import { Button } from '../button/Button.jsx';
 import { AppIcon } from '../icon/AppIcon.jsx';
 
-export function PageTopBar({ leading, menu, trailing, titlebarOverlay = false }) {
+/** The page top bar. Back and Forward step through the active pane's history: the caller says whether there is somewhere to go
+ * (`canGoBack`, `canGoForward`) and what a click does (`onBack`, `onForward`); a button with no way to go is disabled. */
+export function PageTopBar({ leading, menu, trailing, titlebarOverlay = false, canGoBack = false, canGoForward = false, onBack, onForward }) {
   return (
     <div className="page-topbar" data-tauri-drag-region={titlebarOverlay ? 'deep' : undefined}>
       <div className="page-topbar__leading">
         <div className="page-topbar__history" role="group" aria-label="Page history">
-          <Button isIconOnly size="medium" variant="ghost" disabled aria-label="Back">
+          <Button isIconOnly size="medium" variant="ghost" disabled={!canGoBack} onClick={onBack} aria-label="Back">
             <AppIcon icon="arrowLeft" />
           </Button>
-          <Button isIconOnly size="medium" variant="ghost" disabled aria-label="Forward">
+          <Button isIconOnly size="medium" variant="ghost" disabled={!canGoForward} onClick={onForward} aria-label="Forward">
             <AppIcon icon="arrowRight" />
           </Button>
         </div>

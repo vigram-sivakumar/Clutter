@@ -1,0 +1,204 @@
+.window-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.window-tabs__list {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  /* The strip clips its tabs, and an Entry's focus ring sits 4px outside it (2px outline, 2px offset). The padding gives the
+     ring that room inside the clip; the negative margin keeps the tabs where they were. */
+  padding: var(--space-4);
+  margin: calc(-1 * var(--space-4));
+}
+.window-tabs__actions,
+.window-tabs__overflow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* A tab is a wrapper around one Entry per pane, so one pane and several have the same structure. The wrapper paints the
+   background, the hover and the selected look, and sets the width; it adds no padding or gap of its own. The panes are plain
+   Entries (no surface of their own), so the whole reads as one pill, not as a group of buttons. Padding, the slots, the focus
+   ring and the hover-only actions all come from Entry.css. */
+.window-tab {
+  display: flex;
+  align-items: center;
+  width: var(--top-bar-item-max-width);
+  flex: 0 1 auto;
+  border-radius: var(--radius-lg);
+  color: var(--entry-foreground);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.window-tab:not(.window-tab--active):hover {
+  background: var(--entry-hover-surface);
+}
+.window-tab--active {
+  background: var(--entry-selected-surface);
+  color: var(--entry-selected-foreground);
+}
+/* A tab that does not fit is left out whole (see useFittingTabs); the tab list menu still has it. */
+.window-tab--hidden {
+  display: none;
+}
+.window-tab--split {
+  width: calc(1.5 * var(--top-bar-item-max-width));
+}
+/* Compact: one tab width, and 32px more for each pane after the second (an icon and its padding), so the active title keeps its room. */
+.window-tab--split.window-tab--compact {
+  width: calc(var(--top-bar-item-max-width) + max(0, var(--window-tab-panes) - 2) * 32px);
+}
+.entry.window-tab__pane {
+  position: relative;
+  width: auto;
+  flex: 1 1 0;
+  min-width: 96px;
+  color: inherit;
+  /* More room on the right than Entry's 6px, so a title does not run up to the tab's edge. */
+  padding-right: var(--space-12);
+}
+/* The minimum width belongs to each pane, and a tab shrinks no further than its panes add up to (the tab's own minimum is its
+   content's). A single tab's pane is 96px; in a split each pane is 64px (an icon and a few letters). */
+.window-tab--split .window-tab__pane {
+  min-width: 64px;
+}
+/* In a split tab the active pane reads as current. */
+.window-tab--split .window-tab__pane:not([data-current]) {
+  color: var(--entry-muted-foreground);
+}
+/* The divider between panes: a short rule, not the pane's full height, so the wrapper still reads as one pill. */
+.window-tab__pane + .window-tab__pane::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  height: 16px;
+  width: 1px;
+  transform: translateY(-50%);
+  background: var(--border-strong);
+  pointer-events: none;
+}
+/* Compact: only the active pane keeps its title; the others shrink to their icon (32px: the Entry's own 6px each side around
+   it, so the icon sits centered). The title area goes with the title: left in, it would still take the Entry's gap after the
+   icon, and the pane would have more room to the right of its icon than to the left. */
+.window-tab--compact .window-tab__pane:not([data-current]) {
+  flex: none;
+  min-width: 32px;
+  padding-right: var(--space-6);
+}
+.window-tab--compact .window-tab__pane:not([data-current]) .entry__content {
+  display: none;
+}
+
+/* The title is clipped by the Entry's content. One that does not fit fades out at its end, eased, instead of ending in
+   an ellipsis. A title that fits is untouched. */
+.window-tab__title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.window-tab__title[data-overflowing] {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 24px),
+    rgba(0, 0, 0, 0.976) calc(100% - 22px),
+    rgba(0, 0, 0, 0.905) calc(100% - 19px),
+    rgba(0, 0, 0, 0.794) calc(100% - 17px),
+    rgba(0, 0, 0, 0.655) calc(100% - 14px),
+    rgba(0, 0, 0, 0.500) calc(100% - 12px),
+    rgba(0, 0, 0, 0.345) calc(100% - 10px),
+    rgba(0, 0, 0, 0.206) calc(100% - 7px),
+    rgba(0, 0, 0, 0.095) calc(100% - 5px),
+    rgba(0, 0, 0, 0.024) calc(100% - 2px),
+    transparent 100%
+  );
+}
+
+/* leadingOnHover: the icon and the control share one cell, as in SelectableLeading, and hovering the pane or focusing inside
+   it swaps which shows. The cell keeps the icon's 20px, and the control fills it, so the title never moves. */
+.window-tab__swap {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.window-tab__rest,
+.window-tab__hover {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.window-tab__hover {
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+.window-tab__hover > * {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+}
+.window-tab__pane:is(:hover, :focus-within) .window-tab__swap .window-tab__rest {
+  visibility: hidden;
+}
+.window-tab__pane:is(:hover, :focus-within) .window-tab__swap .window-tab__hover {
+  visibility: visible;
+}
+
+/* overflow="scroll": past the point where the tabs fit (they shrink to their minimum first), the strip scrolls sideways with no
+   scrollbar and no snapping. The edge that has more tabs beyond it fades out, eased, so a tab cut off there reads as "more this
+   way"; the edge with nothing beyond it stays solid. useScrollingTabs sets data-fade-start / data-fade-end. */
+.window-tabs--scrolling > .window-tabs__list {
+  --window-tabs-fade-start: linear-gradient(to right, #000, #000);
+  --window-tabs-fade-end: linear-gradient(to right, #000, #000);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  mask-image: var(--window-tabs-fade-start), var(--window-tabs-fade-end);
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+}
+.window-tabs--scrolling > .window-tabs__list::-webkit-scrollbar {
+  display: none;
+}
+.window-tabs--scrolling > .window-tabs__list[data-fade-start] {
+  --window-tabs-fade-start: linear-gradient(
+    to right,
+    transparent 0px,
+    rgba(0, 0, 0, 0.024) 2px,
+    rgba(0, 0, 0, 0.095) 5px,
+    rgba(0, 0, 0, 0.206) 7px,
+    rgba(0, 0, 0, 0.345) 10px,
+    rgba(0, 0, 0, 0.500) 12px,
+    rgba(0, 0, 0, 0.655) 14px,
+    rgba(0, 0, 0, 0.794) 17px,
+    rgba(0, 0, 0, 0.905) 19px,
+    rgba(0, 0, 0, 0.976) 22px,
+    #000 24px
+  );
+}
+.window-tabs--scrolling > .window-tabs__list[data-fade-end] {
+  --window-tabs-fade-end: linear-gradient(
+    to right,
+    #000 calc(100% - 24px),
+    rgba(0, 0, 0, 0.976) calc(100% - 22px),
+    rgba(0, 0, 0, 0.905) calc(100% - 19px),
+    rgba(0, 0, 0, 0.794) calc(100% - 17px),
+    rgba(0, 0, 0, 0.655) calc(100% - 14px),
+    rgba(0, 0, 0, 0.500) calc(100% - 12px),
+    rgba(0, 0, 0, 0.345) calc(100% - 10px),
+    rgba(0, 0, 0, 0.206) calc(100% - 7px),
+    rgba(0, 0, 0, 0.095) calc(100% - 5px),
+    rgba(0, 0, 0, 0.024) calc(100% - 2px),
+    transparent 100%
+  );
+}

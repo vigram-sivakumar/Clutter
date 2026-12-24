@@ -1,6 +1,6 @@
 import React from 'react';
 /**
- * Figma “Calendar with date” (node 2086:36932): reuses `calendar-blank.svg` frame + live day `<text>`.
+ * Figma “Calendar with date” (node 2086:36932): reuses the `calendar-blank` frame and solid header band, plus the live day `<text>` (7.5px; a two-digit day is condensed to fit with a 1px margin inside the frame).
  * Stroke and digit use `currentColor` — set `style={{ color: 'var(--foreground-secondary)' }}` when you need Figma’s muted treatment.
  */
 export const CalendarTodayIcon = ({ date, ...svgProps }) => {
@@ -15,19 +15,17 @@ export const CalendarTodayIcon = ({ date, ...svgProps }) => {
       {...svgProps}
       aria-hidden
     >
-      <path
-        d="M5 2V1M5 2H11M5 2C3.34315 2 2 3.34315 2 5V11C2 12.6569 3.34315 14 5 14H11C12.6569 14 14 12.6569 14 11V5C14 3.34315 12.6569 2 11 2M11 2V1M4.75 4.5H11.25"
-        stroke="currentColor"
-        strokeLinecap="round"
-      />
+      <rect x={2} y={2} width={12} height={12} rx={3} stroke="currentColor" />
+      <path d="M2 5C2 3.34315 3.34315 2 5 2H11C12.6569 2 14 3.34315 14 5Z" fill="currentColor" />
       <text
         x={8}
-        y={9.45}
+        y={11.9}
         textAnchor="middle"
-        dominantBaseline="central"
         fill="currentColor"
-        fontSize={6}
+        fontSize={7.5}
         fontWeight={600}
+        textLength={day.length > 1 ? 8.2 : undefined}
+        lengthAdjust="spacingAndGlyphs"
         letterSpacing={0}
         fontFamily="var(--font-sans, Inter, system-ui, sans-serif)"
       >

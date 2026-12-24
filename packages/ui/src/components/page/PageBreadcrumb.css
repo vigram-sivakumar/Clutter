@@ -3,7 +3,7 @@
   align-items: center;
   gap: var(--space-6);
   height: var(--height-md);
-  max-inline-size: 160px;
+  max-inline-size: var(--top-bar-item-max-width);
   min-inline-size: 0;
   overflow: hidden;
   padding-inline: var(--space-4) var(--space-6);

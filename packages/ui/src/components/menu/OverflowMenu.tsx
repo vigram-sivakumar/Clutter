@@ -466,7 +466,7 @@ export function OverflowMenuBody({
                 item.panel ? (
                   <>
                     {item.trailing}
-                    <AppIcon icon="chevronRight" />
+                    <AppIcon icon="caretRight" size={12} />
                   </>
                 ) : (
                   item.trailing
@@ -564,7 +564,7 @@ function OverflowSubmenuTrigger({
           onOpenSubmenu(getLastInputModality());
         }}
         leading={item.icon ? <AppIcon icon={item.icon} /> : undefined}
-        trailing={<AppIcon icon="chevronRight" />}
+        trailing={<AppIcon icon="caretRight" size={12} />}
       >
         {item.label}
       </MenuItem>

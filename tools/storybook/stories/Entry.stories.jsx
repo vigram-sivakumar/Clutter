@@ -23,6 +23,7 @@ export const States = {
       <Case name="interactive"><Entry leading={<AppIcon icon="note" />} onClick={() => {}}>Interactive row</Entry></Case>
       <Case name="selected"><Entry selected leading={<AppIcon icon="note" />} onClick={() => {}}>Selected row</Entry></Case>
       <Case name="forceHover"><Entry forceHover leading={<AppIcon icon="note" />} onClick={() => {}}>Forced hover</Entry></Case>
+      <Case name="plain (clickable, but paints no hover or selected surface: a wrapper paints it, as in a window tab)"><Entry plain leading={<AppIcon icon="note" />} onClick={() => {}}>Plain row</Entry></Case>
       <Case name="disabled"><Entry disabled leading={<AppIcon icon="note" />} onClick={() => {}}>Disabled row</Entry></Case>
       <Case name="trailing meta + actions">
         <Entry leading={<AppIcon icon="note" />} trailing={<CountBadge count={4} />} actions={more} onClick={() => {}}>With trailing</Entry>

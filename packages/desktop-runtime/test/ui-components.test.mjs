@@ -1184,3 +1184,73 @@ test('the Move picker says so when there are no folders to move to', async () =>
     }
   }
 });
+
+test('Recents lists the last edited notes, newest first and capped; Favorites and Recents show five rows and end with N more', async () => {
+  const { recentNotes, RECENT_MAX, SIDEBAR_PREVIEW } = await import('../../ui/src/features/sidebar/notes/recentNotes.mjs');
+  assert.equal(SIDEBAR_PREVIEW, 5); assert.equal(RECENT_MAX, 10);
+  const rows = Array.from({ length: 14 }, (_, index) => ({ id: 'n' + String(index).padStart(2, '0'), lastEditedAt: '2026-12-' + String(10 + index).padStart(2, '0') + 'T08:00:00.000Z' }));
+  const recent = recentNotes([...rows, { id: 'never' }]);
+  assert.equal(recent.length, RECENT_MAX, 'never more than the cap');
+  assert.deepEqual(recent.map(row => row.id).slice(0, 3), ['n13', 'n12', 'n11'], 'newest edit first');
+  assert.equal(recent.some(row => row.id === 'never'), false, 'a note with no edit time is left out');
+  assert.deepEqual(recentNotes([{ id: 'b', lastEditedAt: 't' }, { id: 'a', lastEditedAt: 't' }]).map(row => row.id), ['a', 'b'], 'equal times keep a stable order');
+
+  const entry = (pageId, extra) => ({ pageId, status: 'active', revision: 1, favorite: false, role: 'note', day: null, parentFolderId: null, ...extra });
+  const ids = Array.from({ length: 12 }, (_, index) => 'note' + String(index).padStart(2, '0'));
+  const metadata = [...ids.map((id, index) => entry(id, { favorite: index < 7 })), entry('daily', { role: 'daily-note', day: '2026-12-22' })];
+  const pages = [...ids.map(id => ({ pageId: id, kind: 'note', title: 'Title ' + id })), { pageId: 'daily', kind: 'note', title: 'Daily' }];
+  const resourceMetadata = [...ids.map((id, index) => ({ resourceType: 'page', resourceId: id, createdAt: 'c', lastEditedAt: '2026-12-' + String(10 + index).padStart(2, '0') + 'T08:00:00.000Z' })),
+    { resourceType: 'page', resourceId: 'daily', createdAt: 'c', lastEditedAt: '2026-12-30T08:00:00.000Z' }];
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React from 'react';
+      import './App.css';
+      import {createRoot} from 'react-dom/client';
+      import {WorkspaceSidebar} from './features/sidebar/WorkspaceSidebar.jsx';
+      import {ToastProvider} from './components/toast/ToastProvider.tsx';
+      createRoot(document.querySelector('#root')).render(<ToastProvider><WorkspaceSidebar spaceName="Space" spaceId="s"
+        spaces={[{spaceId:'s',displayName:'Space'}]} folders={[]} pages={${JSON.stringify(pages)}} pageMetadata={${JSON.stringify(metadata)}}
+        resourceMetadata={${JSON.stringify(resourceMetadata)}} /></ToastProvider>);
+    ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
+  });
+  const errors = [], virtual = new VirtualConsole(); virtual.on('jsdomError', error => errors.push(error.message));
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: virtual });
+  Object.assign(dom.window, { ResizeObserver: class { observe() {} disconnect() {} }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+  const doc = dom.window.document;
+  const wait = async check => { for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(r => setTimeout(r, 10)); } assert.ok(check(), JSON.stringify({ body: doc.body.textContent, errors })); };
+  try {
+    dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
+    const section = name => [...doc.querySelectorAll('.section-header__title')].find(node => node.textContent === name)?.closest('.section');
+    const titles = name => [...section(name).querySelectorAll('.sidebar__note-title')].map(node => node.textContent);
+    const more = name => [...section(name).querySelectorAll('.show-more-entry')][0];
+    await wait(() => section('Recents') && section('Favorites'));
+    const headings = [...doc.querySelectorAll('.section-header__title')].map(node => node.textContent);
+    assert.deepEqual(headings.filter(name => ['Favorites', 'Recents', 'Folders'].includes(name)), ['Favorites', 'Recents', 'Folders'], 'Recents sits between Favorites and Folders');
+    // Recent: the newest five of at most ten; a Daily Note is never listed.
+    assert.deepEqual(titles('Recents'), ['Title note11', 'Title note10', 'Title note09', 'Title note08', 'Title note07']);
+    assert.equal(more('Recents').textContent, '5 more', 'ten at most, so five are hidden');
+    more('Recents').click();
+    await wait(() => titles('Recents').length === 10);
+    assert.equal(titles('Recents').includes('Daily'), false);
+    assert.equal(more('Recents').textContent, 'Show less');
+    more('Recents').click();
+    await wait(() => titles('Recents').length === 5);
+    // Favorites: five of seven, then "2 more".
+    assert.equal(titles('Favorites').length, 5);
+    assert.equal(more('Favorites').textContent, '2 more');
+    more('Favorites').click();
+    await wait(() => titles('Favorites').length === 7);
+    assert.equal(more('Favorites').textContent, 'Show less');
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});
+
+test('a sidebar state saved before Recent existed still loads, with Recent open', async () => {
+  const { initialSidebarState, parseSidebarState } = await import('../../ui/src/features/sidebar/sidebarState.mjs');
+  const { sections, ...rest } = initialSidebarState();
+  const old = { ...rest, sections: { favorites: false, folders: true } };
+  assert.deepEqual(parseSidebarState(old).sections, { favorites: false, folders: true, recent: true });
+  assert.deepEqual(parseSidebarState({ ...rest, sections: { favorites: true, recent: false, folders: true } }).sections, { favorites: true, recent: false, folders: true });
+  assert.throws(() => parseSidebarState({ ...rest, sections: { favorites: true, folders: true, extra: true } }), /INVALID_SIDEBAR_STATE/);
+  assert.equal(sections.recent, true);
+});

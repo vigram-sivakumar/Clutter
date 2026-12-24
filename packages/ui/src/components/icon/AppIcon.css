@@ -20,3 +20,9 @@
 .app-icon--fixed-stroke svg * {
   vector-effect: non-scaling-stroke;
 }
+
+/* A live digit inside an icon (calendarToday) is about 7px tall. The page-wide `antialiased` smoothing thins it on macOS,
+   so it uses the platform default, as the Pill does. */
+.app-icon text {
+  -webkit-font-smoothing: auto;
+}

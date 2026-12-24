@@ -219,6 +219,14 @@ operation; Favorites is a window projection of current note metadata and
 page index alongside favorite folders, ordered by shared typed name sort.
 No persisted Favorites list or membership writer is added.
 
+Recents is the same kind of window projection, under Favorites and above Folders: the notes and templates most recently
+*edited* (the resource's `lastEditedAt`, the Last edited column, so opening or browsing never reorders it; a favorite, icon,
+description or move also counts as an edit). Daily Notes and Trash are left out, at most ten are listed
+(`RECENT_MAX` in `features/sidebar/notes/recentNotes.mjs`), and nothing is stored for it. Favorites and Recents each show five
+rows (`SIDEBAR_PREVIEW`) and end with the shared "N more" / "Show less" row (`ShowMoreEntry`); the choice is window state in
+`limits.favorites` and `limits.recent`, and `sections.recent` is its collapse flag (a state saved before Recent existed reads
+as open).
+
 Schema 20 prepares note placement in the current page_metadata owner with a
 nullable parent_folder_id referencing the actual folder identity, indexed by
 Space and parent. Existing notes and historical metadata receipts have null
@@ -431,6 +439,17 @@ caller, not a detail of its first one. Adding or changing one requires:
 4. **One implementation.** Search for an existing owner before adding a
    component, style, state or interaction. Retire the superseded copy in the
    same change.
+
+5. **Icon artwork carries no stroke width.** `AppIcon` owns the stroke
+   (`DEFAULT_ICON_STROKE_WIDTH`, mirrored by `--icon-stroke`, 1.25) and draws it
+   in screen pixels at every size. A file in `components/icon/svg/` sets only
+   `stroke="currentColor"`, never `strokeWidth`, `stroke-width`,
+   `vector-effect` or inline `style`, so one change to the default restyles
+   every icon. A thick bar or dot is drawn as a filled `rect` or `circle`, not
+   a wide stroke. The canvas is `0 0 16 16` and colour is `currentColor`; the
+   few exceptions are listed in `icon-svg.test.mjs`, and a new exception needs
+   an explicit user decision. A new icon is imported only by `iconRegistry.ts`. Sizes, keylines, the radius scale and gap rules are in
+   [foundation/icon-guidelines.md](foundation/icon-guidelines.md); `npm run check:icons` measures them.
 
 A contract failure is fixed at the owning component. Do not weaken the test,
 and do not add a new violation to the accessibility allow-list in
@@ -898,6 +917,9 @@ window + page + the tab/pane view key. EditorSession retains document/context hi
 Back/Forward only chooses notes, never rolls back accepted content or issues another
 save policy. Detached views retain contexts and in-memory selection/viewport bookmarks.
 Navigation snapshots retain IDs for visited notes even after forward-history branching.
+The page top bar's Back and Forward buttons (`PageTopBar`, `canGoBack`/`canGoForward`/`onBack`/`onForward`) step through the *active pane's* history: the app asks `WindowNavigation.canTravel` and calls `WindowWorkspace.back()` / `forward()`, so a split pane never moves another pane. Keyboard shortcuts are not wired yet.
+
+A window keeps its last five closed tabs (`MAX_CLOSED_TABS`, newest first) in the saved layout's optional `closed` list, so they survive a restart and belong to that window only. `WindowNavigation.closeTab(id)` moves a tab there (a tab with no location is not kept) and selects the next tab, or the previous one when it was last; `reopenClosedTab(index = 0)` puts one back as the last, active tab with its panes and histories under new tab and pane ids, because the old ids belonged to views released at close. Confirmed unavailable notes and folders are pruned from closed tabs too, and one left with nothing to show is dropped. A layout with no closed tabs saves exactly as before (no `closed` key). `WindowWorkspace.closeTab` / `reopenClosedTab` run through the same navigation path. The tab strip is the shared `components/window-tabs/` component (`WindowTabs`, `WindowTab`, `WindowTabsMenu`), built and shown in Storybook but not yet wired into the app. A tab is a wrapper that paints the background, hover and selected look around one `Entry` (`plain`, so it paints none of its own) per pane; a split tab is the same structure with more panes, compact from three panes. The strip hides the tabs that do not fit (`overflow="hide"`) or scrolls and fades its edge (`overflow="scroll"`), and the tab list is a searchable `PickerList` in a `Popover` with the open tabs and a "Recently closed" section. The app is to feed it `WindowNavigation.tabs` and `closedTabs`.
 A pane's history may also hold a folder or system-view location (22 December 2026). A note
 stays its plain page ID; a folder or view is a prefixed entry (`folder:<id>`, `view:<name>`).
 Only notes are visited and have editor contexts, so a collection entry never creates, retains

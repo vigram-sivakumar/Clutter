@@ -17,61 +17,71 @@ export function entryTarget(entry) {
 }
 /** Back/Forward entries per pane. Opening past it drops the oldest entries. */
 export const MAX_PANE_HISTORY = 128;
+/** Recently closed tabs a window keeps, most recent first. Older ones are dropped. */
+export const MAX_CLOSED_TABS = 5;
 const object = (value, keys) =>
   value &&
   typeof value === 'object' &&
   !Array.isArray(value) &&
   Object.keys(value).sort().join() === keys.split(',').sort().join();
-export function parseNavigation(value) {
+/** One tab's shape, checked the same whether it is open or recently closed. `tabs` and `panes` are the ids already seen in its list. */
+function checkTab(tab, tabs, panes) {
   if (
-    !object(value, 'version,tabs,activeTabId') ||
+    !object(tab, 'id,panes,activePaneId') ||
+    typeof tab.id !== 'string' ||
+    !ID.test(tab.id) ||
+    tabs.has(tab.id) ||
+    !Array.isArray(tab.panes) ||
+    !tab.panes.length ||
+    tab.panes.length > 8
+  )
+    throw Error('INVALID_WINDOW_LAYOUT');
+  tabs.add(tab.id);
+  for (const pane of tab.panes) {
+    if (
+      !object(pane, 'id,history,index,visited') ||
+      typeof pane.id !== 'string' ||
+      !ID.test(pane.id) ||
+      panes.has(pane.id) ||
+      !Array.isArray(pane.visited) ||
+      pane.visited.length > 1024 ||
+      pane.visited.some((id) => typeof id !== 'string' || !ID.test(id)) ||
+      new Set(pane.visited).size !== pane.visited.length ||
+      !Array.isArray(pane.history) ||
+      pane.history.length > MAX_PANE_HISTORY ||
+      pane.history.some(
+        (id) =>
+          typeof id !== 'string' ||
+          !(isCollectionEntry(id) || (ID.test(id) && pane.visited.includes(id)))
+      ) ||
+      !Number.isInteger(pane.index) ||
+      pane.index < -1 ||
+      pane.index >= pane.history.length ||
+      (pane.history.length === 0 ? pane.index !== -1 : pane.index < 0)
+    )
+      throw Error('INVALID_WINDOW_LAYOUT');
+    panes.add(pane.id);
+  }
+  if (!tab.panes.some((p) => p.id === tab.activePaneId))
+    throw Error('INVALID_WINDOW_LAYOUT');
+}
+export function parseNavigation(value) {
+  // `closed` (the recently closed tabs) is optional, so a layout with none is exactly what it always was.
+  if (
+    !(object(value, 'version,tabs,activeTabId') || object(value, 'version,tabs,activeTabId,closed')) ||
     ![1, 2].includes(value.version) ||
     !Array.isArray(value.tabs) ||
-    value.tabs.length > 64
+    value.tabs.length > 64 ||
+    ('closed' in value && (!Array.isArray(value.closed) || !value.closed.length || value.closed.length > MAX_CLOSED_TABS))
   )
     throw Error('INVALID_WINDOW_LAYOUT');
   const tabs = new Set(),
     panes = new Set();
-  for (const tab of value.tabs) {
-    if (
-      !object(tab, 'id,panes,activePaneId') ||
-      typeof tab.id !== 'string' ||
-      !ID.test(tab.id) ||
-      tabs.has(tab.id) ||
-      !Array.isArray(tab.panes) ||
-      !tab.panes.length ||
-      tab.panes.length > 8
-    )
-      throw Error('INVALID_WINDOW_LAYOUT');
-    tabs.add(tab.id);
-    for (const pane of tab.panes) {
-      if (
-        !object(pane, 'id,history,index,visited') ||
-        typeof pane.id !== 'string' ||
-        !ID.test(pane.id) ||
-        panes.has(pane.id) ||
-        !Array.isArray(pane.visited) ||
-        pane.visited.length > 1024 ||
-        pane.visited.some((id) => typeof id !== 'string' || !ID.test(id)) ||
-        new Set(pane.visited).size !== pane.visited.length ||
-        !Array.isArray(pane.history) ||
-        pane.history.length > MAX_PANE_HISTORY ||
-        pane.history.some(
-          (id) =>
-            typeof id !== 'string' ||
-            !(isCollectionEntry(id) || (ID.test(id) && pane.visited.includes(id)))
-        ) ||
-        !Number.isInteger(pane.index) ||
-        pane.index < -1 ||
-        pane.index >= pane.history.length ||
-        (pane.history.length === 0 ? pane.index !== -1 : pane.index < 0)
-      )
-        throw Error('INVALID_WINDOW_LAYOUT');
-      panes.add(pane.id);
-    }
-    if (!tab.panes.some((p) => p.id === tab.activePaneId))
-      throw Error('INVALID_WINDOW_LAYOUT');
-  }
+  for (const tab of value.tabs) checkTab(tab, tabs, panes);
+  // A closed tab keeps its own ids, checked among the closed ones only; reopening gives it new ones.
+  const closedTabs = new Set(),
+    closedPanes = new Set();
+  for (const tab of value.closed ?? []) checkTab(tab, closedTabs, closedPanes);
   if (
     value.tabs.length
       ? !tabs.has(value.activeTabId)
@@ -103,6 +113,10 @@ export class WindowNavigation {
   }
   get activeTab() {
     return this.tabs.find((t) => t.id === this.value.activeTabId);
+  }
+  /** The recently closed tabs, most recent first (at most MAX_CLOSED_TABS). */
+  get closedTabs() {
+    return this.value.closed ?? [];
   }
   get activePane() {
     return this.activeTab?.panes.find(
@@ -214,6 +228,10 @@ export class WindowNavigation {
       return true;
     });
   }
+  /** Whether a pane (the active one by default) has a Back (-1) or Forward (1) entry to go to. */
+  canTravel(offset, pane = this.activePane) {
+    return Boolean(pane) && [-1, 1].includes(offset) && pane.index + offset >= 0 && pane.index + offset < pane.history.length;
+  }
   travel(offset, location) {
     return this.mutate((draft) => {
       const { pane } = this.pane(draft, location);
@@ -235,7 +253,7 @@ export class WindowNavigation {
     if (!unavailable.size) return false;
     return this.mutate((draft) => {
       let changed = false;
-      for (const tab of draft.tabs) {
+      const clean = (tab) => {
         for (const pane of tab.panes) {
           const history = pane.history.filter(id => !unavailable.has(id));
           const visited = pane.visited.filter(id => !unavailable.has(id));
@@ -249,6 +267,13 @@ export class WindowNavigation {
           pane.index = history.length ? Math.max(0, previous - 1) : -1;
           changed = true;
         }
+      };
+      for (const tab of draft.tabs) clean(tab);
+      // A recently closed tab with nothing left to show is dropped, not reopened empty.
+      if (draft.closed) {
+        for (const tab of draft.closed) clean(tab);
+        draft.closed = draft.closed.filter(tab => tab.panes.some(pane => pane.history.length));
+        if (!draft.closed.length) delete draft.closed;
       }
       return changed;
     });
@@ -256,6 +281,38 @@ export class WindowNavigation {
   /** A folder is gone (trashed or deleted): drop its entries the same way as an unavailable note. */
   removeUnavailableFolders(folderIds) {
     return this.removeUnavailablePages(folderIds.map(folderEntry));
+  }
+  /** Close a tab. It is kept among the recently closed (the last MAX_CLOSED_TABS, newest first) unless it holds no location.
+   * The tab after it becomes active, or the one before it when it was last. */
+  closeTab(id) {
+    return this.mutate((draft) => {
+      const index = draft.tabs.findIndex((t) => t.id === id);
+      if (index < 0) return false;
+      const [tab] = draft.tabs.splice(index, 1);
+      if (tab.panes.some((pane) => pane.history.length))
+        draft.closed = [tab, ...(draft.closed ?? [])].slice(0, MAX_CLOSED_TABS);
+      if (draft.activeTabId === id)
+        draft.activeTabId = (draft.tabs[index] ?? draft.tabs[index - 1])?.id ?? null;
+      return true;
+    });
+  }
+  /** Reopen a recently closed tab (the newest by default) as the last tab, active, with its panes and their histories. It gets
+   * new tab and pane ids: the old ones belong to views that were released when it closed. */
+  reopenClosedTab(index = 0) {
+    return this.mutate((draft) => {
+      const closed = draft.closed ?? [];
+      const entry = closed[index];
+      if (!entry || draft.tabs.length >= 64) return false;
+      const activeIndex = entry.panes.findIndex((p) => p.id === entry.activePaneId);
+      const panes = entry.panes.map((p) => ({ ...p, id: this.nextId() }));
+      const tab = { id: this.nextId(), panes, activePaneId: panes[activeIndex].id };
+      closed.splice(index, 1);
+      if (closed.length) draft.closed = closed;
+      else delete draft.closed;
+      draft.tabs.push(tab);
+      draft.activeTabId = tab.id;
+      return true;
+    });
   }
   selectTab(id) {
     return this.mutate((draft) => {

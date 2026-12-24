@@ -121,7 +121,9 @@ export const RoundedDocumentClipsOpaqueChildren = {
 export const TopBarParts = {
   render: () => (
     <div style={{ display: 'grid', gap: 12, width: 640 }}>
-      <Case name="history controls only"><PageTopBar /></Case>
+      <Case name="history controls only (nothing to go to: both disabled)"><PageTopBar /></Case>
+      <Case name="Back available"><PageTopBar canGoBack onBack={() => {}} /></Case>
+      <Case name="Back and Forward available"><PageTopBar canGoBack canGoForward onBack={() => {}} onForward={() => {}} /></Case>
       <Case name="leading + menu + trailing"><PageTopBar leading={<PageBreadcrumb items={crumbs.slice(0, 1)} />} menu={<Button size="small">Menu</Button>} trailing={<Button size="small">Share</Button>} /></Case>
     </div>
   ),

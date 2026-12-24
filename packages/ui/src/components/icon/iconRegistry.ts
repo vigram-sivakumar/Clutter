@@ -5,12 +5,12 @@
  */
 
 import ArrowDown from './svg/arrow-down.jsx';
+import ArrowDownSm from './svg/arrow-down-sm.jsx';
 import ArrowDownRight from './svg/arrow-down-right.jsx';
 import ArrowLeft from './svg/arrow-left.jsx';
-import ArrowLeftSmallHead from './svg/arrow-left-small-head.jsx';
 import ArrowRight from './svg/arrow-right.jsx';
-import ArrowRightSmallHead from './svg/arrow-right-small-head.jsx';
 import ArrowUp from './svg/arrow-up.jsx';
+import ArrowUpSm from './svg/arrow-up-sm.jsx';
 import ArrowUpRight from './svg/arrow-up-right.jsx';
 import BookshelfBox from './svg/bookshelf-box.jsx';
 import BracketLeft from './svg/bracket-left.jsx';
@@ -22,7 +22,6 @@ import Butterfly from './svg/butterfly.jsx';
 import CalendarBlank from './svg/calendar-blank.jsx';
 import CalendarDot from './svg/calendar-dot.jsx';
 import CalendarDots from './svg/calendar-dots.jsx';
-import CalendarNote from './svg/calendar-note.jsx';
 import Car from './svg/car.jsx';
 import Card from './svg/card.jsx';
 import Chat from './svg/chat.jsx';
@@ -35,12 +34,8 @@ import CheckboxChecked from './svg/checkbox-checked.jsx';
 import CheckboxIndeterminate from './svg/checkbox-indeterminate.jsx';
 import CheckboxUnchecked from './svg/checkbox-unchecked.jsx';
 import Cherry from './svg/cherry.jsx';
-import ChevronDown from './svg/chevron-down.jsx';
-import ChevronLeft from './svg/chevron-left.jsx';
-import ChevronRight from './svg/chevron-right.jsx';
 import ChevronSquareRight from './svg/chevron-square-right.jsx';
 import ChevronSquareRightLight from './svg/chevron-square-right-light.jsx';
-import ChevronUp from './svg/chevron-up.jsx';
 import Check from './svg/check.jsx';
 import Copy from './svg/copy.jsx';
 import Duplicate from './svg/duplicate.jsx';
@@ -52,8 +47,10 @@ import Comma from './svg/comma.jsx';
 import Command from './svg/command.jsx';
 import Control from './svg/control.jsx';
 import Dismiss from './svg/dismiss.jsx';
+import DismissSm from './svg/dismiss-sm.jsx';
 import Download from './svg/download.jsx';
 import DragHandle from './svg/drag-handle.jsx';
+import DragHandleSm from './svg/drag-handle-sm.jsx';
 import Edit from './svg/edit.jsx';
 import Exclamation from './svg/exclamation.jsx';
 import ExclamationMark from './svg/exclamation-mark.jsx';
@@ -66,8 +63,8 @@ import EyeSlash from './svg/eye-slash.jsx';
 import FavouriteFilled from './svg/favourite-filled.jsx';
 import FavouriteOutline from './svg/favourite-outline.jsx';
 import Flag from './svg/flag.jsx';
-import FolderAdd from './svg/folder-add.jsx';
 import Folder from './svg/folder.jsx';
+import FolderOpen from './svg/folder-open.jsx';
 import GiftBox from './svg/gift-box.jsx';
 import Hash from './svg/hash.jsx';
 import Heart from './svg/heart.jsx';
@@ -145,13 +142,13 @@ import { CalendarTodayIcon } from './svg/calendar-today.jsx';
 
 export const iconRegistry = {
   arrowDown: ArrowDown,
+  arrowDownSm: ArrowDownSm,
   arrowDownRight: ArrowDownRight,
   arrowLeft: ArrowLeft,
-  arrowLeftSmallHead: ArrowLeftSmallHead,
   caretRightDouble: CaretRightDouble,
   arrowRight: ArrowRight,
-  arrowRightSmallHead: ArrowRightSmallHead,
   arrowUp: ArrowUp,
+  arrowUpSm: ArrowUpSm,
   arrowUpRight: ArrowUpRight,
   bookshelfBox: BookshelfBox,
   bracketLeft: BracketLeft,
@@ -163,7 +160,6 @@ export const iconRegistry = {
   calendar: CalendarBlank,
   calendarDot: CalendarDot,
   calendarDots: CalendarDots,
-  calendarNote: CalendarNote,
   calendarToday: CalendarTodayIcon,
   exclamation: Exclamation,
   exclamationMark: ExclamationMark,
@@ -178,12 +174,8 @@ export const iconRegistry = {
   checkboxIndeterminate: CheckboxIndeterminate,
   checkboxUnchecked: CheckboxUnchecked,
   cherry: Cherry,
-  chevronDown: ChevronDown,
-  chevronLeft: ChevronLeft,
-  chevronRight: ChevronRight,
   chevronSquareRight: ChevronSquareRight,
   chevronSquareRightLight: ChevronSquareRightLight,
-  chevronUp: ChevronUp,
   check: Check,
   copy: Copy,
   duplicate: Duplicate,
@@ -195,8 +187,10 @@ export const iconRegistry = {
   command: Command,
   control: Control,
   dismiss: Dismiss,
+  dismissSm: DismissSm,
   download: Download,
   dragHandle: DragHandle,
+  dragHandleSm: DragHandleSm,
   edit: Edit,
   description: Description,
   discord: Discord,
@@ -208,8 +202,8 @@ export const iconRegistry = {
   favouriteFilled: FavouriteFilled,
   favouriteOutline: FavouriteOutline,
   flag: Flag,
-  folderAdd: FolderAdd,
   folder: Folder,
+  folderOpen: FolderOpen,
   giftBox: GiftBox,
   hash: Hash,
   heart: Heart,

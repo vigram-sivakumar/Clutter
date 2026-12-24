@@ -53,6 +53,7 @@
 @import './features/sidebar/notes/FolderMoveDialog.css';
 @import './features/collection/TemplatePickerDialog.css';
 @import './components/tabs/Tabs.css';
+@import './components/window-tabs/WindowTabs.css';
 @import './features/sidebar/sidebar-styles.css';
 @import './components/overlay/Overlay.css';
 @import './components/menu/Menu.css';

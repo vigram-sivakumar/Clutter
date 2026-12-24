@@ -4,6 +4,8 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { ROOT_DESTINATION_ID, type PickerListItem, type PickerListProps } from './PickerList.types';
 import { Search } from '../search/Search';
 import { Entry } from '../entry/Entry';
+import { Button } from '../button/Button.jsx';
+import { EmptyEntry } from '../entry/EmptyEntry.jsx';
 import { Pill } from '../pill/Pill';
 import { MenuGroupTitle } from '../menu/MenuGroupTitle';
 import { TreeEntryLeading } from '../entry/TreeEntryLeading.jsx';
@@ -63,6 +65,7 @@ function exposeFirstSectionBottom(list: HTMLElement) {
 export function PickerList({
   items,
   placeholder = 'Search folders',
+  noResultsText,
   leadingIcon,
   showPath = false,
   sectionLimit,
@@ -302,6 +305,7 @@ export function PickerList({
         onScroll={(event) => setCanScrollDown(hasMoreBelow(event.currentTarget))}
         data-can-scroll-down={canScrollDown || undefined}
       >
+        {noResultsText && isSearching && filteredItems.length === 0 && !onCreate && <EmptyEntry>{noResultsText}</EmptyEntry>}
         {displayItems.map((item, index) => {
           const previousSection = index > 0 ? displayItems[index - 1]!.section : undefined;
           const startsSection = item.section !== undefined && item.section !== previousSection;
@@ -344,6 +348,14 @@ export function PickerList({
                   <span className="picker-list__secondary">{item.secondaryLabel}</span>
                 ) : item.pill ? (
                   <Pill size="small">{item.pill}</Pill>
+                ) : undefined
+              }
+              actions={
+                item.action ? (
+                  // Pressing it must not move focus off the search box: the arrows, Enter and Escape all work from there.
+                  <Button size="xs" isIconOnly tabIndex={-1} aria-label={item.action.label} onMouseDown={event => event.preventDefault()} onClick={item.action.onAction}>
+                    <AppIcon icon={item.action.icon} />
+                  </Button>
                 ) : undefined
               }
               leading={

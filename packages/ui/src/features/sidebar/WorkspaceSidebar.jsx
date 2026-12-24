@@ -6,6 +6,7 @@ import { CountBadge } from '../../components/count-badge/CountBadge.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { Tab, Tabs, tabPanelProps } from '../../components/tabs/Tabs.jsx';
 import { activeTemplates } from '../collection/templatePickerItems.mjs';
+import { recentNotes } from './notes/recentNotes.mjs';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
 import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.jsx';
 import { DailyNotesView } from './daily-notes/DailyNotesView';
@@ -99,7 +100,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     folderTrigger.current = trigger;
     setFolderDialog({ parentFolderId: folder.parentFolderId, folder });
   }
-  const { tree: liveFolders, favorites: liveFavorites, inboxCount, templateCount } = useMemo(() => {
+  const { tree: liveFolders, favorites: liveFavorites, recent: liveRecent, inboxCount, templateCount } = useMemo(() => {
     const metadata = new Map(resourceMetadata.map(item => [item.resourceType + ':' + item.resourceId, item]));
     const rows = new Map(folders.map(folder => [folder.folderId, {
       ...metadata.get('folder:' + folder.folderId),
@@ -119,15 +120,18 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     // A favorite template note is a Favorites row like any note (the Notes tree and Inbox never list it); a favorite template
     // folder is a plain row that opens its Templates page. Neither is part of the Notes tree.
     const templates = activeTemplates(pageMetadata, pages);
-    const favoriteTemplates = templates.filter(({ metadata: entry }) => entry.favorite)
+    const templateRows = templates
       .map(({ page, metadata: entry }) => ({ ...metadata.get('page:' + page.pageId), ...entry, id: page.pageId, rawTitle: page.title, title: page.title || 'New note', resourceType: 'page', resourceId: page.pageId }));
+    const favoriteTemplates = templateRows.filter(row => row.favorite);
     const favoriteTemplateFolders = templateFolders.filter(folder => folder.favorite === true && folder.status !== 'trashed').map(folder => ({
       ...metadata.get('folder:' + folder.folderId), id: folder.folderId, title: folder.name, icon: folder.icon, revision: folder.revision,
       favorite: true, resourceType: 'folder', resourceId: folder.folderId, children: [], area: 'templates' }));
     const favoriteNotes=notes.filter(note=>note.favorite).concat(favoriteTemplates);
     // Templates counts the template notes at every depth, never the template folders.
     const templateCount = templates.length;
-    return { tree: root, templateCount, inboxCount: notes.filter(note => !note.parentFolderId).length, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteTemplateFolders, favoriteNotes), { key: 'name', descending: false }) };
+    // Recent: the notes and templates last edited (never Daily Notes), capped; see recentNotes.
+    const recent = recentNotes(notes.concat(templateRows));
+    return { tree: root, templateCount, recent, inboxCount: notes.filter(note => !note.parentFolderId).length, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteTemplateFolders, favoriteNotes), { key: 'name', descending: false }) };
   }, [folders, templateFolders, resourceMetadata, pages, pageMetadata]);
   function favoriteFolder(...input) {
     runResourceMenuChange(toast, () => onFavoriteFolder(...input), 'favouriteOutline');
@@ -151,19 +155,19 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     }
   }
   const [sampleNotesState, setSampleNotesState] = useState({
-    sections: { favorites: true, folders: true },
+    sections: { favorites: true, recent: true, folders: true },
     folders: { 'sample-projects': true },
     limits: {},
     sorts: {},
     favorites: sampleFavorites,
     selected: null,
   });
-  const notesState = sidebarState ? { ...sidebarState, sorts: {}, favorites: liveFavorites }
-    : live ? { ...sampleNotesState, favorites: liveFavorites } : sampleNotesState;
+  const notesState = sidebarState ? { ...sidebarState, sorts: {}, favorites: liveFavorites, recent: liveRecent }
+    : live ? { ...sampleNotesState, favorites: liveFavorites, recent: liveRecent } : sampleNotesState;
   const setNotesState = update => {
     if (!onSidebarStateChange) { setSampleNotesState(update); return; }
     onSidebarStateChange(previous => {
-      const next = typeof update === 'function' ? update({ ...previous, sorts: {}, favorites: liveFavorites }) : update;
+      const next = typeof update === 'function' ? update({ ...previous, sorts: {}, favorites: liveFavorites, recent: liveRecent }) : update;
       return { ...previous, sections: next.sections, folders: next.folders, limits: next.limits, selected: next.selected };
     });
   };

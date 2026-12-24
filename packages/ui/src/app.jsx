@@ -71,6 +71,9 @@ const workspacePhase = (m) =>
   m.startupError ? 'error' : m.ready ? 'ready' : 'loading';
 const hasOpenEditor = (m) => !m.initialEditorPending && m.navigation.tabs.length > 0;
 const pageSummaries = (m) => m.pages;
+// Back and Forward follow the active pane's history (WindowNavigation owns it); both wait while the window cannot navigate.
+const canGoBack = (m) => m.canNavigate && m.navigation.canTravel(-1);
+const canGoForward = (m) => m.canNavigate && m.navigation.canTravel(1);
 const savedSpaces = (m) => m.spaces;
 const savedFolders = (m) => m.folders;
 const savedFolderRecords = (m) => m.folderRecords;
@@ -283,6 +286,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const resourceMetadata = useModel(model, savedResourceMetadata);
   const collectionViews = useModel(model, savedCollectionViews);
   useModel(model, descriptionState);
+  const historyBack = useModel(model, canGoBack), historyForward = useModel(model, canGoForward);
   const description = model.descriptionFor(pageId);
   const savedMetadata = model.metadataFor(pageId);
   const savedIcon = savedMetadata?.icon;
@@ -544,6 +548,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const topBar = (
     <PageTopBar
       titlebarOverlay={titlebarOverlay}
+      canGoBack={historyBack} canGoForward={historyForward}
+      onBack={() => void model.back()} onForward={() => void model.forward()}
       leading={<PageBreadcrumb items={breadcrumb} />}
       trailing={spaceName ? (viewId ? undefined : folderId ? (openFolder &&
         <PageMoreActions key={folderId} resource={{ kind: 'folder', id: folderId, favorite: openFolder.favorite, status: openFolder.status, revision: openFolder.revision, icon: openFolder.icon }}

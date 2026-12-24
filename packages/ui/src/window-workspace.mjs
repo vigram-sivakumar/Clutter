@@ -1467,6 +1467,13 @@ export class WindowWorkspace {
       route: JSON.stringify(location),
     });
   }
+  closeTab(id) {
+    return this.navigate((nav) => nav.closeTab(id), { focus: false });
+  }
+  /** Reopen a recently closed tab, the newest by default. */
+  reopenClosedTab(index = 0) {
+    return this.navigate((nav) => nav.reopenClosedTab(index));
+  }
   selectTab(id, focusEditor = true) {
     return this.navigate((nav) => nav.selectTab(id), {
       route: 'tab-selection',

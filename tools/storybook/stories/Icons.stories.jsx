@@ -19,9 +19,36 @@ export const Registry = {
   render: () => (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: 12 }}>
       {Object.keys(iconRegistry).map((icon) => (
-        <Case key={icon} name={icon}><AppIcon icon={icon} /></Case>
+        <Case key={icon} name={icon}><AppIcon icon={icon} size={/^caret(Up|Down|Left|Right)$|Sm$/.test(icon) ? 12 : undefined} /></Case>
       ))}
     </div>
+  ),
+};
+
+export const Keylines = {
+  name: 'Keylines (16 canvas in 20 wrapper)',
+  render: () => {
+    const guide = { position: 'relative', width: 20, height: 20, background: 'repeating-linear-gradient(0deg,transparent 0 19px,#8884 19px 20px)', outline: '1px solid #8886' };
+    const box = (w, h) => <span style={{ position: 'absolute', left: (20 - w) / 2, top: (20 - h) / 2, width: w, height: h, border: '1px dashed #e5484d88', boxSizing: 'border-box' }} />;
+    const names = ['note', 'calendarBlank', 'folder', 'folderOpen', 'lock', 'tag', 'link', 'settings', 'heart', 'flag', 'clock', 'info', 'circleTick'];
+    return (
+      <Section title="Square 12x12, circle 12.5, portrait 11x13, landscape 14x10 (dashed)">
+        {names.map((icon) => (
+          <Case key={icon} name={icon}><span style={guide}>{box(12, 12)}<span style={{ position: 'absolute', inset: 0 }}><AppIcon icon={icon} /></span></span></Case>
+        ))}
+      </Section>
+    );
+  },
+};
+
+export const SmallSet = {
+  name: '12px set (real 12px assets)',
+  render: () => (
+    <Section title="AppIcon picks the Sm asset at size 12">
+      {['caretUp', 'caretDown', 'caretLeft', 'caretRight', 'dismiss', 'arrowUp', 'arrowDown', 'dragHandle'].map((icon) => (
+        <Case key={icon} name={icon}><AppIcon icon={icon} size={12} /></Case>
+      ))}
+    </Section>
   ),
 };
 
@@ -30,7 +57,7 @@ export const IconOptions = {
     <>
       <Section title="size and slotSize">
         <Case name="default (16 in 20)"><AppIcon icon="folder" /></Case>
-        <Case name="size 12 in 12"><AppIcon icon="folder" size={12} slotSize={12} /></Case>
+        <Case name="size 12 picks the 12px asset"><AppIcon icon="dismiss" size={12} /></Case>
         <Case name="size 24 in 32"><AppIcon icon="folder" size={24} slotSize={32} /></Case>
       </Section>
       <Section title="strokeWidth">

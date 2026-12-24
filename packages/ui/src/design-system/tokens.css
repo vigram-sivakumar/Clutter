@@ -124,6 +124,9 @@
   ); /* Default for most of the interactive elements */
   --height-xl: var(--space-32);
 
+  /* Top bar items: the widest a breadcrumb gets, and the width a window tab starts at (it shrinks from here). */
+  --top-bar-item-max-width: 160px;
+
   /* Markdown */
   /* Indentation unit: one tab = this value; one space = this value / 4.
      Source of truth for markdown indentation rendering (see
@@ -175,7 +178,7 @@
   --icon-md: var(--space-16);
   --icon-sm: var(--space-12);
   /* Keep aligned with shared/icon/iconDefaults.ts (AppIcon.css.test.ts enforces parity). */
-  --icon-stroke: 1.1px;
+  --icon-stroke: 1.25px;
   --icon-wrapper: var(--space-20);
 
   /* Gap between buttons */

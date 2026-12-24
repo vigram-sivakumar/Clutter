@@ -2624,7 +2624,11 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.ok(editor.closest('[data-block-selection-canvas]'));
     const restoredTopBar = editor.closest('.page__content').previousElementSibling;
     assert.ok(restoredTopBar.matches('.page-topbar'));
-    assert.equal(restoredTopBar.querySelectorAll('.page-topbar__history button:disabled').length, 2);
+    // The restored pane has an earlier page behind it, so Back is available and Forward still waits.
+    assert.deepEqual(
+      [...restoredTopBar.querySelectorAll('.page-topbar__history button')].map((button) => [button.getAttribute('aria-label'), button.disabled]),
+      [['Back', false], ['Forward', true]],
+    );
     assert.ok(restoredTopBar.querySelector('button[aria-label="More actions"]'));
     const restoredSidebar = ui.doc.querySelector('.sidebar');
     assert.ok(restoredSidebar?.closest('[inert]'));
@@ -5090,8 +5094,10 @@ test('bundled per-level resource sorting persists across windows, preserves manu
   });
   const other = renderBundledBrowser({ ...config, windowId: 'sort-peer' });
   t.after(() => { ui.dom.window.close(); other.dom.window.close(); });
-  const title = (browser, name) => [...browser.doc.querySelectorAll('.sidebar__note-title')].find(node => node.textContent === name)?.closest('.entry');
-  const displayed = (browser, level = 0) => [...browser.doc.querySelectorAll('.sidebar [data-roving-navigation-item]')]
+  // The Folders tree only: Recent and Favorites list notes too.
+  const foldersTree = browser => [...browser.doc.querySelectorAll('.section-header__title')].find(node => node.textContent === 'Folders')?.closest('.section');
+  const title = (browser, name) => [...(foldersTree(browser)?.querySelectorAll('.sidebar__note-title') ?? [])].find(node => node.textContent === name)?.closest('.entry');
+  const displayed = (browser, level = 0) => [...(foldersTree(browser)?.querySelectorAll('[data-roving-navigation-item]') ?? [])]
     .filter(row => Number(row.style.getPropertyValue('--tree-level')) === level)
     .map(row => row.querySelector('.sidebar__note-title')?.textContent).filter(Boolean);
   const menu = () => ui.doc.querySelector('body > .overlay [role="menu"]');
@@ -6514,7 +6520,9 @@ test('bundled Duplicate opens topbar copies while sidebar actions retain navigat
   const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId,
     initialPageId: 'a', windowId: 'copy-ui', token: 'test-ui', bootNonce: 'copy' }, { request });
   t.after(() => { ui.dom.window.close(); profile.close(); });
-  const row = title => [...ui.doc.querySelectorAll('.sidebar__note-title')].find(node => node.textContent === title)?.closest('.entry');
+  // Rows of the Folders tree: Favorites and Recent list notes too, and these steps are about the tree.
+  const treeSection = () => [...ui.doc.querySelectorAll('.section-header__title')].find(node => node.textContent === 'Folders')?.closest('.section');
+  const row = title => [...(treeSection()?.querySelectorAll('.sidebar__note-title') ?? [])].find(node => node.textContent === title)?.closest('.entry');
   const tree = () => [...ui.doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit')?.closest('.entry');
   const currentPage = () => ui.doc.querySelector('[data-pane][data-active=true]')?.dataset.page;
   await ui.wait(() => tree() && ui.active()?.querySelector('h1')?.textContent === 'Apricot');
@@ -6541,14 +6549,14 @@ test('bundled Duplicate opens topbar copies while sidebar actions retain navigat
   await ui.wait(() => [...ui.doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Copy of Fruit'));
   assert.equal(ui.active(), retained); assert.equal(tree().querySelector('button[aria-expanded]').getAttribute('aria-expanded'), originalDisclosure);
   const copiedFolder = profile.listFolders(spaceId, 'notes').find(item => item.name === 'Copy of Fruit');
-  assert.equal([...ui.doc.querySelectorAll('.sidebar__note-title')].filter(node => node.textContent === 'Banana').length, 1, 'copied folder stays collapsed');
+  assert.equal([...treeSection().querySelectorAll('.sidebar__note-title')].filter(node => node.textContent === 'Banana').length, 1, 'copied folder stays collapsed');
   assert.ok(profile.listPageMetadata(spaceId).some(page => page.parentFolderId === copiedFolder.folderId));
   loseReply = true;
   await duplicate(row('Banana').querySelector('button[aria-label="More actions"]'));
   const retry = () => [...ui.doc.querySelectorAll('.toast button')].find(node => node.textContent.trim() === 'Retry');
   await ui.wait(retry); retry().click();
   await ui.wait(() => writes.filter(input => input.pageId === 'b').length === 3);
-  await ui.wait(() => !retry() && [...ui.doc.querySelectorAll('.sidebar__note-title')].filter(node => node.textContent === 'Copy of Banana').length === 2);
+  await ui.wait(() => !retry() && [...treeSection().querySelectorAll('.sidebar__note-title')].filter(node => node.textContent === 'Copy of Banana').length === 2);
   const attempts = writes.filter(input => input.pageId === 'b');
   assert.deepEqual(attempts[1], attempts[2]);
   assert.equal(ui.active(), retained);
@@ -6934,6 +6942,64 @@ test('bundled Inbox is a collection page for notes with no folder: its own saved
   const created = (await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.status !== 'trashed');
   assert.equal(created.length, 1, 'the empty state made one note');
   assert.equal(created[0].parentFolderId ?? null, null, 'with no folder, so it belongs to the Inbox');
+});
+
+test('bundled top bar Back and Forward step through the active pane history across notes, folders and views', async t => {
+  // Real emitted application, SQLite and Core. WindowNavigation owns the history; the buttons only ask it to travel.
+  const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
+  const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
+  const directory = join(realpathSync(base), 'history-buttons');
+  const profile = SqliteProfile.create(directory);
+  const space = profile.createSpace('History'), { spaceId } = space;
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine, { newGrant: () => crypto.randomUUID() });
+  const principal = { spaceId, peerId: 'ui', scopes: ['read', 'write'] };
+  const layout = new WindowStateStore(directory);
+  const route = input => isProfileCommand(input) ? core.execute(input, principal) : service.execute(input, principal);
+  const accepted = async input => {
+    const reply = JSON.parse(JSON.stringify(await route({ apiVersion: 1, spaceId, ...input })));
+    assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
+  };
+  await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
+  const request = async (address, options) => {
+    const path = new URL(address).pathname, input = JSON.parse(options.body);
+    if (path === '/window-events') return new Response(JSON.stringify({ type: 'connected' }) + '\n');
+    if (path === '/workspace') return Response.json({ ok: true, value: space });
+    if (path === '/view-state') { const { spaceId: target, ...record } = input; return Response.json({ ok: true, value: layout.execute(record, target) }); }
+    assert.equal(path, '/api'); return Response.json(await route(input));
+  };
+  const ui = renderBundledBrowser({ url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId, token: 'test-ui',
+    bootNonce: 'history-buttons', initialPageId: 'a', windowId: 'history-buttons-ui' }, { request });
+  t.after(() => { ui.dom.window.close(); profile.close(); });
+  const doc = ui.doc;
+  const button = label => doc.querySelector(`.page-topbar__history button[aria-label="${label}"]`);
+  const state = () => [button('Back').disabled, button('Forward').disabled].join();
+  await ui.wait(() => doc.querySelector('.ProseMirror') && [...doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Fruit'));
+  assert.equal(state(), 'true,true', 'a first page has nowhere to go');
+  // Folder, then Inbox: each opens in the same pane and adds a history entry.
+  [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').closest('.entry').click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Folder pane: Fruit"]'));
+  assert.equal(state(), 'false,true');
+  [...doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Inbox')).click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Folder pane: Inbox"]'));
+  button('Back').click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Folder pane: Fruit"]') && !doc.querySelector('section[aria-label="Folder pane: Inbox"]'));
+  assert.equal(state(), 'false,false', 'in the middle both ways are open');
+  button('Back').click();
+  await ui.wait(() => doc.querySelector('.ProseMirror') && !doc.querySelector('section[aria-label="Folder pane: Fruit"]'));
+  assert.equal(state(), 'true,false', 'back at the first page: only Forward');
+  button('Forward').click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Folder pane: Fruit"]'));
+  button('Forward').click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Folder pane: Inbox"]'));
+  assert.equal(state(), 'false,true', 'at the last page: only Back');
+  // Opening somewhere new after going Back drops the Forward entries, as a browser does.
+  button('Back').click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Folder pane: Fruit"]'));
+  [...doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith('Templates')).click();
+  await ui.wait(() => doc.querySelector('section[aria-label="Folder pane: Templates"]'));
+  assert.equal(state(), 'false,true');
 });
 
 test('bundled folder page cover: add a link, move it, upload an image and remove it from the page; the CLI reads and sets the same cover', async t => {
@@ -8211,7 +8277,7 @@ test('bundled Templates page: the top level and its folders are collection pages
   const t1 = await info('t1');
   await accepted({ method: 'page.metadata.update', pageId: 't1', operationId: 'fav-t1', expectedRevision: t1.revision, patch: { favorite: true } });
   await accepted({ method: 'folder.update', folderId: meetings.folderId, operationId: 'fav-meetings', expectedRevision: meetings.revision, patch: { favorite: true } });
-  const favoriteTitles = () => /Favorites(.*?)Folders/s.exec(doc.body.textContent)?.[1] ?? '';
+  const favoriteTitles = () => /Favorites(.*?)(?:Recents|Folders)/s.exec(doc.body.textContent)?.[1] ?? '';
   await ui.wait(() => favoriteTitles().includes('Agenda') && favoriteTitles().includes('Meetings'), 8000);
   assert.ok(!favoriteTitles().includes('Retro'), 'an unfavorited template is not listed');
   // The favorite template folder's sidebar menu runs the same actions as its Templates page: none is left unavailable.

@@ -57,9 +57,9 @@ export const IconsAndLinks = {
     <>
       <Section title="Leading and trailing content">
         <Case name="leading"><Button leading={<AppIcon icon="plus" />}>New note</Button></Case>
-        <Case name="trailing"><Button trailing={<AppIcon icon="caretDown" />}>Sort</Button></Case>
+        <Case name="trailing"><Button trailing={<AppIcon icon="caretDown" size={12} />}>Sort</Button></Case>
         <Case name="both">
-          <Button leading={<AppIcon icon="folder" />} trailing={<AppIcon icon="caretDown" />}>Folder</Button>
+          <Button leading={<AppIcon icon="folder" />} trailing={<AppIcon icon="caretDown" size={12} />}>Folder</Button>
         </Case>
       </Section>
       <Section title="isIconOnly (sizes)">

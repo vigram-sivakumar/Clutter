@@ -1,7 +1,7 @@
 import React from 'react';
 import { IconImage } from './IconImage.jsx';
 import { iconRegistry } from './iconRegistry';
-import { DEFAULT_ICON_SIZE, DEFAULT_ICON_STROKE_WIDTH } from './iconDefaults';
+import { DEFAULT_ICON_SIZE, DEFAULT_ICON_STROKE_WIDTH, SMALL_ICON_SIZE } from './iconDefaults';
 /**
  * @param {{
  *   icon?: keyof typeof iconRegistry,
@@ -10,7 +10,7 @@ import { DEFAULT_ICON_SIZE, DEFAULT_ICON_STROKE_WIDTH } from './iconDefaults';
  *   thumbnailSize?: number,
  *   thumbnailRadius?: number | string,
  *   size?: number,
- *   slotSize?: number,
+ *   slotSize?: number, // the size a custom image (`iconImage`) is drawn at; the glyph wrapper is always `--icon-wrapper`
  *   strokeWidth?: number,
  *   className?: string,
  * }} props
@@ -26,14 +26,14 @@ export function AppIcon({
   strokeWidth,
   className,
 }) {
-  const Icon =
-    icon && Object.hasOwn(iconRegistry, icon) ? iconRegistry[icon] : null;
+  // At the small size (12px) an icon with a designed `<name>Sm` asset draws that one, snapped to the 12px grid, instead of
+  // a 16px asset scaled down. Callers keep naming the icon (`dismiss`), and `data-icon` stays that name.
+  const smallName = `${icon}Sm`;
+  const name = size <= SMALL_ICON_SIZE && icon && Object.hasOwn(iconRegistry, smallName) ? smallName : icon;
+  const Icon = name && Object.hasOwn(iconRegistry, name) ? iconRegistry[name] : null;
   // Unless a caller asks for its own stroke width (a large illustration that relies on the scaling, say), the line is
   // the shared default at every size: drawn in screen pixels, not in the SVG's own units.
   const hasFixedStroke = strokeWidth === undefined;
-  const style = {
-    '--app-icon-size': `${slotSize}px`,
-  };
   const glyph = emoji ? (
     <span className="emoji-icon">{emoji}</span>
   ) : Icon ? (
@@ -49,7 +49,6 @@ export function AppIcon({
     // `data-icon` names the icon for CSS that styles one by kind (e.g. the selection tick in a menu row).
     <span
       className={`app-icon${hasFixedStroke ? ' app-icon--fixed-stroke' : ''} ${className || ''}`}
-      style={style}
       data-icon={!emoji ? icon : undefined}
     >
       {iconImage ? (
