@@ -148,6 +148,15 @@ export const Breadcrumbs = {
       <Case name="no icon (no space reserved)"><PageBreadcrumb items={[{ id: 'view:inbox', title: 'Inbox' }]} /></Case>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    for (const crumb of canvasElement.querySelectorAll('.page-breadcrumb')) {
+      const style = getComputedStyle(crumb);
+      expect(style.height).toBe('28px');
+      expect(style.paddingInlineStart).toBe('6px');
+      expect(style.paddingInlineEnd).toBe('6px');
+      expect(style.borderRadius).toBe('10px');
+    }
+  },
 };
 
 export const BreadcrumbMenu = {

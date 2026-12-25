@@ -5,6 +5,7 @@
   align-items: center;
   gap: var(--space-4);
   min-width: 0;
+  padding-block: var(--space-6);
 }
 
 .window-tabs__list {
@@ -55,7 +56,8 @@
   max-width: var(--window-tab-max-width);
   flex: 0 1 auto;
   min-width: 0;
-  padding-inline-end: var(--space-10);
+  height: var(--height-md);
+  padding-inline: var(--space-6);
   color: inherit;
 }
 
@@ -160,7 +162,7 @@
   --tab-join-radius: var(--space-6);
   --tab-join-gap: var(--space-4);
   align-items: flex-start;
-  height: calc(var(--height-lg) + var(--tab-join-gap));
+  height: calc(var(--height-md) + 2 * var(--space-6) + var(--tab-join-gap));
   gap: var(--tab-join-radius);
 }
 
@@ -181,8 +183,8 @@
 
 .window-tabs--attached .window-tab--active {
   position: relative;
-  height: calc(var(--height-lg) + var(--tab-join-gap) + 2px);
-  padding-bottom: calc(var(--tab-join-gap) + 2px);
+  height: calc(var(--height-md) + var(--space-6) + var(--tab-join-gap) + 2px);
+  padding-bottom: calc(var(--space-6) + var(--tab-join-gap) + 2px);
   margin-bottom: -2px;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--surface-primary);

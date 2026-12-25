@@ -6,7 +6,7 @@
   justify-content: space-between;
   width: 100%;
   min-block-size: calc(var(--height-md) + 2 * var(--space-6));
-  padding: var(--space-6) var(--space-8);
+  padding: var(--space-6);
   user-select: none;
   -webkit-user-select: none;
 }

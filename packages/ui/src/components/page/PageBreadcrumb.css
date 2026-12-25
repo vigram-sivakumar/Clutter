@@ -2,13 +2,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  height: var(--height-sm);
+  height: var(--height-md);
   max-inline-size: var(--top-bar-item-max-width);
   min-inline-size: 0;
   overflow: hidden;
-  padding-inline: var(--space-4) var(--space-6);
+  padding-inline: var(--space-6);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--foreground-secondary);
 }
@@ -94,5 +94,4 @@
 
 .page-breadcrumb--ellipsis {
   flex: none;
-  padding-inline: var(--space-4);
 }

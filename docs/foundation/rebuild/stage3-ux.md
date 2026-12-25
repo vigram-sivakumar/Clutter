@@ -1,5 +1,22 @@
 # Stage 3 — confirmed editor UX decisions
 
+## Header geometry — 25 December 2026
+
+- Breadcrumbs and window-tab panes are 28px high (`--height-md`), with Entry's
+  6px inline padding on both sides and 10px radius (`--radius-lg`). The collapsed
+  breadcrumb path trigger follows the same geometry.
+- WindowTabs has 6px top/bottom padding. Combined with the shell's 6px outer
+  gutter, its 28px tab panes have equal 12px space above and below; the page
+  starts at 52px when tabs are revealed.
+- PageTopBar has 6px padding on every side and 28px controls, making it 40px
+  high. With tabs hidden, the page starts 6px below the window top.
+- Sidebar controls and toggle start at 12px and stay fixed in both states.
+  Tabs when revealed and topbar controls when hidden share their 26px centreline.
+  Traffic lights keep one native position across both states.
+- Tab icons and leading close buttons share the existing 20px slot. The close
+  button has zero padding and swapping does not shift the slot. This specifies
+  geometric centring; icon artwork's optical balance is a separate concern.
+
 Recorded 17 November 2026, with later approved corrections below. This file owns
 UX decisions; current implementation/acceptance is in the
 [resume checkpoint](../START-HERE.md) and capability records, not the historical

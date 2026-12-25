@@ -96,6 +96,12 @@ The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a
 portable Core, and SQLite with immutable media. The active UI work uses the
 familiar Clutter design around the existing block editor.
 
+The approved [header geometry](../architecture.md#window-top-layout) now gives
+breadcrumbs and window tabs Entry's padding/radius at 28px height, with fixed
+sidebar controls across hidden/revealed tabs. Scoped browser geometry and
+leading-slot checks pass in both themes; native macOS paint remains unverified.
+The branch ledger records the separate pre-existing catalogue failures.
+
 The disposable app displays a loader until the initial workspace and restored
 editor are ready. Fresh profile builds use the shared store and the name-only
 welcome flow ported from Markdown main. After creation, the shell displays the

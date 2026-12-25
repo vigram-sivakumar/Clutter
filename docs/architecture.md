@@ -979,21 +979,38 @@ the task placement Core projects into the open editor, so the UI stores no secon
 that is not known yet is left out, never shown as Inbox. From four entries the middle collapses into `…`, whose menu lists only
 the hidden ones.
 
+Each breadcrumb segment uses `--height-md` (28px), Entry's `--radius-lg`
+(10px), and `--space-6` inline padding on both sides, including the collapsed
+path trigger. Window-tab panes use the same height, radius and inline padding.
+The breadcrumb's path/menu behavior and icon sizing are independent of this geometry.
+
 ## Window top layout
 
 `.workspace` in `Workspace.css` is the one owner of the window's top layout. The tab strip rests hidden above the
-window's top edge. Hovering that edge, a fast exit through the window's top, keyboard focus in the strip or an open tab menu slides the page down to show it. `useTabStripReveal` (`features/window-tabs/`) owns the pointer state: a 200ms grace delay on leave, and a hold while the pointer is above the window. On macOS the host also reports a pointer near the top edge, from outside too (`install_tab_strip_proximity`). `.page-area` moves with a `transform` and the `--spring-move-*` tokens (trial, 25 December 2026):
+window's top edge. Hovering that edge, a fast exit through the window's top, keyboard focus in the strip or an open tab menu slides the page down to show it. `useTabStripReveal` (`features/window-tabs/`) owns the pointer state: an 80ms grace delay on leave, and a hold while the pointer is above the window. On macOS the host also reports a pointer near the top edge, from outside too (`install_tab_strip_proximity`). `.page-area` moves with a `transform` and the `--spring-move-*` tokens:
 
-- `--chrome-row-gap` (8px) is above the tab strip and between the tab strip and the page.
-- `--chrome-control-top` (8px) is the top of the sidebar's controls and toggle, level with the tabs.
+- `--chrome-row-gap` (6px) is the outer gutter above the strip and between the strip and the page.
+- `WindowTabs` owns 6px block padding around its 28px panes. `--chrome-tabs-height`
+  derives the strip's 40px height from those existing height and spacing tokens.
+- `--chrome-control-top` (12px) is the fixed top of the sidebar's 28px controls
+  and toggle, giving a shared vertical centre at 26px.
 - `--sidebar-header-gap` (8px) is the gap between the sidebar's controls row and its view tabs.
-- `--chrome-page-gap` (8px) is the page's side and bottom gap. `--chrome-leading-inset` is what the tab strip keeps clear for the
+- `--chrome-page-gap` (6px) is the page's side and bottom gap. `--chrome-leading-inset` is what the tab strip keeps clear for the
   traffic lights and sidebar toggle when the sidebar is collapsed.
 
 Other components read these tokens and do not repeat a top offset as a literal.
+With tabs hidden, the page starts at 6px and its topbar is 40px high (28px
+controls plus 6px padding on every side); its controls centre at 26px. Revealing
+the tabs translates the page area by 46px: tab panes start at 12px and the page
+starts at 52px, leaving equal 12px around the 28px tabs (6px gutter plus 6px
+component padding). Sidebar controls and toggle stay fixed in both states,
+including when the sidebar is collapsed. The hidden strip retains its 16px
+top-edge pointer trigger.
 
 The macOS traffic lights are fixed at build time by Tauri's `traffic_light_position` in `apps/desktop/src-tauri/src/main.rs`. They
-do not follow the layout at runtime, so they are level with the tabs only while the strip is shown.
+use the existing native position `(16, 28)` and never move with tab visibility.
+The CSS geometry has browser assertions; native macOS paint still requires a
+target-runtime observation and is not established by those assertions.
 
 ## Stable surfaces and scoped operations (56)
 

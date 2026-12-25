@@ -6,6 +6,91 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Header geometry and Entry parity — 25 December 2026
+
+- **Objective / approved:** user requested implementation and push on
+  `work/structured-ui-shell`: 28px breadcrumb and window-tab panes using the
+  existing height token; Entry's 6px inline padding and 10px radius; 6px tab-strip
+  block padding and page-topbar padding; 12px sidebar-control/toggle top offset;
+  fixed native traffic lights in both tab states.
+- **Git:** clean isolated checkout started at published
+  `ef5409f299b5cb9996473084b1558cfcdf585048`; no earlier local user changes are
+  present here. Older ledger sections retain their recorded scope; their
+  uncommitted labels are historical and do not describe this clean baseline.
+- **Phase:** implemented, source-reviewed and verified at the scoped header
+  geometry/interaction level. Overall catalogue qualification and native
+  acceptance remain open; this is not release or merge qualification.
+- **Geometry:** the existing 6px outer gutter plus 6px strip padding places a
+  28px tab at y=12, centre y=26. The 40px strip plus 6px gap places the page at
+  y=52 when revealed. Hidden page starts at y=6; its 40px topbar has centre y=26.
+  Sidebar controls and toggle already inherit `--chrome-control-top: 12px`.
+  Tauri already uses traffic-light position `(16, 28)` from the preceding
+  alignment commit; native paint must be checked before claiming any further nudge.
+- **Existing owners / impact:**
+
+  | Surface | Owner | Preserve / verify |
+  | --- | --- | --- |
+  | Breadcrumb | PageBreadcrumb CSS, used by app.jsx and Page stories | Entry radius/padding, 28px height, menus and collapsed path |
+  | Window tabs | WindowTabs CSS, WorkspaceTabs caller | 28px panes, 6px strip padding, split/attached/overflow/dismiss variants |
+  | Shell reveal | Workspace.css and existing useTabStripReveal | fixed controls, shared centreline, hidden trigger zone, collapsed sidebar clearance |
+  | Native controls | desktop main.rs | fixed platform offset; macOS observation unavailable in this Linux checkout |
+  | Data / clients | existing Core, editor and runtime | presentation-only; no command, persistence, history or CLI/MCP changes |
+
+- **Implemented:** breadcrumb/tab height uses `--height-md`; both use Entry's
+  6px inline padding and 10px radius. WindowTabs owns 6px block padding; shell
+  reveal derives the 40px strip height and 46px translation from existing
+  tokens. PageTopBar uses 6px padding on every side. Sidebar/toggle fallback
+  offsets also use the 12px token. Native position was already `(16, 28)`;
+  no additional native movement was made. No dependencies or semantic paths changed.
+- **Verification:** the new header browser assertions failed on the baseline
+  (8px topbar inline padding instead of 6px) and now pass in light/dark.
+  They verify the shared centreline, both sidebar visibility states, fixed
+  controls, 28px breadcrumb/tab geometry, equal tab spacing and the 20px leading
+  close-button slot without movement on real pointer hover. A story-only
+  clipping correction prevents the deliberately hidden strip from intercepting
+  the example's checkbox outside its simulated native window.
+  Existing `ui-components.test.mjs` passes **20/20** on pinned Node v24.22.1/Linux.
+  Boundaries (**463 sources**), typecheck, whitespace and Storybook build pass.
+  Hook lint has zero errors and the same four existing app.jsx warnings: three
+  context-lifetime useMemo keys and the pre-existing ownsFocus dependency finding;
+  no hook source changed. Production-build Chromium screenshots were inspected
+  in light/dark. Native macOS rendering remains unverified.
+- **Final browser evidence:** `CLUTTER_TEST_CHROMIUM=/tmp/chromium npm run
+  test:browser -- --workers=4 --fully-parallel` completed all **457 cases**:
+  **390 passed / 67 failed**. Every one of the **65 existing failing cases**
+  reproduces on clean `ef5409f` in a separate baseline worktree. The other two
+  were the new geometry story's duplication of the existing nested interactive
+  tab/close-button axe finding. The final geometry story now uses the real
+  last-tab state (no close action); leading-close geometry is tested through
+  the existing Variants story instead. No catalogue exclusions were added and
+  no production accessibility finding was suppressed or claimed fixed.
+  Final scoped run (`--grep 'header-geometry|header geometry|leading tab button|the
+  story files'`) passed the **five** geometry/catalogue/index cases; its two
+  pointer checks initially compared viewport coordinates across automatic
+  scrolling. After scrolling the real tab into view before measuring, both
+  pointer checks passed (`--grep 'leading tab button'`, **2/2**). Thus all seven
+  final scoped cases pass across those runs. The final code also passes the
+  repeated Storybook build, boundaries, hook lint (four unchanged warnings),
+  typecheck and whitespace checks. The independent baseline run found three
+  additional dark List/Table failures that did not occur in the modified run;
+  no fix or deterministic pass is inferred for them.
+- **Completion/source review:** read Entry and its live WindowTab usage,
+  WindowTabs/WorkspaceTabs, PageBreadcrumb/PageTopBar and their app caller,
+  Sidebar/SidebarToggle, tree/caret leading controls and native window setup.
+  Existing CSS owners and tokens remain authoritative; the obsolete tab-gap
+  calculation and asymmetric breadcrumb/tab padding are removed. Core,
+  editor, runtime, command catalogue, storage and UI/CLI/MCP semantic paths are
+  unchanged, so no new peer-client operation needs qualification.
+- **Tooling limits:** the pinned Playwright browser download returns HTTP 403.
+  Browser checks use an isolated Chromium 158 executable via the existing
+  `CLUTTER_TEST_CHROMIUM` seam, outside project dependencies. The optional
+  check:icons command has no executable override and could not launch its
+  missing default browser; icon artwork was not changed or optically qualified.
+- **Next action:** publish this reviewed header-only checkpoint to the
+  authorised task branch. The publication receipt belongs in the handoff.
+  Native macOS visual acceptance and the separately recorded pre-existing
+  catalogue failures remain outstanding. No merge is authorised.
+
 ### Auto-hide tabs — 25 December 2026 (trial, uncommitted, awaiting user's visual check)
 
 - **Requested:** tabs hide; hovering the top edge or the page's top bar slides the page down and brings them in, with the sidebar's transition tokens.

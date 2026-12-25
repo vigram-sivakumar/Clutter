@@ -6,6 +6,85 @@ import { openStory } from './storyHarness.mjs';
 const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
 
 for (const theme of ['light', 'dark']) {
+  test('header geometry aligns tabs, breadcrumb and fixed controls in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'components-windowtabs--header-geometry', { theme })).toEqual([]);
+    const workspace = page.locator('.workspace');
+    const showTabs = page.getByRole('checkbox', { name: 'Show window tabs' });
+    const toggle = page.getByRole('button', { name: 'Toggle sidebar' });
+    const measure = () => workspace.evaluate(node => {
+      const origin = node.getBoundingClientRect();
+      const box = selector => {
+        const el = node.querySelector(selector), bounds = el.getBoundingClientRect(), style = getComputedStyle(el);
+        return { top: bounds.top - origin.top, left: bounds.left - origin.left, height: bounds.height,
+          centre: bounds.top + bounds.height / 2 - origin.top,
+          paddingStart: style.paddingInlineStart, paddingEnd: style.paddingInlineEnd, radius: style.borderRadius };
+      };
+      return { toggle: box('.sidebar-toggle'), controls: box('.sidebar__controls .button'),
+        tab: box('.window-tab__pane'), breadcrumb: box('.page-breadcrumb'),
+        topbar: box('.page-topbar'), page: box('.page'), strip: box('.window-tabs') };
+    });
+    await settled(page);
+    const hidden = await measure();
+    expect(hidden.toggle.top).toBe(12);
+    expect(hidden.controls.top).toBe(12);
+    expect(hidden.toggle.centre).toBe(26);
+    expect(hidden.breadcrumb.centre).toBe(26);
+    expect(hidden.page.top).toBe(6);
+    expect(hidden.topbar.height).toBe(40);
+    expect(hidden.topbar.paddingStart).toBe('6px');
+    expect(hidden.topbar.paddingEnd).toBe('6px');
+    expect(hidden.breadcrumb).toMatchObject({ height: 28, paddingStart: '6px', paddingEnd: '6px', radius: '10px' });
+    await showTabs.check();
+    await settled(page);
+    const shown = await measure();
+    expect(shown.toggle).toEqual(hidden.toggle);
+    expect(shown.controls).toEqual(hidden.controls);
+    expect(shown.tab).toMatchObject({ top: 12, height: 28, centre: 26, paddingStart: '6px', paddingEnd: '6px', radius: '10px' });
+    expect(shown.strip.height).toBe(40);
+    expect(shown.page.top).toBe(52);
+    expect(shown.tab.top).toBe(shown.page.top - shown.tab.top - shown.tab.height);
+    await toggle.click();
+    await settled(page);
+    const collapsed = await measure();
+    expect(collapsed.toggle).toEqual(hidden.toggle);
+    expect(collapsed.tab.centre).toBe(26);
+    const tabLeft = collapsed.tab.left;
+    await showTabs.uncheck();
+    await settled(page);
+    const collapsedHidden = await measure();
+    expect(collapsedHidden.toggle).toEqual(hidden.toggle);
+    expect(collapsedHidden.breadcrumb.centre).toBe(26);
+    await showTabs.check();
+    await settled(page);
+    expect((await measure()).tab.left).toBe(tabLeft);
+  });
+
+  test('leading tab button keeps the icon slot centre on hover in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'components-windowtabs--variants', { theme })).toEqual([]);
+    // The existing second example uses the same leading-dismiss placement as WorkspaceTabs.
+    const tab = page.locator('.window-tabs').nth(1).getByRole('tab', { name: /Apple pie recipes/ });
+    await tab.scrollIntoViewIfNeeded();
+    await settled(page);
+    const leading = tab.locator('.entry__leading');
+    const before = await leading.boundingBox();
+    const icon = await leading.locator(':scope > :first-child').boundingBox();
+    await tab.hover();
+    await settled(page);
+    const close = tab.getByRole('button', { name: 'Close Apple pie recipes', exact: true });
+    await expect(close).toHaveCSS('opacity', '1');
+    await expect(close).toHaveCSS('padding', '0px');
+    const after = await leading.boundingBox(), button = await close.boundingBox();
+    expect(after).toEqual(before);
+    expect(button.width).toBe(20);
+    expect(button.height).toBe(20);
+    expect(button.x + button.width / 2).toBe(icon.x + icon.width / 2);
+    expect(button.y + button.height / 2).toBe(icon.y + icon.height / 2);
+    expect(await tab.evaluate(node => getComputedStyle(node).paddingInlineStart)).toBe('6px');
+    expect(await tab.evaluate(node => node.getBoundingClientRect().height)).toBe(28);
+  });
+}
+
+for (const theme of ['light', 'dark']) {
   test('rounded document clips the opaque child at the side-cover seam in ' + theme, async ({ page }) => {
     expect(await openStory(page, 'components-page--rounded-document-clips-opaque-children', { theme })).toEqual([]);
     await settled(page);

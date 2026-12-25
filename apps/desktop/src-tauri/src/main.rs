@@ -332,6 +332,7 @@ fn create_window(
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
+        // Fixed across tab states, paired with the 12px sidebar control offset.
         .traffic_light_position(tauri::LogicalPosition::new(16., 28.));
     let built = builder
         .on_download(move |webview, event| match event {
