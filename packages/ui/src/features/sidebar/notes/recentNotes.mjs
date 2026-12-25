@@ -10,3 +10,9 @@ export function recentNotes(rows) {
     .sort((a, b) => (a.lastEditedAt < b.lastEditedAt ? 1 : a.lastEditedAt > b.lastEditedAt ? -1 : a.id < b.id ? -1 : 1))
     .slice(0, RECENT_MAX);
 }
+
+/** The open page keeps the edit time it had when it was opened (`hold`), so its row does not move while you edit it. Other rows
+ * keep their live time. `hold` is `{ pageId, lastEditedAt }`; a hold for no listed page changes nothing. */
+export function holdEditTime(rows, hold) {
+  return rows.map(row => row.id === hold?.pageId ? { ...row, lastEditedAt: hold.lastEditedAt } : row);
+}

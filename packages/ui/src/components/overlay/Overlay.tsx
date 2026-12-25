@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Fragment,
   createContext,
   useContext,
   useLayoutEffect,
@@ -10,8 +11,9 @@ import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { RowNavigationBoundary } from '../../interaction/rowNavigation.jsx';
 
-import type { OverlayProps } from './Overlay.types';
+import type { OverlayProps, OverlaySide } from './Overlay.types';
 import { OverlayBackContext } from './OverlayBackContext';
+import { OverlayClosingContext, OverlayExitContext } from './OverlayExitContext';
 import {
   useOverlayInteractions,
   captureOverlayOrigin,
@@ -22,8 +24,9 @@ import {
 import { useOverlayPosition } from './hooks/useOverlayPosition';
 import { useOverlayCenteredPosition } from './hooks/useOverlayCenteredPosition';
 import { useOverlayFocus } from './hooks/useOverlayFocus';
-import { useOverlayMorph } from './hooks/useOverlayMorph';
+import { getOverlayHandoffSide, hasOverlayHandoff, useOverlayMorph } from './hooks/useOverlayMorph';
 import { COLLISION_PADDING } from './collisionPadding';
+import { getLastInputModality } from '../../interaction/inputModality';
 
 const CENTERED_ANCHOR_PLACEHOLDER: RefObject<HTMLElement> = { current: null };
 export const OverlayBackdropChrome = createContext<ReactNode>(null);
@@ -34,6 +37,17 @@ export const OverlayBackdropChrome = createContext<ReactNode>(null);
 const ModalOutletContext = createContext<RefObject<HTMLDivElement> | null>(
   null
 );
+
+interface Presence {
+  status: 'closed' | 'open' | 'closing';
+  target: HTMLElement | null;
+  animated: boolean;
+  /** The side the outgoing menu actually opened on, so a handed-off picker stays on that side if it fits. */
+  handoffSide?: OverlaySide;
+  /** Counts openings: reopening during an exit reverses the surface but gives its content a fresh start. */
+  generation: number;
+}
+const CLOSED: Presence = { status: 'closed', target: null, animated: false, generation: 0 };
 
 interface PortalOpening {
   target: HTMLElement;
@@ -52,7 +66,7 @@ function isInDragRegion(target: EventTarget): boolean {
 
 export function Overlay(props: OverlayProps) {
   const {
-    open,
+    open: requestedOpen,
     onClose,
     onEscape,
     escapeToMenuRoot,
@@ -71,6 +85,9 @@ export function Overlay(props: OverlayProps) {
     'aria-label': ariaLabel,
   } = props;
 
+  const parentClosing = useContext(OverlayClosingContext);
+  const holdPresence = useContext(OverlayExitContext);
+  const open = requestedOpen && !parentClosing;
   const isCentered = props.position === 'centered';
   const isViewport = props.position === 'viewport';
   const isAnchored =
@@ -92,6 +109,52 @@ export function Overlay(props: OverlayProps) {
     ? (settled?.target ?? (canUseOutlet ? null : document.body))
     : null;
   const mountedOpen = portalTarget !== null;
+
+  // A closed overlay stays mounted, inert, until its exit has played. Decided during render, so the surface on screen is the
+  // one that leaves: unmounting it first would restart its content. Keyboard use and a menu handoff have no entrance or exit.
+  const [presence, setPresence] = useState<Presence>(CLOSED);
+  let current = presence;
+  const moves = () =>
+    animate &&
+    getLastInputModality() !== 'keyboard' &&
+    !hasOverlayHandoff(anchorRef?.current);
+  if (portalTarget) {
+    if (presence.status !== 'open') {
+      current = {
+        status: 'open',
+        target: portalTarget,
+        animated: moves(),
+        handoffSide: getOverlayHandoffSide(anchorRef?.current),
+        generation: presence.generation + 1,
+      };
+    } else if (presence.target !== portalTarget) {
+      current = { ...presence, target: portalTarget };
+    }
+  } else if (presence.status === 'open') {
+    current = moves()
+      ? { ...presence, status: 'closing', animated: true }
+      : { ...CLOSED, generation: presence.generation };
+  }
+  if (current !== presence) setPresence(current);
+  const closing = current.status === 'closing';
+  const renderTarget = current.target;
+
+  useLayoutEffect(() => {
+    if (!closing) return;
+    const release = holdPresence?.();
+    // Focus leaves with the overlay, as it did when closing removed it, so the restore below sees no newer focus to respect.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && portalRef.current?.contains(active)) active.blur();
+    let stale = false;
+    const finish = () => {
+      if (!stale) setPresence((value) => value.status === 'closing' ? { ...CLOSED, generation: value.generation } : value);
+    };
+    // No transition running (a host without them, or nothing left to fade) means there is nothing to wait for.
+    const running = contentRef.current?.getAnimations?.() ?? [];
+    if (running.length === 0) finish();
+    else void Promise.allSettled(running.map((animation) => animation.finished)).then(finish);
+    return () => { stale = true; release?.(); };
+  }, [closing, holdPresence]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -145,6 +208,7 @@ export function Overlay(props: OverlayProps) {
     mayRestoreFocus: mayRestoreOverlayFocus,
     repairRemainingFocus: repairRemainingModalFocus,
     returnFocusRef: focusRestoreRef,
+    anchorRef,
     implicitAnchorReturn: isAnchored && returnFocusRef === undefined,
     suppressReturnFocusRef,
   });
@@ -171,7 +235,7 @@ export function Overlay(props: OverlayProps) {
     open: mountedOpen && isAnchored,
     anchorRef: isAnchored ? props.anchorRef : CENTERED_ANCHOR_PLACEHOLDER,
     surfaceRef,
-    side: isAnchored ? (props.side ?? 'bottom') : 'bottom',
+    side: isAnchored ? (current.handoffSide ?? props.side ?? 'bottom') : 'bottom',
     alignment: isAnchored ? (props.alignment ?? 'start') : 'start',
     offset: isAnchored ? (props.offset ?? 6) : 6,
   });
@@ -183,11 +247,17 @@ export function Overlay(props: OverlayProps) {
   });
 
   // After positioning, so a handoff measures where this surface will rest.
-  useOverlayMorph({ open: mountedOpen && isAnchored, anchorRef, portalRef, contentRef });
+  useOverlayMorph({
+    open: mountedOpen && isAnchored,
+    anchorRef,
+    portalRef,
+    contentRef,
+    side: anchoredPosition.placement !== 'center' ? anchoredPosition.placement : undefined,
+  });
 
   const overlayLayout = isAnchored ? anchoredPosition : centeredPosition;
 
-  if (!mountedOpen || !portalTarget) {
+  if (!renderTarget) {
     return null;
   }
 
@@ -195,6 +265,9 @@ export function Overlay(props: OverlayProps) {
     <div
       className="overlay"
       ref={portalRef}
+      data-closing={closing ? '' : undefined}
+      data-animated={current.animated ? '' : undefined}
+      {...(closing ? { inert: '' } : {})}
       style={
         {
           '--overlay-collision-padding': `${COLLISION_PADDING}px`,
@@ -263,7 +336,7 @@ export function Overlay(props: OverlayProps) {
             value={
               modal
                 ? surfaceRef
-                : portalTarget === document.body
+                : renderTarget === document.body
                   ? null
                   : inheritedOutlet
             }
@@ -273,8 +346,8 @@ export function Overlay(props: OverlayProps) {
               className={[
                 'overlay__content',
                 className,
-                animate && 'overlay__content--animated',
-                animate && `overlay__content--${overlayLayout.placement}`,
+                current.animated && 'overlay__content--animated',
+                current.animated && `overlay__content--${overlayLayout.placement}`,
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -282,15 +355,17 @@ export function Overlay(props: OverlayProps) {
                 transformOrigin: overlayLayout.transformOrigin,
               }}
             >
-              <OverlayBackContext.Provider value={backActionRef}>
-                {children}
-              </OverlayBackContext.Provider>
+              <OverlayClosingContext.Provider value={closing}>
+                <OverlayBackContext.Provider value={backActionRef}>
+                  <Fragment key={current.generation}>{children}</Fragment>
+                </OverlayBackContext.Provider>
+              </OverlayClosingContext.Provider>
             </div>
             {viewportControls}
           </ModalOutletContext.Provider>
         </RowNavigationBoundary>
       </div>
     </div>,
-    portalTarget
+    renderTarget
   );
 }

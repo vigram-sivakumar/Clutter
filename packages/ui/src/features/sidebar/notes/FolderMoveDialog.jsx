@@ -8,6 +8,7 @@ import { IdentityImageContext } from '../../../components/icon/IdentityImageCont
 import { MoveDestinationPicker } from '../../../components/move-destination-picker/MoveDestinationPicker';
 import { ROOT_DESTINATION_ID } from '../../../components/picker-list/PickerList.types';
 import { useToast } from '../../../components/toast/ToastProvider';
+import { OverlayPresence } from '../../../components/overlay/OverlayPresence';
 import { NewFolderDialog } from './NewFolderDialog.jsx';
 
 // Presentation filters impossible choices; Core validates every move transaction.
@@ -65,7 +66,7 @@ function destinationItems(folders, space, source, area = 'notes') {
  * passes the matching `listFolders`, `spaces` and `onCreateFolder`. */
 export function FolderMoveDialog({ area = 'notes', source, spaces, listFolders, recentDestinations, onUseDestination, onMoveFolder, onPrepareMoveUndo, onCreateFolder, onClose, onEscape }) {
   // The Overlay keeps its place if this button goes away mid-move (the selection group's Move to).
-  const anchor = useRef(source.trigger), returnFocus = anchor;
+  const anchor = useRef(source.trigger), returnFocus = useRef(source.returnFocus ?? source.trigger);
   const [spaceId, setSpaceId] = useState(source.spaceId);
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState({ spaceId: null, folders: [], images: {} });
@@ -160,7 +161,7 @@ export function FolderMoveDialog({ area = 'notes', source, spaces, listFolders, 
     <IdentityImageContext.Provider value={resolveImage}>
       <MoveDestinationPicker anchorRef={anchor} returnFocusRef={returnFocus} open={createName === null}
         onClose={close} onEscape={stepBack} onDismiss={stepBack}
-        side="bottom" alignment={source.alignment ?? 'start'} items={items} spaces={spaces.map(item => ({ id: item.spaceId, name: item.displayName, avatar: item.avatar }))}
+        side="bottom" alignment={source.alignment ?? 'start'} offset={source.offset} items={items} spaces={spaces.map(item => ({ id: item.spaceId, name: item.displayName, avatar: item.avatar }))}
         spaceId={spaceId} onSpaceChange={changeSpace}
         onSelect={id => { if (!retryDestination) void select(id); }} onCreate={ready && !moving && !retryDestination ? setCreateName : undefined}
         recentDestinationIds={recentDestinations[spaceId]}
@@ -178,7 +179,7 @@ export function FolderMoveDialog({ area = 'notes', source, spaces, listFolders, 
           </>}
         </div>} />
     </IdentityImageContext.Provider>
-    {createName !== null && <NewFolderDialog open onClose={() => { if (!pending.current && !createUncertain) setCreateName(null); }} returnFocusRef={returnFocus}
+    <OverlayPresence>{createName !== null && <NewFolderDialog open onClose={() => { if (!pending.current && !createUncertain) setCreateName(null); }} returnFocusRef={returnFocus}
       initialName={createName}
       onSubmit={async (name, icon, description) => {
         pending.current = true;
@@ -197,6 +198,6 @@ export function FolderMoveDialog({ area = 'notes', source, spaces, listFolders, 
           setCreateUncertain(Boolean(error.uncertain));
           throw error;
         } finally { pending.current = false; }
-      }} />}
+      }} />}</OverlayPresence>
   </>;
 }

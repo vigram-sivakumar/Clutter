@@ -12,6 +12,7 @@ import React, {
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { mountPageHeaderSlot } from '@clutter/editor/browser';
+import { trackInputModality } from './interaction/inputModality';
 import { avatarInput } from './components/space-avatar/spaceAvatarInput';
 import { PageDescription } from './components/page/PageDescription';
 import { PageTitleSection } from './components/page/PageTitleSection.jsx';
@@ -43,6 +44,7 @@ import { usePageScrollClearance } from './interaction/usePageScrollClearance';
 import { useMaxWidth } from './interaction/useMaxWidth';
 import { useSidebarVisibility } from './features/sidebar/useSidebarVisibility.mjs';
 import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
+import { OverlayPresence } from './components/overlay/OverlayPresence';
 import { CreateSpaceDialog } from './features/space-creation/CreateSpaceDialog';
 import { dailyTitle } from './features/sidebar/daily-notes/dailyTitle.mjs';
 import { ToastProvider, useToast } from './components/toast/ToastProvider';
@@ -280,6 +282,8 @@ export function mountWelcome(target, options) {
 }
 
 function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName, showTabs = false, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+  // The document's input modality is always tracked from the app root, so keyboard-only focus styling never depends on which control mounted first.
+  useLayoutEffect(trackInputModality, []);
   const workspace = useModel(model, workspacePhase);
   const editorOpen = useModel(model, hasOpenEditor);
   // The strip redraws with the navigation; `WorkspaceTabs` reads the tabs from the one owner.
@@ -709,29 +713,29 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           </main>
         </div>
       )}
-      {noteEdit && <NoteEditDialog target={noteEdit}
+      <OverlayPresence>{noteEdit && <NoteEditDialog target={noteEdit}
         onClose={() => { model.cancelNoteDetails(noteEdit.page.pageId); setNoteEdit(null); }}
         onDraftChange={(...args) => model.stageNoteDetails(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))}
-        onSubmit={(...args) => model.editNote(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))} />}
-      {noteMove&&<FolderMoveDialog source={noteMove} {...moveProps(noteMove)}
+        onSubmit={(...args) => model.editNote(noteEdit.page.pageId, noteEdit, prepareNoteDetails(noteEdit, ...args))} />}</OverlayPresence>
+      <OverlayPresence>{noteMove&&<FolderMoveDialog source={noteMove} {...moveProps(noteMove)}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveNote(...args)} onPrepareMoveUndo={(...args)=>model.prepareNoteMoveUndo(...args)}
-        onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}
-      {batchMove&&<FolderMoveDialog source={batchMove} {...moveProps(batchMove)}
+        onClose={()=>{noteMove.onClose();setNoteMove(null);}} onEscape={()=>{noteMove.onEscape();setNoteMove(null);}} />}</OverlayPresence>
+      <OverlayPresence>{batchMove&&<FolderMoveDialog source={batchMove} {...moveProps(batchMove)}
         recentDestinations={{}} onUseDestination={()=>{}}
         onMoveFolder={(id,revision,...rest)=>batchMove.batch.find(item=>item.folder.folderId===id)?.kind==='note'?model.moveNote(id,revision,...rest):model.moveFolder(id,revision,...rest)}
         onPrepareMoveUndo={(moved,original,item)=>prepareMoveUndo(item,moved,original)}
-        onClose={()=>{batchMove.onClose();setBatchMove(null);}} onEscape={()=>{batchMove.onEscape();setBatchMove(null);}} />}
-      {folderMove&&<FolderMoveDialog source={folderMove} {...moveProps(folderMove)}
+        onClose={()=>{batchMove.onClose();setBatchMove(null);}} onEscape={()=>{batchMove.onEscape();setBatchMove(null);}} />}</OverlayPresence>
+      <OverlayPresence>{folderMove&&<FolderMoveDialog source={folderMove} {...moveProps(folderMove)}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveFolder(...args)} onPrepareMoveUndo={(moved,original)=>model.prepareFolderMoveUndo(moved,original)}
-        onClose={()=>{folderMove.onClose();setFolderMove(null);}} onEscape={()=>{folderMove.onEscape();setFolderMove(null);}} />}
-      {templatePick&&<TemplatePickerDialog trigger={templatePick.handoff.trigger} alignment={templatePick.handoff.alignment} folders={model.templateFolders} pageMetadata={model.pageMetadata} pages={model.pages}
+        onClose={()=>{folderMove.onClose();setFolderMove(null);}} onEscape={()=>{folderMove.onEscape();setFolderMove(null);}} />}</OverlayPresence>
+      <OverlayPresence>{templatePick&&<TemplatePickerDialog trigger={templatePick.handoff.trigger} alignment={templatePick.handoff.alignment} folders={model.templateFolders} pageMetadata={model.pageMetadata} pages={model.pages}
         purpose={templatePick.purpose} defaultId={templatePick.folder?.defaultTemplateId ?? null}
         onChoose={templateId=>{const {parentFolderId,folder,purpose,handoff}=templatePick;handoff.onClose();setTemplatePick(null);
           if(purpose==='default')runResourceMenuChange(toast,()=>model.setFolderDefaultTemplate(folder.folderId,folder.revision,templateId),'template');
           else runResourceMenuChange(toast,()=>model.createNoteFromTemplate(templateId,parentFolderId),'duplicate');}}
         onCreate={name=>{templatePick.handoff.onClose();setTemplatePick(null);runResourceMenuChange(toast,()=>model.create(null,undefined,'template',name),'note');}}
-        onClose={()=>{templatePick.handoff.onClose();setTemplatePick(null);}} onEscape={()=>{templatePick.handoff.onEscape();setTemplatePick(null);}} />}
-      {subfolderTarget&&<NewFolderDialog open onClose={()=>setSubfolderTarget(null)} returnFocusRef={subfolderTrigger}
+        onClose={()=>{templatePick.handoff.onClose();setTemplatePick(null);}} onEscape={()=>{templatePick.handoff.onEscape();setTemplatePick(null);}} />}</OverlayPresence>
+      <OverlayPresence>{subfolderTarget&&<NewFolderDialog open onClose={()=>setSubfolderTarget(null)} returnFocusRef={subfolderTrigger}
         onSubmit={async (name, icon, description) => {
           const { parent, area: subfolderArea } = subfolderTarget;
           const created = await model.createFolder(parent, name, () => icon && avatarInput(icon), description, model.spaceId, subfolderArea);
@@ -743,15 +747,15 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               folders: { ...previous.folders, ...open } }));
           }
           await model.openFolder(created.folderId);
-        }} />}
-      {folderEdit&&<NewFolderDialog open onClose={()=>setFolderEdit(null)} returnFocusRef={folderEditTrigger}
+        }} />}</OverlayPresence>
+      <OverlayPresence>{folderEdit&&<NewFolderDialog open onClose={()=>setFolderEdit(null)} returnFocusRef={folderEditTrigger}
         labels={editFolderLabels} initialName={folderEdit.name} initialDescription={folderEdit.description} initialIcon={folderEdit.icon}
         folderId={folderEdit.folderId} withCancel
         onSubmit={async (name, icon, description) => {
           const update = folderEditUpdate(folderEdit, name, icon, description, avatarInput);
           if (update) await model.updateFolder(folderEdit.folderId, folderEdit.revision, update);
-        }} />}
-      {deleteTarget&&<NoteDeleteDialog busy={deleteBusy} error={deleteError} onConfirm={()=>void confirmDelete()} onClose={()=>{if(!deleteBusy)setDeleteTarget(null);}} />}
+        }} />}</OverlayPresence>
+      <OverlayPresence>{deleteTarget&&<NoteDeleteDialog busy={deleteBusy} error={deleteError} onConfirm={()=>void confirmDelete()} onClose={()=>{if(!deleteBusy)setDeleteTarget(null);}} />}</OverlayPresence>
       {phase !== 'ready' && <StartupFrame error={model.startupError} />}
     </WindowFrame>
   );

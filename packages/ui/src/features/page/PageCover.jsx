@@ -8,6 +8,7 @@ import { MenuPointAnchor } from '../../components/menu/MenuAnchor';
 import { OverflowMenu, OverflowMenuBody } from '../../components/menu/OverflowMenu';
 import { useMenuHandoff } from '../../components/menu/useMenuHandoff';
 import { Overlay } from '../../components/overlay/Overlay';
+import { OverlayPresence } from '../../components/overlay/OverlayPresence';
 import { buildPageCoverMenu } from '../resource-actions/buildResourceMenu.ts';
 
 // Match the reference cover drag: move the photo along its cropped axis,
@@ -269,7 +270,7 @@ export function PageCover({
           />
         )}
       </div>
-      {contextPoint && <>
+      <OverlayPresence>{contextPoint && <>
         <MenuPointAnchor point={contextPoint} anchorRef={contextAnchor} />
         <Overlay
           open
@@ -288,7 +289,7 @@ export function PageCover({
             suppressReturnFocusRef={suppressContextReturnFocus}
           />
         </Overlay>
-      </>}
+      </>}</OverlayPresence>
     </aside>
   );
 }

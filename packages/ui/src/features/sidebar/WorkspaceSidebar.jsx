@@ -6,7 +6,7 @@ import { CountBadge } from '../../components/count-badge/CountBadge.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { Tab, Tabs, tabPanelProps } from '../../components/tabs/Tabs.jsx';
 import { activeTemplates } from '../collection/templatePickerItems.mjs';
-import { recentNotes } from './notes/recentNotes.mjs';
+import { holdEditTime, recentNotes } from './notes/recentNotes.mjs';
 import { buildResourceMenu } from '../resource-actions/buildResourceMenu.ts';
 import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.jsx';
 import { DailyNotesView } from './daily-notes/DailyNotesView';
@@ -17,6 +17,7 @@ import { sortResources } from '@clutter/core';
 import { useToast } from '../../components/toast/ToastProvider';
 import { NewFolderDialog } from './notes/NewFolderDialog.jsx';
 import { showFolderTrashToast } from './notes/folderChangeToast.jsx';
+import { OverlayPresence } from '../../components/overlay/OverlayPresence';
 import { FolderMoveDialog } from './notes/FolderMoveDialog.jsx';
 import { NotesSidebarList } from './notes/NotesSidebarList';
 import { Sidebar } from './Sidebar';
@@ -100,6 +101,11 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     folderTrigger.current = trigger;
     setFolderDialog({ parentFolderId: folder.parentFolderId, folder });
   }
+  // Recents holds the open page at the edit time it had when it was opened, so its row stays put while you edit it. The hold is
+  // taken again when the selected page changes, so leaving the page re-sorts Recents with the live times.
+  const editedAt = pageId => resourceMetadata.find(item => item.resourceType === 'page' && item.resourceId === pageId)?.lastEditedAt;
+  const [recentHold, setRecentHold] = useState(() => ({ pageId: selectedPageId, lastEditedAt: editedAt(selectedPageId) }));
+  if (recentHold.pageId !== selectedPageId) setRecentHold({ pageId: selectedPageId, lastEditedAt: editedAt(selectedPageId) });
   const { tree: liveFolders, favorites: liveFavorites, recent: liveRecent, inboxCount, templateCount } = useMemo(() => {
     const metadata = new Map(resourceMetadata.map(item => [item.resourceType + ':' + item.resourceId, item]));
     const rows = new Map(folders.map(folder => [folder.folderId, {
@@ -130,9 +136,9 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     // Templates counts the template notes at every depth, never the template folders.
     const templateCount = templates.length;
     // Recent: the notes and templates last edited (never Daily Notes), capped; see recentNotes.
-    const recent = recentNotes(notes.concat(templateRows));
+    const recent = recentNotes(holdEditTime(notes.concat(templateRows), recentHold));
     return { tree: root, templateCount, recent, inboxCount: notes.filter(note => !note.parentFolderId).length, favorites: sortResources([...rows.values()].filter(row => row.favorite).concat(favoriteTemplateFolders, favoriteNotes), { key: 'name', descending: false }) };
-  }, [folders, templateFolders, resourceMetadata, pages, pageMetadata]);
+  }, [folders, templateFolders, resourceMetadata, pages, pageMetadata, recentHold]);
   function favoriteFolder(...input) {
     runResourceMenuChange(toast, () => onFavoriteFolder(...input), 'favouriteOutline');
   }
@@ -363,40 +369,42 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
           buildNoteMenu={buildNoteMenu}
         />
       )}
-      {folderDialog && (
-        <NewFolderDialog open onClose={() => setFolderDialog(current => current === folderDialog ? null : current)} returnFocusRef={folderTrigger}
-          labels={folderDialog.folder ? editFolderLabels : undefined}
-          initialName={folderDialog.folder?.name}
-          initialDescription={folderDialog.folder?.description}
-          initialIcon={folderDialog.folder?.icon}
-          folderId={folderDialog.folder?.folderId}
-          withCancel={Boolean(folderDialog.folder)}
-          onSubmit={async (name, icon, description) => {
-            if (folderDialog.folder) {
-              const original = folderDialog.folder;
-              const update = folderEditUpdate(original, name, icon, description, avatarInput);
-              if (update) await onUpdateFolder(original.folderId, original.revision, update);
-              return;
-            }
-            const { parentFolderId } = folderDialog;
-            const folder = await onCreateFolder(parentFolderId, name, () => icon && avatarInput(icon), description);
-            setActiveView('notes');
-            setNotesState(state => ({
-              ...state,
-              selected: folder.folderId,
-              sections: { ...state.sections, folders: true },
-              limits: { ...state.limits, [parentFolderId ?? 'root']: true },
-              folders: parentFolderId ? { ...state.folders, [parentFolderId]: true } : state.folders,
-            }));
-          }}
-        />
-      )}
-      {folderMove && <FolderMoveDialog source={folderMove} spaces={spaces?.length ? spaces : [{ spaceId, displayName: spaceName }]}
+      <OverlayPresence>
+        {folderDialog && (
+          <NewFolderDialog open onClose={() => setFolderDialog(current => current === folderDialog ? null : current)} returnFocusRef={folderTrigger}
+            labels={folderDialog.folder ? editFolderLabels : undefined}
+            initialName={folderDialog.folder?.name}
+            initialDescription={folderDialog.folder?.description}
+            initialIcon={folderDialog.folder?.icon}
+            folderId={folderDialog.folder?.folderId}
+            withCancel={Boolean(folderDialog.folder)}
+            onSubmit={async (name, icon, description) => {
+              if (folderDialog.folder) {
+                const original = folderDialog.folder;
+                const update = folderEditUpdate(original, name, icon, description, avatarInput);
+                if (update) await onUpdateFolder(original.folderId, original.revision, update);
+                return;
+              }
+              const { parentFolderId } = folderDialog;
+              const folder = await onCreateFolder(parentFolderId, name, () => icon && avatarInput(icon), description);
+              setActiveView('notes');
+              setNotesState(state => ({
+                ...state,
+                selected: folder.folderId,
+                sections: { ...state.sections, folders: true },
+                limits: { ...state.limits, [parentFolderId ?? 'root']: true },
+                folders: parentFolderId ? { ...state.folders, [parentFolderId]: true } : state.folders,
+              }));
+            }}
+          />
+        )}
+      </OverlayPresence>
+      <OverlayPresence>{folderMove && <FolderMoveDialog source={folderMove} spaces={spaces?.length ? spaces : [{ spaceId, displayName: spaceName }]}
         listFolders={listFolders}
         recentDestinations={folderMove.recentDestinations} onUseDestination={rememberMoveDestination}
         onMoveFolder={onMoveFolder} onPrepareMoveUndo={onPrepareMoveUndo} onCreateFolder={onCreateFolder}
         onClose={() => { folderMove.onClose(); setFolderMove(null); }}
-        onEscape={() => { folderMove.onEscape(); setFolderMove(null); }} />}
+        onEscape={() => { folderMove.onEscape(); setFolderMove(null); }} />}</OverlayPresence>
     </Sidebar>
   );
 }

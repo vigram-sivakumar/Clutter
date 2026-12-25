@@ -126,6 +126,10 @@
 
   /* Top bar items: the widest a breadcrumb gets, and the width a window tab starts at (it shrinks from here). */
   --top-bar-item-max-width: 160px;
+  /* Their saved icon, smaller than the sidebar's: the image box and the emoji's font size. */
+  --top-bar-item-image-size: var(--space-16);
+  --top-bar-item-image-radius: var(--space-4);
+  --top-bar-item-emoji-size: var(--space-12);
 
   /* Markdown */
   /* Indentation unit: one tab = this value; one space = this value / 4.

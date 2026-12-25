@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  height: var(--height-md);
+  height: var(--height-sm);
   max-inline-size: var(--top-bar-item-max-width);
   min-inline-size: 0;
   overflow: hidden;
@@ -17,14 +17,26 @@
   gap: var(--space-4);
 }
 
-.page-breadcrumb:is(button:hover, button:focus-visible, [aria-expanded='true']) {
+.page-breadcrumb:is(
+  button:hover,
+  button:focus-visible,
+  [aria-expanded='true']
+) {
   background: var(--surface-hover);
   color: var(--foreground-primary);
 }
 
+/* The slot keeps the shared icon width, so the title starts at the same place for an image, an emoji or a glyph. */
 .page-breadcrumb__icon {
+  --thumbnail-size: var(--top-bar-item-image-size);
+  --thumbnail-radius: var(--top-bar-item-image-radius);
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
+  width: var(--icon-wrapper);
+  height: var(--icon-wrapper);
+  font-size: var(--top-bar-item-emoji-size);
 }
 
 .page-breadcrumb > [data-icon='caretDown'] {
@@ -43,7 +55,7 @@
   text-align: start;
   font-size: var(--text-ui-control);
   line-height: var(--lh-ui-control);
-  letter-spacing: var(--ls-ui);
+  letter-spacing: var(--ls-ui-control);
 }
 
 .page-breadcrumb-path {
@@ -76,7 +88,7 @@
 }
 
 .page-breadcrumb--current {
-  color: var(--foreground-primary);
+  color: var(--foreground-secondary);
 }
 
 .page-breadcrumb--ellipsis {

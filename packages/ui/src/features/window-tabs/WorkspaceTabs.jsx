@@ -18,7 +18,7 @@ function TabIcon({ icon, owner, glyph }) {
   const src = useResourceIconSource(icon, owner);
   const fallback = <AppIcon icon={glyph} emoji={icon?.emoji} noteId={owner?.pageId} />;
   if (icon?.type !== 'image') return fallback;
-  return <AppThumbnail src={src ?? ''} pending={src === undefined} size={16} radius={3} fallback={fallback} referrerPolicy="no-referrer" />;
+  return <AppThumbnail src={src ?? ''} pending={src === undefined} fallback={fallback} referrerPolicy="no-referrer" />;
 }
 
 /**

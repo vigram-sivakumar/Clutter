@@ -27,9 +27,6 @@ import { useContextMenu } from '../../components/context-menu/ContextMenu.jsx';
 import { hasOpenOverlay } from '../../components/overlay/overlayLayers';
 import { buildCollectionItemMenu, buildCollectionSelectionMenu } from '../resource-actions/buildResourceMenu.ts';
 
-/** What a dialog an item's menu opened needs: the element it anchors to, and where focus goes when it closes (the same element). */
-const returnFocusTo = (element, alignment) => ({ trigger: element, ...(alignment && { alignment }), onClose: () => element?.focus?.(), onEscape: () => element?.focus?.() });
-
 /** A folder in a pane: the shared collection page with the folder descriptor and, as its body, the folder's notes as a
  * table or a list (the folder's saved layout). Opening a note and sorting go through the sidebar's own paths (`model.open`,
  * `model.setCollectionSort`). The folder's subfolders are a row of compact cards above the notes, in every layout (opening one
@@ -111,7 +108,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   // Right-click on a note (a row or a card) or on a subfolder card: the same actions as the sidebar, minus Rename (Edit changes
   // the name, icon and description together). The handlers are the window's own (`itemActions`, from the app); a frozen
   // window has none, so its items keep the platform's menu.
-  const { show: showItemMenu, element: itemMenuElement } = useContextMenu();
+  const { show: showItemMenu, element: itemMenuElement, openChild: openFromItemMenu } = useContextMenu();
   // In selection mode a right-click on any item opens one menu for the selection (an unchecked item is added to it first). The
   // actions are offered when the window has handlers; each runs the same single-item handler per item, one after the other.
   // Each takes the targets it acts on, so a menu opened from this render acts on the selection it was opened with.
@@ -137,29 +134,25 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
     ? itemActions.noteAction('trash', target.id) : itemActions.trashFolder(target.id, target.saved.revision));
   // While the move picker opened from the header button is open, the button shows its open state (as Preferences does).
   const [moveOpen, setMoveOpen] = useState(false);
-  const moveTargets = (targets, trigger) => {
-    const header = Boolean(trigger?.closest?.('.page-title-section__actions'));
-    const handoff = returnFocusTo(trigger, header ? 'end' : undefined);
-    const opened = itemActions.moveItems(
-      targets.map(target => target.kind === 'note' ? { kind: 'note', id: target.id } : { kind: 'folder', record: target.saved }),
-      header ? { ...handoff, onClose: () => { setMoveOpen(false); handoff.onClose(); }, onEscape: () => { setMoveOpen(false); handoff.onEscape(); } } : handoff);
-    if (header && opened) setMoveOpen(true);
-  };
+  const moveTargets = (targets, handoff) => itemActions.moveItems(
+    targets.map(target => target.kind === 'note' ? { kind: 'note', id: target.id } : { kind: 'folder', record: target.saved }), handoff);
   const favoriteSelection = () => favoriteTargets(selectedTargets());
   const trashSelection = () => trashTargets(selectedTargets());
-  const moveSelection = trigger => moveTargets(selectedTargets(), trigger);
+  const moveSelection = trigger => {
+    const close = () => { setMoveOpen(false); trigger.focus(); };
+    if (moveTargets(selectedTargets(), { trigger, alignment: 'end', onClose: close, onEscape: close })) setMoveOpen(true);
+  };
   const openSelectionMenu = (event, id) => {
     if (!itemActions || !selection.active) return false;
     const ids = selection.isChecked(id) ? selection.selectedIds : [...selection.selectedIds, id];
     const targets = targetsFor(ids);
     if (targets.length === 0 || targets.some(target => target.saved.status === 'trashed')) return false;
     if (!selection.isChecked(id)) selection.toggle(id);
-    const trigger = event.currentTarget;
     const count = targets.length, all = count >= selection.total;
     showItemMenu(event, buildCollectionSelectionMenu(
       { count, total: selection.total, allFavorite: targets.every(target => target.favorite) },
       { 'select-all': () => (all ? selection.clear() : selection.selectAll()), 'toggle-favorite': () => favoriteTargets(targets),
-        'move-to': () => moveTargets(targets, trigger), trash: () => trashTargets(targets) }));
+        'move-to': () => openFromItemMenu(handoff => moveTargets(targets, handoff)), trash: () => trashTargets(targets) }));
     return true;
   };
   // Delete or Backspace trashes the selection, only while selecting and only when the selection owns the keyboard.
@@ -182,7 +175,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       'toggle-favorite': () => itemActions.favoriteNote(id, saved.revision, !saved.favorite),
       'duplicate': () => itemActions.noteAction('duplicate', id),
       'open-in-new-tab': () => itemActions.noteAction('open-in-new-tab', id),
-      'move-to': () => itemActions.noteAction('move-to', id, returnFocusTo(trigger)),
+      'move-to': () => openFromItemMenu(handoff => itemActions.noteAction('move-to', id, handoff)),
       'trash': () => itemActions.noteAction('trash', id),
     }));
   });
@@ -197,7 +190,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       'toggle-favorite': () => itemActions.favoriteFolder(id, record.revision, !record.favorite),
       'duplicate': () => itemActions.duplicateFolder(id, record.revision),
       'open-in-new-tab': () => itemActions.openFolderInNewTab(id),
-      'move-to': () => itemActions.moveFolder(record, returnFocusTo(trigger)),
+      'move-to': () => openFromItemMenu(handoff => itemActions.moveFolder(record, handoff)),
       'trash': () => itemActions.trashFolder(id, record.revision),
     }));
   });

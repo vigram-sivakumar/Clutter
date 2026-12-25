@@ -1194,6 +1194,10 @@ test('Recents lists the last edited notes, newest first and capped; Favorites an
   assert.deepEqual(recent.map(row => row.id).slice(0, 3), ['n13', 'n12', 'n11'], 'newest edit first');
   assert.equal(recent.some(row => row.id === 'never'), false, 'a note with no edit time is left out');
   assert.deepEqual(recentNotes([{ id: 'b', lastEditedAt: 't' }, { id: 'a', lastEditedAt: 't' }]).map(row => row.id), ['a', 'b'], 'equal times keep a stable order');
+  const { holdEditTime } = await import('../../ui/src/features/sidebar/notes/recentNotes.mjs');
+  const live = [{ id: 'open', lastEditedAt: '2026-12-26T10:00:00.000Z' }, { id: 'other', lastEditedAt: '2026-12-24T10:00:00.000Z' }];
+  assert.deepEqual(recentNotes(holdEditTime(live, { pageId: 'open', lastEditedAt: '2026-12-23T10:00:00.000Z' })).map(row => row.id), ['other', 'open'], 'the open page keeps the time it had when opened, even after an edit');
+  assert.deepEqual(recentNotes(holdEditTime(live, { pageId: 'gone', lastEditedAt: null })).map(row => row.id), ['open', 'other'], 'a hold for no listed page changes nothing');
 
   const entry = (pageId, extra) => ({ pageId, status: 'active', revision: 1, favorite: false, role: 'note', day: null, parentFolderId: null, ...extra });
   const ids = Array.from({ length: 12 }, (_, index) => 'note' + String(index).padStart(2, '0'));
@@ -1208,9 +1212,11 @@ test('Recents lists the last edited notes, newest first and capped; Favorites an
       import {createRoot} from 'react-dom/client';
       import {WorkspaceSidebar} from './features/sidebar/WorkspaceSidebar.jsx';
       import {ToastProvider} from './components/toast/ToastProvider.tsx';
-      createRoot(document.querySelector('#root')).render(<ToastProvider><WorkspaceSidebar spaceName="Space" spaceId="s"
+      const root = createRoot(document.querySelector('#root'));
+      window.show = (selected, meta) => root.render(<ToastProvider><WorkspaceSidebar spaceName="Space" spaceId="s"
         spaces={[{spaceId:'s',displayName:'Space'}]} folders={[]} pages={${JSON.stringify(pages)}} pageMetadata={${JSON.stringify(metadata)}}
-        resourceMetadata={${JSON.stringify(resourceMetadata)}} /></ToastProvider>);
+        resourceMetadata={meta} selectedPageId={selected} /></ToastProvider>);
+      window.show('note07', ${JSON.stringify(resourceMetadata)});
     ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
   });
   const errors = [], virtual = new VirtualConsole(); virtual.on('jsdomError', error => errors.push(error.message));
@@ -1235,6 +1241,15 @@ test('Recents lists the last edited notes, newest first and capped; Favorites an
     assert.equal(more('Recents').textContent, 'Show less');
     more('Recents').click();
     await wait(() => titles('Recents').length === 5);
+    // The open page holds its place while it is edited (note07 is the fifth newest), and moves to the top only when another page opens.
+    const edited = resourceMetadata.map(item => item.resourceId === 'note07' ? { ...item, lastEditedAt: '2026-12-30T09:00:00.000Z' } : item);
+    const settle = () => new Promise(resolve => setTimeout(resolve, 60));
+    dom.window.show('note07', edited);
+    await settle();
+    assert.deepEqual(titles('Recents'), ['Title note11', 'Title note10', 'Title note09', 'Title note08', 'Title note07'], 'the open page does not move while it is edited');
+    dom.window.show('note00', edited);
+    await wait(() => titles('Recents')[0] === 'Title note07');
+    assert.deepEqual(titles('Recents'), ['Title note07', 'Title note11', 'Title note10', 'Title note09', 'Title note08'], 'leaving the page re-sorts Recents with the live times');
     // Favorites: five of seven, then "2 more".
     assert.equal(titles('Favorites').length, 5);
     assert.equal(more('Favorites').textContent, '2 more');

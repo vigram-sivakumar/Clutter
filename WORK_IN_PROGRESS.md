@@ -6,6 +6,48 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Recents holds the open page — 25 December 2026 (implemented, uncommitted, awaiting user's visual check)
+
+- **Approved:** Option A. The open page keeps the edit time it had when it was opened, so its Recents row does not move while
+  you edit. Leaving it (another page, folder or view) re-sorts with live times. Tab close is not a trigger.
+- `WorkspaceSidebar.jsx` takes the hold when `selectedPageId` changes (`recentHold`); `recentNotes.mjs` `holdEditTime` applies it.
+  Other rows keep live times. Core and storage are unchanged.
+- **Evidence:** `ui-components.test.mjs` "Recents lists…" renders the sidebar, edits the open note, and checks it stays, then moves
+  on leaving. A mutation without the hold fails it. Boundaries, hook lint (4 existing warnings) and whitespace pass.
+- **Not checked:** the app itself, the full test suite, and a page with a brand-new note (it stays out of Recents until you leave).
+
+### Top bar icon size — 25 December 2026 (implemented, uncommitted, awaiting user's visual check)
+
+- **Requested:** window tabs and the breadcrumb show a smaller saved icon than the sidebar, sized in CSS.
+- `--top-bar-item-image-size` (16px), `-image-radius` (4px) and `-emoji-size` (12px, was 13px) in `tokens.css` size both slots;
+  the `size`/`radius` props in `WorkspaceTabs.jsx` and `PageBreadcrumb.jsx` are removed. Both slots stay 20px. The sidebar keeps the default `--radius-sm` (6px).
+- Images in the breadcrumb's dropdown menus stay 20px, now with the default 6px corners (were 4px).
+- Static checks only. No test suite, no visual check.
+
+### Right-click Move to in collection views — 25 December 2026 (implemented, uncommitted, awaiting user's visual check)
+
+- **Cause:** `FolderPane` built its own handoff (`returnFocusTo(card)`) instead of `useMenuHandoff`, so the picker anchored to the
+  item and the mark was dropped with the menu.
+- **Fix:** `useContextMenu` owns the handoff and returns `openChild`; note, folder and selection Move to use it. `MenuHandoff`
+  gained `offset` and `returnFocus`. `returnFocusTo` is removed. After mouse use, focus is no longer forced onto the item.
+- **Evidence:** Chromium recording of story `ContextMenu/HandsOffToPicker`; typecheck, boundaries, hook lint. Test suite and app unrun.
+- **Open:** a sidebar row's right-click menu still hands off to its More button (current contract), so that picker opens there.
+
+### Overlay entrance and exit — 25 December 2026 (implemented, uncommitted, awaiting user's visual check)
+
+- `Overlay` now plays an exit as well as an entrance: anchored 170ms in / 120ms out, centered 220ms / 140ms, scrim with its
+  dialog. Transitions replaced keyframes, so closing midway reverses. None on keyboard use or a menu handoff.
+- **First version was wrong:** it passed static checks but showed no entrance or visible exit. Presence is now decided during render.
+- Also: the cover picker keeps its content while leaving, the welcome dialogs use the shared motion without the entry fade, and the
+  Dialog story no longer turns motion off.
+- **Evidence:** Chromium recordings of menu, submenu, reopen midway, keyboard, picker close after handoff, dialog, and dialog
+  with reduced motion; typecheck, boundaries, hook lint. Test suite, WebKit, welcome dialogs, cover picker and the desktop app are unchecked.
+- **Conditional overlays:** `OverlayPresence` keeps the last content of an overlay its caller renders only while needed, until the
+  exit ends. Used by the dialogs in `app.jsx`, `WorkspaceSidebar.jsx`, `SidebarSpaceMenu.jsx`, `FolderMoveDialog.jsx`, and by the
+  right-click menus (`useContextMenu`, `PageCover.jsx`). Story `MountedWhileOpen`; recorded in Chromium with the ContextMenu
+  story (close, choose, new target midway, keyboard, focus). The app's own dialogs are wired but not recorded.
+- **Open, minor:** Toast still uses keyframes; the Calendar bar animates `width`.
+
 ### Window tab DOM simplified — 25 December 2026 (implemented, uncommitted, not checked in the app)
 
 - Removed the `.window-tabs__main` wrapper (the strip, new tab and overflow are direct children of `.window-tabs`) and the
@@ -19,12 +61,12 @@ Permanent authorities remain the architecture, contracts and scoped records.
 - **Problem:** a menu closed at once while its picker faded in from 0%, so the page showed through.
 - **Rejected by the user:** an instant swap with no entrance (reverted).
 - **Approved direction:** keep one background and swap only the content, smoothly. `overlay/hooks/useOverlayMorph.ts` resizes
-  an opaque backing from the old surface to the new (270ms); old and new content crossfade together over
-  150 to 270ms by distance, with a 2px blur. A first version faded them one after the other and left the box nearly empty.
+  an opaque backing from the old surface to the new (220ms); old and new content crossfade together over
+  80 to 130ms by distance (shortened at the user's request), with a 2px blur. A first version faded them one after the other and left the box nearly empty.
   `useMenuHandoff` captures the outgoing surface. No caller, focus, Escape or modal changes. Reduced motion only fades.
 - **Evidence:** ad hoc Chromium recording of story `HandsOffToPicker` (open, Escape back, Escape midway, reduced motion) and the
   cover picker; typecheck, boundaries and hook lint. Test suite, WebKit and the desktop app are unrun.
-- **Known limit:** a menu opened by right-click is anchored at the pointer, not the button, so its picker still fades in.
+- **Known limit:** a sidebar row's right-click menu is anchored at the pointer, not the button, so its picker still fades in.
 
 ### Breadcrumb path and task parent — 25 December 2026 (implemented, uncommitted)
 
@@ -5012,3 +5054,36 @@ source and DOM passes.
   Next action: user checks the running preview; apply further UI feedback before
   implementing Core movement. Templates conversion and durable activity remain
   pending decisions outside this fix.
+
+### Implemented and probed — stuck row checkbox after right-click menu and Move to
+
+- User report: right-click a row, choose Move to, press Escape; the row keeps
+  its checkbox after the pointer has moved away. Reproduced in Chromium and
+  Playwright WebKit with the real pointer (probe story removed afterwards).
+- Root cause: a menu handed to a picker is reopened by the picker's Escape
+  (`useMenuHandoff` finish-back). The Escape has already made input modality
+  `keyboard`, so the reopened menu's `useOverlayFocus` recorded itself as
+  keyboard-opened. Its own Escape then restored focus to the row, and
+  `:focus-visible`/`:focus-within` drew the checkbox.
+- Fix at the owners: new `components/overlay/hooks/overlayOpenedBy.ts` keeps the
+  opening modality of the trigger's menu across a handoff (the picker's opening
+  does not replace it; a resumed menu reuses it). `useOverlayFocus` takes an
+  `anchorRef` (passed by `Overlay`) and resolves its opening through it;
+  `useMenuHandoff` begins/ends the handoff on the trigger.
+- Second fault, same symptom: `SelectableLeading.css` revealed the checkbox on
+  any `:focus-within`, so pointer focus (a click, or a menu that restored focus)
+  looked hovered. Focus now reveals only under
+  `html[data-overlay-input='keyboard']`, the gate `Entry.css` already uses.
+  Hover, checked and selecting states are unchanged.
+- `App` now calls `trackInputModality` at its root, so the document attribute
+  exists even when no overlay or input has mounted yet.
+- Probe results (both engines): left click then pointer away → unchecked; right
+  click, Move to, Escape, Escape → focus on BODY, unchecked; keyboard Tab →
+  focused row shows its checkbox. Static checks pass: typecheck, boundaries,
+  lint (4 existing warnings, 0 errors), whitespace.
+- Not done: no test suite run (user instruction). The real-pointer Playwright
+  spec required by AGENTS.md for hover/focus-visible work is not yet added.
+- Separate finding, not changed: a menu opened with the keyboard `ContextMenu`
+  key (Chromium) does not return focus to the row on Escape. Identical before
+  and after this change; needs its own investigation.
+- Uncommitted; no commit or push.

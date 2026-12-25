@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Overlay } from '../overlay/Overlay';
+import { OverlayPresence } from '../overlay/OverlayPresence';
 import { OverflowMenuBody } from '../menu/OverflowMenu';
 import { MenuPointAnchor } from '../menu/MenuAnchor';
+import { useMenuHandoff } from '../menu/useMenuHandoff';
 
 /** Text the platform's own menu keeps (a rename in progress, a field): a right-click there opens no menu of ours. */
 const EDITABLE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
@@ -13,6 +15,8 @@ const EDITABLE = 'input, textarea, select, [contenteditable=""], [contenteditabl
  * `buildResourceMenu` returns. The menu opens at the pointer (at the target's corner for a keyboard-invoked menu), closes on
  * choosing, Escape or an outside click, and returns focus to the target. A target the caller leaves `show` out of, or
  * one with no items, keeps the platform's own menu. The target carries `data-context-open` while its menu is open.
+ * An action that opens a picker runs through the returned `openChild(context => ...)` (`useMenuHandoff`): the picker takes the
+ * menu's place at the same point, the target stays marked, and Escape steps back to the menu.
  */
 export function useContextMenu() {
   const [request, setRequest] = useState(null);
@@ -31,27 +35,30 @@ export function useContextMenu() {
     // A keyboard-invoked context menu has no pointer: open at the target's corner.
     const keyboard = event.clientX === 0 && event.clientY === 0 && event.detail === 0;
     returnRef.current = event.currentTarget;
-    setRequest({ point: { x: keyboard ? rect.left : event.clientX, y: keyboard ? rect.bottom : event.clientY }, ...menu });
+    setRequest({ open: true, point: { x: keyboard ? rect.left : event.clientX, y: keyboard ? rect.bottom : event.clientY }, ...menu });
   }, []);
-  const close = useCallback(() => setRequest(null), []);
-  // The item the menu was opened on shows it while the menu is open (`data-context-open`; each item's stylesheet gives it the
+  // The request outlives the menu while a picker has its place, so the point stays and Escape can bring the menu back.
+  const onOpenChange = useCallback(open => setRequest(current => current && { ...current, open }), []);
+  const handoff = useMenuHandoff({ onOpenChange }, anchorRef, 'start', { offset: 0, returnFocusRef: returnRef });
+  const shown = Boolean(request) && (request.open || handoff.active);
+  // The item the menu was opened on shows it while the menu, or the picker that replaced it, is open (`data-context-open`; each item's stylesheet gives it the
   // accent tint a checked item has), so it is clear what the menu acts on.
   useEffect(() => {
-    const target = request ? returnRef.current : null;
+    const target = shown ? returnRef.current : null;
     if (!target) return undefined;
     target.setAttribute('data-context-open', '');
     return () => target.removeAttribute('data-context-open');
-  }, [request]);
+  }, [shown, request?.point]);
 
-  const element = request && (
-    <>
+  const element = (
+    <OverlayPresence>{shown && <>
       <MenuPointAnchor point={request.point} anchorRef={anchorRef} />
-      <Overlay open onClose={close} anchorRef={anchorRef} returnFocusRef={returnRef} side="bottom" alignment="start" offset={0}
+      <Overlay open={request.open} onClose={() => onOpenChange(false)} anchorRef={anchorRef} returnFocusRef={returnRef} side="bottom" alignment="start" offset={0}
         suppressReturnFocusRef={suppressReturnFocusRef}>
         <OverflowMenuBody items={request.items} menuLabel={request.menuLabel} onSelect={request.onSelect}
-          onOpenChange={open => { if (!open) close(); }} suppressReturnFocusRef={suppressReturnFocusRef} />
+          onOpenChange={onOpenChange} suppressReturnFocusRef={suppressReturnFocusRef} />
       </Overlay>
-    </>
+    </>}</OverlayPresence>
   );
-  return { show, element };
+  return { show, element, openChild: handoff.openChild };
 }

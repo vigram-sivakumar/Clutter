@@ -426,6 +426,12 @@ caller, not a detail of its first one. Adding or changing one requires:
      stay separate overlays but read as one surface: `useMenuHandoff` captures
      the outgoing one and `Overlay` (`useOverlayMorph`) resizes a shared backing
      while the content changes, in both directions. Callers add no motion.
+     `Overlay` owns the entrance and exit of every surface and its scrim. A
+     closed overlay stays mounted and inert until its exit ends. Opening or
+     closing by keyboard has no motion, and reduced motion keeps only the fade.
+     A caller that renders an overlay only while it has a target wraps it in
+     `OverlayPresence`, which keeps the last content until the exit ends;
+     without it, removing the overlay closes it at once.
    - *Keyboard navigation* skips disabled rows, supports Home and End, and
      activates with Enter and Space. A nested control owns its own activation
      and never activates its row. Disabled rows are inert.
@@ -600,6 +606,9 @@ The shared menu handoff captures the actual invoking More button, never the
 transient focused menu item. Notes and folders retain row affordances and
 active trigger styling while Move or Change icon replaces the menu. Pickers
 reuse the root menu alignment, Overlay positioning/focus and its Escape API.
+On a collection page a right-click menu has no button: `useContextMenu` runs the
+same handoff from the point it opened at (`openChild`), so the picker takes the
+menu's place, the item stays marked and focus returns to the item.
 Escape returns to the invoking resource menu; dismissal and accepted choices
 finish the flow. This is UI presentation state, not a second command owner.
 Inbox's count derives from active unfiled notes in the existing page/metadata

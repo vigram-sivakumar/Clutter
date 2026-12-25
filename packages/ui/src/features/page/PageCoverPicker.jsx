@@ -157,14 +157,14 @@ export function PageCoverPicker({ open, anchorRef, returnFocusRef, fromCover, on
       onClose={onClose}
       onEscape={onEscape}
     >
-      {open && <CoverSources
+      <CoverSources
         onSelect={onSelect}
         onRemove={onRemove}
         browse={browse}
         openExternal={openExternal}
         orientation={orientation}
         savedNote={savedNote}
-      />}
+      />
     </Overlay>
   );
 }

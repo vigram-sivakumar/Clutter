@@ -23,7 +23,7 @@ function PlainBreadcrumbIcon({ item }) {
   if (!item.image) return fallback;
 
   return (
-    <AppThumbnail src={item.image.src} pending={item.image.pending} size={20} radius={4} fallback={fallback}
+    <AppThumbnail src={item.image.src} pending={item.image.pending} fallback={fallback}
       referrerPolicy="no-referrer" />
   );
 }

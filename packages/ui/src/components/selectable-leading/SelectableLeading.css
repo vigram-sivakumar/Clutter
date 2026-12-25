@@ -21,13 +21,18 @@
   display: inline-flex;
 }
 
-[data-selection-id]:is(:hover, :focus-within) .selectable-leading__rest,
+/* Hover reveals the box. Focus does too, but only for keyboard focus: a row that keeps pointer focus after a click,
+   a menu or a picker must not look hovered once the pointer has moved away. html[data-overlay-input] is the shared
+   input modality (interaction/inputModality.ts), the same gate Entry.css uses for its focus-within reveal. */
+[data-selection-id]:hover .selectable-leading__rest,
+:where(html[data-overlay-input='keyboard']) [data-selection-id]:focus-within .selectable-leading__rest,
 [data-selection-id][data-checked] .selectable-leading__rest,
 [data-selection-id][data-selecting] .selectable-leading__rest {
   visibility: hidden;
 }
 
-[data-selection-id]:is(:hover, :focus-within) .selectable-leading__box,
+[data-selection-id]:hover .selectable-leading__box,
+:where(html[data-overlay-input='keyboard']) [data-selection-id]:focus-within .selectable-leading__box,
 [data-selection-id][data-checked] .selectable-leading__box,
 [data-selection-id][data-selecting] .selectable-leading__box {
   visibility: visible;

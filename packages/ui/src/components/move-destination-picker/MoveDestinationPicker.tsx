@@ -47,6 +47,8 @@ export interface MoveDestinationPickerProps {
   rootAvatar?: PickerListProps['rootAvatar'];
   side?: OverlaySide;
   alignment?: OverlayAlignment;
+  /** The gap to the anchor; defaults to the Overlay's. */
+  offset?: number;
   /** The picker's accessible name (default "Move to"). Another list reusing it (the templates picker) names itself here. */
   label?: string;
   /** The search box's placeholder (default "Search folders"). */
@@ -92,6 +94,7 @@ export function MoveDestinationPicker({
   autoHighlightFirst,
   side,
   alignment,
+  offset,
   spaces,
   spaceId,
   onSpaceChange,
@@ -140,7 +143,7 @@ export function MoveDestinationPicker({
       />
   );
   return anchorRef ? (
-    <Popover className="move-destination-picker" anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} onEscape={onEscape} side={side} alignment={alignment} modal aria-label={label}>
+    <Popover className="move-destination-picker" anchorRef={anchorRef} returnFocusRef={returnFocusRef} open={open} onClose={onClose} onEscape={onEscape} side={side} alignment={alignment} offset={offset} modal aria-label={label}>
       {card}
     </Popover>
   ) : (

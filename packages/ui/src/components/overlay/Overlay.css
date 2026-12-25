@@ -41,8 +41,29 @@
   background: var(--overlay-scrim);
 }
 
+/* The scrim and its dialog enter and leave as one, with the same timing. */
+.overlay[data-animated] .overlay__backdrop--tinted {
+  transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@starting-style {
+  .overlay[data-animated] .overlay__backdrop--tinted {
+    opacity: 0;
+  }
+}
+
 .overlay__backdrop--tinted.overlay__backdrop--scrim-strong {
   background: var(--overlay-scrim-strong);
+}
+
+.overlay[data-closing] .overlay__backdrop,
+.overlay[data-closing] .overlay__surface {
+  pointer-events: none;
+}
+
+.overlay[data-closing] .overlay__backdrop--tinted {
+  opacity: 0;
+  transition-duration: 140ms;
 }
 
 /* The one surface a menu and its picker share while one replaces the other (useOverlayMorph). */
@@ -58,7 +79,24 @@
 }
 
 .overlay__content--animated {
-  animation: overlay-enter 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 1;
+  transform: translate(0, 0) scale(1);
+  transition:
+    opacity 170ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 170ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@starting-style {
+  .overlay__content--animated {
+    opacity: 0;
+    transform: translate(var(--overlay-x), var(--overlay-y)) scale(0.98);
+  }
+}
+
+.overlay[data-closing] .overlay__content--animated {
+  opacity: 0;
+  transform: translate(var(--overlay-x), var(--overlay-y)) scale(0.98);
+  transition-duration: 120ms;
 }
 
 .overlay__content--top {
@@ -87,35 +125,36 @@
 }
 
 .overlay__content--animated.overlay__content--center {
-  animation: overlay-enter-centered 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition-duration: 220ms;
 }
 
-@keyframes overlay-enter {
-  from {
-    opacity: 0;
-    transform: translate(var(--overlay-x), var(--overlay-y)) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate(0, 0) scale(1);
-  }
-}
-
-@keyframes overlay-enter-centered {
-  from {
+@starting-style {
+  .overlay__content--animated.overlay__content--center {
     opacity: 0;
     transform: scale(0.95);
   }
+}
 
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.overlay[data-closing] .overlay__content--animated.overlay__content--center {
+  opacity: 0;
+  transform: scale(0.95);
+  transition-duration: 140ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .overlay__content--animated {
-    animation: none;
+    transition-property: opacity;
+  }
+
+  @starting-style {
+    .overlay__content--animated,
+    .overlay__content--animated.overlay__content--center {
+      transform: none;
+    }
+  }
+
+  .overlay[data-closing] .overlay__content--animated,
+  .overlay[data-closing] .overlay__content--animated.overlay__content--center {
+    transform: none;
   }
 }

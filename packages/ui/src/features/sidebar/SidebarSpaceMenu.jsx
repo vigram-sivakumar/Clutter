@@ -4,6 +4,7 @@ import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { OverflowMenuBody } from '../../components/menu/OverflowMenu';
 import { MenuItem } from '../../components/menu/MenuItem';
 import { Overlay } from '../../components/overlay/Overlay';
+import { OverlayPresence } from '../../components/overlay/OverlayPresence';
 import { buildSpaceMenu } from '../resource-actions/buildResourceMenu.ts';
 import { CreateSpaceDialog } from '../space-creation/CreateSpaceDialog';
 import { SettingsDialog } from '../settings/SettingsDialog';
@@ -86,25 +87,29 @@ export function SidebarSpaceMenu({ name, activeSpaceId, spaces, onSwitchSpace, o
           })}
         </OverflowMenuBody>
       </Overlay>
-      {dialog === 'in-app' && (
-        <CreateSpaceDialog
-          variant="in-app"
-          onSave={saveSpace}
-          onClose={() => setDialog(null)}
-          returnFocusRef={anchorRef}
-        />
-      )}
-      {dialog === 'settings' && (
-        <SettingsDialog
-          spaces={entries}
-          activeSpaceId={activeSpaceId}
-          onUpdateSpace={onUpdateSpace}
-          onRenameSpace={onRenameSpace}
-          onDeleteSpace={onDeleteSpace}
-          onClose={() => setDialog(null)}
-          returnFocusRef={anchorRef}
-        />
-      )}
+      <OverlayPresence>
+        {dialog === 'in-app' && (
+          <CreateSpaceDialog
+            variant="in-app"
+            onSave={saveSpace}
+            onClose={() => setDialog(null)}
+            returnFocusRef={anchorRef}
+          />
+        )}
+      </OverlayPresence>
+      <OverlayPresence>
+        {dialog === 'settings' && (
+          <SettingsDialog
+            spaces={entries}
+            activeSpaceId={activeSpaceId}
+            onUpdateSpace={onUpdateSpace}
+            onRenameSpace={onRenameSpace}
+            onDeleteSpace={onDeleteSpace}
+            onClose={() => setDialog(null)}
+            returnFocusRef={anchorRef}
+          />
+        )}
+      </OverlayPresence>
     </>
   );
 }

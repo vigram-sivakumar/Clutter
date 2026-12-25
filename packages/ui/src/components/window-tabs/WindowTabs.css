@@ -61,8 +61,11 @@
 
 /* Always reserve 20px for the leading slot so adding/removing the close button never shifts tab width. */
 .entry.window-tab__pane > .entry__leading {
+  --thumbnail-size: var(--top-bar-item-image-size);
+  --thumbnail-radius: var(--top-bar-item-image-radius);
   width: 20px;
   height: 20px;
+  font-size: var(--top-bar-item-emoji-size);
 }
 
 /* Split tab (2 panes): same pane behavior with a narrower max-width and a short divider between panes. */

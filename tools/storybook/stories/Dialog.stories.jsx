@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Dialog } from '../../../packages/ui/src/components/dialog/Dialog';
+import { OverlayPresence } from '../../../packages/ui/src/components/overlay/OverlayPresence';
 import { Confirmation } from '../../../packages/ui/src/components/confirmation/Confirmation';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { Input } from '../../../packages/ui/src/components/input/Input.jsx';
@@ -15,7 +16,7 @@ function DialogExample({ size, backdrop, dismissible, initialOpen = true, childr
     <>
       <Button ref={returnFocusRef} onClick={() => setOpen(true)}>Open dialog</Button>
       <Dialog open={open} onClose={() => setOpen(false)} size={size} backdrop={backdrop} dismissible={dismissible}
-        aria-label="Example dialog" animate={false} returnFocusRef={returnFocusRef}>
+        aria-label="Example dialog" returnFocusRef={returnFocusRef}>
         <div style={{ padding: 16, display: 'grid', gap: 12 }}>
           {children ?? <span>Dialog content</span>}
           <Button onClick={() => setOpen(false)}>Done</Button>
@@ -30,6 +31,23 @@ export const Medium = { render: () => <DialogExample size="medium" /> };
 export const Large = { render: () => <DialogExample size="large" /> };
 export const TransparentBackdrop = { render: () => <DialogExample backdrop="transparent" /> };
 export const NoBackdropNotModal = { render: () => <DialogExample backdrop={false} /> };
+
+function MountedWhileOpenExample() {
+  const [note, setNote] = useState(null);
+  return (
+    <>
+      {['Apple', 'Pear'].map(name => <Button key={name} onClick={() => setNote(name)}>{`Delete ${name}`}</Button>)}
+      <OverlayPresence>
+        {note && <Dialog open aria-label={`Delete ${note}?`} onClose={() => setNote(null)}>
+          <Confirmation title={`Delete ${note}?`} confirmLabel="Delete" onConfirm={() => setNote(null)} onCancel={() => setNote(null)} />
+        </Dialog>}
+      </OverlayPresence>
+    </>
+  );
+}
+
+/** A dialog its caller renders only while it has a target. `OverlayPresence` keeps the last target on screen for the exit. */
+export const MountedWhileOpen = { render: () => <MountedWhileOpenExample /> };
 
 export const EscapeClosesAndReturnsFocus = {
   render: () => <DialogExample initialOpen={false}><Input aria-label="Name" /></DialogExample>,

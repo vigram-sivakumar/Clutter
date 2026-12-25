@@ -308,8 +308,9 @@ test('the folder page top bar menu hands Move to the folder with the menu contex
 });
 
 test('system views are title only, an unknown view is not found, and every sidebar shortcut opens and selects its view', async () => {
-  const titles = { unsorted: 'Inbox', templates: 'Templates', assets: 'Assets', 'task-inbox': 'Task inbox', tasks: 'Tasks' };
-  for (const [id, title] of Object.entries(titles)) assert.deepEqual(viewDescriptor(id), { title }, id);
+  const titles = { unsorted: ['Inbox', 'tray'], templates: ['Templates', 'template'], assets: ['Assets', 'layers'], 'task-inbox': ['Task inbox', 'tray'], tasks: ['Tasks', 'circleTick'] };
+  // The glyph is the view's icon in the sidebar and in window tab fallbacks; a system view has no saved icon.
+  for (const [id, [title, glyph]] of Object.entries(titles)) assert.deepEqual(viewDescriptor(id), { title, glyph }, id);
   assert.equal(viewDescriptor('unsorted').icon, undefined, 'system views show no icon for now');
   assert.equal(viewDescriptor('inbox').missing, true, 'the old notes Inbox id is gone');
   assert.equal(viewDescriptor('nope').missing, true);

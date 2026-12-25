@@ -11,6 +11,7 @@ import {
   trackInputModality,
   type InputModality,
 } from '../../../interaction/inputModality';
+import { resolveOpenedBy } from './overlayOpenedBy';
 
 interface UseOverlayFocusOptions {
   open: boolean;
@@ -19,6 +20,8 @@ interface UseOverlayFocusOptions {
   mayRestoreFocus?: (target: HTMLElement) => boolean;
   repairRemainingFocus?: () => void;
   returnFocusRef?: RefObject<HTMLElement>;
+  /** The trigger a menu or picker opened on. A handoff back to it keeps the menu's own opening modality. */
+  anchorRef?: RefObject<HTMLElement>;
   /** An implicit geometry anchor may be unmounted. Unlike an explicit null return ref, that is not an opt-out. */
   implicitAnchorReturn?: boolean;
   /**
@@ -44,6 +47,7 @@ export function useOverlayFocus({
   mayRestoreFocus,
   repairRemainingFocus,
   returnFocusRef,
+  anchorRef,
   implicitAnchorReturn = false,
   suppressReturnFocusRef,
 }: UseOverlayFocusOptions) {
@@ -62,6 +66,7 @@ export function useOverlayFocus({
     mayRestoreFocus,
     repairRemainingFocus,
     returnFocusRef,
+    anchorRef,
     implicitAnchorReturn,
     suppressReturnFocusRef,
   });
@@ -71,6 +76,7 @@ export function useOverlayFocus({
     mayRestoreFocus,
     repairRemainingFocus,
     returnFocusRef,
+    anchorRef,
     implicitAnchorReturn,
     suppressReturnFocusRef,
   };
@@ -78,7 +84,7 @@ export function useOverlayFocus({
     if (open) {
       // The options of the render that opened the overlay: latest is assigned during render, before this effect.
       const opening = latest.current;
-      openedByRef.current = getLastInputModality();
+      openedByRef.current = resolveOpenedBy(opening.anchorRef?.current, getLastInputModality());
       openingFocusRef.current = document.activeElement;
       const target = opening.returnFocusRef
         ? opening.returnFocusRef.current

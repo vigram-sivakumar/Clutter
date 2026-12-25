@@ -1,16 +1,17 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+import type { OverlaySide } from '../Overlay.types';
 
 // When a menu hands its trigger to a picker (or takes it back), the two stay separate overlays with their own focus and
 // Escape rules, but read as one surface: an opaque backing starts at the outgoing surface's box and resizes to the
 // incoming one, while the old and new content crossfade on top of it.
 
-const RESIZE_MS = 270;
+const RESIZE_MS = 220;
 const EASING = 'cubic-bezier(0.25, 1, 0.5, 1)';
-// Old and new content crossfade together, over a time that follows how far the box travels: a small resize with a long
-// fade drags, and a large one with a short fade flickers.
-const MIN_FADE_MS = 150;
-const MS_PER_PX = 2;
+// Old and new content crossfade together, faster than the box resize so the two views don't linger over each other.
+const MIN_FADE_MS = 80;
+const MAX_FADE_MS = 130;
+const MS_PER_PX = 0.8;
 // A slight blur at the seam blends the two views, so they read as one changing rather than two overlapping.
 const SEAM_BLUR = 'blur(2px)';
 
@@ -18,6 +19,7 @@ interface Snapshot {
   rect: DOMRect;
   radius: string;
   shadow: string;
+  side?: OverlaySide;
   content: HTMLElement;
   /** How visible each view already is, so reversing halfway continues the crossfade instead of restarting it. */
   opacity: string;
@@ -33,8 +35,18 @@ interface Morph {
 }
 
 const openContents = new Map<Element, HTMLElement>();
+const openSides = new Map<Element, OverlaySide>();
 const runningMorphs = new WeakMap<HTMLElement, Morph>();
 const handoffs = new WeakMap<Element, Snapshot>();
+
+export function hasOverlayHandoff(anchor: Element | null | undefined): boolean {
+  return anchor ? handoffs.has(anchor) : false;
+}
+
+/** The side the outgoing surface was actually placed on, so its replacement stays on that side if it fits. */
+export function getOverlayHandoffSide(anchor: Element | null | undefined): OverlaySide | undefined {
+  return anchor ? handoffs.get(anchor)?.side : undefined;
+}
 
 /** The element inside an overlay's content that paints its background. */
 function paintedSurface(content: HTMLElement): HTMLElement | null {
@@ -63,14 +75,15 @@ export function captureOverlayHandoff(anchor: Element) {
   }
   const { width, height } = surface.getBoundingClientRect();
   Object.assign(copy.style, {
-    position: 'absolute', animation: 'none', width: `${width}px`, height: `${height}px`,
+    position: 'absolute', transition: 'none', width: `${width}px`, height: `${height}px`,
   });
   const copiedSurface = paintedSurfaceCopy(content, surface, copy);
   if (copiedSurface) Object.assign(copiedSurface.style, { background: 'none', boxShadow: 'none' });
   const visible = getComputedStyle(surface);
   const returning = running && getComputedStyle(running.outgoing);
   const snapshot: Snapshot = {
-    rect: box.getBoundingClientRect(), radius: style.borderRadius, shadow: style.boxShadow, content: copy,
+    rect: box.getBoundingClientRect(), radius: style.borderRadius, shadow: style.boxShadow,
+    side: openSides.get(anchor), content: copy,
     opacity: visible.opacity, filter: visible.filter,
     returning: returning && { opacity: returning.opacity, filter: returning.filter },
   };
@@ -97,8 +110,6 @@ function startMorph(portal: HTMLElement, content: HTMLElement, from: Snapshot): 
   // A host without Web Animations (jsdom) swaps the surfaces directly.
   if (!surface || typeof surface.animate !== 'function') return null;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // The morph is this opening's entrance. Kept off afterwards, or the keyframes would replay when it ends.
-  content.style.animation = 'none';
 
   const target = getComputedStyle(surface);
   const end = { radius: target.borderRadius, shadow: target.boxShadow };
@@ -114,7 +125,7 @@ function startMorph(portal: HTMLElement, content: HTMLElement, from: Snapshot): 
   const size = surface.getBoundingClientRect();
   const travel = Math.max(Math.abs(size.width - from.rect.width), Math.abs(size.height - from.rect.height));
   const fade: KeyframeAnimationOptions = {
-    duration: Math.min(Math.max(travel * MS_PER_PX, MIN_FADE_MS), RESIZE_MS), easing: 'ease-out', fill: 'both',
+    duration: Math.min(Math.max(travel * MS_PER_PX, MIN_FADE_MS), MAX_FADE_MS), easing: 'ease-out', fill: 'both',
   };
   const seam = reduced ? 'none' : SEAM_BLUR;
   const fades = [
@@ -183,11 +194,12 @@ function startMorph(portal: HTMLElement, content: HTMLElement, from: Snapshot): 
   return morph;
 }
 
-export function useOverlayMorph({ open, anchorRef, portalRef, contentRef }: {
+export function useOverlayMorph({ open, anchorRef, portalRef, contentRef, side }: {
   open: boolean;
   anchorRef?: RefObject<HTMLElement>;
   portalRef: RefObject<HTMLDivElement>;
   contentRef: RefObject<HTMLDivElement>;
+  side?: OverlaySide;
 }) {
   const morph = useRef<Morph | null>(null);
   useLayoutEffect(() => {
@@ -199,12 +211,19 @@ export function useOverlayMorph({ open, anchorRef, portalRef, contentRef }: {
     const from = handoffs.get(anchor);
     morph.current = from ? startMorph(portal, content, from) : null;
     return () => {
-      if (openContents.get(anchor) === content) openContents.delete(anchor);
+      if (openContents.get(anchor) === content) {
+        openContents.delete(anchor);
+        openSides.delete(anchor);
+      }
       morph.current?.cancel();
       morph.current = null;
     };
   }, [open, anchorRef, portalRef, contentRef]);
 
-  // Positioning commits after the first measurement, so the destination is read again after every commit.
-  useLayoutEffect(() => { morph.current?.update(); });
+  // Positioning commits after the first measurement, so the destination and resolved side are read after every commit.
+  useLayoutEffect(() => {
+    const anchor = anchorRef?.current;
+    if (open && anchor && side) openSides.set(anchor, side);
+    morph.current?.update();
+  });
 }
