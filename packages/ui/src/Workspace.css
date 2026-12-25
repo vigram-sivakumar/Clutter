@@ -7,15 +7,19 @@
   --sidebar-slide-easing: var(--layout-transition-expand-easing);
   /* The window's top layout. The first row starts one row gap from the window's top, and the sidebar's controls and toggle line up
      with it (`--chrome-control-top`). The macOS traffic lights are placed at build time to the same row (`main.rs`). */
-  --chrome-page-gap: var(--space-8);
+  --chrome-page-gap: var(--space-6);
   /* The vertical gap above the first row and below the tab strip. */
-  --chrome-row-gap: var(--space-8);
+  --chrome-row-gap: var(--space-6);
   /* What the first row keeps clear at its start when the sidebar is collapsed: the traffic lights and the sidebar toggle. */
   --chrome-leading-inset: calc(
     var(--sidebar-toggle-inline-start) + var(--height-md)
   );
-  /* Top offset of the sidebar controls and sidebar toggle, aligned with the window tab strip. */
-  --chrome-control-top: var(--space-8);
+  /* Top offset of the sidebar controls and sidebar toggle, aligned with the page top bar (6px page margin + 6px topbar padding) and the revealed tab strip (centre 26px). */
+  --chrome-control-top: var(--space-12);
+  /* Equal space above and below the revealed 30px tab strip so its centre matches `--chrome-control-top` (26px). */
+  --window-tabs-gap: calc(
+    var(--chrome-control-top) - (var(--height-lg) - var(--height-md)) / 2
+  );
   /* The gap between the sidebar's controls row and its view tabs. */
   --sidebar-header-gap: var(--space-8);
   display: flex;
@@ -76,8 +80,8 @@
   margin-inline-end: var(--chrome-page-gap);
   margin-block-start: var(--chrome-row-gap);
   margin-block-end: var(--chrome-page-gap);
-  /* The gap between the tab strip and the page card. */
-  gap: var(--chrome-row-gap);
+  /* Equal gap above and below the tab strip when revealed. */
+  gap: var(--window-tabs-gap);
   will-change: transform;
   transition:
     margin-inline-start var(--layout-transition-duration)
@@ -88,7 +92,12 @@
    each frame; its bottom edge passes below the window while the tabs show. */
 .page-area[data-tabs-revealed],
 .page-area:has(> .window-tabs-bar :focus-visible, > .window-tabs-bar [data-context-open]) {
-  transform: translateY(calc(var(--height-lg) + var(--chrome-row-gap)));
+  /* Places the 30px tab strip at top `--window-tabs-gap` (15px, centre 30px), with the same gap below it before the page. */
+  transform: translateY(
+    calc(
+      var(--height-lg) + 2 * var(--window-tabs-gap) - var(--chrome-row-gap)
+    )
+  );
 }
 .native-window-shell .page-area {
   /* The Page topbar owns dragging over the Page so its controls receive clicks. */
@@ -111,7 +120,7 @@
   isolation: isolate;
   flex: none;
   height: var(--height-lg);
-  margin-block-start: calc(-1 * (var(--height-lg) + var(--chrome-row-gap)));
+  margin-block-start: calc(-1 * (var(--height-lg) + var(--window-tabs-gap)));
   transition: padding-inline-start var(--layout-transition-duration)
     var(--sidebar-slide-easing);
 }
@@ -120,7 +129,8 @@
 .window-tabs-bar::before {
   content: '';
   position: absolute;
-  inset: calc(-1 * var(--chrome-row-gap)) 0 -16px;
+  inset: calc(-1 * var(--window-tabs-gap)) 0
+    calc(-1 * (var(--window-tabs-gap) - var(--chrome-row-gap) + 16px));
   z-index: -1;
 }
 /* With the tabs hidden and the sidebar collapsed, the page's top bar is the first row, so it clears the window controls. It keeps

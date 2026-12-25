@@ -60,3 +60,7 @@ packages/automation/reports/
 # Local worker secrets and emulator state
 **/.dev.vars
 **/.wrangler/
+
+# Local Cursor design skill and agents (not part of the Clutter repo)
+.cursor/skills/impeccable/
+.cursor/agents/
