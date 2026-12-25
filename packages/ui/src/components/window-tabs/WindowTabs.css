@@ -63,6 +63,7 @@
 .entry.window-tab__pane > .entry__leading {
   --thumbnail-size: var(--top-bar-item-image-size);
   --thumbnail-radius: var(--top-bar-item-image-radius);
+  --note-card-height: var(--top-bar-item-image-size);
   width: 20px;
   height: 20px;
   font-size: var(--top-bar-item-emoji-size);

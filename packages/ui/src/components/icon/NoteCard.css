@@ -1,6 +1,7 @@
 .note-card {
-  width: 17px;
-  height: 20px;
+  height: var(--note-card-height, var(--icon-wrapper));
+  width: auto;
+  aspect-ratio: 17 / 20;
   filter: drop-shadow(0 0.5px 1px rgb(0 0 0 / 0.12));
 }
 .note-card__page {

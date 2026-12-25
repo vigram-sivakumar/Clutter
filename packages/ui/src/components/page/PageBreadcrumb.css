@@ -30,6 +30,7 @@
 .page-breadcrumb__icon {
   --thumbnail-size: var(--top-bar-item-image-size);
   --thumbnail-radius: var(--top-bar-item-image-radius);
+  --note-card-height: var(--top-bar-item-image-size);
   display: inline-flex;
   align-items: center;
   justify-content: center;

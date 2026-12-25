@@ -20,7 +20,9 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 - **Requested:** window tabs and the breadcrumb show a smaller saved icon than the sidebar, sized in CSS.
 - `--top-bar-item-image-size` (16px), `-image-radius` (4px) and `-emoji-size` (12px, was 13px) in `tokens.css` size both slots;
-  the `size`/`radius` props in `WorkspaceTabs.jsx` and `PageBreadcrumb.jsx` are removed. Both slots stay 20px. The sidebar keeps the default `--radius-sm` (6px).
+  the `size`/`radius` props in `WorkspaceTabs.jsx` and `PageBreadcrumb.jsx` are removed. `NoteCard.css` uses `--note-card-height`
+  (default `--icon-wrapper`, 20px) with `aspect-ratio: 17 / 20`, set to `--top-bar-item-image-size` (16px) in both slots. Both slots
+  stay 20px. The sidebar keeps the default `--radius-sm` (6px).
 - Images in the breadcrumb's dropdown menus stay 20px, now with the default 6px corners (were 4px).
 - Static checks only. No test suite, no visual check.
 
