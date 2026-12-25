@@ -33,6 +33,8 @@ for (const [owner, targets] of Object.entries(allowed)) {
     const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const sharedUi = /^packages\/ui\/src\/(?:components|design-system|interaction)\//.test(repoPath(file));
     const check = (spec) => {
+      if (/^date-fns(?:\/|$)/.test(spec) && repoPath(file) !== 'packages/ui/src/components/calendar/dates/dateDisplay.mjs')
+        throw Error('Date formatting dependency must stay in the shared UI date display owner: ' + file + ' -> ' + spec);
       let target;
       if (spec.startsWith('.'))
         target = repoPath(resolve(dirname(file), spec));

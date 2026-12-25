@@ -1,6 +1,6 @@
 import React from 'react';
 import { PROPERTY_IDS } from '@clutter/core';
-import { formatTableDate } from './noteTableData.mjs';
+import { formatActivityDate, formatDateDisplay } from '../../components/calendar/dates/dateDisplay.mjs';
 import { ListText } from '../../components/list/List.jsx';
 import { NoteCover, NoteLeading } from './NoteCells.jsx';
 import { SelectableLeading } from '../../components/selectable-leading/SelectableLeading.jsx';
@@ -16,9 +16,9 @@ export function noteListItems(notes, { onOpen, onContextMenu, selectionFor, drag
   return notes.map(note => {
     const value = id => ({
       description: () => note.description && <ListText key="description">{note.description}</ListText>,
-      created: () => formatTableDate(note.createdAt, now),
-      updated: () => formatTableDate(note.lastEditedAt, now),
-      opened: () => formatTableDate(note.lastOpenedAt, now),
+      created: () => formatDateDisplay(note.createdAt, now),
+      updated: () => formatActivityDate(note.lastEditedAt, now),
+      opened: () => formatActivityDate(note.lastOpenedAt, now),
       cover: () => note.cover && <NoteCover key="cover" pageId={note.pageId} cover={note.cover} title={note.title} />,
     })[id]?.();
     return {

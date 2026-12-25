@@ -8,9 +8,7 @@ import type { ISODate } from './types';
  * `compare.ts`/`math.ts`/`format.ts` that consume this function's result:
  * in any negative-UTC-offset timezone, `new Date("2026-01-01")` evaluates to
  * "2025-12-31, evening, local time," which was flipping `isPast`/`isToday`
- * classification for dates near the local day boundary (see
- * `dateDisplay.ts`'s `parseISODate` and `resolveDate.ts`, which already used
- * this same safe construction independently).
+ * classification for dates near the local day boundary. The shared date-display formatters likewise parse ISO date-only values locally.
  */
 export function toDate(date: ISODate) {
   const [year, month, day] = date.split('-').map(Number);

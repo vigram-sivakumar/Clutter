@@ -1,11 +1,14 @@
 import React from 'react';
+import { useCalendarDay } from '../../calendar/dates/dateClock.mjs';
+import { toDate } from '../../calendar/dates/toDate';
 /**
  * Figma “Calendar with date” (node 2086:36932): reuses the `calendar-blank` frame and solid header band, plus the live day `<text>` (7.5px; a two-digit day is condensed to fit with a 1px margin inside the frame).
  * Stroke and digit use `currentColor` — set `style={{ color: 'var(--foreground-secondary)' }}` when you need Figma’s muted treatment.
  */
 export const CalendarTodayIcon = ({ date, ...svgProps }) => {
+  const today = useCalendarDay();
   const day = new Intl.DateTimeFormat('en', { day: 'numeric' }).format(
-    date ?? new Date()
+    date ?? toDate(today)
   );
   return (
     <svg

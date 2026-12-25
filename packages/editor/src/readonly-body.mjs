@@ -2,6 +2,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { noteSchema, parse } from './schema.mjs';
 import { tableBlockView } from './table-interactions.mjs';
+import { dateNodeView } from './date-node-view.mjs';
 import { imageBlockView } from './image-block-view.mjs';
 
 // A read-only render of a note's body, for places that show a note without editing it (a collection card's preview).
@@ -36,12 +37,13 @@ export function truncateBody(json, maxBlocks) {
  *
  * The title is part of the document and is drawn by the view; a host that shows the title elsewhere hides `[data-title]`.
  */
-export function createReadOnlyBody(target, json, { imageSource, watchImages, maxBlocks = 40 } = {}) {
+export function createReadOnlyBody(target, json, { imageSource, watchImages, formatDateMention, watchCalendarDay, maxBlocks = 40 } = {}) {
   const doc = parse(noteSchema, truncateBody(json, maxBlocks));
   const view = new EditorView(target, {
     state: EditorState.create({ schema: noteSchema, doc }),
     editable: () => false,
     nodeViews: {
+      ...(formatDateMention ? { date: (node, parent) => dateNodeView(node, parent, { format: formatDateMention, watch: watchCalendarDay }) } : {}),
       // The table view's add-row and add-column buttons are disabled for a view that cannot edit.
       table: (node, parent, getPos) => tableBlockView(node, parent, getPos, { nextId: () => '', canEdit: () => false }),
       ...(imageSource ? { image_block: (node, parent) => imageBlockView(node, parent, { source: imageSource, watch: watchImages }) } : {}),

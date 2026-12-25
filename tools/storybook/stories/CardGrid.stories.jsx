@@ -76,6 +76,10 @@ export const FolderNoteCards_ = {
   play: async ({ canvasElement }) => {
     const [plain, rich] = within(canvasElement).getAllByRole('list');
     expect(plain.querySelectorAll('.card__description')).toHaveLength(0);
+    expect(within(rich).getByText('Created 2 December')).toBeInTheDocument();
+    expect(within(rich).getByText('Last edited Yesterday')).toBeInTheDocument();
+    expect(within(rich).getByText('Last edited 1 week ago')).toBeInTheDocument();
+    expect(within(rich).getByText('Last edited 1 year ago')).toBeInTheDocument();
     expect(rich.querySelectorAll('.card__description').length).toBeGreaterThan(0);
     expect(plain.querySelectorAll('.note-cover-banner img').length).toBeGreaterThan(0);
     expect(plain.querySelectorAll('.note-preview[data-preview-state="loading"]').length).toBe(plain.querySelectorAll('.card').length);

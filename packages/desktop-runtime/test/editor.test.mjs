@@ -5518,10 +5518,12 @@ test('upstream table drag selection and clearing keep cells, selection and share
 
 test('a locked title shows its fixed text and refuses local edits while the body stays editable', async (t) => {
   const x = await seeded(t);
+  let label = 'Today, 22 December', refresh, subscribed = false;
   const a = await EditorSession.open({
     client: x.client(), spaceId: x.v.spaceId, pageId: 'p', contextId: 'L', nextId: x.next,
     createReplica: (c, onLocal) => createQualifiedReplica(c, onLocal, x.next, {
-      handleScrollToSelection: () => true, lockedTitle: () => 'Tuesday, 22 December',
+      handleScrollToSelection: () => true, lockedTitle: () => label,
+      watchCalendarDay: callback => { refresh = callback; subscribed = true; return () => { subscribed = false; }; },
     }),
   });
   x.sessions.push(a);
@@ -5531,10 +5533,60 @@ test('a locked title shows its fixed text and refuses local edits while the body
   view.dispatch(view.state.tr.insertText('Typed', 1));
   assert.equal(title(), before, 'a local title edit is refused');
   const node = view.dom.querySelector('[data-title-locked]');
-  assert.equal(node.getAttribute('data-placeholder'), 'Tuesday, 22 December');
+  assert.equal(node.getAttribute('data-placeholder'), 'Today, 22 December');
+  const original = view.state.doc, selection = view.state.selection, saved = ok(await x.read());
+  label = 'Yesterday, 22 December';
+  refresh();
+  assert.equal(view.dom.querySelector('[data-title-locked]').getAttribute('data-placeholder'), label);
+  assert.ok(view.state.doc.eq(original));
+  assert.ok(view.state.selection.eq(selection));
+  assert.equal(ok(await x.read()).head, saved.head);
+  assert.equal(subscribed, true);
   assert.equal(node.getAttribute('contenteditable'), 'false');
   insert(view, 'BODY ');
   assert.match(text(view), /^BODY /, 'the body is still editable');
+  view.destroy();
+  assert.equal(subscribed, false);
+});
+
+test('displaying a fixed date atom in the editor changes only its label on calendar rollover', async (t) => {
+  const x = await seeded(t);
+  const content = body('');
+  content.value.content[1].content = [{ type: 'date', attrs: { value: '2026-12-25' } }];
+  ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId, pageId: 'p', method: 'page.update',
+    operationId: x.next(), expectedHead: x.v.load('p').head, patch: { content } }));
+  let now = new Date(2026, 11, 25);
+  const listeners = new Set();
+  const { formatDateMention } = await import('../../ui/src/components/calendar/dates/dateDisplay.mjs');
+  const a = await EditorSession.open({
+    client: x.client(), spaceId: x.v.spaceId, pageId: 'p', contextId: 'date-atom', nextId: x.next,
+    createReplica: (c, onLocal) => createQualifiedReplica(c, onLocal, x.next, {
+      handleScrollToSelection: () => true,
+      formatDateMention: day => formatDateMention(day, now, 'en-GB'),
+      watchCalendarDay: callback => { listeners.add(callback); return () => listeners.delete(callback); },
+    }),
+  });
+  x.sessions.push(a);
+  const view = x.mount(a);
+  const node = view.dom.querySelector('[data-date]');
+  assert.equal(node.textContent, 'Today');
+  const original = view.state.doc, head = ok(await x.read()).head;
+  const target = document.createElement('div');
+  document.body.appendChild(target);
+  const { createReadOnlyBody } = await import('../../editor/src/readonly-body.mjs');
+  const readOnly = createReadOnlyBody(target, content.value, {
+    formatDateMention: day => formatDateMention(day, now, 'en-GB'),
+    watchCalendarDay: callback => { listeners.add(callback); return () => listeners.delete(callback); },
+  });
+  t.after(() => readOnly.destroy());
+  assert.equal(target.querySelector('[data-date]').textContent, 'Today');
+  now = new Date(2026, 11, 26);
+  for (const listener of listeners) listener();
+  assert.equal(node.textContent, 'Yesterday');
+  assert.equal(target.querySelector('[data-date]').textContent, 'Yesterday');
+  assert.equal(node.getAttribute('data-date'), '2026-12-25');
+  assert.ok(view.state.doc.eq(original));
+  assert.equal(ok(await x.read()).head, head);
 });
 
 test('Core refuses an editor save that changes a Daily Note title', async (t) => {

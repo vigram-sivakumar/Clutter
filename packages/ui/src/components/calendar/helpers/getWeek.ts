@@ -1,6 +1,6 @@
 import type { CalendarDate } from '../models/CalendarDate';
 
-import { isSame, isToday } from '../dates/compare';
+import { isSame } from '../dates/compare';
 import { toDate } from '../dates/toDate';
 import { toISODate } from '../dates/toISODate';
 import { startOfWeek, type WeekStart } from '../dates/weekStart';
@@ -12,7 +12,8 @@ import { startOfWeek, type WeekStart } from '../dates/weekStart';
 export function getWeek(
   visibleDate: string,
   selectedDate: string | undefined,
-  weekStart: WeekStart = 'sunday'
+  weekStart: WeekStart = 'sunday',
+  today = toISODate(new Date())
 ): CalendarDate[] {
   // Create a Date from the visible date.
   // Local-component parse: `new Date('YYYY-MM-DD')` is UTC midnight, which west of UTC is the day before.
@@ -37,7 +38,7 @@ export function getWeek(
 
       date: date.getDate(),
 
-      isToday: isToday(isoDate),
+      isToday: isoDate === today,
 
       // No active Daily Note means nothing is selected — never falls back
       // to "today" or a locally-remembered date (single source of truth

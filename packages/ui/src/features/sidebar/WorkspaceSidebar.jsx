@@ -1,5 +1,6 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/button/Button.jsx';
+import { useCalendarDay } from '../../components/calendar/dates/dateClock.mjs';
 import { toISODate } from '../../components/calendar/dates/toISODate';
 import { formatDate } from '../../components/calendar/dates/format';
 import { CountBadge } from '../../components/count-badge/CountBadge.jsx';
@@ -192,7 +193,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     expanded: {},
     selectedNote: null,
   });
-  const today = toISODate(new Date());
+  const today = useCalendarDay();
   // Live: only saved Daily Notes that have had content are listed (empty ones stay hidden).
   // The row text is the description, else the weekday; the day number sits in the leading label.
   const dailyEntries = useMemo(() => live
@@ -238,7 +239,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
       controls={
         <>
           <SidebarAction label="Search" icon="magnifyingGlass" />
-          <SidebarCreateMenu onCreate={onCreate} onOpenToday={live && onOpenDailyNote ? () => onOpenDailyNote(today) : undefined} onNewFolder={onCreateFolder && ((trigger) => showFolderDialog(null, trigger))} />
+          <SidebarCreateMenu onCreate={onCreate} onOpenToday={live && onOpenDailyNote ? () => onOpenDailyNote(toISODate(new Date())) : undefined} onNewFolder={onCreateFolder && ((trigger) => showFolderDialog(null, trigger))} />
         </>
       }
       tabs={

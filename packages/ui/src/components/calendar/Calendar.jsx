@@ -9,6 +9,7 @@ import { getWeek } from './helpers/getWeek';
 import { getMonth } from './helpers/getMonth';
 import { moveCalendar } from './helpers/moveCalendar';
 import { getCalendarTitle } from './helpers/getCalendarTitle';
+import { useCalendarDay } from './dates/dateClock.mjs';
 import { toISODate } from './dates/toISODate';
 import { DEFAULT_WEEK_START } from './dates/weekStart';
 import { isValidCalendarDate } from './dates/isValidCalendarDate';
@@ -29,12 +30,13 @@ export function Calendar({
   // Date currently visible in the calendar. Purely a browsing position —
   // independent of selection — so it needs its own fallback when nothing
   // is selected yet.
+  const today = useCalendarDay();
   const validSelectedDate =
     selectedDate && isValidCalendarDate(selectedDate)
       ? selectedDate
       : undefined;
   const [visibleDate, setVisibleDate] = useState(
-    () => validSelectedDate ?? toISODate(new Date())
+    () => validSelectedDate ?? today
   );
   // Follow the active Daily Note into view when one becomes active — but
   // don't jerk the visible month when selection is merely cleared (the
@@ -48,8 +50,8 @@ export function Calendar({
   // The same projection drives the grid and sequential eligibility.
   const weeks =
     mode === 'week'
-      ? [getWeek(visibleDate, validSelectedDate, weekStart)]
-      : getMonth(visibleDate, validSelectedDate, weekStart);
+      ? [getWeek(visibleDate, validSelectedDate, weekStart, today)]
+      : getMonth(visibleDate, validSelectedDate, weekStart, today);
   const dates = weeks.flat();
   const gridRef = useRef(null);
   const pendingFocus = useRef(null);

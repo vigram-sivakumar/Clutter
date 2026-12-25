@@ -8,11 +8,12 @@ import { useToast } from '../../components/toast/ToastProvider';
 import { toISODate } from '../../components/calendar/dates/toISODate.ts';
 import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.jsx';
 import { SettingsSection } from '../settings/settings-section/SettingsSection';
-import { dailyTitle } from '../sidebar/daily-notes/dailyTitle.mjs';
+import { formatActivityDate, formatDailyTitle } from '../../components/calendar/dates/dateDisplay.mjs';
+import { useDateClock, useCalendarDay } from '../../components/calendar/dates/dateClock.mjs';
+import { toDate } from '../../components/calendar/dates/toDate';
 import { CollectionPage } from './CollectionPage.jsx';
 import { CreateCards } from './CreateCards.jsx';
 import { viewDescriptor } from './collectionDescriptors.mjs';
-import { formatTableDate } from './noteTableData.mjs';
 
 const RECENTLY_OPENED_MAX = 10;
 
@@ -49,6 +50,8 @@ function NewTabCreate({ model }) {
 export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, pages = [], pageMetadata = [], resourceMetadata = [], active, visible }) {
   const descriptor = viewDescriptor(viewId);
   const [query, setQuery] = useState('');
+  const now = new Date(useDateClock());
+  const today = useCalendarDay();
   const recentlyOpened = useMemo(() => {
     if (viewId !== 'new-tab') return [];
     const metadataById = new Map(pageMetadata.map((item) => [item.pageId, item]));
@@ -63,14 +66,14 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
         const lastOpenedAt = openedById.get(page.pageId);
         if (!lastOpenedAt || meta?.status === 'trashed') return null;
         const role = meta?.role ?? 'note';
-        const title = role === 'daily-note' && meta?.day ? dailyTitle(meta.day) : page.title || (page.kind === 'task' ? 'New task' : 'New note');
+        const title = role === 'daily-note' && meta?.day ? formatDailyTitle(meta.day, toDate(today)) : page.title || (page.kind === 'task' ? 'New task' : 'New note');
         const day = role === 'daily-note' && meta?.day ? Number(meta.day.slice(-2)) : undefined;
         return { pageId: page.pageId, kind: page.kind, role, day, title, icon: meta?.icon, lastOpenedAt };
       })
       .filter(Boolean)
       .sort((a, b) => (a.lastOpenedAt < b.lastOpenedAt ? 1 : a.lastOpenedAt > b.lastOpenedAt ? -1 : a.pageId < b.pageId ? -1 : 1))
       .slice(0, RECENTLY_OPENED_MAX);
-  }, [viewId, pages, pageMetadata, resourceMetadata]);
+  }, [viewId, pages, pageMetadata, resourceMetadata, today]);
 
   return (
     <CollectionPage
@@ -102,7 +105,7 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
                   <Entry
                     key={item.pageId}
                     leading={<RecentLeading item={item} />}
-                    subtitle={formatTableDate(item.lastOpenedAt)}
+                    subtitle={formatActivityDate(item.lastOpenedAt, now)}
                     onClick={model.frozen ? undefined : () => void model.open(item.pageId)}
                   >
                     {item.title}

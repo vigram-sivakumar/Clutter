@@ -1,4 +1,7 @@
 import React from 'react';
+import { useCalendarDay } from '../../components/calendar/dates/dateClock.mjs';
+import { formatOrdinalDay } from '../../components/calendar/dates/dateDisplay.mjs';
+import { toDate } from '../../components/calendar/dates/toDate';
 import { Card } from '../../components/card/Card.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { menuActions } from '../resource-actions/resourceActions.ts';
@@ -33,16 +36,10 @@ function NoteArt() {
   );
 }
 
-function ordinalDay(day) {
-  const mod100 = day % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${day}th`;
-  return `${day}${['th', 'st', 'nd', 'rd'][day % 10] ?? 'th'}`;
-}
-
 function DailyNoteArt({ today }) {
   return (
     <>
-      <span className="create-cards__day-badge">{ordinalDay(today.getDate())}</span>
+      <span className="create-cards__day-badge">{formatOrdinalDay(today)}</span>
       <Scribble kind="dipping" />
       <Scribble kind="rising" />
       <Scribble kind="level" />
@@ -85,17 +82,19 @@ const cards = [
  *
  * @param {{ handlers: Partial<Record<import('../resource-actions/resourceActions.ts').CreateActionId, () => void>>, today?: Date }} props
  */
-export function CreateCards({ handlers, today = new Date() }) {
+export function CreateCards({ handlers, today }) {
+  const day = useCalendarDay();
+  const current = today ?? toDate(day);
   return (
     <div className="create-cards">
       <ul className="create-cards__list" aria-label="Create">
         {cards.map(({ id, title, description, Art }) => {
           const { label } = menuActions.find(action => action.id === id);
-          const cardDescription = typeof description === 'function' ? description(today) : description;
+          const cardDescription = typeof description === 'function' ? description(current) : description;
           return (
             <li key={id} className="create-cards__item" data-card={id} data-disabled={!handlers[id] || undefined}>
               <Card className="create-cards__card" title={title ?? label} description={cardDescription} aria-label={label} aspectRatio="4 / 5" onOpen={handlers[id]}>
-                <div className="create-cards__art" aria-hidden="true"><Art today={today} /></div>
+                <div className="create-cards__art" aria-hidden="true"><Art today={current} /></div>
               </Card>
             </li>
           );

@@ -143,6 +143,9 @@ export const FolderNotesList = {
     expect(plain.querySelectorAll('.list__text')).toHaveLength(0);
     expect(rich.querySelectorAll('.list__values:not(.list__values--leading) .list__text').length).toBeGreaterThan(0);
     expect(rich.querySelectorAll('.list__values--leading')).toHaveLength(0);
+    expect(within(rich).getByText('Yesterday')).toBeInTheDocument();
+    expect(within(rich).getByText('1 week ago')).toBeInTheDocument();
+    expect(within(rich).getByText('1 year ago')).toBeInTheDocument();
     // What is above Name is a leading value, drawn before the title.
     expect(leading.querySelectorAll('.list__values--leading .table-thumbnail').length).toBeGreaterThan(0);
     expect(rich.querySelectorAll('.list__value .table-thumbnail').length).toBeGreaterThan(0);

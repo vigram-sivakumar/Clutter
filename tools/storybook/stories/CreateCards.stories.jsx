@@ -14,6 +14,7 @@ export const Default = {
   render: args => <Frame><CreateCards {...args} /></Frame>,
   args: { handlers: handlers(), today },
   play: async ({ canvasElement, args }) => {
+    await expect(canvasElement.querySelector('.create-cards__day-badge')).toHaveTextContent('25th');
     const buttons = within(canvasElement).getAllByRole('button');
     await expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(['Note', 'Today’s daily note', 'Task', 'Template']);
     for (const [index, id] of ids.entries()) {

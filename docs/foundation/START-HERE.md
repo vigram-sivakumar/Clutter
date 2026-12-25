@@ -96,6 +96,12 @@ The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a
 portable Core, and SQLite with immutable media. The active UI work uses the
 familiar Clutter design around the existing block editor.
 
+The shared [date presentation](../architecture.md#shared-date-presentation)
+formats collection metadata, recents and Daily Note title surfaces consistently.
+The displayed title switches context at midnight without changing the saved day;
+the editor's fixed date atom follows the same display policy. Tasks and user
+preference controls remain deferred to their own UX agreement.
+
 The approved [header geometry](../architecture.md#window-top-layout) now gives
 breadcrumbs and window tabs Entry's padding/radius at 28px height, with fixed
 sidebar controls across hidden/revealed tabs. Scoped browser geometry and

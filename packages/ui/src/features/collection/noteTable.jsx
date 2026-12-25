@@ -1,7 +1,7 @@
 import React from 'react';
 import { TableName } from '../../components/table/Table.jsx';
 import { PROPERTY_IDS } from '@clutter/core';
-import { formatTableDate } from './noteTableData.mjs';
+import { formatActivityDate, formatDateDisplay } from '../../components/calendar/dates/dateDisplay.mjs';
 import { NoteCover, NoteLeading } from './NoteCells.jsx';
 import { SelectableLeading } from '../../components/selectable-leading/SelectableLeading.jsx';
 
@@ -17,9 +17,9 @@ export function noteTableRows(notes, { onOpen, onContextMenu, selectionFor, drag
     ...(dragFor ? { dragProps: dragFor('note', note.pageId) } : {}),
     cells: {
       name: <NoteName note={note} showDescription={visible.includes('description')} selection={selectionFor?.(note)} />,
-      created: formatTableDate(note.createdAt, now),
-      updated: formatTableDate(note.lastEditedAt, now),
-      opened: formatTableDate(note.lastOpenedAt, now),
+      created: formatDateDisplay(note.createdAt, now),
+      updated: formatActivityDate(note.lastEditedAt, now),
+      opened: formatActivityDate(note.lastOpenedAt, now),
       cover: note.cover ? <NoteCover pageId={note.pageId} cover={note.cover} title={note.title} /> : undefined,
     },
   }));

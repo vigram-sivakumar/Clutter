@@ -2,6 +2,8 @@ import { renderFormattingToolbar } from './formatting-toolbar.mjs';
 import { renderSlashMenu } from './slash-menu.mjs';
 import { EditorSession, EditingContextRegistry, sha256, toBase64, MAX_ASSET_BYTES } from '@clutter/core';
 import { createEditorReplica, browserCodec, OrderedHistory } from '@clutter/editor/browser';
+import { formatDateMention } from './components/calendar/dates/dateDisplay.mjs';
+import { watchCalendarDay } from './components/calendar/dates/dateClock.mjs';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 function chooseImageFile(document) {
   return new Promise((resolve) => {
@@ -90,6 +92,7 @@ export class EditorWorkspace {
             this.schedule(scope.contextId);
           }, nextId, {
             ...viewOptions,
+            formatDateMention, watchCalendarDay,
             codec: browserCodec,
             orderedHistory,
             onHistoryRefused: this.onStatus,

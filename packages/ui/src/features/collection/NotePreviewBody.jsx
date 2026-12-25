@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { formatDateMention } from '../../components/calendar/dates/dateDisplay.mjs';
+import { watchCalendarDay } from '../../components/calendar/dates/dateClock.mjs';
 import { createReadOnlyBody } from '@clutter/editor/browser';
 import { useMediaUrlResolver } from '../../components/image-picker/mediaUrl';
 
@@ -87,6 +89,7 @@ export function NotePreviewBody({ state: forced, pageId, head, source }) {
     if (!showsBody || !canvasRef.current) return undefined;
     try {
       const body = createReadOnlyBody(canvasRef.current, value.json, {
+        formatDateMention, watchCalendarDay,
         imageSource: (attachmentId, hash) => resolveMedia({ kind: 'page-attachment', pageId, attachmentId, hash }),
       });
       return () => body.destroy();

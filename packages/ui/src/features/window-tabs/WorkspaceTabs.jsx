@@ -9,7 +9,9 @@ import { useMediaUrlResolver } from '../../components/image-picker/mediaUrl';
 import { WindowTab, WindowTabs } from '../../components/window-tabs/WindowTabs.jsx';
 import { WindowTabsMenu } from '../../components/window-tabs/WindowTabsMenu.jsx';
 import { viewDescriptor } from '../collection/collectionDescriptors.mjs';
-import { dailyTitle } from '../sidebar/daily-notes/dailyTitle.mjs';
+import { formatDailyTitle } from '../../components/calendar/dates/dateDisplay.mjs';
+import { useCalendarDay } from '../../components/calendar/dates/dateClock.mjs';
+import { toDate } from '../../components/calendar/dates/toDate';
 import { NEW_TAB_ENTRY } from '../../navigation.mjs';
 
 /** The tab list's images are already display URLs (see `menuRow`), so its image context returns them as they are. */
@@ -30,6 +32,7 @@ function TabIcon({ icon, owner, glyph, day }) {
  */
 export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNewTab, variant = 'default', showMenu = false }) {
   const { navigation } = model;
+  const today = useCalendarDay();
   const mediaUrl = useMediaUrlResolver();
   const { show: showTabMenu, element: tabMenuElement } = useContextMenu();
   const identity = (pane) => {
@@ -45,7 +48,7 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
     if (target?.kind === 'page') {
       const saved = pageMetadata.find((item) => item.pageId === target.id);
       const summary = pages.find((item) => item.pageId === target.id);
-      const title = saved?.role === 'daily-note' && saved.day ? dailyTitle(saved.day) : summary?.title || 'New note';
+      const title = saved?.role === 'daily-note' && saved.day ? formatDailyTitle(saved.day, toDate(today)) : summary?.title || 'New note';
       const glyph = saved?.role === 'daily-note' ? 'calendarToday' : saved?.role === 'template' ? 'template' : 'note';
       const day = saved?.role === 'daily-note' && saved.day ? Number(saved.day.slice(-2)) : undefined;
       return { title, glyph, day, saved: saved?.icon, owner: { kind: 'page-icon', pageId: target.id } };

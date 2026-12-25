@@ -7724,7 +7724,7 @@ test('bundled folder page notes table: a folder shows its notes with dates and c
   assert.equal(pane('Fruit').querySelector('[role="columnheader"][aria-sort]'), null);
   // The date cell is filled from the saved resource date. Created and Last opened are off by default (as in main).
   const cells = row => [...row.querySelectorAll('[role="cell"]')];
-  assert.match(cells(rows()[0])[1].textContent, /^[A-Z][a-z]{2} \d{1,2}/);
+  assert.match(cells(rows()[0])[1].textContent, /^(Just now|Yesterday|\d+ (min|hours?) ago)$/);
   // The cover comes from the page list: Cherry has a thumbnail, Banana an empty cell.
   assert.equal(rows()[0].querySelector('.table-thumbnail img').getAttribute('src'), cover.src);
   assert.equal(rows()[1].querySelector('.table-thumbnail'), null);
@@ -7774,6 +7774,8 @@ test('bundled folder page notes table: a folder shows its notes with dates and c
   propertyEntry('Last opened').click();
   await ui.wait(() => headers().includes('Last opened'));
   assert.deepEqual(headers(), ['Name', 'Created', 'Last edited', 'Last opened', 'Cover image']);
+  assert.match(cells(rows()[0])[1].textContent, /^\d{1,2} [A-Z][a-z]+(?: \d{4})?$/);
+  assert.match(cells(rows()[0])[2].textContent, /^(Just now|Yesterday|\d+ (min|hours?) ago)$/);
   assert.ok(preferences().querySelector('.button__indicator'), 'a saved choice shows the dot');
   assert.equal(preferences().getAttribute('aria-label'), 'View options, changed from default');
   assert.equal(ticked('Created'), true);

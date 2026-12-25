@@ -5,7 +5,7 @@ import type { DateFormat, ISODate } from './types';
 /**
  * The structural pieces of a calendar — a day number, month names and the year for headings and section
  * titles — in the system locale (or `locale`). Not a way to display a date, and not part of the Date format
- * preference: that is `formatDateDisplay` (`dateDisplay.ts`).
+ * preference: that is `formatDateDisplay` (`dateDisplay.mjs`).
  */
 export function formatDate(date: ISODate, format: DateFormat, locale: string = getSystemLocale()) {
   const currentDate = toDate(date);
@@ -21,7 +21,7 @@ export function formatDate(date: ISODate, format: DateFormat, locale: string = g
       return new Intl.DateTimeFormat(locale, { month: 'long' }).format(currentDate);
 
     case 'monthYear':
-      return new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' }).format(currentDate);
+      return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(currentDate);
 
     case 'year':
       return new Intl.DateTimeFormat(locale, { year: 'numeric' }).format(currentDate);

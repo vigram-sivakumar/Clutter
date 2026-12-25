@@ -1,6 +1,5 @@
 import React from 'react';
 import { CalendarWeek } from './CalendarWeek.jsx';
-import { isToday } from './dates/compare';
 export function CalendarMonth({
   weeks,
   notedDates,
@@ -11,7 +10,7 @@ export function CalendarMonth({
     <div className="calendar-month" role="rowgroup">
       {/* Calendar weeks */}
       {weeks.map((week, index) => {
-        const isCurrentWeek = week.some((date) => isToday(date.fullDate));
+        const isCurrentWeek = week.some((date) => date.isToday);
         return (
           <CalendarWeek
             key={index}

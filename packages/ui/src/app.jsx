@@ -47,7 +47,9 @@ import { useSidebarVisibility } from './features/sidebar/useSidebarVisibility.mj
 import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
 import { OverlayPresence } from './components/overlay/OverlayPresence';
 import { CreateSpaceDialog } from './features/space-creation/CreateSpaceDialog';
-import { dailyTitle } from './features/sidebar/daily-notes/dailyTitle.mjs';
+import { formatDailyTitle } from './components/calendar/dates/dateDisplay.mjs';
+import { useCalendarDay } from './components/calendar/dates/dateClock.mjs';
+import { toDate } from './components/calendar/dates/toDate';
 import { ToastProvider, useToast } from './components/toast/ToastProvider';
 import { runResourceMenuChange } from './features/resource-actions/resourceChangeToast.jsx';
 import { FolderPane } from './features/collection/FolderPane.jsx';
@@ -533,9 +535,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     isActive: () => { const target = model.navigation.target(); return target?.kind === 'folder' && target.id === folderId; },
   };
   // One crumb per location entry. Choosing a Notes folder also reveals it in the sidebar tree (Templates folders are not in it).
+  const today = useCalendarDay();
   const pageTitle = (id) => {
     const metadata = model.metadataFor(id);
-    return metadata?.role === 'daily-note' && metadata.day ? dailyTitle(metadata.day) : pages.find(page => page.pageId === id)?.title || 'New note';
+    return metadata?.role === 'daily-note' && metadata.day ? formatDailyTitle(metadata.day, toDate(today)) : pages.find(page => page.pageId === id)?.title || 'New note';
   };
   const locationCrumb = (entry) => {
     if (entry.kind === 'view') {

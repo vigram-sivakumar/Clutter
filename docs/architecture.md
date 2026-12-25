@@ -317,6 +317,27 @@ duplicate draft-only DesktopSession, proof-only native host, research executable
 obsolete app architecture/governance documentation. Selected mechanisms moved once;
 useful media/stdio test fixtures moved into runtime tests. Git history is the archive.
 
+## Shared date presentation
+
+The existing calendar date helpers in `packages/ui/src/components/calendar/dates/`
+own UI date presentation. `dateDisplay.mjs` is the only formatter for collection
+timestamps, Daily Note titles, date atoms and ordinal create-card badges;
+native Intl supplies localised date/relative labels, and pinned UI-only
+date-fns supplies calendar date arithmetic and ordinal formatting. Structural
+calendar labels remain independent of activity/date title policy. See the
+[approved date UX](foundation/rebuild/stage3-ux.md#date-presentation--25-december-2026).
+`dateClock.mjs` owns one minute-aligned timer per UI realm, refresh on focus
+and visibility change, and calendar-day-only subscriptions for title and date
+atom updates. It stops when unused. Activity labels refresh at minute resolution.
+No date storage, sorting or Core/CLI/MCP contract changes: time stamps remain
+UTC instants, date-only values remain calendar days. The editor receives UI
+formatting and clock callbacks through its existing browser composition options;
+the PM date NodeView preserves the raw ISO attribute and body serialization,
+and the locked-title decoration refreshes through public view.updateState
+without a document transaction. Read-only card bodies use that same date view.
+No app-wide duplicate stored clock, extra history owner, task scheduler or
+native/platform-specific formatter is introduced.
+
 ## Mandatory architecture rules
 
 Confirmed by the user on 2026-12-18. These rules formalize the existing

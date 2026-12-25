@@ -1,5 +1,6 @@
 import { tableBlockView, tableInteractions, tableAction } from './table-interactions.mjs';
 import { tableEditing } from 'prosemirror-tables';
+import { dateNodeView } from './date-node-view.mjs';
 import { imageBlockView } from './image-block-view.mjs';
 import { taskBlockView } from './task-block-view.mjs';
 import { inlineTaskTitle, isTaskBlockTransaction } from './task-interactions.mjs';
@@ -170,6 +171,7 @@ export function createEditorReplica(
           attributes: { class: 'inline-task-editor', 'aria-label': 'Task title' },
         } : {}),
         nodeViews: {
+          ...(options.formatDateMention ? { date: (node, parent) => dateNodeView(node, parent, { format: options.formatDateMention, watch: options.watchCalendarDay }) } : {}),
           table: (node, parent, getPos) => tableBlockView(node, parent, getPos, {
             nextId: nextBlockId, canEdit: options.canEdit,
           }),
@@ -304,9 +306,14 @@ export function createEditorReplica(
         },
       });
       views.add(view);
+      // Recompute the existing locked-title decoration, without a document transaction or history entry.
+      const unwatch = options.watchCalendarDay?.(() => {
+        if (options.lockedTitle?.() != null) view.updateState(view.state);
+      });
       const destroy = view.destroy.bind(view);
       view.destroy = () => {
         views.delete(view);
+        unwatch?.();
         destroy();
       };
       return view;

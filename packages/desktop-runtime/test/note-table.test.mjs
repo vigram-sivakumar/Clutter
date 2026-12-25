@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { folderNotes, formatTableDate, noteTableColumns } from '../../ui/src/features/collection/noteTableData.mjs';
+import { folderNotes, noteTableColumns } from '../../ui/src/features/collection/noteTableData.mjs';
+
+import { formatDateDisplay, formatActivityDate, formatDailyTitle, formatDateMention, formatOrdinalDay } from '../../ui/src/components/calendar/dates/dateDisplay.mjs';
+import { createDateClock } from '../../ui/src/components/calendar/dates/dateClock.mjs';
 
 const page = (pageId, title, extra = {}) => ({ pageId, kind: 'note', title, head: 'h', sequence: 1, ...extra });
 const meta = (pageId, extra = {}) => ({ pageId, parentFolderId: 'fruit', description: null, icon: null, favorite: false, revision: 1, role: 'note', ...extra });
@@ -61,10 +64,93 @@ test('the table columns follow the requested order and mark only the sorted one'
   assert.equal(noteTableColumns().every(column => column.onSort === undefined), true, 'no writer, no sort buttons');
 });
 
-test('table dates are short and add the year only outside the current one', () => {
-  const now = new Date('2026-12-22T12:00:00Z');
-  assert.equal(formatTableDate('2026-12-02T12:00:00Z', now, 'en-US'), 'Dec 2');
-  assert.equal(formatTableDate('2025-12-02T12:00:00Z', now, 'en-US'), 'Dec 2, 2025');
-  assert.equal(formatTableDate(null, now, 'en-US'), undefined);
-  assert.equal(formatTableDate('not a date', now, 'en-US'), undefined);
+test('absolute dates use full months, day–month order and a year only outside the current one', () => {
+  const now = new Date(2026, 11, 25, 12);
+  assert.equal(formatDateDisplay('2026-12-02', now, 'en-US'), '2 December');
+  assert.equal(formatDateDisplay('2025-12-02', now, 'en-US'), '2 December 2025');
+  assert.equal(formatDateDisplay(null, now, 'en-US'), undefined);
+  assert.equal(formatDateDisplay('not a date', now, 'en-US'), undefined);
+  assert.equal(formatDateDisplay('2026-02-30', now, 'en-US'), undefined);
+  assert.equal(formatDateDisplay('2026-12-25', now, 'fr-FR'), '25 décembre');
+  assert.equal(noteTableColumns().find(c => c.id === 'created').width, '152px');
+  assert.equal(noteTableColumns().find(c => c.id === 'updated').width, '112px');
+  assert.equal(noteTableColumns().find(c => c.id === 'opened').width, '112px');
+});
+
+test('activity dates use the approved minute, hour, day, week, month and year thresholds', () => {
+  const now = new Date(2026, 11, 25, 12);
+  const age = minutes => new Date(now.getTime() - minutes * 60_000);
+  const label = value => formatActivityDate(value, now, 'en-US');
+  assert.equal(label(age(0.99)), 'Just now');
+  assert.equal(label(age(1)), '1 min ago');
+  assert.equal(label(age(30)), '30 min ago');
+  assert.equal(label(age(59.9)), '59 min ago');
+  assert.equal(label(age(60)), '1 hour ago');
+  assert.equal(label(age(120)), '2 hours ago');
+  assert.equal(label('2026-12-24'), 'Yesterday');
+  assert.equal(label('2026-12-23'), '2 days ago');
+  assert.equal(label('2026-12-19'), '6 days ago');
+  assert.equal(label('2026-12-18'), '1 week ago');
+  assert.equal(label('2026-12-12'), '1 week ago');
+  assert.equal(label('2026-12-11'), '2 weeks ago');
+  assert.equal(label('2026-11-26'), '4 weeks ago');
+  assert.equal(label('2026-11-25'), '1 month ago');
+  assert.equal(label('2026-09-25'), '3 months ago');
+  assert.equal(label('2025-12-26'), '11 months ago');
+  assert.equal(label('2025-12-25'), '1 year ago');
+  assert.equal(label('2024-12-25'), '2 years ago');
+  assert.equal(label(new Date(now.getTime() + 30_000)), 'Just now');
+  assert.equal(label('2026-12-26'), 'Just now');
+  assert.equal(formatActivityDate('2026-01-31', new Date(2026, 1, 28), 'en-GB'), '1 month ago');
+  assert.equal(formatActivityDate('2024-02-29', new Date(2025, 1, 28), 'en-GB'), '1 year ago');
+  assert.equal(label(null), undefined);
+  assert.equal(label('not a date'), undefined);
+});
+
+test('the daily title and date mention keep a fixed local date across midnight, DST and year boundaries', () => {
+  const now = new Date(2026, 11, 25, 23, 59);
+  const next = new Date(2026, 11, 26, 0, 1);
+  assert.equal(formatDailyTitle('2026-12-25', now, 'en-GB'), 'Today, 25 December');
+  assert.equal(formatDailyTitle('2026-12-25', next, 'en-GB'), 'Yesterday, 25 December');
+  assert.equal(formatDailyTitle('2026-12-25', new Date(2026, 11, 27), 'en-GB'), 'Friday, 25 December');
+  assert.equal(formatDailyTitle('2026-12-26', now, 'en-GB'), 'Tomorrow, 26 December');
+  assert.equal(formatDailyTitle('2025-12-25', now, 'en-GB'), 'Thursday, 25 December 2025');
+  assert.equal(formatDailyTitle('2026-12-31', new Date(2027, 0, 1), 'en-GB'), 'Yesterday, 31 December 2026');
+  assert.equal(formatDateMention('2026-12-25', now, 'en-GB'), 'Today');
+  assert.equal(formatDateMention('2026-12-25', next, 'en-GB'), 'Yesterday');
+  assert.equal(formatDateMention('2026-12-25', new Date(2026, 11, 27), 'en-GB'), '25 December');
+  assert.equal(formatDateMention('2026-03-08', new Date(2026, 2, 9, 0, 1), 'en-GB'), 'Yesterday');
+  for (const day of Array.from({length: 31}, (_, i) => i + 1)) {
+    const suffix = [1,21,31].includes(day) ? 'st' : [2,22].includes(day) ? 'nd' : [3,23].includes(day) ? 'rd' : 'th';
+    assert.equal(formatOrdinalDay(new Date(2026, 11, day), 'en-GB'), day + suffix);
+  }
+});
+
+test('the shared clock owns one timer, updates day subscribers at rollover and refreshes on focus', () => {
+  let time = new Date(2026, 11, 25, 23, 59, 30).getTime();
+  const pending = new Map(), window = new EventTarget();
+  window.document = new EventTarget();
+  let id = 0, minuteNotifications = 0, dayNotifications = 0;
+  const clock = createDateClock({
+    now: () => time, window,
+    schedule(fn, delay) { pending.set(++id, { fn, delay }); return id; },
+    cancel(timer) { pending.delete(timer); },
+  });
+  const a = clock.subscribe(() => minuteNotifications++);
+  const b = clock.subscribeDay(() => dayNotifications++);
+  assert.equal(pending.size, 1);
+  assert.equal([...pending.values()][0].delay, 30_000);
+  time += 30_000;
+  [...pending.values()][0].fn();
+  assert.equal(clock.getDay(), '2026-12-26');
+  assert.equal(dayNotifications, 1);
+  assert.equal(pending.size, 1);
+  time += 60_000;
+  window.dispatchEvent(new Event('focus'));
+  assert.equal(clock.getTime(), time);
+  assert.equal(dayNotifications, 1);
+  assert.equal(minuteNotifications, 3);
+  assert.equal(pending.size, 1);
+  a(); b();
+  assert.equal(pending.size, 0);
 });

@@ -14,6 +14,7 @@ import { folderDescriptor, viewDescriptor } from './collectionDescriptors.mjs';
 import { folderTrashBanner } from './folderBanner.jsx';
 import { folderNotes, noteTableColumns } from './noteTableData.mjs';
 import { resolveDefaultTemplate } from './templatePickerItems.mjs';
+import { useDateClock } from '../../components/calendar/dates/dateClock.mjs';
 import { noteTableRows } from './noteTable.jsx';
 import { noteListItems } from './noteList.jsx';
 import { NoteCardGrid } from './NoteCardGrid.jsx';
@@ -194,8 +195,9 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       'trash': () => itemActions.trashFolder(id, record.revision),
     }));
   });
-  const rows = layout === 'table' ? noteTableRows(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible }) : [];
-  const items = layout === 'list' ? noteListItems(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible }) : [];
+  const now = new Date(useDateClock());
+  const rows = layout === 'table' ? noteTableRows(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible, now }) : [];
+  const items = layout === 'list' ? noteListItems(notes, { onOpen: id => model.open(id), onContextMenu: noteMenu, selectionFor: noteSelection, dragFor: moveDrag.dragFor, visible: properties.visible, now }) : [];
   // New note: the header's Create and the empty state's action are the same command.
   // A Notes folder's default template, while it still resolves to a template; the plus then makes the note from it, else a blank note.
   const defaultTemplate = useMemo(() => templates ? null : resolveDefaultTemplate({ defaultTemplateId: folder?.defaultTemplateId, pageMetadata, pages }),
@@ -273,7 +275,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
         ? <div className="collection-body" ref={marquee.ref} {...selection.scopeProps} onKeyDown={selectionKeys}>
           {subfolders.length > 0 && <FolderCardGrid label={'Subfolders in ' + descriptor.title} folders={subfolders} onOpen={id => model.openFolder(id)} onContextMenu={folderMenu} selectionFor={folderSelection} dragFor={moveDrag.dragFor} />}
           {notes.length > 0 && (layout === 'gallery'
-            ? <NoteCardGrid label={'Notes in ' + descriptor.title} notes={notes} onOpen={id => model.open(id)} onContextMenu={noteMenu} selectionFor={noteSelection} dragFor={moveDrag.dragFor} visible={properties.visible} previewSource={notePreviewSource(model)} />
+            ? <NoteCardGrid label={'Notes in ' + descriptor.title} notes={notes} onOpen={id => model.open(id)} onContextMenu={noteMenu} selectionFor={noteSelection} dragFor={moveDrag.dragFor} visible={properties.visible} now={now} previewSource={notePreviewSource(model)} />
             : layout === 'list'
               ? <List label={'Notes in ' + descriptor.title} items={items} />
               : <Table label={'Notes in ' + descriptor.title} columns={noteTableColumns(explicitSort, changeSort, properties.visible)} rows={rows} />)}

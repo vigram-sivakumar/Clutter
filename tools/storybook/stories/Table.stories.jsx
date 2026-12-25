@@ -166,6 +166,12 @@ export const FolderNotesTable = {
     const titles = () => canvas.getAllByRole('row').slice(1).map((row) => within(row).getByText(/Fruit|Garden plan|Reading list|An older note/).textContent);
     expect(canvas.getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Name', 'Created', 'Last edited', 'Last opened', 'Cover image']);
     expect(titles()).toEqual(['Fruit', 'Garden plan', 'Reading list', 'An older note from last year']);
+    const first = canvas.getAllByRole('row')[1];
+    expect(within(first).getByText('2 December')).toBeInTheDocument();
+    expect(within(first).getByText('Yesterday')).toBeInTheDocument();
+    expect(within(first).getByText('3 hours ago')).toBeInTheDocument();
+    expect(canvas.getByText('1 week ago')).toBeInTheDocument();
+    expect(canvas.getAllByText('1 year ago')).toHaveLength(2);
     await userEvent.click(canvas.getByRole('button', { name: 'Name' }));
     expect(titles()).toEqual(['An older note from last year', 'Fruit', 'Garden plan', 'Reading list']);
     expect(canvas.getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'ascending');

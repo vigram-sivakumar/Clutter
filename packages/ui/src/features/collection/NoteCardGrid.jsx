@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card } from '../../components/card/Card.jsx';
 import { CardGrid } from '../../components/card-grid/CardGrid.jsx';
-import { formatTableDate } from './noteTableData.mjs';
+import { formatActivityDate, formatDateDisplay } from '../../components/calendar/dates/dateDisplay.mjs';
 import { NoteCoverBanner, NoteLeading } from './NoteCells.jsx';
 import { NotePreviewBody } from './NotePreviewBody.jsx';
 
@@ -13,7 +13,11 @@ const NOTE_CARD_COLUMNS = { min: 200, max: 5 };
 /** One note as a card. A card draws only what a card has a place for: the title (always), the description, the two dates as
  * their own lines (a date a note has none of is left out), and the cover banner. `visible` is the properties the card shows. */
 function NoteCard({ note, onOpen, onContextMenu, selection, dragProps, now, visible, previewState, previewSource }) {
-  const date = (id, label, value) => visible.includes(id) && formatTableDate(value, now) ? `${label} ${formatTableDate(value, now)}` : undefined;
+  const date = (id, label, value) => {
+    if (!visible.includes(id)) return undefined;
+    const text = (id === 'created' ? formatDateDisplay : formatActivityDate)(value, now);
+    return text ? `${label} ${text}` : undefined;
+  };
   const cover = visible.includes('cover') && note.cover;
   return (
     <Card

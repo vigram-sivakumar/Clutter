@@ -1,5 +1,27 @@
 # Stage 3 — confirmed editor UX decisions
 
+## Date presentation — 25 December 2026
+
+- Calendar dates use full month names: 25 December, with the year added for another
+  calendar year. English uses day–month order. Calendar headers retain month/year
+  and calendar cells and miniature Daily Note icons retain their numeric day.
+  The New tab Daily Note artwork uses the ordinal day (25th).
+- Created uses an absolute date; Last edited, Last opened, and Recently opened
+  show Just now, minutes, hours, Yesterday, days, weeks, months or years ago.
+  There is no cutoff to absolute dates for activity. Use completed calendar
+  weeks, months and years (1 week ago, 1 month ago, 1 year ago). Activity
+  timestamps ahead of the live minute snapshot or local clock display Just now.
+  Apply consistently to table, list and
+  grid, including Templates. Keep absent timestamps empty.
+- The fixed Daily Note day supplies all title surfaces: Today, 25 December;
+  Yesterday, 24 December; Tomorrow, 26 December; otherwise Friday, 25 December.
+  Include an out-of-year date's year. Labels refresh at local midnight without
+  writing or changing the document, revision, title or calendar day.
+- Date mentions follow P-31: Today, Yesterday, Tomorrow or an absolute date
+  while retaining their fixed ISO date. No reminder or insertion workflow added.
+- Task-specific dates, time preferences and the Settings controls are deferred
+  to their own UX agreement. CLI/MCP values remain canonical dates/timestamps.
+
 ## Header geometry — 25 December 2026
 
 - Breadcrumbs and window-tab panes are 28px high (`--height-md`), with Entry's
