@@ -981,8 +981,8 @@ the hidden ones.
 
 ## Window top layout
 
-`.workspace` in `Workspace.css` is the one owner of the window's top layout. The tab strip is always shown, so there is one layout
-with no `data-tabs` toggle:
+`.workspace` in `Workspace.css` is the one owner of the window's top layout. The tab strip rests hidden above the
+window's top edge. Hovering that edge, a fast exit through the window's top, keyboard focus in the strip or an open tab menu slides the page down to show it. `useTabStripReveal` (`features/window-tabs/`) owns the pointer state: a 200ms grace delay on leave, and a hold while the pointer is above the window. On macOS the host also reports a pointer near the top edge, from outside too (`install_tab_strip_proximity`). `.page-area` moves with a `transform` and the `--spring-move-*` tokens (trial, 25 December 2026):
 
 - `--chrome-row-gap` (8px) is above the tab strip and between the tab strip and the page.
 - `--chrome-control-top` (8px) is the top of the sidebar's controls and toggle, level with the tabs.
@@ -993,7 +993,7 @@ with no `data-tabs` toggle:
 Other components read these tokens and do not repeat a top offset as a literal.
 
 The macOS traffic lights are fixed at build time by Tauri's `traffic_light_position` in `apps/desktop/src-tauri/src/main.rs`. They
-do not follow the layout at runtime, so the strip must stay shown for them to stay level with its tabs.
+do not follow the layout at runtime, so they are level with the tabs only while the strip is shown.
 
 ## Stable surfaces and scoped operations (56)
 

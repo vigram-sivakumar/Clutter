@@ -41,6 +41,7 @@ import { SidebarResizeHandle } from './features/sidebar/SidebarResizeHandle.jsx'
 import { SidebarToggle } from './features/sidebar/SidebarToggle.jsx';
 import { OverlayBackdropChrome } from './components/overlay/Overlay';
 import { usePageScrollClearance } from './interaction/usePageScrollClearance';
+import { useTabStripReveal } from './features/window-tabs/useTabStripReveal';
 import { useMaxWidth } from './interaction/useMaxWidth';
 import { useSidebarVisibility } from './features/sidebar/useSidebarVisibility.mjs';
 import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
@@ -450,6 +451,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const { visible: sidebarVisible, toggle: toggleSidebarVisible } =
     useSidebarVisibility(ownerDocument.defaultView, sidebarState.visible, setSavedSidebarVisible, narrow);
   const coverSuppressed = compact || (narrow && Boolean(sidebar && sidebarVisible));
+  const tabStrip = useTabStripReveal();
   const sidebarId = useId();
   const sidebarSlot = useRef(null);
   const sidebarToggle = useRef(null);
@@ -658,10 +660,12 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               />
             </>
           )}
-          <main className="page-area">
+          <main className="page-area" data-tabs-revealed={tabsVisible && tabStrip.revealed ? '' : undefined}>
             {/* The tab strip sits above the page, outside it. */}
             {tabsVisible && (
-              <div className="window-tabs-bar" data-tauri-drag-region={titlebarOverlay ? '' : undefined}>
+              <div className="window-tabs-bar" ref={tabStrip.ref} data-revealed={tabStrip.revealed ? '' : undefined}
+                onPointerEnter={tabStrip.onPointerEnter} onPointerLeave={tabStrip.onPointerLeave}
+                data-tauri-drag-region={titlebarOverlay ? '' : undefined}>
                 <WorkspaceTabs
                   variant={DEFAULT_WINDOW_TABS_VARIANT}
                   model={model}

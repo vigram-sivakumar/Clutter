@@ -78,8 +78,17 @@
   margin-block-end: var(--chrome-page-gap);
   /* The gap between the tab strip and the page card. */
   gap: var(--chrome-row-gap);
-  transition: margin-inline-start var(--layout-transition-duration)
-    var(--sidebar-slide-easing);
+  will-change: transform;
+  transition:
+    margin-inline-start var(--layout-transition-duration)
+      var(--sidebar-slide-easing),
+    transform var(--spring-move-duration) var(--spring-move-easing);
+}
+/* Showing the tab strip moves the strip and the page together, as one surface. A transform, so the page is not laid out again on
+   each frame; its bottom edge passes below the window while the tabs show. */
+.page-area[data-tabs-revealed],
+.page-area:has(> .window-tabs-bar :focus-visible, > .window-tabs-bar [data-context-open]) {
+  transform: translateY(calc(var(--height-lg) + var(--chrome-row-gap)));
 }
 .native-window-shell .page-area {
   /* The Page topbar owns dragging over the Page so its controls receive clicks. */
@@ -94,11 +103,30 @@
   margin-inline-start: var(--chrome-page-gap);
 }
 /* The tab strip: above the page, one row gap from the window's top and from the page. An `attached` strip fills that lower gap to
-   join the page. */
+   join the page. It rests above the window's top edge until `.page-area` moves down. */
 .window-tabs-bar {
+  position: relative;
+  /* Above the page top bar, so the hidden strip's 16px hover zone is not covered by it. */
+  z-index: 1;
+  isolation: isolate;
   flex: none;
+  height: var(--height-lg);
+  margin-block-start: calc(-1 * (var(--height-lg) + var(--chrome-row-gap)));
   transition: padding-inline-start var(--layout-transition-duration)
     var(--sidebar-slide-easing);
+}
+/* 16px trigger zone at the window's top edge while hidden, and the gap around the strip while shown. Its visibility is set by
+   `useTabStripReveal` (`data-revealed`), which adds the pointer-leave grace delay and the overshoot hold. */
+.window-tabs-bar::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--chrome-row-gap)) 0 -16px;
+  z-index: -1;
+}
+/* With the tabs hidden and the sidebar collapsed, the page's top bar is the first row, so it clears the window controls. It keeps
+   that inset while the tabs show, so its buttons never move sideways under the pointer. */
+.workspace[data-sidebar-collapsed='true'] > .page-area .page-topbar {
+  padding-inline-start: var(--chrome-leading-inset);
 }
 .workspace
   > .page-area

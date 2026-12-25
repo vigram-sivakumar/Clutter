@@ -63,7 +63,7 @@ the fixed bundle retains its checked resources and integrity verification.
 The shared native window builder uses 1020x920 initial and 600x500 minimum
 dimensions. macOS uses a decorated Overlay titlebar with hidden title and
 the traffic lights at x16, y24, set by `traffic_light_position` in `apps/desktop/src-tauri/src/main.rs`. That is level with the
-tab strip, which is always shown. Change it together with `--chrome-control-top` (see
+tab strip while it is shown. Change it together with `--chrome-control-top` (see
 [window top layout](architecture.md#window-top-layout)).
 The Page frame has an 8px gutter at the right and bottom. An 8px row gap (`--chrome-row-gap`) is
 above the tab strip, and the same 8px is below the strip.

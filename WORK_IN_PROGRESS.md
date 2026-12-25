@@ -6,6 +6,13 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Auto-hide tabs — 25 December 2026 (trial, uncommitted, awaiting user's visual check)
+
+- **Requested:** tabs hide; hovering the top edge or the page's top bar slides the page down and brings them in, with the sidebar's transition tokens.
+- CSS in `Workspace.css` (`.window-tabs-bar`); pointer state in `features/window-tabs/useTabStripReveal.ts` (200ms grace delay, hold after a fast exit through the top edge). An earlier floating overlay version was rejected and removed.
+- Motion: the user found the margin slide sudden, so `.page-area` now moves by `transform` with `--spring-move-*` (no bounce, 0.4s response).
+- Native: `install_tab_strip_proximity` in `main.rs` polls the pointer every 40ms. Not confirmed in the app.
+
 ### Tab right-click menu — 25 December 2026 (implemented, uncommitted, not seen in the app)
 
 - **Requested:** Close, Close others, Close tabs to the right, Close tabs to the left, on a window tab.
