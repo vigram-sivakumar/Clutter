@@ -422,7 +422,10 @@ caller, not a detail of its first one. Adding or changing one requires:
      that hands focus to a field it mounts suppresses that return once. A modal
      contains focus. A picker (icon, cover, destination) is modal: it carries
      its accessible name on the Overlay, not on an inner element, so Tab cannot
-     leave it. Only a menu is non-modal.
+     leave it. Only a menu is non-modal. A menu and the picker it hands off to
+     stay separate overlays but read as one surface: `useMenuHandoff` captures
+     the outgoing one and `Overlay` (`useOverlayMorph`) resizes a shared backing
+     while the content changes, in both directions. Callers add no motion.
    - *Keyboard navigation* skips disabled rows, supports Home and End, and
      activates with Enter and Space. A nested control owns its own activation
      and never activates its row. Disabled rows are inert.
@@ -919,7 +922,7 @@ save policy. Detached views retain contexts and in-memory selection/viewport boo
 Navigation snapshots retain IDs for visited notes even after forward-history branching.
 The page top bar's Back and Forward buttons (`PageTopBar`, `canGoBack`/`canGoForward`/`onBack`/`onForward`) step through the *active pane's* history: the app asks `WindowNavigation.canTravel` and calls `WindowWorkspace.back()` / `forward()`, so a split pane never moves another pane. Keyboard shortcuts are not wired yet.
 
-A window keeps its last five closed tabs (`MAX_CLOSED_TABS`, newest first) in the saved layout's optional `closed` list, so they survive a restart and belong to that window only. `WindowNavigation.closeTab(id)` moves a tab there (a tab with no location is not kept) and selects the next tab, or the previous one when it was last; `reopenClosedTab(index = 0)` puts one back as the last, active tab with its panes and histories under new tab and pane ids, because the old ids belonged to views released at close. Confirmed unavailable notes and folders are pruned from closed tabs too, and one left with nothing to show is dropped. A layout with no closed tabs saves exactly as before (no `closed` key). `WindowWorkspace.closeTab` / `reopenClosedTab` run through the same navigation path. The tab strip is the shared `components/window-tabs/` component (`WindowTabs`, `WindowTab`, `WindowTabsMenu`), built and shown in Storybook but not yet wired into the app. A tab is a wrapper that paints the background, hover and selected look around one `Entry` (`plain`, so it paints none of its own) per pane; a split tab is the same structure with more panes, compact from three panes. The strip hides the tabs that do not fit (`overflow="hide"`) or scrolls and fades its edge (`overflow="scroll"`), and the tab list is a searchable `PickerList` in a `Popover` with the open tabs and a "Recently closed" section. The app is to feed it `WindowNavigation.tabs` and `closedTabs`.
+A window keeps its last five closed tabs (`MAX_CLOSED_TABS`, newest first) in the saved layout's optional `closed` list, so they survive a restart and belong to that window only. `WindowNavigation.closeTab(id)` moves a tab there (a tab with no location is not kept) and selects the next tab, or the previous one when it was last; `reopenClosedTab(index = 0)` puts one back as the last, active tab with its panes and histories under new tab and pane ids, because the old ids belonged to views released at close. Confirmed unavailable notes and folders are pruned from closed tabs too, and one left with nothing to show is dropped. A layout with no closed tabs saves exactly as before (no `closed` key). `WindowNavigation.closePane(tabId, paneId)` closes one pane of a split tab and keeps the tab with the others; the closed pane joins the recently closed as a tab of its own, and a tab's only pane closes with `closeTab`. `WindowWorkspace.closeTab` / `closePane` / `reopenClosedTab` run through the same navigation path. The tab strip is the shared `components/window-tabs/` component (`WindowTabs`, `WindowTab`, `WindowTabsMenu`), drawn in the app by `features/window-tabs/WorkspaceTabs.jsx` from `WindowNavigation.tabs`. A tab is a wrapper that paints the background, hover and selected look around one `Entry` (`plain`, so it paints none of its own) per pane; a split tab is the same structure with more panes, compact from three panes. Tabs hug their title up to a maximum width; when they no longer fit, the strip scrolls and fades its edge. The tab list is a searchable `PickerList` in a `Popover` with the open tabs and a "Recently closed" section fed by `closedTabs`; the app currently hides it (`showMenu`). Tabs are window state, so they have no Core, CLI or MCP command.
 A pane's history may also hold a folder or system-view location (22 December 2026). A note
 stays its plain page ID; a folder or view is a prefixed entry (`folder:<id>`, `view:<name>`).
 Only notes are visited and have editor contexts, so a collection entry never creates, retains
@@ -957,6 +960,31 @@ ordinary use reached 128 entries. Decoding still rejects a stored history over t
 bound. Other limit refusals do not truncate or silently discard contexts. Tab/pane closing/reordering/resizing, native navigation gestures and complete
 multi-window UX are outside54. Stage3 editor/familiar-UI UX must be discussed with the
 user one question at a time before implementation. Current UI is still provisional.
+
+## Page location
+
+The top bar breadcrumb (`PageBreadcrumb`, `variant="path"`) shows where the open page lives. `features/page/pageLocation.mjs` is
+the one owner of that path; `app.jsx` only names, draws and opens its entries. A note sits under its folders, or under Inbox or
+Templates when it has none. A task sits under the note that owns it (`Folder / Note / Task`): `WindowWorkspace.ownerNoteId` reads
+the task placement Core projects into the open editor, so the UI stores no second copy. A Daily Note has no parent. A location
+that is not known yet is left out, never shown as Inbox. From four entries the middle collapses into `…`, whose menu lists only
+the hidden ones.
+
+## Window top layout
+
+`.workspace` in `Workspace.css` is the one owner of the window's top layout. The tab strip is always shown, so there is one layout
+with no `data-tabs` toggle:
+
+- `--chrome-row-gap` (8px) is above the tab strip and between the tab strip and the page.
+- `--chrome-control-top` (8px) is the top of the sidebar's controls and toggle, level with the tabs.
+- `--sidebar-header-gap` (8px) is the gap between the sidebar's controls row and its view tabs.
+- `--chrome-page-gap` (8px) is the page's side and bottom gap. `--chrome-leading-inset` is what the tab strip keeps clear for the
+  traffic lights and sidebar toggle when the sidebar is collapsed.
+
+Other components read these tokens and do not repeat a top offset as a literal.
+
+The macOS traffic lights are fixed at build time by Tauri's `traffic_light_position` in `apps/desktop/src-tauri/src/main.rs`. They
+do not follow the layout at runtime, so the strip must stay shown for them to stay level with its tabs.
 
 ## Stable surfaces and scoped operations (56)
 

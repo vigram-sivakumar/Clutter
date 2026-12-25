@@ -19,7 +19,7 @@ function BreadcrumbIcon({ item }) {
 }
 
 function PlainBreadcrumbIcon({ item }) {
-  const fallback = <AppIcon icon={item.icon} emoji={item.emoji} />;
+  const fallback = <AppIcon icon={item.icon} emoji={item.emoji} noteId={item.id} />;
   if (!item.image) return fallback;
 
   return (
@@ -31,23 +31,107 @@ function PlainBreadcrumbIcon({ item }) {
 /** A crumb with no icon, emoji or image reserves no icon space at all, so its title sits at the edge. */
 const hasIcon = (item) => Boolean(item.icon || item.emoji || item.image || item.iconSource);
 
-export function PageBreadcrumb({ items }) {
+function BreadcrumbLabel({ item }) {
+  return (
+    <>
+      {hasIcon(item) && (
+        <span className="page-breadcrumb__icon" aria-hidden="true">
+          <BreadcrumbIcon item={item} />
+        </span>
+      )}
+      <span className="page-breadcrumb__title">{item.title}</span>
+    </>
+  );
+}
+
+/**
+ * The page's location in the top bar.
+ * - `variant="dropdown"` (default): shows only the current item; if it has parents, it opens a menu of the full path.
+ * - `variant="path"`: shows every segment inline (`Parent / Current`), with clickable parents.
+ */
+export function PageBreadcrumb({ items, variant = 'dropdown' }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const current = items.at(-1);
   if (!current) return null;
 
-  const path = items.map(({ title }) => title).join(' / ');
-  const label = (
-    <>
-      {hasIcon(current) && (
-        <span className="page-breadcrumb__icon" aria-hidden="true">
-          <BreadcrumbIcon item={current} />
+  if (variant === 'path') {
+    const collapsed = items.length > 3;
+    const renderSegment = (item) => {
+      const isCurrent = item === current;
+      return isCurrent || !item.onClick ? (
+        <span
+          className={`page-breadcrumb${isCurrent ? ' page-breadcrumb--current' : ''}`}
+          aria-current={isCurrent ? 'page' : undefined}
+          title={item.title}
+        >
+          <BreadcrumbLabel item={item} />
         </span>
-      )}
-      <span className="page-breadcrumb__title">{current.title}</span>
-    </>
-  );
+      ) : (
+        <button type="button" className="page-breadcrumb" title={item.title} onClick={item.onClick}>
+          <BreadcrumbLabel item={item} />
+        </button>
+      );
+    };
+    const hidden = collapsed ? items.slice(1, -2) : [];
+    const trailing = collapsed ? items.slice(-2) : items;
+    return (
+      <nav className="page-breadcrumb-path" aria-label="Breadcrumb">
+        <ol className="page-breadcrumb-path__list">
+          {collapsed && (
+            <>
+              <li className="page-breadcrumb-path__item">{renderSegment(items[0])}</li>
+              <li className="page-breadcrumb-path__item">
+                <span className="page-breadcrumb-path__separator" aria-hidden="true">/</span>
+                <button
+                  ref={anchorRef}
+                  type="button"
+                  className="page-breadcrumb page-breadcrumb--ellipsis"
+                  aria-label="Show hidden path segments"
+                  aria-haspopup="menu"
+                  aria-expanded={open}
+                  title={hidden.map(({ title }) => title).join(' / ')}
+                  onClick={() => setOpen((value) => !value)}
+                >
+                  <AppIcon icon="moreHorizontal" />
+                </button>
+                <Overlay
+                  open={open}
+                  onClose={() => setOpen(false)}
+                  anchorRef={anchorRef}
+                  side="bottom"
+                  alignment="start"
+                >
+                  <Menu size="medium" aria-label="Hidden path segments">
+                    {hidden.map((item) => (
+                      <MenuItem
+                        key={item.id}
+                        onClick={() => { setOpen(false); item.onClick?.(); }}
+                        leading={hasIcon(item) ? <BreadcrumbIcon item={item} /> : undefined}
+                      >
+                        {item.title}
+                      </MenuItem>
+                    ))}
+                  </Menu>
+                </Overlay>
+              </li>
+            </>
+          )}
+          {trailing.map((item, index) => (
+            <li key={item.id} className="page-breadcrumb-path__item">
+              {(collapsed || index > 0) && (
+                <span className="page-breadcrumb-path__separator" aria-hidden="true">/</span>
+              )}
+              {renderSegment(item)}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    );
+  }
+
+  const path = items.map(({ title }) => title).join(' / ');
+  const label = <BreadcrumbLabel item={current} />;
   if (items.length === 1) {
     return <span className="page-breadcrumb" aria-current="page" title={path}>{label}</span>;
   }

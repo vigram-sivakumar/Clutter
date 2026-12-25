@@ -146,12 +146,11 @@ export function PickerList({
     if (!item) return;
     navigateTreeRow({ key, parentId: item.parentId,
       childIds: items.filter(child => child.parentId === id).map(child => child.id),
-      expanded: expandedIds.has(id), toggle: () => toggleExpanded(id), focus: keyboard.setActiveId });
+      canExpand: !(item.isRoot || id === ROOT_DESTINATION_ID), expanded: expandedIds.has(id), toggle: () => toggleExpanded(id), focus: keyboard.setActiveId });
   }
 
-  // Which folders have at least one child in `items` — an item with none
-  // renders with no caret at all (hasCaret={!isEmpty} below), the single
-  // source of truth for whether a row is expandable.
+  // Which folders have at least one child in `items`. An expanded folder
+  // with none shows the empty message instead of child rows.
   const parentIds = useMemo(() => {
     const ids = new Set<string>();
     for (const item of items) {
@@ -309,12 +308,11 @@ export function PickerList({
         {displayItems.map((item, index) => {
           const previousSection = index > 0 ? displayItems[index - 1]!.section : undefined;
           const startsSection = item.section !== undefined && item.section !== previousSection;
-          // Reuses the exact same parentIds/isEmpty check the caret's
-          // disabled state already relied on — a folder's caret shows
-          // only when it actually has at least one child, no separate
-          // child-detection mechanism.
+          // Every folder can be expanded; one with no children shows a
+          // short message in their place. Root destinations (such as Move to Inbox)
+          // are not folders and have no caret.
           const isEmpty = !parentIds.has(item.id);
-          const hasCaret = !isEmpty;
+          const isRoot = Boolean(item.isRoot || item.id === ROOT_DESTINATION_ID);
           // A search result's path is a plain-text join of its own
           // ancestor titles — never shown for a root-level match (no
           // ancestors to join), never rendered outside search.
@@ -370,11 +368,12 @@ export function PickerList({
                   <span className="picker-list__leading">
                     <SpaceAvatar {...rootAvatar} />
                   </span>
-                ) : leadingIcon || isSearching ? (
+                ) : leadingIcon || isSearching || isRoot ? (
                   <span className="picker-list__leading">
                     <AppIcon
                       className="picker-list__icon"
                       icon={item.icon ?? leadingIcon ?? 'folder'}
+                      noteId={item.noteId}
                       emoji={item.emoji}
                       iconImage={item.iconImage}
                     />
@@ -383,16 +382,13 @@ export function PickerList({
                   <TreeEntryLeading
                     icon={item.icon ?? 'folder'} itemType="folder"
                     emoji={item.emoji}
-                      iconImage={item.iconImage}
-                    isEmpty={isEmpty}
-                    hasCaret={hasCaret}
-                    isExpanded={!isSearching && expandedIds.has(item.id)}
-                    onExpandToggle={
-                      isSearching ? undefined : () => {
-                        toggleExpanded(item.id);
-                        searchRef.current?.focus({ preventScroll: true });
-                      }
-                    }
+                    iconImage={item.iconImage}
+                    caretPlacement="beside"
+                    isExpanded={expandedIds.has(item.id)}
+                    onExpandToggle={() => {
+                      toggleExpanded(item.id);
+                      searchRef.current?.focus({ preventScroll: true });
+                    }}
                   />
                 )
               }
@@ -413,6 +409,9 @@ export function PickerList({
                 )}
               </div>
             </Entry>
+              {!isSearching && !leadingIcon && !isRoot && expandedIds.has(item.id) && isEmpty && (
+                <EmptyEntry level={item.level + 1}>No folders in here yet</EmptyEntry>
+              )}
               {toggleAfter.has(item.id) && (
                 <Entry
                   id={`picker-list-toggle-${item.section}`}

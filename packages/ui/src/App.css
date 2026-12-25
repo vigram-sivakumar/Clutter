@@ -27,6 +27,7 @@
 @import './components/calendar/CalendarMonth.css';
 @import './components/calendar/CalendarWeekdays.css';
 @import './components/icon/AppIcon.css';
+@import './components/icon/NoteCard.css';
 @import './components/icon/AppThumbnail.css';
 @import './components/space-avatar/SpaceAvatar.css';
 @import './components/emoji-tray/EmojiTray.css';

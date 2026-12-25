@@ -1,0 +1,16 @@
+.note-card {
+  width: 17px;
+  height: 20px;
+  filter: drop-shadow(0 0.5px 1px rgb(0 0 0 / 0.12));
+}
+.note-card__page {
+  fill: var(--surface-primary);
+  stroke: var(--border-strong);
+  stroke-width: 1px;
+}
+.note-card__lines {
+  stroke: var(--foreground-tertiary);
+  stroke-opacity: var(--opacity-medium);
+  stroke-width: 1px;
+  stroke-linecap: round;
+}

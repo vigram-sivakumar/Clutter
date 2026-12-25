@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { OverflowMenuProps } from './OverflowMenu';
 import type { OverlayAlignment } from '../overlay/Overlay.types';
+import { captureOverlayHandoff } from '../overlay/hooks/useOverlayMorph';
 
 export interface MenuHandoff {
   trigger: HTMLButtonElement;
@@ -25,11 +26,15 @@ export function useMenuHandoff(
     const token = {};
     opening.current = token;
     setActive(true);
+    captureOverlayHandoff(trigger);
     const finish = (back: boolean) => {
       if (opening.current !== token) return;
       opening.current = null;
       setActive(false);
-      if (back && trigger.isConnected) menu.onOpenChange(true);
+      if (back && trigger.isConnected) {
+        captureOverlayHandoff(trigger);
+        menu.onOpenChange(true);
+      }
     };
     const opened = show({ trigger, alignment, onClose: () => finish(false), onEscape: () => finish(true) });
     if (opened === false) finish(false);

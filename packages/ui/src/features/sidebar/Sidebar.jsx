@@ -12,8 +12,12 @@ export function Sidebar({
 }) {
   return (
     <aside className="sidebar" aria-label={label}>
-      {controls && <div className="sidebar__controls">{controls}</div>}
-      {tabs && <div className="sidebar--tabs">{tabs}</div>}
+      {(controls || tabs) && (
+        <div className="sidebar__header">
+          {controls && <div className="sidebar__controls">{controls}</div>}
+          {tabs && <div className="sidebar--tabs">{tabs}</div>}
+        </div>
+      )}
       <div {...contentProps} className="sidebar--content">
         <RowContextMenuEnabled value>{children}</RowContextMenuEnabled>
       </div>

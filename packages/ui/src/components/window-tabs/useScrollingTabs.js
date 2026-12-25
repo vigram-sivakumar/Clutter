@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { useHorizontalOverflow } from '../../interaction/useHorizontalOverflow.js';
 
 /**
- * The scrolling strip: tabs keep their usual widths (they shrink to their minimum first, then the strip scrolls sideways, with no
+ * The scrolling strip: tabs keep their usual widths (and once they no longer fit the strip scrolls sideways, with no
  * scrollbar and no snapping). The strip fades out at an edge that has more tabs beyond it, so a tab cut off there reads as
  * "more this way" and not as a mistake.
  *
@@ -10,9 +10,8 @@ import { useHorizontalOverflow } from '../../interaction/useHorizontalOverflow.j
  * wheel over the strip scrolls it sideways (a trackpad swipe already does), and the active tab is brought into view when it
  * changes. `listRef` is the tablist, its children the tabs in order.
  */
-export function useScrollingTabs(listRef, activeIndex, enabled, remeasureKey) {
-  const overflowing = useHorizontalOverflow(listRef, remeasureKey);
-  const scrolling = enabled && overflowing;
+export function useScrollingTabs(listRef, activeIndex, remeasureKey) {
+  const scrolling = useHorizontalOverflow(listRef, remeasureKey);
   const [edges, setEdges] = useState({ start: false, end: false });
 
   useLayoutEffect(() => {

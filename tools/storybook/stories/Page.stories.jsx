@@ -134,6 +134,17 @@ export const Breadcrumbs = {
     <div style={{ display: 'grid', gap: 16, minHeight: 220 }}>
       <Case name="single item (static)"><PageBreadcrumb items={crumbs.slice(0, 1)} /></Case>
       <Case name="path (menu trigger)"><PageBreadcrumb items={crumbs} /></Case>
+      <Case name="path (inline)"><PageBreadcrumb items={crumbs} variant="path" /></Case>
+      <Case name="path (inline, deep — collapsed to …)"><PageBreadcrumb items={[
+        { id: 'folder:work', title: 'Work', icon: 'folder', onClick: () => {} },
+        { id: 'folder:projects', title: 'Projects', icon: 'folder', onClick: () => {} },
+        ...crumbs,
+      ]} variant="path" /></Case>
+      <Case name="path (inline, a task under its note)"><PageBreadcrumb items={[
+        { id: 'view:unsorted', title: 'Inbox', icon: 'tray', onClick: () => {} },
+        { id: 'note', title: 'Weeknight pasta', icon: 'note', onClick: () => {} },
+        { id: 'task', title: 'Buy tomatoes', icon: 'note' },
+      ]} variant="path" /></Case>
       <Case name="no icon (no space reserved)"><PageBreadcrumb items={[{ id: 'view:inbox', title: 'Inbox' }]} /></Case>
     </div>
   ),
@@ -148,6 +159,21 @@ export const BreadcrumbMenu = {
     const menu = await screen.findByRole('menu', { name: 'Page location' });
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(within(menu).getAllByRole('menuitem').length).toBe(crumbs.length);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(trigger).toHaveFocus();
+  },
+};
+
+export const BreadcrumbHiddenPath = {
+  render: () => <div style={{ minHeight: 220 }}><PageBreadcrumb variant="path" items={[{ id: 'work', title: 'Work', icon: 'folder' }, ...crumbs]} /></div>,
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Show hidden path segments' });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu', { name: 'Hidden path segments' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Home']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(trigger).toHaveFocus();

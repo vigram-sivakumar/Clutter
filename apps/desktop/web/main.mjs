@@ -50,6 +50,7 @@ function buildWorkspace(space, initialPageId) {
   return createWorkspace(target, {
     client,
     ...config,
+    showTabs: true,
     ...(space ? {
       spaceId: space.spaceId,
       spaceName: space.displayName,

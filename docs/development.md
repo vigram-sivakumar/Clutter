@@ -62,17 +62,20 @@ the fixed bundle retains its checked resources and integrity verification.
 
 The shared native window builder uses 1020x920 initial and 600x500 minimum
 dimensions. macOS uses a decorated Overlay titlebar with hidden title and
-Tauri's traffic-light position x16/y32. The Page frame has an 8px gutter at the
-top, right, and bottom, matching main.
+the traffic lights at x16, y24, set by `traffic_light_position` in `apps/desktop/src-tauri/src/main.rs`. That is level with the
+tab strip, which is always shown. Change it together with `--chrome-control-top` (see
+[window top layout](architecture.md#window-top-layout)).
+The Page frame has an 8px gutter at the right and bottom. An 8px row gap (`--chrome-row-gap`) is
+above the tab strip, and the same 8px is below the strip.
 The Page topbar sits above the document content and uses main’s medium
-control height and 8px padding. Tauri's built-in window drag regions supply
+control height and 6px padding. Tauri's built-in window drag regions supply
 dragging and native double-click behavior. Over the Page, the topbar uses
 Tauri's subtree drag region so the breadcrumb button can receive clicks.
 Only its two window gesture permissions are granted to the exact loopback
 frontend and our window labels. System theme selection happens before the
 existing startup reveal.
 Other platforms retain standard window chrome.
-No whole-window transparency, private AppKit styling or custom alignment is used.
+No whole-window transparency or private AppKit API is used.
 
 A stationary click on an overlay's drag strip dismisses it immediately, through
 the same path as an ordinary backdrop click. The first click of a double-click

@@ -1,6 +1,6 @@
 import React from 'react';
 import { AppIcon } from '../icon/AppIcon.jsx';
-import { useRowControlTabIndex } from '../../interaction/rowNavigation.jsx';
+import { Button } from '../button/Button.jsx';
 export function Caret({
   variant = 'tree',
   isPlaceholder = false,
@@ -13,7 +13,6 @@ export function Caret({
   'aria-expanded': ariaExpanded,
   onClick,
 }) {
-  const rowTabIndex = useRowControlTabIndex();
   if (isPlaceholder) {
     return <span className={`caret-slot ${className ?? ''}`} aria-hidden />;
   }
@@ -32,16 +31,18 @@ export function Caret({
     );
   }
   return (
-    <button
-      type="button"
-      className={`caret-slot ${className ?? ''}`}
+    <Button
+      variant="ghost"
+      size="xs"
+      isIconOnly
+      className={className}
       disabled={disabled}
-      tabIndex={tabIndex ?? rowTabIndex}
+      tabIndex={tabIndex}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
       onClick={onClick}
     >
       {icon}
-    </button>
+    </Button>
   );
 }

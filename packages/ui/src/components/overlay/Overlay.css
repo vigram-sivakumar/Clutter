@@ -45,6 +45,13 @@
   background: var(--overlay-scrim-strong);
 }
 
+/* The one surface a menu and its picker share while one replaces the other (useOverlayMorph). */
+.overlay__morph {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .overlay__content {
   --overlay-x: 0px;
   --overlay-y: 0px;

@@ -1,7 +1,23 @@
 .workspace {
-  --workspace-sidebar-width: min(var(--sidebar-preferred-width, var(--app-sidebar-width)), 50vw);
+  --workspace-sidebar-width: min(
+    var(--sidebar-preferred-width, var(--app-sidebar-width)),
+    50vw
+  );
   --sidebar-toggle-inline-start: var(--space-16);
   --sidebar-slide-easing: var(--layout-transition-expand-easing);
+  /* The window's top layout. The first row starts one row gap from the window's top, and the sidebar's controls and toggle line up
+     with it (`--chrome-control-top`). The macOS traffic lights are placed at build time to the same row (`main.rs`). */
+  --chrome-page-gap: var(--space-8);
+  /* The vertical gap above the first row and below the tab strip. */
+  --chrome-row-gap: var(--space-8);
+  /* What the first row keeps clear at its start when the sidebar is collapsed: the traffic lights and the sidebar toggle. */
+  --chrome-leading-inset: calc(
+    var(--sidebar-toggle-inline-start) + var(--height-md)
+  );
+  /* Top offset of the sidebar controls and sidebar toggle, aligned with the window tab strip. */
+  --chrome-control-top: var(--space-8);
+  /* The gap between the sidebar's controls row and its view tabs. */
+  --sidebar-header-gap: var(--space-8);
   display: flex;
   height: 100%;
   position: relative;
@@ -16,7 +32,8 @@
   flex: 0 0 var(--workspace-sidebar-width);
   min-width: 0;
   overflow: clip;
-  transition: flex-basis var(--layout-transition-duration) var(--sidebar-slide-easing);
+  transition: flex-basis var(--layout-transition-duration)
+    var(--sidebar-slide-easing);
 }
 .workspace__sidebar-slot > .sidebar {
   width: var(--workspace-sidebar-width);
@@ -24,7 +41,8 @@
 .workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot {
   flex-basis: 0px;
 }
-.workspace:has(> .sidebar-resize-handle[data-resizing]) > .workspace__sidebar-slot {
+.workspace:has(> .sidebar-resize-handle[data-resizing])
+  > .workspace__sidebar-slot {
   transition: none;
 }
 .workspace[inert] {
@@ -55,9 +73,13 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  margin-inline-end: var(--space-8);
-  margin-block: var(--space-8);
-  transition: margin-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing);
+  margin-inline-end: var(--chrome-page-gap);
+  margin-block-start: var(--chrome-row-gap);
+  margin-block-end: var(--chrome-page-gap);
+  /* The gap between the tab strip and the page card. */
+  gap: var(--chrome-row-gap);
+  transition: margin-inline-start var(--layout-transition-duration)
+    var(--sidebar-slide-easing);
 }
 .native-window-shell .page-area {
   /* The Page topbar owns dragging over the Page so its controls receive clicks. */
@@ -65,20 +87,40 @@
   z-index: 2;
 }
 .workspace > .page-area .page-topbar {
-  transition: padding-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing);
+  transition: padding-inline-start var(--layout-transition-duration)
+    var(--sidebar-slide-easing);
 }
 .workspace[data-sidebar-collapsed='true'] > .page-area {
-  margin-inline-start: var(--space-8);
+  margin-inline-start: var(--chrome-page-gap);
 }
-.workspace[data-sidebar-collapsed='true'] > .page-area .page-topbar {
-  padding-inline-start: calc(var(--sidebar-toggle-inline-start) + var(--height-md));
-}
-/* The tab strip: above the page, outside it. The page area's own 8px margin already spaces the top and the right edge, so the
-   bar adds only the 8px below it, between the tabs and the page. The left is 0 (the sidebar edge). */
+/* The tab strip: above the page, one row gap from the window's top and from the page. An `attached` strip fills that lower gap to
+   join the page. */
 .window-tabs-bar {
   flex: none;
-  padding: 0 0 var(--space-8) 0;
-  transition: padding-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing);
+  transition: padding-inline-start var(--layout-transition-duration)
+    var(--sidebar-slide-easing);
+}
+.workspace
+  > .page-area
+  > .window-tabs-bar:has(> .window-tabs--attached) {
+  position: relative;
+  z-index: 3;
+  overflow: visible;
+}
+/* An attached first tab that is active runs straight down into the page's left edge, so that corner is square and the tab has no
+   flare on that side. Not while the sidebar is collapsed (the strip is inset) or the tab is scrolled away from the edge. */
+.workspace:not([data-sidebar-collapsed='true'])
+  > .page-area:has(> .window-tabs-bar .window-tabs--attached .window-tabs__list:not([data-fade-start]) > .window-tab--active:first-child)
+  .page {
+  border-top-left-radius: 0;
+}
+.workspace[data-sidebar-collapsed='true'] .window-tabs--attached .window-tab--active:first-child::before {
+  display: block;
+}
+/* The new tab button is as wide as the top bar's last button and its padding, so at the far end their icons line up. */
+.window-tabs-bar .window-tabs__actions > .button {
+  width: calc(var(--height-md) + 2 * var(--space-6));
+  aspect-ratio: auto;
 }
 /* The bar is a drag region (Tauri drags only from the element that carries the attribute). The strip's empty space lets the press
    through to it; the tabs and buttons stay clickable. */
@@ -90,9 +132,10 @@
 .window-tabs-bar .window-tabs__overflow {
   pointer-events: auto;
 }
-/* With the sidebar collapsed its toggle sits at the left, as it does over the page top bar. */
-.workspace[data-sidebar-collapsed='true'] > .page-area .window-tabs-bar {
-  padding-inline-start: calc(var(--sidebar-toggle-inline-start) + var(--height-md));
+.workspace[data-sidebar-collapsed='true']
+  > .page-area
+  > .window-tabs-bar {
+  padding-inline-start: var(--chrome-leading-inset);
 }
 @media (prefers-reduced-motion: reduce) {
   .window-tabs-bar,

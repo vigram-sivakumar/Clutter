@@ -53,11 +53,14 @@ import { folderTrashBanner } from './features/collection/folderBanner.jsx';
 import { NewFolderDialog } from './features/sidebar/notes/NewFolderDialog.jsx';
 import { editFolderLabels } from './features/sidebar/notes/NewFolderContent.jsx';
 import { folderEditUpdate } from './features/sidebar/notes/folderEditUpdate.mjs';
-import { folderPath } from './features/collection/collectionDescriptors.mjs';
+import { folderPath, viewDescriptor } from './features/collection/collectionDescriptors.mjs';
+import { folderLocation, pageParents } from './features/page/pageLocation.mjs';
 import { WorkspaceTabs } from './features/window-tabs/WorkspaceTabs.jsx';
 
 /** The note page's divider look: `solid` (line), `wavy` or `dotted`. */
 const DEFAULT_PAGE_DIVIDER = 'solid';
+/** The window tab strip look: `default` (floating above the page) or `attached` (joined flush to the page). */
+const DEFAULT_WINDOW_TABS_VARIANT = 'default';
 
 const COVER_HIDE_BREAKPOINT = 720;
 const SIDEBAR_COLLAPSE_BREAKPOINT = 920;
@@ -87,6 +90,8 @@ const savedUnsortedViews = (m) => m.unsortedViews;
 const descriptionState = (m) => m.descriptionRevision;
 const savedSidebarState = (m) => m.sidebarState;
 const activePageId = (m) => m.pageId;
+// The note that owns the active page when it is a task.
+const activeOwnerNoteId = (m) => m.ownerNoteId(m.pageId);
 // The active pane's folder, if it shows one (a primitive, so a change re-renders the top bar).
 const activeFolderId = (m) => { const target = m.navigation.target(); return target?.kind === 'folder' ? target.id : null; };
 // The active pane's system view, if it shows one.
@@ -274,13 +279,14 @@ export function mountWelcome(target, options) {
   return root;
 }
 
-function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, spaceName, showTabs = false, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const workspace = useModel(model, workspacePhase);
   const editorOpen = useModel(model, hasOpenEditor);
   // The strip redraws with the navigation; `WorkspaceTabs` reads the tabs from the one owner.
   useModel(model, navigationValue);
-  const tabStripVisible = Boolean(spaceName) && editorOpen;
+  const tabsVisible = showTabs && Boolean(spaceName) && editorOpen;
   const pageId = useModel(model, activePageId);
+  const ownerNoteId = useModel(model, activeOwnerNoteId);
   const folderId = useModel(model, activeFolderId);
   const viewId = useModel(model, activeViewId);
   const cover = useModel(model, activeCover);
@@ -512,15 +518,6 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     return { ...previous, activeView: 'notes', selected: folderId,
       sections: { ...previous.sections, folders: true }, folders: { ...previous.folders, ...open } };
   });
-  const ancestorFolders = [];
-  if (savedMetadata?.role !== 'daily-note')
-    for (let next = folders.find(item => item.folderId === savedMetadata?.parentFolderId), guard = 0; next && guard < 100; guard++) {
-      const folder = next;
-      ancestorFolders.unshift({ id: 'folder:' + folder.folderId, title: folder.name, icon: 'folder',
-        iconSource: { icon: folder.icon, ref: { kind: 'folder-icon', folderId: folder.folderId } },
-        onClick: () => { revealFolder(folder.folderId); if (!model.frozen) void model.openFolder(folder.folderId); } });
-      next = folder.parentFolderId ? folders.find(item => item.folderId === folder.parentFolderId) : undefined;
-    }
   const openFolder = folderRecords.find(item => item.folderId === folderId);
   // A folder's cover is a Core folder field saved through folder.update, like its icon and description.
   const folderCoverOwner = folderId && {
@@ -529,35 +526,41 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     setCover: (cover, file) => model.setFolderCover(folderId, model.folderRecords.find((item) => item.folderId === folderId)?.revision, cover, file),
     isActive: () => { const target = model.navigation.target(); return target?.kind === 'folder' && target.id === folderId; },
   };
-  const folderCrumbs = folderId ? folderPath(folderRecords, folderId).map((folder, index, path) => ({
-    id: 'folder:' + folder.folderId, title: folder.name, icon: 'folder',
-    iconSource: { icon: folder.icon, ref: { kind: 'folder-icon', folderId: folder.folderId } },
-    onClick: index < path.length - 1 ? () => { revealFolder(folder.folderId); if (!model.frozen) void model.openFolder(folder.folderId); } : undefined,
-  })) : [];
-  // A template or a Templates folder sits under Templates: its path starts at the Templates page, and is never revealed in the
-  // Notes tree (template folders are not in it).
-  const templatePath = (leafId, leafOpens) => [
-    { id: 'view:templates', title: 'Templates', icon: 'template', onClick: () => { if (!model.frozen) void model.openView('templates'); } },
-    ...(leafId ? folderPath(folderRecords, leafId) : []).map((folder, index, path) => ({
-      id: 'folder:' + folder.folderId, title: folder.name, icon: 'folder',
-      iconSource: { icon: folder.icon, ref: { kind: 'folder-icon', folderId: folder.folderId } },
-      onClick: leafOpens || index < path.length - 1 ? () => { if (!model.frozen) void model.openFolder(folder.folderId); } : undefined,
-    })),
-  ];
-  if (savedMetadata?.role === 'template') ancestorFolders.splice(0, ancestorFolders.length, ...templatePath(savedMetadata.parentFolderId, true));
-  const pathFolderCrumbs = openFolder?.area === 'templates' ? templatePath(folderId, false) : folderCrumbs;
-  // A system view has no parent, so it shows no breadcrumb; the page title already names it.
-  const breadcrumb = viewId && spaceName ? []
-    : folderId && spaceName ? (pathFolderCrumbs.length ? pathFolderCrumbs : [{ id: 'folder:' + folderId, title: 'Folder not found', icon: 'folder' }])
-    : spaceName
-    ? [...ancestorFolders, { id: pageId, title: savedMetadata?.role === 'daily-note' && savedMetadata.day ? dailyTitle(savedMetadata.day) : pageSummary ? pageSummary.title || 'New note' : spaceName, icon: pageSummary ? 'note' : undefined, emoji: savedIcon?.emoji, image: savedIcon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined }]
-    : [...samplePageAncestors, previewPage];
+  // One crumb per location entry. Choosing a Notes folder also reveals it in the sidebar tree (Templates folders are not in it).
+  const pageTitle = (id) => {
+    const metadata = model.metadataFor(id);
+    return metadata?.role === 'daily-note' && metadata.day ? dailyTitle(metadata.day) : pages.find(page => page.pageId === id)?.title || 'New note';
+  };
+  const locationCrumb = (entry) => {
+    if (entry.kind === 'view') {
+      const { title, glyph } = viewDescriptor(entry.id);
+      return { id: 'view:' + entry.id, title, icon: glyph, onClick: () => { if (!model.frozen) void model.openView(entry.id); } };
+    }
+    if (entry.kind === 'folder') {
+      const { folderId: id, name, icon, area } = entry.folder;
+      return { id: 'folder:' + id, title: name, icon: 'folder', iconSource: { icon, ref: { kind: 'folder-icon', folderId: id } },
+        onClick: () => { if (area !== 'templates') revealFolder(id); if (!model.frozen) void model.openFolder(id); } };
+    }
+    return { id: entry.pageId, title: pageTitle(entry.pageId), icon: 'note',
+      iconSource: { icon: model.metadataFor(entry.pageId)?.icon, ref: { kind: 'page-icon', pageId: entry.pageId } },
+      onClick: () => { if (!model.frozen) void model.open(entry.pageId); } };
+  };
+  const locationCrumbs = () => {
+    // A system view has no parent, so it shows no breadcrumb; the page title already names it.
+    if (viewId) return [];
+    if (folderId) return openFolder ? folderLocation(folderRecords, folderId).map(locationCrumb)
+      : [{ id: 'folder:' + folderId, title: 'Folder not found', icon: 'folder' }];
+    if (!pageSummary && !ownerNoteId) return [{ id: pageId, title: spaceName }];
+    return [...pageParents({ folderRecords, metadataFor: id => model.metadataFor(id), pageId, kind: pageSummary?.kind, ownerNoteId }),
+      { kind: 'page', pageId }].map(locationCrumb);
+  };
+  const breadcrumb = spaceName ? locationCrumbs() : [...samplePageAncestors, previewPage];
   const topBar = (
     <PageTopBar
       titlebarOverlay={titlebarOverlay}
       canGoBack={historyBack} canGoForward={historyForward}
       onBack={() => void model.back()} onForward={() => void model.forward()}
-      leading={<PageBreadcrumb items={breadcrumb} />}
+      leading={<PageBreadcrumb items={breadcrumb} variant="path" />}
       trailing={spaceName ? (viewId ? undefined : folderId ? (openFolder &&
         <PageMoreActions key={folderId} resource={{ kind: 'folder', id: folderId, favorite: openFolder.favorite, status: openFolder.status, revision: openFolder.revision, icon: openFolder.icon }}
           onMove={model.frozen ? undefined : (id, context) => { setFolderMove({ folder: openFolder, spaceId: model.spaceId, ...context, recentDestinations: {} }); return true; }}
@@ -650,9 +653,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           )}
           <main className="page-area">
             {/* The tab strip sits above the page, outside it. */}
-            {tabStripVisible && (
+            {tabsVisible && (
               <div className="window-tabs-bar" data-tauri-drag-region={titlebarOverlay ? '' : undefined}>
                 <WorkspaceTabs
+                  variant={DEFAULT_WINDOW_TABS_VARIANT}
                   model={model}
                   pages={pages}
                   pageMetadata={model.pageMetadata}
@@ -875,6 +879,7 @@ const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, i
 export function createWorkspace(target, {
   onStartupPhase,
   titlebarOverlay = false,
+  showTabs = false,
   spaceName,
   onSwitchSpace,
   onCreateSpace,
@@ -914,6 +919,7 @@ export function createWorkspace(target, {
           onStartupPhase={onStartupPhase}
           ownerDocument={target.ownerDocument}
           titlebarOverlay={titlebarOverlay}
+          showTabs={showTabs}
           spaceName={spaceName}
           onSwitchSpace={onSwitchSpace}
           onCreateSpace={onCreateSpace}

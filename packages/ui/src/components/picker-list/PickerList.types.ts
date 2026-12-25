@@ -28,6 +28,8 @@ export interface PickerListItem {
   parentId: string | null;
   /** This row's own leading icon, over the picker's `leadingIcon` (a flat list of mixed kinds, e.g. notes and daily notes). */
   icon?: SystemIcon;
+  /** The note this row stands for, so a `note` icon is drawn as that note's own card (see `AppIcon`). */
+  noteId?: string | null;
   /**
    * An asset's own image (a URL). When set, the row's leading shows this image instead of an
    * icon or emoji, filling the row's height (square, cropped to cover) — for an asset entry.

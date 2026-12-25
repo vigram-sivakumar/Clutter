@@ -6,8 +6,17 @@
   gap: var(--space-12);
   height: 100%;
   min-width: 0;
-  padding-block: var(--space-16) var(--sidebar-padding-inline);
+  padding-block: var(--chrome-control-top, var(--space-8))
+    var(--sidebar-padding-inline);
   background: var(--surface-secondary);
+}
+
+/* The controls row and the view tabs. The gap between them is `--sidebar-header-gap`, set in Workspace.css. */
+.sidebar__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
 }
 
 .sidebar__controls {

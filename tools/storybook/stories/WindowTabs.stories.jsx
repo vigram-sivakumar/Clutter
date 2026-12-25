@@ -34,7 +34,7 @@ const WITH_IMAGE = [
   INITIAL[0],
 ];
 
-function Example({ initial = INITIAL, initialClosed = [], withActions = true, withClose = true, closeInPlaceOfIcon = false }) {
+function Example({ initial = INITIAL, initialClosed = [], variant = 'default', dismissPlacement = 'trailing', width = 520 }) {
   const [tabs, setTabs] = useState(initial);
   const [value, setValue] = useState(initial[0]?.id);
   // The five most recently closed tabs, newest first, as the window keeps them.
@@ -52,29 +52,37 @@ function Example({ initial = INITIAL, initialClosed = [], withActions = true, wi
     setValue(tab.id);
   };
   const closeButton = tab => <Button size="xs" isIconOnly aria-label={`Close ${tab.title}`} onClick={() => close(tab.id)}><AppIcon icon="dismiss" /></Button>;
+  const strip = (
+    <WindowTabs
+      variant={variant}
+      dismissPlacement={dismissPlacement}
+      value={value}
+      onValueChange={setValue}
+      aria-label="Open tabs"
+      actions={<Button variant="ghost" isIconOnly aria-label="New tab"><AppIcon icon="plus" /></Button>}
+      overflowAction={<WindowTabsMenu tabs={tabs.map(tab => ({ ...tab, noteId: tab.id, iconImage: tab.image }))} onSelect={setValue} closedTabs={closed.map(tab => ({ ...tab, noteId: tab.id, iconImage: tab.image }))} onReopen={reopen} onClose={close} />}
+    >
+      {tabs.map(tab => (
+        <WindowTab
+          key={tab.id}
+          value={tab.id}
+          leading={tab.icon || tab.emoji || tab.image ? <AppIcon icon={tab.icon} noteId={tab.id} emoji={tab.emoji} iconImage={tab.image} /> : null}
+          actions={closeButton(tab)}
+        >
+          {tab.title}
+        </WindowTab>
+      ))}
+    </WindowTabs>
+  );
   return (
     <IdentityImageContext.Provider value={() => MOCK_IMAGE}>
-    <div style={{ width: 520 }}>
-      <WindowTabs
-        value={value}
-        onValueChange={setValue}
-        aria-label="Open tabs"
-        actions={withActions ? <Button variant="ghost" isIconOnly aria-label="New tab"><AppIcon icon="plus" /></Button> : null}
-        showOverflowAction={closed.length > 0}
-        overflowAction={<WindowTabsMenu tabs={tabs.map(tab => ({ ...tab, iconImage: tab.image }))} onSelect={setValue} closedTabs={closed.map(tab => ({ ...tab, iconImage: tab.image }))} onReopen={reopen} onClose={close} />}
-      >
-        {tabs.map(tab => (
-          <WindowTab
-            key={tab.id}
-            value={tab.id}
-            leading={tab.icon || tab.emoji || tab.image ? <AppIcon icon={tab.icon} emoji={tab.emoji} iconImage={tab.image} /> : null}
-            leadingOnHover={closeInPlaceOfIcon ? closeButton(tab) : undefined}
-            actions={withClose && !closeInPlaceOfIcon ? <Button size="xs" isIconOnly aria-label={`Close ${tab.title}`} onClick={() => close(tab.id)}><AppIcon icon="dismiss" /></Button> : null}
-          >
-            {tab.title}
-          </WindowTab>
-        ))}
-      </WindowTabs>
+    <div style={{ width }}>
+      {variant === 'attached' ? (
+        <div style={{ background: 'var(--surface-secondary)', padding: 8, borderRadius: 'var(--radius-md)' }}>
+          <div style={{ position: 'relative', zIndex: 3 }}>{strip}</div>
+          <div style={{ height: 64, background: 'var(--surface-primary)', borderRadius: 'var(--radius-lg)', borderTopLeftRadius: tabs[0]?.id === value ? 0 : undefined, boxShadow: 'var(--ring-inner), var(--ring-outer), var(--shadow-doc)' }} />
+        </div>
+      ) : strip}
     </div>
     </IdentityImageContext.Provider>
   );
@@ -87,62 +95,7 @@ const SPLIT_PANES = [
   { id: 'fourth', title: 'Garden plan', emoji: '🌱' },
 ];
 
-// Normal, split (two, three and four panes) and compact split tabs together, in a strip that scrolls (and fades at an edge with more tabs) instead of hiding the tabs that do not fit.
-const MIXED = [
-  { id: 'm1', title: 'New Note', icon: 'note' },
-  { id: 'm2', panes: [{ id: 'm2a', title: 'Apple pie recipes', emoji: '🍎' }, { id: 'm2b', title: 'Shopping list' }] },
-  { id: 'm3', title: 'Trip to Lisbon', icon: 'note' },
-  { id: 'm4', title: 'Garden plan', icon: 'note', emoji: '🌱' },
-  { id: 'm5', compact: true, panes: [{ id: 'm5a', title: 'Budget 2027' }, { id: 'm5b', title: 'Reading list', emoji: '📚' }] },
-  { id: 'm6', title: 'Meeting notes', icon: 'note' },
-  { id: 'm7', title: 'Templates', icon: 'template' },
-  { id: 'm8', title: 'Weekend itinerary', icon: 'note' },
-  // Splits of more than two panes: three are compact on their own (one share wide), four take two shares so the active title keeps room.
-  { id: 'm9', panes: [{ id: 'm9a', title: 'Pasta night', emoji: '🍝' }, { id: 'm9b', title: 'Ideas' }, { id: 'm9c', title: 'Packing list' }] },
-  { id: 'm10', panes: [{ id: 'm10a', title: 'Roadmap' }, { id: 'm10b', title: 'Notes from Monday' }, { id: 'm10c', title: 'Hiring plan', emoji: '🧭' }, { id: 'm10d', title: 'Retro' }] },
-];
-
-function ScrollExample({ width = 520, withMenu = false }) {
-  const [items, setItems] = useState(MIXED);
-  const [value, setValue] = useState(MIXED[0].id);
-  const [activePanes, setActivePanes] = useState({});
-  const closeTab = id => {
-    const next = items.filter(tab => tab.id !== id);
-    setItems(next);
-    if (value === id) setValue(next[0]?.id);
-  };
-  // Closing a pane leaves the tab; closing the last but one turns it back into an ordinary tab.
-  const closePane = (tabId, paneId) => setItems(current => current.map(tab => {
-    if (tab.id !== tabId) return tab;
-    const panes = tab.panes.filter(pane => pane.id !== paneId);
-    return panes.length > 1 ? { ...tab, panes } : { id: tab.id, title: panes[0].title, emoji: panes[0].emoji, icon: 'note' };
-  }));
-  const closeButton = (label, onClick) => <Button size="xs" isIconOnly aria-label={`Close ${label}`} onClick={onClick}><AppIcon icon="dismiss" /></Button>;
-  return (
-    <div style={{ width }}>
-      <WindowTabs value={value} onValueChange={setValue} aria-label="Open tabs, scrolling" overflow="scroll"
-        actions={<Button variant="ghost" isIconOnly aria-label="New tab"><AppIcon icon="plus" /></Button>}
-        overflowAction={withMenu ? (
-          <WindowTabsMenu
-            tabs={items.map(tab => ({ id: tab.id, title: tab.panes ? tab.panes.map(pane => pane.title).join(' + ') : tab.title, icon: tab.icon ?? 'note', emoji: tab.emoji }))}
-            onSelect={setValue}
-            onClose={closeTab}
-          />
-        ) : undefined}>
-        {items.map(tab => tab.panes ? (
-          <WindowTab key={tab.id} value={tab.id} compact={tab.compact}
-            panes={tab.panes.map(pane => ({ id: pane.id, leading: <AppIcon icon="note" emoji={pane.emoji} />, leadingOnHover: closeButton(pane.title, () => closePane(tab.id, pane.id)), title: pane.title }))}
-            activePane={activePanes[tab.id] ?? tab.panes[0].id}
-            onPaneSelect={pane => setActivePanes(current => ({ ...current, [tab.id]: pane }))} />
-        ) : (
-          <WindowTab key={tab.id} value={tab.id} leading={<AppIcon icon={tab.icon} emoji={tab.emoji} />} leadingOnHover={closeButton(tab.title, () => closeTab(tab.id))}>{tab.title}</WindowTab>
-        ))}
-      </WindowTabs>
-    </div>
-  );
-}
-
-function SplitExample({ compact, closeAtEnd = false, paneCount = 2 }) {
+function SplitExample({ paneCount = 2, dismissPlacement = 'trailing' }) {
   const [value, setValue] = useState('split');
   const [panes, setPanes] = useState(SPLIT_PANES.slice(0, paneCount));
   const [pane, setPane] = useState('left');
@@ -151,26 +104,23 @@ function SplitExample({ compact, closeAtEnd = false, paneCount = 2 }) {
     setPanes(next);
     if (pane === id) setPane(next[0]?.id);
   };
-  const draw = item => <AppIcon icon="note" emoji={item.emoji} />;
+  const draw = item => <AppIcon icon="note" noteId={item.id} emoji={item.emoji} />;
   const closeButton = item => <Button size="xs" isIconOnly aria-label={`Close ${item.title}`} onClick={() => closePane(item.id)}><AppIcon icon="dismiss" /></Button>;
   const only = panes.length === 1 ? panes[0] : null;
-  // Compact shows only the active pane's title, so only it has room for a dismiss at its end; the icon-only panes swap theirs in.
-  const isCompact = compact ?? panes.length > 2;
   return (
     <div style={{ width: 520 }}>
-      <WindowTabs value={value} onValueChange={setValue} aria-label="Open tabs with a split">
-        <WindowTab value="note" leading={<AppIcon icon="note" />}>New Note</WindowTab>
+      <WindowTabs value={value} onValueChange={setValue} dismissPlacement={dismissPlacement} aria-label="Open tabs with a split">
+        <WindowTab value="note" leading={<AppIcon icon="note" noteId="note" />}>New Note</WindowTab>
         {/* Closing a pane leaves the tab; closing the last but one turns it back into an ordinary tab. */}
         {panes.length > 1 ? (
           <WindowTab
             value="split"
-            compact={compact}
-            panes={panes.map(item => ({ id: item.id, leading: draw(item), title: item.title, ...(closeAtEnd && !(isCompact && item.id !== pane) ? { actions: closeButton(item) } : { leadingOnHover: closeButton(item) }) }))}
+            panes={panes.map(item => ({ id: item.id, leading: draw(item), title: item.title, actions: closeButton(item) }))}
             activePane={pane}
             onPaneSelect={setPane}
           />
         ) : only && (
-          <WindowTab value="split" leading={draw(only)} {...(closeAtEnd ? { actions: closeButton(only) } : { leadingOnHover: closeButton(only) })}>{only.title}</WindowTab>
+          <WindowTab value="split" leading={draw(only)} actions={closeButton(only)}>{only.title}</WindowTab>
         )}
       </WindowTabs>
     </div>
@@ -180,24 +130,15 @@ function SplitExample({ compact, closeAtEnd = false, paneCount = 2 }) {
 export const Variants = {
   render: () => (
     <div style={{ display: 'grid', gap: 20 }}>
-      <Case name="Close at the end of the tab"><Example /></Case>
-      <Case name="Close replaces the icon"><Example closeInPlaceOfIcon /></Case>
-      <Case name="Tab list with a Recently closed section (click the tabs button)"><Example initialClosed={RECENTLY_CLOSED} /></Case>
+      <Case name="Default (dismiss in trailing slot)"><Example initialClosed={RECENTLY_CLOSED} /></Case>
+      <Case name="Default (dismiss in leading slot on hover)"><Example dismissPlacement="leading" /></Case>
+      <Case name="Attached to page (variant=&quot;attached&quot;)"><Example variant="attached" /></Case>
       <Case name="Image instead of an icon or emoji"><Example initial={WITH_IMAGE} /></Case>
-      <Case name="Image, close replaces the image"><Example initial={WITH_IMAGE} closeInPlaceOfIcon /></Case>
-      <Case name="Split tab, both titles"><SplitExample /></Case>
-      <Case name="Split tab, close at the end of each pane"><SplitExample closeAtEnd /></Case>
-      <Case name="Three panes: compact on their own"><SplitExample paneCount={3} /></Case>
-      <Case name="Four panes: compact on their own"><SplitExample paneCount={4} /></Case>
-      <Case name="Split tab, compact (icons, active title only)"><SplitExample compact /></Case>
-      <Case name="Split tab, compact, close at the end of each pane"><SplitExample compact closeAtEnd /></Case>
-      <Case name="Three panes, close at the end of each pane"><SplitExample paneCount={3} closeAtEnd /></Case>
-      <Case name="Scrolling strip with the tab list button (the app passes overflowAction)"><ScrollExample withMenu /></Case>
-      <Case name="Scrolling strip without it (the app leaves overflowAction out)"><ScrollExample /></Case>
-      <Case name="Scrolling strip, narrower, with the tab list button"><ScrollExample width={360} withMenu /></Case>
-      <Case name="Tabs overflow: tabs that do not fit are hidden, and the tab list button opens a searchable list of all"><Example initial={MANY} /></Case>
-      <Case name="one tab"><Example initial={INITIAL.slice(0, 1)} /></Case>
-      <Case name="long title"><Example initial={[{ id: 'long', title: 'A very long note title that must be cut short', icon: 'note' }, INITIAL[1]]} /></Case>
+      <Case name="Long title, one tab"><Example initial={[{ id: 'long', title: 'A very long note title that must be cut short', icon: 'note' }]} /></Case>
+      <Case name="Split tab (two panes, each closes on its own; dismiss in trailing slot)"><SplitExample paneCount={2} /></Case>
+      <Case name="Split tab (two panes, dismiss in leading slot as in the app)"><SplitExample paneCount={2} dismissPlacement="leading" /></Case>
+      <Case name="Split tab (three panes: inactive panes are icon-only and always show dismiss on hover)"><SplitExample paneCount={3} /></Case>
+      <Case name="Overflowing strip (faded gradient, plus &amp; tabs buttons always visible)"><Example initial={MANY} initialClosed={RECENTLY_CLOSED} /></Case>
     </div>
   ),
 };
@@ -217,5 +158,18 @@ export const SelectAndClose = {
     // Closing never selects the tab it sits in.
     await userEvent.click(canvas.getByRole('button', { name: 'Close Templates' }));
     expect(canvas.getAllByRole('tab')).toHaveLength(2);
+  },
+};
+
+export const CloseOneHalf = {
+  name: 'Close one half of a split tab',
+  render: () => <SplitExample paneCount={2} dismissPlacement="leading" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getAllByRole('tab')).toHaveLength(3);
+    // Each half closes itself: the other stays, as an ordinary selected tab.
+    await userEvent.click(canvas.getByRole('button', { name: 'Close Apple pie recipes' }));
+    expect(canvas.getAllByRole('tab')).toHaveLength(2);
+    expect(canvas.getByRole('tab', { name: /Shopping list/ })).toHaveAttribute('aria-selected', 'true');
   },
 };

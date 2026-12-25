@@ -46,6 +46,8 @@ export const TreeLevels = {
         </Entry>
       ))}
       <Entry level={1} onClick={() => {}} leading={<TreeEntryLeading icon="folder" itemType="folder" isEmpty />}>Empty folder (caret disabled)</Entry>
+      <Entry level={1} onClick={() => {}} leading={<TreeEntryLeading icon="folder" itemType="folder" caretPlacement="beside" />}>Inline caret (expandable)</Entry>
+      <Entry level={1} onClick={() => {}} leading={<TreeEntryLeading icon="folder" itemType="folder" caretPlacement="beside" isEmpty />}>Inline caret (empty, disabled)</Entry>
       <Entry level={1} onClick={() => {}} leading={<TreeEntryLeading icon="note" itemType="note" hasCaret={false} />}>Note (no caret)</Entry>
       <Entry level={1} onClick={() => {}} leading={<TreeEntryLeading emoji="🍎" itemType="note" hasCaret={false} />}>Emoji identity</Entry>
     </Frame>

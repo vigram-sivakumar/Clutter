@@ -1544,37 +1544,10 @@ test('bundled startup reveals the static sidebar and restored editor together in
     const breadcrumb = topBar.querySelector('.page-topbar__leading [aria-current="page"]');
     assert.ok(breadcrumb, 'the sample crumb appears beside the history buttons');
     assert.equal(breadcrumb.querySelector('.page-breadcrumb__title').textContent, 'Project kickoff');
-    assert.equal(breadcrumb.getAttribute('title'), 'Space / Projects / Project kickoff');
-    assert.ok(breadcrumb.querySelector('[data-icon=caretDown] svg'));
     assert.equal(breadcrumb.querySelector('.emoji-icon').textContent, '🍊');
-    assert.ok(breadcrumb.matches('button[aria-haspopup=menu]'));
-    assert.equal(breadcrumb.getAttribute('aria-expanded'), 'false');
-    const locationMenu = () => ui.doc.querySelector('[role=menu][aria-label="Page location"]');
-    breadcrumb.querySelector('[data-icon=caretDown] svg').dispatchEvent(
-      new ui.dom.window.MouseEvent('click', { bubbles: true }),
-    );
-    await ui.wait(() => !!locationMenu());
-    assert.equal(breadcrumb.getAttribute('aria-expanded'), 'true');
-    const locations = [...locationMenu().querySelectorAll('[role=menuitem]')];
-    assert.deepEqual(locations.map((item) => item.querySelector('.menu__item-label').textContent), [
+    assert.deepEqual([...topBar.querySelectorAll('nav[aria-label="Breadcrumb"] .page-breadcrumb__title')].map((node) => node.textContent), [
       'Space', 'Projects', 'Project kickoff',
-    ]);
-    assert.ok(locations.every((item) => item.getAttribute('aria-disabled') !== 'true'), 'no location item is disabled');
-    assert.equal(locationMenu().querySelector('[aria-current=page] [data-icon=tick]').dataset.icon, 'tick');
-    locations[1].click();
-    await ui.wait(() => !locationMenu());
-    await ui.wait(() => !locationMenu());
-    assert.equal(breadcrumb.getAttribute('aria-expanded'), 'false');
-    breadcrumb.focus();
-    breadcrumb.dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
-      key: 'Enter', bubbles: true, cancelable: true,
-    }));
-    breadcrumb.click();
-    await ui.wait(() => !!locationMenu() && ui.doc.activeElement === locationMenu());
-    locationMenu().dispatchEvent(new ui.dom.window.KeyboardEvent('keydown', {
-      key: 'Escape', bubbles: true, cancelable: true,
-    }));
-    await ui.wait(() => !locationMenu() && ui.doc.activeElement === breadcrumb);
+    ], 'the whole path is inline');
     const pageMore = topBar.querySelector('.page-topbar__trailing button[aria-label="More actions"]');
     assert.ok(pageMore, 'the Page topbar has a trailing More actions button');
     assert.equal(pageMore.getAttribute('aria-haspopup'), 'menu');
@@ -5609,7 +5582,7 @@ test('bundled saved-note icon picker uses guarded current metadata, scoped image
   const picker = () => ui.doc.querySelector('[role=dialog][aria-label="Choose icon"]');
   const header = () => ui.doc.querySelector('button[aria-label="Title section actions"]');
   const icon = browser => browser.doc.querySelector('.page-title-section__controls button[aria-label="Change icon"]:not([hidden])');
-  const breadcrumb = browser => browser.doc.querySelector('.page-breadcrumb');
+  const breadcrumb = browser => browser.doc.querySelector('.page-breadcrumb--current');
   const menu = () => ui.doc.querySelector('[role=menu][aria-label="Title section actions"]');
   const choice = () => [...(menu()?.querySelectorAll('[role=menuitem]') ?? [])].find(node => node.textContent.trim() === 'Change icon');
   const openMenu = async () => { header().click(); await ui.wait(menu); };
@@ -8357,11 +8330,10 @@ test('bundled Templates page: the top level and its folders are collection pages
   // A Templates folder is a page of its own: its path starts at Templates and it shows what is in it.
   meetingsCard.click();
   await ui.wait(() => pane('Meetings'));
-  // The breadcrumb shows the current folder and its menu the path, which starts at the Templates page.
-  await ui.wait(() => doc.querySelector('button.page-breadcrumb'));
-  doc.querySelector('button.page-breadcrumb').click();
-  await ui.wait(() => menuItem('Templates'));
-  menuItem('Templates').click();
+  // The breadcrumb shows the path inline, starting at the Templates page.
+  const templatesCrumb = () => [...doc.querySelectorAll('button.page-breadcrumb')].find(node => node.textContent === 'Templates');
+  await ui.wait(templatesCrumb);
+  templatesCrumb().click();
   await ui.wait(() => pane('Templates') && !pane('Meetings'));
   cards('Templates')[0].click();
   await ui.wait(() => pane('Meetings') && pane('Meetings').textContent.includes('Agenda'));
@@ -8400,9 +8372,7 @@ test('bundled Templates page: the top level and its folders are collection pages
   assert.deepEqual([standups.area, standups.parentFolderId], ['templates', meetings.folderId]);
   await ui.wait(() => pane('Standups'), 5000);
   // From the top level: back to Templates through the breadcrumb path, then New folder.
-  doc.querySelector('button.page-breadcrumb').click();
-  await ui.wait(() => menuItem('Templates'));
-  menuItem('Templates').click();
+  templatesCrumb().click();
   await ui.wait(() => pane('Templates'));
   await newFolder('Reviews', 'Templates');
   await settled(async () => (await listed()).some(folder => folder.name === 'Reviews'), 'the top level folder was created');

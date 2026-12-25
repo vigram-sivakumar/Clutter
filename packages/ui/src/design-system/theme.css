@@ -65,8 +65,10 @@ Neutrals    charcoal / gray
   --border-accent: var(--accent);
 
   /* Elevated surface rims, independent of elevation. */
-  --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
-  --ring-inner: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --ring-outer-color: rgba(0, 0, 0, 0.12);
+  --ring-inner-color: rgba(255, 255, 255, 0.06);
+  --ring-outer: 0 0 0 1px var(--ring-outer-color);
+  --ring-inner: inset 0 0 0 1px var(--ring-inner-color);
 
   /* Global decoration */
   --underline-neutral: rgba(255, 255, 255, 0.15);
@@ -155,8 +157,10 @@ Neutrals    charcoal / gray
   --border-accent: var(--accent);
 
   /* Elevated surface rims, independent of elevation. */
-  --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --ring-inner: inset 0 0 0 1px #ffffff;
+  --ring-outer-color: rgba(0, 0, 0, 0.04);
+  --ring-inner-color: #ffffff;
+  --ring-outer: 0 0 0 1px var(--ring-outer-color);
+  --ring-inner: inset 0 0 0 1px var(--ring-inner-color);
 
   /* Global decoration */
   --underline-neutral: rgb(

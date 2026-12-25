@@ -296,6 +296,22 @@ export class WindowNavigation {
       return true;
     });
   }
+  /** Close one pane of a split tab; the tab stays, with its other panes. The pane is kept among the recently closed as a tab of its
+   * own, unless it holds no location. When it was the active one, the pane after it becomes active, or the one before it when it was
+   * last. A tab's only pane is not closed here: that is `closeTab`. */
+  closePane(tabId, paneId) {
+    return this.mutate((draft) => {
+      const tab = draft.tabs.find((t) => t.id === tabId);
+      const index = tab?.panes.findIndex((p) => p.id === paneId) ?? -1;
+      if (index < 0 || tab.panes.length < 2) return false;
+      const [pane] = tab.panes.splice(index, 1);
+      if (pane.history.length)
+        draft.closed = [{ id: this.nextId(), panes: [pane], activePaneId: pane.id }, ...(draft.closed ?? [])].slice(0, MAX_CLOSED_TABS);
+      if (tab.activePaneId === paneId)
+        tab.activePaneId = (tab.panes[index] ?? tab.panes[index - 1]).id;
+      return true;
+    });
+  }
   /** Reopen a recently closed tab (the newest by default) as the last tab, active, with its panes and their histories. It gets
    * new tab and pane ids: the old ones belong to views that were released when it closed. */
   reopenClosedTab(index = 0) {

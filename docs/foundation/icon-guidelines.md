@@ -9,6 +9,7 @@ How system icons are drawn, sized and checked. The rule that artwork carries no 
 
 - Wrapper 20×20 (`--icon-wrapper`). Canvas 16×16 (`DEFAULT_ICON_SIZE`). Stroke 1.25 (`DEFAULT_ICON_STROKE_WIDTH`, `--icon-stroke`).
 - `AppIcon` owns all three. An SVG file sets only `stroke="currentColor"` and the cap and join; never a width, `vector-effect` or `style`.
+- `NoteCard` is not system artwork: it is a small picture of one note, with its own surface and colours, drawn by `AppIcon` when a `note` icon is given a `noteId`. Generic uses (the Notes view, "New note") keep the `note` glyph.
 - Colour is `currentColor`. The only hardcoded colours are the reviewed ones in the test allowlist (brand marks, filled states).
 
 ## Keylines

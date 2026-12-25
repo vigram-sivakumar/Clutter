@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { build } from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { folderDescriptor, folderPath, viewDescriptor } from '../../ui/src/features/collection/collectionDescriptors.mjs';
+import { folderLocation, pageParents } from '../../ui/src/features/page/pageLocation.mjs';
 
 const folder = (id, parentFolderId = null, extra = {}) => ({ folderId: id, name: id, parentFolderId, revision: 3, status: 'active', ...extra });
 
@@ -33,6 +34,30 @@ test('a folder path runs outermost first and tolerates a cycle', () => {
   assert.equal(folderPath(all, 'missing').length, 0);
   const loop = [folder('x', 'y'), folder('y', 'x')];
   assert.ok(folderPath(loop, 'x').length <= 100);
+});
+
+test('a page location names the folders, view or owner note that contain it', () => {
+  const folderRecords = [folder('work', null, { area: 'notes' }), folder('plans', 'work', { area: 'notes', status: 'trashed' }), folder('forms', null, { area: 'templates' })];
+  const saved = {
+    filed: { role: 'note', parentFolderId: 'plans' }, loose: { role: 'note', parentFolderId: null }, day: { role: 'daily-note', parentFolderId: null },
+    form: { role: 'template', parentFolderId: 'forms' }, blank: { role: 'template', parentFolderId: null }, lost: { role: 'note', parentFolderId: 'gone' },
+  };
+  const label = entry => entry.kind === 'folder' ? entry.folder.folderId : entry.kind + ':' + (entry.id ?? entry.pageId);
+  const parents = (pageId, extra) => pageParents({ folderRecords, metadataFor: id => saved[id], pageId, kind: 'note', ...extra }).map(label).join(' / ');
+  assert.equal(parents('filed'), 'work / plans', 'a trashed folder still contains its note');
+  assert.equal(parents('loose'), 'view:unsorted');
+  assert.equal(parents('day'), '');
+  assert.equal(parents('form'), 'view:templates / forms');
+  assert.equal(parents('blank'), 'view:templates');
+  assert.equal(parents('lost'), '', 'an unknown folder is not Inbox');
+  assert.equal(parents('unloaded'), '', 'a note with no metadata yet is not Inbox');
+  const task = ownerNoteId => parents('task', { kind: 'task', ownerNoteId });
+  assert.equal(task('filed'), 'work / plans / page:filed');
+  assert.equal(task('loose'), 'view:unsorted / page:loose');
+  assert.equal(task('day'), 'page:day');
+  assert.equal(task(undefined), '', 'a task with no owner note is not Inbox');
+  assert.equal(folderLocation(folderRecords, 'plans').map(label).join(' / '), 'work / plans');
+  assert.equal(folderLocation(folderRecords, 'forms').map(label).join(' / '), 'view:templates / forms');
 });
 
 test('the folder page top bar menu offers its actions, with Copy link inactive, and Restore once trashed', async () => {

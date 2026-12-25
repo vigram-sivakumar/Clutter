@@ -22,6 +22,7 @@ import {
 import { useOverlayPosition } from './hooks/useOverlayPosition';
 import { useOverlayCenteredPosition } from './hooks/useOverlayCenteredPosition';
 import { useOverlayFocus } from './hooks/useOverlayFocus';
+import { useOverlayMorph } from './hooks/useOverlayMorph';
 import { COLLISION_PADDING } from './collisionPadding';
 
 const CENTERED_ANCHOR_PLACEHOLDER: RefObject<HTMLElement> = { current: null };
@@ -76,6 +77,7 @@ export function Overlay(props: OverlayProps) {
     props.position !== 'centered' && props.position !== 'viewport';
   const surfaceRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const backActionRef = useRef<(() => void) | undefined>(undefined);
   const inheritedOutlet = useContext(ModalOutletContext);
   const backdropChrome = useContext(OverlayBackdropChrome);
@@ -180,6 +182,9 @@ export function Overlay(props: OverlayProps) {
     top: isCentered ? props.top : undefined,
   });
 
+  // After positioning, so a handoff measures where this surface will rest.
+  useOverlayMorph({ open: mountedOpen && isAnchored, anchorRef, portalRef, contentRef });
+
   const overlayLayout = isAnchored ? anchoredPosition : centeredPosition;
 
   if (!mountedOpen || !portalTarget) {
@@ -264,6 +269,7 @@ export function Overlay(props: OverlayProps) {
             }
           >
             <div
+              ref={contentRef}
               className={[
                 'overlay__content',
                 className,

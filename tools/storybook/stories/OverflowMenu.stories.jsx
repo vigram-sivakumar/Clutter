@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { OverflowMenu } from '../../../packages/ui/src/components/menu/OverflowMenu';
 import { EditableText } from '../../../packages/ui/src/components/editable-text/EditableText';
+import { useMenuHandoff } from '../../../packages/ui/src/components/menu/useMenuHandoff';
+import { IconPicker } from '../../../packages/ui/src/components/icon-picker/IconPicker.jsx';
+import { MoveDestinationPicker } from '../../../packages/ui/src/components/move-destination-picker/MoveDestinationPicker';
 import { OverlayStage } from '../storyHelpers.jsx';
 
 const items = [
@@ -349,5 +352,45 @@ export const OutsideClickClosesWithoutSelecting = {
     await menuGone();
     expect(args.onSelect).not.toHaveBeenCalled();
     expect(triggerOf(canvasElement)).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+const handoffFolders = ['Recipes', 'Groceries', 'Meal plans'].map((title) => ({ id: title, title, level: 0, parentId: null }));
+function HandoffExample() {
+  const [open, setOpen] = useState(false);
+  const [picker, setPicker] = useState(null);
+  const triggerRef = useRef(null);
+  const handoff = useMenuHandoff({ onOpenChange: setOpen }, triggerRef);
+  const show = (id) => handoff.openChild((context) => setPicker({ id, context }));
+  const shared = (id) => ({
+    anchorRef: triggerRef,
+    open: picker?.id === id,
+    alignment: 'start',
+    onClose: () => { picker?.context.onClose(); setPicker(null); },
+    onEscape: () => { picker?.context.onEscape(); setPicker(null); },
+  });
+  return (
+    <OverlayStage height={560}>
+      <OverflowMenu open={open} onOpenChange={setOpen} triggerRef={triggerRef} alignment="start" handoffOpen={handoff.active}
+        items={richItems.map((item) => item.id === 'rename' ? { id: 'icon', label: 'Change icon', icon: 'edit' } : item)}
+        onSelect={(id) => { if (id === 'move' || id === 'icon') show(id); }} menuLabel="Actions" />
+      <MoveDestinationPicker {...shared('move')} items={handoffFolders} onSelect={() => {}} />
+      <IconPicker {...shared('icon')} onSelect={() => {}} onSelectImage={() => {}} />
+    </OverlayStage>
+  );
+}
+// Move to and Change icon take over the menu's surface: it resizes while the content changes. Escape returns the same way.
+export const HandsOffToPicker = {
+  render: () => <HandoffExample />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Move to…/ }));
+    await screen.findByRole('dialog', { name: 'Move to' });
+    // The outgoing content is only a picture: assistive technology never sees two surfaces.
+    expect(screen.queryByRole('menu', { name: 'Actions' })).toBeNull();
+    await waitFor(() => expect(document.querySelector('.overlay__morph')).toBeNull());
+    await userEvent.keyboard('{Escape}');
+    await screen.findByRole('menu', { name: 'Actions' });
+    await waitFor(() => expect(document.querySelector('.overlay__morph')).toBeNull());
   },
 };

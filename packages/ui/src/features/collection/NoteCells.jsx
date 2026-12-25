@@ -11,10 +11,10 @@ import { TableThumbnail } from '../../components/table/Table.jsx';
 /** The note's emoji or image icon (the note icon when it has none). */
 export function NoteLeading({ note }) {
   const image = useResourceIconSource(note.icon, { kind: 'page-icon', pageId: note.pageId });
-  if (note.icon?.type !== 'image') return <AppIcon icon="note" emoji={note.icon?.emoji} />;
+  if (note.icon?.type !== 'image') return <AppIcon icon="note" noteId={note.pageId} emoji={note.icon?.emoji} />;
   return (
     <IdentityImageContext.Provider value={() => image}>
-      <AppIcon icon="note" iconImage={note.icon.hash ?? note.icon.src} />
+      <AppIcon icon="note" noteId={note.pageId} iconImage={note.icon.hash ?? note.icon.src} />
     </IdentityImageContext.Provider>
   );
 }

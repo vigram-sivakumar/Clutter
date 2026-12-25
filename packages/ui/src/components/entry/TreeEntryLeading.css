@@ -9,8 +9,14 @@
   place-items: center;
 }
 
-.tree-entry-leading__caret,
-.tree-entry-leading__icon {
+.tree-entry-leading--beside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tree-entry-leading:not(.tree-entry-leading--beside) .tree-entry-leading__caret,
+.tree-entry-leading:not(.tree-entry-leading--beside) .tree-entry-leading__icon {
   grid-area: 1 / 1;
   display: flex;
   align-items: center;
@@ -18,26 +24,33 @@
   transition: opacity 120ms ease;
 }
 
-.tree-entry-leading__caret {
+.tree-entry-leading--beside .tree-entry-leading__caret,
+.tree-entry-leading--beside .tree-entry-leading__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tree-entry-leading:not(.tree-entry-leading--beside) .tree-entry-leading__caret {
   opacity: 0;
   pointer-events: none;
 }
 
 /* A mouse-focused button may retain focus after the pointer leaves. */
 .entry:is(:hover, :focus-visible, :has(:focus-visible))
-  .tree-entry-leading--has-caret
+  .tree-entry-leading--has-caret:not(.tree-entry-leading--beside)
   .tree-entry-leading__caret,
 :where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus
-  .tree-entry-leading--has-caret .tree-entry-leading__caret {
+  .tree-entry-leading--has-caret:not(.tree-entry-leading--beside) .tree-entry-leading__caret {
   opacity: 1;
   pointer-events: auto;
 }
 
 .entry:is(:hover, :focus-visible, :has(:focus-visible))
-  .tree-entry-leading--has-caret
+  .tree-entry-leading--has-caret:not(.tree-entry-leading--beside)
   .tree-entry-leading__icon,
 :where(html[data-overlay-input='keyboard']) .entry:where([data-entry-row-navigation]):focus
-  .tree-entry-leading--has-caret .tree-entry-leading__icon {
+  .tree-entry-leading--has-caret:not(.tree-entry-leading--beside) .tree-entry-leading__icon {
   opacity: 0;
   pointer-events: none;
 }

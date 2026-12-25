@@ -232,8 +232,12 @@ export class WindowWorkspace {
     this.pageMetadataLatest = task;
     return task;
   }
+  /** The note that owns a task page, from the task placement Core projects into its open editor; undefined for a note. */
+  ownerNoteId(pageId) {
+    return this.editors.get(pageId)?.ownerNoteId;
+  }
   isPageReadOnly(pageId) {
-    const ownerId=this.editors.get(pageId)?.ownerNoteId ?? pageId;
+    const ownerId=this.ownerNoteId(pageId) ?? pageId;
     return this.metadataFor(ownerId)?.status==='trashed' || [...this.resourceSettlements.values()].some(item=>item.pageIds.includes(pageId)||item.pageIds.includes(ownerId));
   }
   async prepareResourceMutation(token,pageIds) {
@@ -1473,6 +1477,10 @@ export class WindowWorkspace {
   }
   closeTab(id) {
     return this.navigate((nav) => nav.closeTab(id), { focus: false });
+  }
+  /** Close one half of a split tab; the other stays open. */
+  closePane(tabId, paneId) {
+    return this.navigate((nav) => nav.closePane(tabId, paneId), { focus: false });
   }
   /** Reopen a recently closed tab, the newest by default. */
   reopenClosedTab(index = 0) {

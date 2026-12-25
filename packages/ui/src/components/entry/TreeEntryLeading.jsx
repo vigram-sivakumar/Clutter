@@ -10,12 +10,14 @@ export function TreeEntryLeading({
   hasCaret = true,
   isExpanded = false,
   onExpandToggle,
+  caretPlacement = 'overlay',
 }) {
   // An entry may still be marked expanded after its last child disappears.
   const visualIsExpanded = isEmpty ? false : isExpanded;
+  const beside = caretPlacement === 'beside';
   return (
     <span
-      className={`tree-entry-leading${hasCaret ? ' tree-entry-leading--has-caret' : ''}`}
+      className={`tree-entry-leading${beside ? ' tree-entry-leading--beside' : ''}${hasCaret ? ' tree-entry-leading--has-caret' : ''}`}
     >
       {hasCaret && (
         <span className="tree-entry-leading__caret">

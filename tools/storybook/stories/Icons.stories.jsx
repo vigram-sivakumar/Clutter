@@ -69,6 +69,13 @@ export const IconOptions = {
         <Case name="emoji"><AppIcon emoji="🍎" /></Case>
         <Case name="emoji, larger slot"><AppIcon emoji="🥕" slotSize={32} /></Case>
       </Section>
+      <Section title="noteId: a note with no icon of its own gets a card drawn from its ID">
+        {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((noteId) => (
+          <Case key={noteId} name={`note ${noteId}`}><AppIcon icon="note" noteId={noteId} /></Case>
+        ))}
+        <Case name="an emoji wins"><AppIcon icon="note" noteId="a" emoji="🍎" /></Case>
+        <Case name="no noteId: system glyph"><AppIcon icon="note" /></Case>
+      </Section>
       <Section title="Unknown or absent icon renders an empty slot">
         <Case name="absent"><AppIcon /></Case>
       </Section>

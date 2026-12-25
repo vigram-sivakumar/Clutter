@@ -6,6 +6,38 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Window tab DOM simplified — 25 December 2026 (implemented, uncommitted, not checked in the app)
+
+- Removed the `.window-tabs__main` wrapper (the strip, new tab and overflow are direct children of `.window-tabs`) and the
+  `.window-tab__swap`/`__rest`/`__hover` spans. A leading-dismiss pane now shares Entry's own `entry__leading` cell
+  (`window-tab__pane--swap`), with the close control as its last child. Attached tabs keep the 4px gap before the new tab button.
+- Read first: `Entry.jsx` leading slot, `Entry.css` leading cell, `WindowTabs.css`, `WorkspaceTabs.jsx`, `Workspace.css` selectors.
+- Static checks only (typecheck, boundaries, diff check). No test suite, no visual check.
+
+### Menu to picker transition — 25 December 2026 (implemented, uncommitted, awaiting user's visual check)
+
+- **Problem:** a menu closed at once while its picker faded in from 0%, so the page showed through.
+- **Rejected by the user:** an instant swap with no entrance (reverted).
+- **Approved direction:** keep one background and swap only the content, smoothly. `overlay/hooks/useOverlayMorph.ts` resizes
+  an opaque backing from the old surface to the new (270ms); old and new content crossfade together over
+  150 to 270ms by distance, with a 2px blur. A first version faded them one after the other and left the box nearly empty.
+  `useMenuHandoff` captures the outgoing surface. No caller, focus, Escape or modal changes. Reduced motion only fades.
+- **Evidence:** ad hoc Chromium recording of story `HandsOffToPicker` (open, Escape back, Escape midway, reduced motion) and the
+  cover picker; typecheck, boundaries and hook lint. Test suite, WebKit and the desktop app are unrun.
+- **Known limit:** a menu opened by right-click is anchored at the pointer, not the button, so its picker still fades in.
+
+### Breadcrumb path and task parent — 25 December 2026 (implemented, uncommitted)
+
+- **Approved:** inline path in the top bar; first entry and immediate parent stay visible, `…` lists only the hidden entries;
+  Inbox is the parent of an unfiled note; a task shows its owner note (`Folder / Note / Task`).
+- **Audit fixes:** `app.jsx` built folder crumbs in three places and repeated the Inbox and Templates labels; one owner now
+  (`features/page/pageLocation.mjs`, labels from `viewDescriptor`). Inbox was wrongly shown for tasks, for notes in a trashed
+  folder and before metadata loaded.
+- **Owner note:** `WindowWorkspace.ownerNoteId`, also used by `isPageReadOnly`. No Core, CLI or MCP change: no saved data changes.
+- **Tests written or updated, not run (user instruction):** `collection-page.test.mjs`, breadcrumb steps in
+  `foundation-desktop.test.mjs`, story `BreadcrumbHiddenPath`. Storybook build, browser and native checks are also unrun.
+- **Next action:** user checks a task page in the app, for a note in a folder and one in Inbox.
+
 ### Window tabs, then split view — 24 December 2026 (planned, not started)
 
 **Read first (do not skip).** [AGENTS.md](AGENTS.md), then
@@ -27,15 +59,15 @@ keylines, 12px `Sm` assets, calendar with two binder tabs, `npm run check:icons`
   `closeTab`, `reopenClosedTab(index)` (last `MAX_CLOSED_TABS` = 5, saved as `closed`), `selectTab`,
   `selectPane`, `removeUnavailablePages/Folders`. Entries are a page ID or `folder:<id>` / `view:<id>`.
 - Workspace, `packages/ui/src/window-workspace.mjs`: wraps these (`newTab`, `canSplit`, `split`,
-  `closeTab`, `reopenClosedTab`, `selectTab`, `selectPane`) through `navigate(...)`, which is the one path.
+  `closeTab`, `closePane`, `reopenClosedTab`, `selectTab`, `selectPane`) through `navigate(...)`, which is the one path.
 - App, `packages/ui/src/app.jsx` (about line 748): already renders **every tab** as a `tab-panel`, hidden
   unless active, and every pane of the tab inside it, each with its own retained view
   (`navigation.viewKey(tab, pane)`). So switching tabs does not rebuild editors; per-tab and per-pane state
   is already retained by the shared owners.
 - Strip, `packages/ui/src/components/window-tabs/` (`WindowTabs`, `WindowTab`, `WindowTabsMenu`,
-  `useFittingTabs`, `useScrollingTabs`) with `tools/storybook/stories/WindowTabs.stories.jsx`. Built on
+  `useScrollingTabs`) with `tools/storybook/stories/WindowTabs.stories.jsx`. Built on
   `Entry` (`plain`), roving navigation shared with `Tabs`; a tab holds one `Entry` per pane and is compact
-  from three panes; `overflow="hide"|"scroll"`; the tab list is a searchable `PickerList` in a `Popover`
+  from three panes; the strip scrolls when full; the tab list is a searchable `PickerList` in a `Popover`
   with open tabs and "Recently closed". It is **not mounted in the app**; the app is to feed it
   `navigation.tabs` and `closedTabs`.
 
@@ -67,14 +99,35 @@ note opens through `nav.newTab`). New menu action `open-in-new-tab` ("Open in ne
 `location`, `requiresHandler`) in `resourceActions.ts`, added to the note, template, folder and daily-note
 profiles and the collection item profiles; handlers in the sidebar (notes, folders, daily notes) and on
 collection pages call `model.openInNewTab(id)` / `openFolderInNewTab(id)`. A close button shows only when
-there is more than one tab. Not done: keyboard shortcuts, drag reorder, the tab list menu, Cmd+T/W, tests.
+there is more than one tab. Not done: keyboard shortcuts, drag reorder, Cmd+T/W, tests. The tab list menu is built and wired but hidden (`showMenu = false`).
+
+**Window top layout and tab strip, 24 December 2026 (implemented and audited, uncommitted; no tests run, by the user's instruction).**
+- Layout: `data-tabs` and the `--chrome-*` tokens own it; see architecture.md "Window top layout". The strip is always shown in the
+  desktop app. The macOS traffic lights are set once in `main.rs` (`traffic_light_position` x16, y22). The earlier runtime
+  traffic-light move (AppKit code, `macos_traffic_lights.rs`) was removed on the user's decision, 24 December 2026, because the
+  strip is no longer collapsed.
+- Strip: tabs hug up to 220px; scrolls with edge fades; leading dismiss; ghost 40px `+`; the menu is at the far end but hidden for
+  testing (`showMenu = false`), so Recently closed is unreachable in the app. The `attached` look is kept but not used by the app.
+- Icons: `note` is a compliant system glyph; `NoteCard` draws a note with no icon, with lines chosen from its ID.
+- Audit removals: `useFittingTabs`, `overflow`, `showOverflowAction`, `leadingOnHover`, `noteOutline`.
+- Checked: `check:boundaries`, `check:icons`, `lint:hooks`, `typecheck`, `git diff --check`, `cargo check` (bundle resources and
+  frontend path overridden).
+- Not verified: the native window (lights during a slide, resize, focus and fullscreen), and every test suite. To write: tests for
+  `data-tabs`, the first-row inset, `NoteCard`, and keyboard reveal of dismiss.
+- User decisions, 24 December 2026: each half of a split tab closes on its own; the tab list menu stays hidden for now, so Recently
+  closed stays unreachable in the app; the `attached` look stays in the code, unused.
+- Split tab: `closePane(tabId, paneId)` in `WindowNavigation` and `WindowWorkspace`. Each close button names and closes its own half;
+  the last half left is an ordinary tab. A closed half joins Recently closed as its own tab. Clicking a half of a background split
+  tab now selects that half too. There is still no action in the app that creates a split (see "Split view" below).
+- System view tabs (Inbox, Templates, Assets, Tasks) show the sidebar's icon, from `glyph` in `collectionDescriptors.mjs`.
+- Tests written, not run: the `closePane` case in `navigation.test.mjs` and the `CloseOneHalf` story. The user does the manual checks.
 
 **Tabs plan (each step needs the user's go-ahead; focused checks only).**
 1. Mount `WindowTabs` in the top bar from `navigation.tabs`; selection through `workspace.selectTab`.
    Read the top bar (`PageTopBar`) and how Back/Forward are wired first.
 2. New tab, close tab (guarded), reopen closed tab, tab list with "Recently closed". Cmd+T, Cmd+W,
    Cmd+Shift+T go through the existing shortcut owner. Decide tab list max height (recommend 7 rows),
-   keyboard closing, `showOverflowAction`.
+   keyboard closing.
 3. Drag reorder (needs a model method and saved order; ask the user first).
 4. Check what is not yet persisted or restored across restart; update the startup test only if behaviour
    changes (it now expects Back enabled and Forward disabled for a restored window).

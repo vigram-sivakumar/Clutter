@@ -2,18 +2,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--icon-wrapper);
-  height: var(--icon-wrapper);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  cursor: pointer;
-}
-
-.caret-slot:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: default;
+  width: var(--height-xs);
+  height: var(--height-xs);
 }
 
 .caret-icon {

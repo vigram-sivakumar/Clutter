@@ -1010,6 +1010,31 @@ test('closing a tab keeps the last five, newest first, and reopening restores it
   assert.equal(nav.reopenClosedTab(99), false);
 });
 
+test('closing one pane of a split tab keeps the tab and its other pane, and the closed pane can be reopened', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('a');
+  nav.open('a2');
+  nav.split('b');
+  const tab = nav.activeTab.id;
+  const [left, right] = nav.activeTab.panes.map(pane => pane.id);
+  assert.equal(nav.closePane(tab, 'missing'), false);
+  assert.equal(nav.closePane('missing', left), false);
+  // Closing the inactive pane leaves the active one active.
+  assert.equal(nav.closePane(tab, left), true);
+  assert.deepEqual(nav.activeTab.panes.map(pane => pane.id), [right]);
+  assert.equal(nav.activeTab.id, tab);
+  assert.equal(nav.activePane.id, right);
+  assert.equal(nav.closePane(tab, right), false, 'the only pane closes with its tab');
+  assert.deepEqual(nav.closedTabs.map(closed => closed.panes[0].history), [['a', 'a2']]);
+  assert.equal(nav.reopenClosedTab(), true);
+  assert.deepEqual(nav.activePane.history, ['a', 'a2']);
+  // Closing the active pane selects its neighbour.
+  nav.split('c');
+  const [first, active] = nav.activeTab.panes.map(pane => pane.id);
+  assert.equal(nav.closePane(nav.activeTab.id, active), true);
+  assert.equal(nav.activePane.id, first);
+});
+
 test('a tab with no location is not kept, and closing a middle tab selects the next', () => {
   const nav = new WindowNavigation(ids());
   nav.open('a');

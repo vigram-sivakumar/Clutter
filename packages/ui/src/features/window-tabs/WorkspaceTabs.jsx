@@ -2,26 +2,33 @@ import React from 'react';
 import { Button } from '../../components/button/Button.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { AppThumbnail } from '../../components/icon/AppThumbnail.jsx';
+import { IdentityImageContext } from '../../components/icon/IdentityImageContext';
 import { useResourceIconSource } from '../../components/icon/useResourceIconSource';
+import { useMediaUrlResolver } from '../../components/image-picker/mediaUrl';
 import { WindowTab, WindowTabs } from '../../components/window-tabs/WindowTabs.jsx';
+import { WindowTabsMenu } from '../../components/window-tabs/WindowTabsMenu.jsx';
 import { viewDescriptor } from '../collection/collectionDescriptors.mjs';
 import { dailyTitle } from '../sidebar/daily-notes/dailyTitle.mjs';
+
+/** The tab list's images are already display URLs (see `menuRow`), so its image context returns them as they are. */
+const displayUrl = (src) => src;
 
 /** A tab's icon: the saved emoji, or the saved image (resolved by the shared resource icon source, like the breadcrumb), else the glyph. */
 function TabIcon({ icon, owner, glyph }) {
   const src = useResourceIconSource(icon, owner);
-  const fallback = <AppIcon icon={glyph} emoji={icon?.emoji} />;
+  const fallback = <AppIcon icon={glyph} emoji={icon?.emoji} noteId={owner?.pageId} />;
   if (icon?.type !== 'image') return fallback;
   return <AppThumbnail src={src ?? ''} pending={src === undefined} size={16} radius={3} fallback={fallback} referrerPolicy="no-referrer" />;
 }
 
 /**
  * The window's tab strip, above the page. It only draws `WindowNavigation.tabs`: the tabs, their panes and the active ones live in
- * the navigation owner, and every action calls a `WindowWorkspace` method (selectTab, selectPane, closeTab) or `onNewTab`.
+ * the navigation owner, and every action calls a `WindowWorkspace` method (selectTab, selectPane, closeTab, closePane) or `onNewTab`.
  * Callers pass the saved lists so a title or icon change redraws it.
  */
-export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNewTab }) {
+export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNewTab, variant = 'default', showMenu = false }) {
   const { navigation } = model;
+  const mediaUrl = useMediaUrlResolver();
   const identity = (pane) => {
     const target = navigation.target(pane);
     if (target?.kind === 'folder') {
@@ -30,7 +37,7 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
     }
     if (target?.kind === 'view') {
       const view = viewDescriptor(target.id);
-      return { title: view.title, glyph: target.id === 'templates' ? 'template' : undefined };
+      return { title: view.title, glyph: view.glyph };
     }
     if (target?.kind === 'page') {
       const saved = pageMetadata.find((item) => item.pageId === target.id);
@@ -43,9 +50,31 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
   const leading = ({ glyph, saved, owner }) => (glyph || saved ? <TabIcon icon={saved} owner={owner ?? { kind: 'page-icon', pageId: null }} glyph={glyph} /> : null);
   const tabs = navigation.tabs;
   const frozen = model.frozen;
+  // The tab list's rows: a tab's titles joined (a split tab has one per pane), and its first pane's icon.
+  const menuRow = (entry) => {
+    const parts = entry.panes.map(identity);
+    const { glyph, saved, owner } = parts[0];
+    // An uploaded image is stored by hash and resolves to a URL; a linked one keeps its own.
+    const iconImage = saved?.hash ? mediaUrl({ ...owner, hash: saved.hash }) : saved?.src;
+    return { id: entry.id, title: parts.map((part) => part.title).join(' + '), icon: glyph, noteId: owner?.pageId, emoji: saved?.emoji, iconImage };
+  };
+  // The last open tab has no dismiss: closing it would leave the window with no tab.
+  const onClose = tabs.length > 1 && !frozen ? (id) => void model.closeTab(id) : undefined;
+  const closeButton = (title, close) => (
+    <Button size="xs" isIconOnly aria-label={`Close ${title}`} onClick={() => void close()}>
+      <AppIcon icon="dismiss" />
+    </Button>
+  );
+  // Only the active tab's panes can be selected, so a pane of another tab waits for its tab.
+  const selectPane = async (tabId, paneId) => {
+    if (frozen) return;
+    if (navigation.activeTab?.id !== tabId && !(await model.selectTab(tabId))) return;
+    model.selectPane(tabId, paneId, false, true);
+  };
   return (
     <WindowTabs
       aria-label="Open tabs"
+      variant={variant}
       value={navigation.activeTab?.id}
       onValueChange={(id) => { if (!frozen) void model.selectTab(id); }}
       actions={
@@ -53,25 +82,38 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
           <AppIcon icon="plus" />
         </Button>
       }
+      overflowAction={
+        showMenu ? (
+          <IdentityImageContext.Provider value={displayUrl}>
+            <WindowTabsMenu
+              tabs={tabs.map(menuRow)}
+              closedTabs={navigation.closedTabs.map(menuRow)}
+              onSelect={(id) => { if (!frozen) void model.selectTab(id); }}
+              onClose={onClose}
+              onReopen={(index) => { if (!frozen) void model.reopenClosedTab(index); }}
+            />
+          </IdentityImageContext.Provider>
+        ) : null
+      }
     >
       {tabs.map((tab) => {
         const items = tab.panes.map((pane) => ({ id: pane.id, ...identity(pane) }));
-        // The last tab has no close button: closing it would leave the window with no tab.
-        const close = tabs.length > 1 && !frozen ? (
-          <Button size="xs" isIconOnly aria-label={`Close ${items[0].title}`} onClick={() => void model.closeTab(tab.id)}>
-            <AppIcon icon="dismiss" />
-          </Button>
-        ) : null;
         return items.length > 1 ? (
           <WindowTab
             key={tab.id}
             value={tab.id}
-            panes={items.map((item) => ({ id: item.id, title: item.title, leading: leading(item), actions: close }))}
+            panes={items.map((item) => ({
+              id: item.id,
+              title: item.title,
+              leading: leading(item),
+              // Closes this pane only; the tab stays open with the others.
+              actions: frozen ? null : closeButton(item.title, () => model.closePane(tab.id, item.id)),
+            }))}
             activePane={tab.activePaneId}
-            onPaneSelect={(paneId) => { if (!frozen) model.selectPane(tab.id, paneId, false, true); }}
+            onPaneSelect={(paneId) => void selectPane(tab.id, paneId)}
           />
         ) : (
-          <WindowTab key={tab.id} value={tab.id} leading={leading(items[0])} actions={close}>
+          <WindowTab key={tab.id} value={tab.id} leading={leading(items[0])} actions={onClose ? closeButton(items[0].title, () => model.closeTab(tab.id)) : null}>
             {items[0].title}
           </WindowTab>
         );
