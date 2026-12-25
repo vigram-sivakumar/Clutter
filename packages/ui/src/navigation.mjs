@@ -5,6 +5,7 @@ const ID = /^[a-zA-Z0-9_-]{1,128}$/;
 const COLLECTION = /^(folder|view):[a-zA-Z0-9_-]{1,128}$/;
 export const folderEntry = (folderId) => `folder:${folderId}`;
 export const viewEntry = (viewId) => `view:${viewId}`;
+export const NEW_TAB_ENTRY = viewEntry('new-tab');
 export const isCollectionEntry = (entry) => typeof entry === 'string' && COLLECTION.test(entry);
 /** The typed location a history entry stands for. */
 export function entryTarget(entry) {
@@ -166,6 +167,16 @@ export class WindowNavigation {
   }
   newTab(entry) {
     return this.mutate((draft) => {
+      if (entry === NEW_TAB_ENTRY) {
+        const existing = draft.tabs.find((t) =>
+          t.panes.every((pane) => pane.history.every((item) => item === NEW_TAB_ENTRY))
+        );
+        if (existing) {
+          if (draft.activeTabId === existing.id) return false;
+          draft.activeTabId = existing.id;
+          return true;
+        }
+      }
       const pane = {
         id: this.nextId(),
         history: [entry],
@@ -193,9 +204,11 @@ export class WindowNavigation {
       const { tab, pane } = this.pane(draft, location);
       if (!pane) throw Error('VIEW_NOT_AVAILABLE');
       if (this.entry(pane) === pageId) return false;
-      // Like a browser, a full history drops its oldest Back entries so that
+      // A New tab placeholder is replaced in place so it never enters Back history.
+      // Otherwise, like a browser, a full history drops its oldest Back entries so that
       // opening a note never fails. Visited references are kept.
-      pane.history = [...pane.history.slice(0, pane.index + 1), pageId].slice(-MAX_PANE_HISTORY);
+      const keep = this.entry(pane) === NEW_TAB_ENTRY ? pane.index : pane.index + 1;
+      pane.history = [...pane.history.slice(0, keep), pageId].slice(-MAX_PANE_HISTORY);
       pane.index = pane.history.length - 1;
       if (!isCollectionEntry(pageId) && !pane.visited.includes(pageId)) pane.visited.push(pageId);
       draft.activeTabId = tab.id;
@@ -285,15 +298,24 @@ export class WindowNavigation {
   /** Close a tab. It is kept among the recently closed (the last MAX_CLOSED_TABS, newest first) unless it holds no location.
    * The tab after it becomes active, or the one before it when it was last. */
   closeTab(id) {
+    return this.closeTabs([id]);
+  }
+  /** Close several tabs as one change (Close others, to the right, to the left), each kept as `closeTab` keeps it. IDs that are
+   * no longer open are skipped. */
+  closeTabs(ids) {
     return this.mutate((draft) => {
-      const index = draft.tabs.findIndex((t) => t.id === id);
-      if (index < 0) return false;
-      const [tab] = draft.tabs.splice(index, 1);
-      if (tab.panes.some((pane) => pane.history.length))
-        draft.closed = [tab, ...(draft.closed ?? [])].slice(0, MAX_CLOSED_TABS);
-      if (draft.activeTabId === id)
-        draft.activeTabId = (draft.tabs[index] ?? draft.tabs[index - 1])?.id ?? null;
-      return true;
+      let changed = false;
+      for (const id of ids) {
+        const index = draft.tabs.findIndex((t) => t.id === id);
+        if (index < 0) continue;
+        const [tab] = draft.tabs.splice(index, 1);
+        if (tab.panes.some((pane) => pane.history.some((entry) => entry !== NEW_TAB_ENTRY)))
+          draft.closed = [tab, ...(draft.closed ?? [])].slice(0, MAX_CLOSED_TABS);
+        if (draft.activeTabId === id)
+          draft.activeTabId = (draft.tabs[index] ?? draft.tabs[index - 1])?.id ?? null;
+        changed = true;
+      }
+      return changed;
     });
   }
   /** Close one pane of a split tab; the tab stays, with its other panes. The pane is kept among the recently closed as a tab of its
@@ -334,6 +356,11 @@ export class WindowNavigation {
     return this.mutate((draft) => {
       if (!draft.tabs.some((t) => t.id === id) || draft.activeTabId === id)
         return false;
+      draft.tabs = draft.tabs.filter(
+        (t) =>
+          t.id === id ||
+          t.panes.some((pane) => pane.history.some((entry) => entry !== NEW_TAB_ENTRY)),
+      );
       draft.activeTabId = id;
       return true;
     });

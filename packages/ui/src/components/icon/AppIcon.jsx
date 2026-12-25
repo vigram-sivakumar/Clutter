@@ -14,6 +14,7 @@ import { DEFAULT_ICON_SIZE, DEFAULT_ICON_STROKE_WIDTH, SMALL_ICON_SIZE } from '.
  *   slotSize?: number, // the size a custom image (`iconImage`) is drawn at; the glyph wrapper is always `--icon-wrapper`
  *   strokeWidth?: number,
  *   noteId?: string | null, // the note a `note` icon stands for: drawn as that note's own NoteCard, not the system glyph
+ *   day?: number | null, // a daily note's day of the month: `calendarToday` with a day is drawn as the daily NoteCard
  *   className?: string,
  * }} props
  */
@@ -27,6 +28,7 @@ export function AppIcon({
   slotSize = 20,
   strokeWidth,
   noteId,
+  day,
   className,
 }) {
   // At the small size (12px) an icon with a designed `<name>Sm` asset draws that one, snapped to the 12px grid, instead of
@@ -39,8 +41,10 @@ export function AppIcon({
   const hasFixedStroke = strokeWidth === undefined;
   const glyph = emoji ? (
     <span className="emoji-icon">{emoji}</span>
-  ) : icon === 'note' && noteId ? (
-    <NoteCard noteId={noteId} />
+  ) : (icon === 'note' || icon === 'template') && noteId ? (
+    <NoteCard noteId={noteId} variant={icon} />
+  ) : icon === 'calendarToday' && day ? (
+    <NoteCard variant="daily" day={day} />
   ) : Icon ? (
     <Icon
       aria-hidden="true"

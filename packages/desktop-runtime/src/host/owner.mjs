@@ -366,7 +366,7 @@ const server = createServer(
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff',
           'content-security-policy':
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ipc://localhost http://ipc.localhost; img-src 'self' blob: data: https: http:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ipc://localhost http://ipc.localhost; img-src 'self' blob: data: https: http:; font-src data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
         });
         res.end(readFileSync(join(resources, 'web', name)));
         return;

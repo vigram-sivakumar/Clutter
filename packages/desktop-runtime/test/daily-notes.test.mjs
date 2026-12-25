@@ -297,6 +297,38 @@ test('the window opens or creates a day through Core and recovers when another c
   assert.equal(creates.at(-1).day, '2030-04-02');
 });
 
+test('the window creates each kind of page the New tab page offers, and an unconfirmed one is never retried as another kind', async t => {
+  const x = setup(t, 'create-choices');
+  const creates = [];
+  let lose = false;
+  const client = new CoreClient(async command => {
+    const reply = await x.route.execute(command, x.principal);
+    if (command.method !== 'page.create') return reply;
+    creates.push(command);
+    return lose ? { ok: false, error: { code: 'OUTCOME_UNKNOWN', message: 'lost' } } : reply;
+  });
+  let serial = 0;
+  const win = new WindowWorkspace({ client, spaceId: x.spaceId, spaceName: 'Daily', windowId: 'w', nextId: () => 'c-' + ++serial });
+  const opened = [];
+  win.navigate = async step => { step({ open: pageId => opened.push(pageId) }); };
+  await win.create();
+  await win.create(null, undefined, undefined, '', { kind: 'task' });
+  await win.create(null, undefined, 'template');
+  assert.deepEqual(creates.map(c => [c.kind, c.role]), [['note', undefined], ['task', undefined], ['note', 'template']]);
+  assert.deepEqual(opened, creates.map(c => c.pageId), 'each one opens');
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: opened[1] })).kind, 'task');
+  assert.equal(win.pages.find(page => page.pageId === opened[1]).kind, 'task');
+  // The reply is lost: only the same kind may retry, with the same command.
+  lose = true;
+  await win.create(null, undefined, undefined, '', { kind: 'task' });
+  assert.equal(win.creationState, 'uncertain');
+  await assert.rejects(win.create(), /Retry the original/);
+  lose = false;
+  await win.create(null, undefined, undefined, '', { kind: 'task' });
+  assert.equal(creates.at(-1).operationId, creates.at(-2).operationId);
+  assert.equal(win.pendingCreate, null);
+});
+
 test('the Daily Note menu offers only what a Daily Note supports, in both Trash states', () => {
   const all = { 'change-icon': () => {}, 'create-template': () => {}, 'copy-path': () => {}, trash: () => {}, restore: () => {}, 'delete-permanently': () => {},
     rename: () => {}, duplicate: () => {}, 'move-to': () => {}, 'toggle-favorite': () => {} };

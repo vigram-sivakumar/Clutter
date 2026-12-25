@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CoreClient } from '@clutter/core';
-import { MAX_CLOSED_TABS, MAX_PANE_HISTORY, WindowNavigation, entryTarget, folderEntry, parseNavigation } from '../../ui/src/navigation.mjs';
+import { MAX_CLOSED_TABS, MAX_PANE_HISTORY, NEW_TAB_ENTRY, WindowNavigation, entryTarget, folderEntry, parseNavigation } from '../../ui/src/navigation.mjs';
 import { WindowWorkspace } from '../../ui/src/window-workspace.mjs';
 import { WindowStateStore } from '../src/host/view-state.mjs';
 import { hash } from '../src/host/session.mjs';
@@ -1086,4 +1086,28 @@ test('the workspace closes and reopens tabs through the one navigation path and 
   assert.equal(await again.reopenClosedTab(), true);
   assert.equal(again.navigation.entry(), 'y');
   await again.prepareClose();
+});
+
+test('a New tab page is replaced on navigation, stays out of Back history, and is not kept in closed tabs', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('a');
+  nav.newTab(NEW_TAB_ENTRY);
+  assert.equal(nav.entry(), NEW_TAB_ENTRY);
+  assert.equal(nav.canTravel(-1), false);
+  nav.open('b');
+  assert.equal(nav.entry(), 'b');
+  assert.deepEqual(nav.activePane.history, ['b']);
+  assert.equal(nav.canTravel(-1), false, 'cannot go Back to New tab');
+  nav.newTab(NEW_TAB_ENTRY);
+  const newTabId = nav.activeTab.id;
+  assert.equal(nav.closeTab(newTabId), true);
+  assert.equal(nav.closedTabs.length, 0, 'closing a blank New tab is not kept in recently closed');
+
+  const existingTabId = nav.tabs[0].id;
+  nav.newTab(NEW_TAB_ENTRY);
+  assert.equal(nav.tabs.length, 3);
+  assert.equal(nav.selectTab(existingTabId), true);
+  assert.equal(nav.tabs.length, 2, 'switching away from a New tab removes it');
+  assert.equal(nav.activeTab.id, existingTabId);
+  assert.equal(nav.closedTabs.length, 0, 'discarding a New tab on switch is not kept in recently closed');
 });

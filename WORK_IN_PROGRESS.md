@@ -6,6 +6,35 @@ Permanent authorities remain the architecture, contracts and scoped records.
 
 ## Objective and current phase
 
+### Tab right-click menu — 25 December 2026 (implemented, uncommitted, not seen in the app)
+
+- **Requested:** Close, Close others, Close tabs to the right, Close tabs to the left, on a window tab.
+- `WorkspaceTabs.jsx` opens the shared `useContextMenu`; `WindowNavigation.closeTabs(ids)` closes the captured tabs in one change
+  through `WindowWorkspace.closeTabs` and the existing navigation path.
+- **Open decision:** the user also asked for Core, CLI and MCP, without new architecture. `docs/architecture.md` says tabs are
+  window state with no Core, CLI or MCP command, so none was added. Changing that needs the user's explicit decision.
+- **Not checked:** the app, a story for the menu, and the test suite (the user asked for no regression runs).
+
+### New tab page and create row — 25 December 2026 (implemented, uncommitted, awaiting user's visual check)
+
+- **Approved:** `+` opens `view:new-tab`; `+` hides while it is open; whatever opens replaces it in place, so it is never in
+  Back history or recently closed. No top bar. 480px column, H3 heading, search, up to 10 recently opened pages.
+- **Create cards (restored, awaiting user's visual check):** `features/collection/CreateCards.jsx` (story `CreateCards`)
+  draws four straight shared `Card`s with an 8px gap (Note, Daily note, Task, Template) with short descriptions ("Start writing",
+  "Today", "Get it done", "Reuse a layout") above Search and Recently opened under "Create".
+  At the user's request a pocket edge (one soft shadow that fades out past the cards) hides their lower part and the hovered or keyboard-focused card slides up.
+  Cards are 4:5 with larger corners; their pretend text is a 1.5px hand-drawn scribble that trails into a line (`Scribble`).
+  The cards row alone is up to 580px wide (user's choice); the rest of the page stays at 480px. Daily note has no calendar icon; its art is three scribbles.
+  Card descriptions use the handwritten font Covered By Your Grace (OFL), embedded in `CreateCards.css`. The desktop content policy in
+  `owner.mjs` gained `font-src data:` for it; remote fonts stay blocked. Needs a desktop restart; not yet seen in the native app.
+  The hover lift is a fixed 28px (was a share of the card's height): 280ms out, 200ms back, none with reduced motion or keyboard focus.
+- `WindowWorkspace.create` takes `kind: 'task'`; an unconfirmed create cannot be retried as another kind. No Core change.
+- Shared additions: `Input`/`Search` `size="large"`, `Entry` `subtitle`.
+- **Evidence:** `daily-notes`, `navigation` and `collection-page` tests, boundaries, typecheck; Chromium screenshots of the story.
+- **Not checked:** the desktop app with the create row, the full suite, `test:browser`.
+- **Open:** search does not filter yet (results are to show the path). The sidebar Tasks view uses sample data, so a new task is
+  not listed there. `closePane` can still put a New-tab-only pane in recently closed.
+
 ### Recents holds the open page — 25 December 2026 (implemented, uncommitted, awaiting user's visual check)
 
 - **Approved:** Option A. The open page keeps the edit time it had when it was opened, so its Recents row does not move while

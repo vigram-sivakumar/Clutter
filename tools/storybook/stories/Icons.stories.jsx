@@ -69,12 +69,54 @@ export const IconOptions = {
         <Case name="emoji"><AppIcon emoji="🍎" /></Case>
         <Case name="emoji, larger slot"><AppIcon emoji="🥕" slotSize={32} /></Case>
       </Section>
-      <Section title="noteId: a note with no icon of its own gets a card drawn from its ID">
+      <Section title="noteId: a note with no icon of its own gets a card drawn from its ID (default 20px)">
         {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((noteId) => (
           <Case key={noteId} name={`note ${noteId}`}><AppIcon icon="note" noteId={noteId} /></Case>
         ))}
         <Case name="an emoji wins"><AppIcon icon="note" noteId="a" emoji="🍎" /></Case>
         <Case name="no noteId: system glyph"><AppIcon icon="note" /></Case>
+      </Section>
+      <Section title="noteId at 16px (tabs and breadcrumbs)">
+        {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((noteId) => (
+          <Case key={noteId} name={`note ${noteId}`}>
+            <span style={{ '--note-card-height': '16px' }}><AppIcon icon="note" noteId={noteId} /></span>
+          </Case>
+        ))}
+      </Section>
+      <Section title="noteId at 30px (recently opened rows)">
+        {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((noteId) => (
+          <Case key={noteId} name={`note ${noteId}`}>
+            <div className="new-tab__recent-list">
+              <div className="entry--two-line">
+                <div className="entry__leading"><AppIcon icon="note" noteId={noteId} /></div>
+              </div>
+            </div>
+          </Case>
+        ))}
+      </Section>
+      <Section title="daily note: the day number over two lines, no red (default 20px, 16px and 30px)">
+        <Case name="daily 25, 20px"><AppIcon icon="calendarToday" day={25} /></Case>
+        <Case name="daily 1, 20px"><AppIcon icon="calendarToday" day={1} /></Case>
+        <Case name="daily 25, 16px"><span style={{ '--note-card-height': '16px' }}><AppIcon icon="calendarToday" day={25} /></span></Case>
+        <Case name="daily 25, 30px (recently opened row)">
+          <div className="new-tab__recent-list">
+            <div className="entry--two-line">
+              <div className="entry__leading"><AppIcon icon="calendarToday" day={25} /></div>
+            </div>
+          </div>
+        </Case>
+      </Section>
+      <Section title="template: one fixed drawing, default 20px, 16px and 30px">
+        <Case name="template, 20px"><AppIcon icon="template" noteId="a" /></Case>
+        <Case name="template, 16px"><span style={{ '--note-card-height': '16px' }}><AppIcon icon="template" noteId="a" /></span></Case>
+        <Case name="template, 30px (recently opened row)">
+          <div className="new-tab__recent-list">
+            <div className="entry--two-line">
+              <div className="entry__leading"><AppIcon icon="template" noteId="a" /></div>
+            </div>
+          </div>
+        </Case>
+        <Case name="no noteId: system glyph"><AppIcon icon="template" /></Case>
       </Section>
       <Section title="Unknown or absent icon renders an empty slot">
         <Case name="absent"><AppIcon /></Case>

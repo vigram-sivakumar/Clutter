@@ -30,6 +30,8 @@ export interface PickerListItem {
   icon?: SystemIcon;
   /** The note this row stands for, so a `note` icon is drawn as that note's own card (see `AppIcon`). */
   noteId?: string | null;
+  /** A daily note's day of the month, so a `calendarToday` icon is drawn as the daily note card (see `AppIcon`). */
+  day?: number | null;
   /**
    * An asset's own image (a URL). When set, the row's leading shows this image instead of an
    * icon or emoji, filling the row's height (square, cropped to cover) — for an asset entry.

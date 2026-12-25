@@ -1,0 +1,42 @@
+/* The New tab page is a short start page, not a collection: its title and body share one 580px column, centered in the pane.
+   Only this view sets the cap; the shared title section and any collection body read --page-width-max as usual. */
+.editor-pane[data-page-type="collection"][data-view="new-tab"] {
+  --page-width-max: 580px;
+}
+/* 32px between the cards pocket and Search (collection-body provides 24px), while Search → Recently opened stays 24px. */
+.editor-pane[data-page-type="collection"][data-view="new-tab"] .create-cards {
+  margin-block-end: var(--space-8);
+}
+.editor-pane[data-page-type="collection"][data-view="new-tab"] .page-title-section__title {
+  font-size: var(--text-md-heading-3);
+  line-height: var(--lh-md-heading-3);
+  letter-spacing: var(--ls-md-heading-3);
+}
+
+.new-tab__recent-section {
+  background: var(--surface-raised);
+  border-radius: var(--radius-xl);
+  padding: var(--space-12) var(--space-6) var(--space-6);
+}
+
+/* The recently opened rows are two lines tall (title and date), so the leading icon wrapper and note card fill that 36px height
+   while keeping the note card's 17:20 ratio. Match the wrapper width to the card's width (~30.6px) so the left inset equals
+   the top/bottom padding and every row's title stays aligned. Scoped to this list only. */
+.new-tab__recent-list .entry--two-line .entry__leading {
+  --icon-wrapper: calc(var(--lh-ui-body) + var(--lh-ui-caption));
+  --note-card-height: 30px;
+}
+.new-tab__recent-list .entry--two-line .entry__leading .app-icon {
+  width: calc((var(--lh-ui-body) + var(--lh-ui-caption)) * 17 / 20);
+  height: calc(var(--lh-ui-body) + var(--lh-ui-caption));
+  aspect-ratio: auto;
+}
+/* The shared icon line width (1.25px, DEFAULT_ICON_STROKE_WIDTH), drawn in screen pixels as the other icons are. */
+.new-tab__recent-list .entry--two-line .note-card__lines {
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+/* A 4px corner at this 30px height: the card is drawn at 1.5px per unit, so 4px is 2.67 units. */
+.new-tab__recent-list .entry--two-line .note-card__page {
+  rx: 2.67px;
+}

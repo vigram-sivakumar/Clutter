@@ -16,7 +16,7 @@ export function folderNotes({ folderId, pages = [], pageMetadata = [], resourceM
       || metadata.status === 'trashed' || metadata.role === 'daily-note' || (metadata.role === 'template') !== template) return [];
     const date = dates.get(page.pageId);
     return [{
-      resourceType: 'page', resourceId: page.pageId, pageId: page.pageId, head: page.head,
+      resourceType: 'page', resourceId: page.pageId, pageId: page.pageId, head: page.head, role: metadata.role,
       title: page.title || 'New note',
       description: metadata.description || undefined,
       icon: metadata.icon || undefined,

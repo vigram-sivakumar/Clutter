@@ -32,6 +32,7 @@ export const States = {
         <Entry hideTrailingOnHover={false} leading={<AppIcon icon="note" />} trailing={<CountBadge count={4} />} actions={more} onClick={() => {}}>Trailing stays</Entry>
       </Case>
       <Case name="truncation"><Entry leading={<AppIcon icon="note" />} onClick={() => {}}><span className="truncate">A very long row title that must be cut with an ellipsis at the end</span></Entry></Case>
+      <Case name="subtitle (two-line)"><Entry leading={<AppIcon icon="note" />} subtitle="Today, 14:30" onClick={() => {}}>Two-line row</Entry></Case>
     </Frame>
   ),
 };

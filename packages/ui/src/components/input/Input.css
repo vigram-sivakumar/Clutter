@@ -1,10 +1,11 @@
 .input {
+  --input-height: var(--height-lg);
   display: flex;
   align-items: center;
   width: 100%;
   box-sizing: border-box;
 
-  min-height: var(--height-lg);
+  min-height: var(--input-height);
   border-radius: var(--radius-lg);
   gap: var(--btn-gap-md);
   padding-inline: var(--space-6);
@@ -16,6 +17,9 @@
   transition:
     background-color 120ms ease,
     color 120ms ease;
+}
+.input--large {
+  --input-height: var(--height-xl);
 }
 /* Extra 4px on the side away from a leading/trailing icon, on top of the
    base padding-inline above — mirrors Button.css. See Input.tsx for the
@@ -53,13 +57,13 @@
      the scrollbar's own width is never included in the scrollHeight that
      measurement reads. */
   overflow: hidden;
-  min-height: var(--height-lg);
-  /* Centers the first line in a --height-lg row, as a single-line field is.
+  min-height: var(--input-height);
+  /* Centers the first line in a --input-height row, as a single-line field is.
      Lives on the textarea (not the wrapper) and is border-box because the
      auto-grow effect sets height = scrollHeight, which includes padding.
      1lh follows each field's own line-height. */
   box-sizing: border-box;
-  padding-block: max(0px, calc((var(--height-lg) - 1lh) / 2));
+  padding-block: max(0px, calc((var(--input-height) - 1lh) / 2));
 }
 
 .input__leading,
@@ -68,7 +72,7 @@
   align-items: center;
   flex-shrink: 0;
 
-  color: var(--foreground-secondary);
+  color: var(--foreground-tertiary);
 }
 
 .input__field {
@@ -84,7 +88,7 @@
 
 .input__field::placeholder {
   color: var(--foreground-tertiary);
-  opacity: var(--opacity-low);
+  opacity: var(--opacity-medium);
 }
 
 .input__field:disabled {

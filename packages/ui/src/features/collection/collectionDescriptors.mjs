@@ -29,6 +29,7 @@ const systemViews = {
   assets: { title: 'Assets', glyph: 'layers' },
   'task-inbox': { title: 'Task inbox', glyph: 'tray' },
   tasks: { title: 'Tasks', glyph: 'circleTick' },
+  'new-tab': { title: 'New tab', glyph: 'plus' },
 };
 
 /** A system view by its location ID, or a not-found page for an ID this build does not know. */

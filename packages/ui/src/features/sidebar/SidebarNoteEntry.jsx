@@ -36,7 +36,7 @@ export function SidebarNoteEntry({
       selected={selected}
       onClick={onSelect}
       forceHover={handoff.active}
-      leading={<IdentityImageContext.Provider value={() => image}><AppIcon icon="note" noteId={item.id} emoji={item.icon?.emoji ?? item.emoji} iconImage={item.icon?.hash ?? item.icon?.src} /></IdentityImageContext.Provider>}
+      leading={<IdentityImageContext.Provider value={() => image}><AppIcon icon={item.role === 'template' ? 'template' : 'note'} noteId={item.id} emoji={item.icon?.emoji ?? item.emoji} iconImage={item.icon?.hash ?? item.icon?.src} /></IdentityImageContext.Provider>}
       actions={<SidebarEntryActions menu={noteMenu} active={handoff.active} triggerRef={triggerRef} />}
     >
       <span className="sidebar__note-title">{item.title}</span>

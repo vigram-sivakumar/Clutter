@@ -6,7 +6,7 @@ import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 import { dailyTitle } from './features/sidebar/daily-notes/dailyTitle.mjs';
 import { EditorWorkspace } from './editor-workspace.mjs';
-import { WindowNavigation, folderEntry } from './navigation.mjs';
+import { WindowNavigation, folderEntry, viewEntry } from './navigation.mjs';
 /** Window-local navigation/lifecycle. Core owns accepted page content. */
 /** The cover a picker choice stands for: the chosen cover, or the upload shape for a local image file. */
 async function coverInput(cover, file) {
@@ -1433,6 +1433,9 @@ export class WindowWorkspace {
   openFolderInNewTab(folderId) {
     return this.openInNewTab(folderEntry(folderId));
   }
+  openViewInNewTab(viewId) {
+    return this.openInNewTab(viewEntry(viewId));
+  }
   canSplit(pageId) {
     return this.canNavigate && this.navigation.canSplit(pageId);
   }
@@ -1477,6 +1480,10 @@ export class WindowWorkspace {
   }
   closeTab(id) {
     return this.navigate((nav) => nav.closeTab(id), { focus: false });
+  }
+  /** Close several tabs in one navigation change. */
+  closeTabs(ids) {
+    return this.navigate((nav) => nav.closeTabs(ids), { focus: false });
   }
   /** Close one half of a split tab; the other stays open. */
   closePane(tabId, paneId) {
@@ -1568,10 +1575,11 @@ export class WindowWorkspace {
     const existing = this.dailyNoteFor(day);
     return existing ? this.open(existing.pageId) : this.create(null, day);
   }
-  /** `title` names a note made with a name already chosen (a template made from the From template picker). */
-  create(parentFolderId=null, day, role, title='', { newTab = false } = {}) {
+  /** `title` names a note made with a name already chosen (a template made from the From template picker). `kind: 'task'` makes an
+   * independent task page; Core gives a task no folder, day or role, so those stay empty for one. */
+  create(parentFolderId=null, day, role, title='', { newTab = false, kind = 'note' } = {}) {
     if(this.resourceSettlements.size){this.notify('Wait until the current note change finishes.');return Promise.resolve();}
-    if(this.pendingCreate&&((this.pendingCreate.parentFolderId??null)!==parentFolderId||(this.pendingCreate.day??null)!==(day??null)||(this.pendingCreate.role==='template')!==(role==='template')))return Promise.reject(Error('Retry the original note creation first.'));
+    if(this.pendingCreate&&((this.pendingCreate.parentFolderId??null)!==parentFolderId||(this.pendingCreate.day??null)!==(day??null)||(this.pendingCreate.role==='template')!==(role==='template')||this.pendingCreate.kind!==kind))return Promise.reject(Error('Retry the original note creation first.'));
     if (!this.canSelectView) return Promise.resolve();
     if (this.creating) return this.creating;
     if (!this.pendingCreate) {
@@ -1584,7 +1592,7 @@ export class WindowWorkspace {
         spaceId: this.spaceId,
         pageId: this.nextId(),
         operationId: this.nextId(),
-        kind: 'note',
+        kind,
         ...(parentFolderId?{parentFolderId}:{}),
         ...(day?{role:'daily-note',day}:{}),
         ...(role==='template'?{role:'template'}:{}),

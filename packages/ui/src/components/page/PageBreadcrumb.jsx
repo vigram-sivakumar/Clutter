@@ -19,7 +19,8 @@ function BreadcrumbIcon({ item }) {
 }
 
 function PlainBreadcrumbIcon({ item }) {
-  const fallback = <AppIcon icon={item.icon} emoji={item.emoji} noteId={item.id} />;
+  const noteId = item.id?.startsWith('view:') || item.id?.startsWith('folder:') ? undefined : item.id;
+  const fallback = <AppIcon icon={item.icon} emoji={item.emoji} noteId={noteId} day={item.day} />;
   if (!item.image) return fallback;
 
   return (

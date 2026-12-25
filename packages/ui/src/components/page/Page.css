@@ -79,7 +79,7 @@
 .editor-pane:has(> .note-scroll[data-page-scrollable])::after {
   content: '';
   position: absolute;
-  inset: auto var(--space-12) 1px;
+  inset: auto var(--space-12) 0;
   height: var(--scroll-viewport-clearance);
   background: var(--surface-primary);
   -webkit-mask-image: var(--scroll-fade-mask);

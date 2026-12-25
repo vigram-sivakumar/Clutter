@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '../../components/button/Button.jsx';
+import { useContextMenu } from '../../components/context-menu/ContextMenu.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { AppThumbnail } from '../../components/icon/AppThumbnail.jsx';
 import { IdentityImageContext } from '../../components/icon/IdentityImageContext';
@@ -9,14 +10,15 @@ import { WindowTab, WindowTabs } from '../../components/window-tabs/WindowTabs.j
 import { WindowTabsMenu } from '../../components/window-tabs/WindowTabsMenu.jsx';
 import { viewDescriptor } from '../collection/collectionDescriptors.mjs';
 import { dailyTitle } from '../sidebar/daily-notes/dailyTitle.mjs';
+import { NEW_TAB_ENTRY } from '../../navigation.mjs';
 
 /** The tab list's images are already display URLs (see `menuRow`), so its image context returns them as they are. */
 const displayUrl = (src) => src;
 
 /** A tab's icon: the saved emoji, or the saved image (resolved by the shared resource icon source, like the breadcrumb), else the glyph. */
-function TabIcon({ icon, owner, glyph }) {
+function TabIcon({ icon, owner, glyph, day }) {
   const src = useResourceIconSource(icon, owner);
-  const fallback = <AppIcon icon={glyph} emoji={icon?.emoji} noteId={owner?.pageId} />;
+  const fallback = <AppIcon icon={glyph} emoji={icon?.emoji} noteId={owner?.pageId} day={day} />;
   if (icon?.type !== 'image') return fallback;
   return <AppThumbnail src={src ?? ''} pending={src === undefined} fallback={fallback} referrerPolicy="no-referrer" />;
 }
@@ -29,6 +31,7 @@ function TabIcon({ icon, owner, glyph }) {
 export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNewTab, variant = 'default', showMenu = false }) {
   const { navigation } = model;
   const mediaUrl = useMediaUrlResolver();
+  const { show: showTabMenu, element: tabMenuElement } = useContextMenu();
   const identity = (pane) => {
     const target = navigation.target(pane);
     if (target?.kind === 'folder') {
@@ -43,20 +46,24 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
       const saved = pageMetadata.find((item) => item.pageId === target.id);
       const summary = pages.find((item) => item.pageId === target.id);
       const title = saved?.role === 'daily-note' && saved.day ? dailyTitle(saved.day) : summary?.title || 'New note';
-      return { title, glyph: saved?.role === 'template' ? 'template' : 'note', saved: saved?.icon, owner: { kind: 'page-icon', pageId: target.id } };
+      const glyph = saved?.role === 'daily-note' ? 'calendarToday' : saved?.role === 'template' ? 'template' : 'note';
+      const day = saved?.role === 'daily-note' && saved.day ? Number(saved.day.slice(-2)) : undefined;
+      return { title, glyph, day, saved: saved?.icon, owner: { kind: 'page-icon', pageId: target.id } };
     }
     return { title: 'New tab', glyph: 'note' };
   };
-  const leading = ({ glyph, saved, owner }) => (glyph || saved ? <TabIcon icon={saved} owner={owner ?? { kind: 'page-icon', pageId: null }} glyph={glyph} /> : null);
-  const tabs = navigation.tabs;
+  const leading = ({ glyph, day, saved, owner }) => (glyph || saved ? <TabIcon icon={saved} owner={owner ?? { kind: 'page-icon', pageId: null }} glyph={glyph} day={day} /> : null);
+  const isNewTab = (tab) => tab.panes.every((pane) => navigation.entry(pane) === NEW_TAB_ENTRY);
+  // New tab is a launcher, not a page: keep it out of the tab strip and tab menu so `+` stays a plain button.
+  const tabs = navigation.tabs.filter((tab) => !isNewTab(tab));
   const frozen = model.frozen;
   // The tab list's rows: a tab's titles joined (a split tab has one per pane), and its first pane's icon.
   const menuRow = (entry) => {
     const parts = entry.panes.map(identity);
-    const { glyph, saved, owner } = parts[0];
+    const { glyph, day, saved, owner } = parts[0];
     // An uploaded image is stored by hash and resolves to a URL; a linked one keeps its own.
     const iconImage = saved?.hash ? mediaUrl({ ...owner, hash: saved.hash }) : saved?.src;
-    return { id: entry.id, title: parts.map((part) => part.title).join(' + '), icon: glyph, noteId: owner?.pageId, emoji: saved?.emoji, iconImage };
+    return { id: entry.id, title: parts.map((part) => part.title).join(' + '), icon: glyph, noteId: owner?.pageId, day, emoji: saved?.emoji, iconImage };
   };
   // The last open tab has no dismiss: closing it would leave the window with no tab.
   const onClose = tabs.length > 1 && !frozen ? (id) => void model.closeTab(id) : undefined;
@@ -71,7 +78,29 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
     if (navigation.activeTab?.id !== tabId && !(await model.selectTab(tabId))) return;
     model.selectPane(tabId, paneId, false, true);
   };
+  const onTabContextMenu = (event, tab, index) => {
+    if (frozen) return;
+    const others = tabs.filter((item) => item.id !== tab.id).map((item) => item.id);
+    const toRight = tabs.slice(index + 1).map((item) => item.id);
+    const toLeft = tabs.slice(0, index).map((item) => item.id);
+    showTabMenu(event, {
+      menuLabel: 'Tab actions',
+      items: [
+        { id: 'close', label: 'Close', disabled: tabs.length <= 1 },
+        { id: 'close-others', label: 'Close others', disabled: others.length === 0 },
+        { id: 'close-right', label: 'Close tabs to the right', disabled: toRight.length === 0 },
+        { id: 'close-left', label: 'Close tabs to the left', disabled: toLeft.length === 0 },
+      ],
+      onSelect: (action) => {
+        if (action === 'close') void model.closeTab(tab.id);
+        else if (action === 'close-others') void model.closeTabs(others);
+        else if (action === 'close-right') void model.closeTabs(toRight);
+        else if (action === 'close-left') void model.closeTabs(toLeft);
+      },
+    });
+  };
   return (
+    <>
     <WindowTabs
       aria-label="Open tabs"
       variant={variant}
@@ -96,12 +125,14 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
         ) : null
       }
     >
-      {tabs.map((tab) => {
+      {tabs.map((tab, index) => {
         const items = tab.panes.map((pane) => ({ id: pane.id, ...identity(pane) }));
+        const handleContextMenu = frozen ? undefined : (event) => onTabContextMenu(event, tab, index);
         return items.length > 1 ? (
           <WindowTab
             key={tab.id}
             value={tab.id}
+            onContextMenu={handleContextMenu}
             panes={items.map((item) => ({
               id: item.id,
               title: item.title,
@@ -113,11 +144,13 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
             onPaneSelect={(paneId) => void selectPane(tab.id, paneId)}
           />
         ) : (
-          <WindowTab key={tab.id} value={tab.id} leading={leading(items[0])} actions={onClose ? closeButton(items[0].title, () => model.closeTab(tab.id)) : null}>
+          <WindowTab key={tab.id} value={tab.id} leading={leading(items[0])} actions={onClose ? closeButton(items[0].title, () => model.closeTab(tab.id)) : null} onContextMenu={handleContextMenu}>
             {items[0].title}
           </WindowTab>
         );
       })}
     </WindowTabs>
+    {tabMenuElement}
+    </>
   );
 }

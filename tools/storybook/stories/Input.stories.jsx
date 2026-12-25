@@ -12,6 +12,7 @@ export const Variants = {
   render: () => (
     <div style={{ display: 'grid', gap: 12, maxWidth: 360 }}>
       <Case name="default (background and border)"><Input aria-label="Name" defaultValue="Folder name" /></Case>
+      <Case name="size=&quot;large&quot;"><Input aria-label="Large" size="large" defaultValue="Large input" /></Case>
       <Case name="placeholder"><Input aria-label="Title" placeholder="Untitled" /></Case>
       <Case name="hasBackground={false}"><Input aria-label="No background" hasBackground={false} defaultValue="Border only" /></Case>
       <Case name="hasBorder={false}"><Input aria-label="No border" hasBorder={false} defaultValue="Background only" /></Case>

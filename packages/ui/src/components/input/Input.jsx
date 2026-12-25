@@ -22,6 +22,7 @@ export const Input = forwardRef(
     hasBackground = true,
     hasBorder = true,
     multiline = false,
+    size = "default",
     className,
     onFocus,
     ...inputProps
@@ -34,6 +35,7 @@ export const Input = forwardRef(
       hasBackground && "input--background",
       hasBorder && "input--border",
       !hasBackground && "input--plain",
+      size === "large" && "input--large",
       multiline && "input--multiline",
       hasLeadingOnly && "input--has-leading",
       hasTrailingOnly && "input--has-trailing",

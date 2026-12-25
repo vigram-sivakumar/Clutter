@@ -68,7 +68,7 @@ function WindowTabTitle({ children }) {
  * `activePane` the one that reads as current and `onPaneSelect(id)` called when one is chosen. From three panes the tab is compact:
  * only the active pane shows its title and the others are icons, named and hinted by their title.
  */
-export function WindowTab({ value, leading, children, actions, panes, activePane, onPaneSelect }) {
+export function WindowTab({ value, leading, children, actions, panes, activePane, onPaneSelect, onContextMenu }) {
   const context = useContext(WindowTabsContext);
   if (!context) throw new Error('WindowTab must be used inside WindowTabs');
   const selected = context.value === value;
@@ -102,6 +102,7 @@ export function WindowTab({ value, leading, children, actions, panes, activePane
             leading={swaps ? <>{pane.leading}{pane.actions}</> : pane.leading}
             actions={swaps ? undefined : pane.actions}
             onClick={() => { context.onValueChange?.(value); onPaneSelect?.(pane.id); }}
+            onContextMenu={onContextMenu}
           >
             <WindowTabTitle>{pane.title}</WindowTabTitle>
           </Entry>

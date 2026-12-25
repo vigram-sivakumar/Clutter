@@ -6844,6 +6844,7 @@ test('packed owner records original purge failure and safe client diagnostics wi
   const policy = (await fetch(url + '/')).headers.get('content-security-policy');
   assert.ok(policy.includes("connect-src 'self' ipc://localhost http://ipc.localhost;"));
   assert.ok(policy.includes("img-src 'self' blob: data: https: http:;"), 'owner media URLs and approved HTTP(S) cover links can reach the image loader');
+  assert.ok(policy.includes('font-src data:;'), 'only fonts embedded in the app stylesheet load, never remote ones');
   assert.ok(!policy.includes('connect-src *'));
 });
 

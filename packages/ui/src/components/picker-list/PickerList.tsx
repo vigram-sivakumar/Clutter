@@ -374,6 +374,7 @@ export function PickerList({
                       className="picker-list__icon"
                       icon={item.icon ?? leadingIcon ?? 'folder'}
                       noteId={item.noteId}
+                      day={item.day}
                       emoji={item.emoji}
                       iconImage={item.iconImage}
                     />

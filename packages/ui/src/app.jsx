@@ -545,8 +545,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       return { id: 'folder:' + id, title: name, icon: 'folder', iconSource: { icon, ref: { kind: 'folder-icon', folderId: id } },
         onClick: () => { if (area !== 'templates') revealFolder(id); if (!model.frozen) void model.openFolder(id); } };
     }
-    return { id: entry.pageId, title: pageTitle(entry.pageId), icon: 'note',
-      iconSource: { icon: model.metadataFor(entry.pageId)?.icon, ref: { kind: 'page-icon', pageId: entry.pageId } },
+    const meta = model.metadataFor(entry.pageId);
+    const icon = meta?.role === 'daily-note' ? 'calendarToday' : meta?.role === 'template' ? 'template' : 'note';
+    const day = meta?.role === 'daily-note' && meta.day ? Number(meta.day.slice(-2)) : undefined;
+    return { id: entry.pageId, title: pageTitle(entry.pageId), icon, day,
+      iconSource: { icon: meta?.icon, ref: { kind: 'page-icon', pageId: entry.pageId } },
       onClick: () => { if (!model.frozen) void model.open(entry.pageId); } };
   };
   const locationCrumbs = () => {
@@ -665,7 +668,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                   pages={pages}
                   pageMetadata={model.pageMetadata}
                   folderRecords={folderRecords}
-                  onNewTab={() => runResourceMenuChange(toast, () => model.create(null, undefined, undefined, '', { newTab: true }), 'note')}
+                  onNewTab={() => void model.openViewInNewTab('new-tab')}
                 />
               </div>
             )}
@@ -684,7 +687,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                 {(heading) => <Panels model={model} focusReady={revealed} heading={heading} onNewFolder={newFolderIn} itemActions={itemActions} />}
               </PageWithCover>
             ) : editorOpen && pageId === null ? (
-              <Page topBar={topBar} scrollable={false}>
+              <Page topBar={viewId === 'new-tab' ? null : topBar} scrollable={false}>
                 <Panels model={model} focusReady={revealed} heading={null} onNewFolder={newFolderIn} itemActions={itemActions} />
               </Page>
             ) : spaceName && !editorOpen ? topBar : <PageWithCover
@@ -827,6 +830,9 @@ const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, i
           tabId={tab.id}
           paneId={item.id}
           viewId={model.navigation.target(item).id}
+          pages={pages}
+          pageMetadata={pageMetadata}
+          resourceMetadata={resourceMetadata}
           visible={tab.id === model.navigation.activeTab?.id}
           active={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId}
         />

@@ -23,6 +23,7 @@ const NESTED_CONTROL = 'button, a, [role="menu"]';
 /**
  * @typedef {React.HTMLAttributes<HTMLDivElement> & {
  *   leading?: React.ReactNode,
+ *   subtitle?: React.ReactNode,
  *   trailing?: React.ReactNode,
  *   actions?: React.ReactNode,
  *   hideTrailingOnHover?: boolean,
@@ -39,6 +40,7 @@ export const Entry = forwardRef(
   function Entry(
     {
       leading,
+      subtitle,
       children,
       trailing,
       hideTrailingOnHover = true,
@@ -140,6 +142,7 @@ export const Entry = forwardRef(
             className={[
               'entry',
               className,
+              subtitle && 'entry--two-line',
               onClick && !plain && 'entry-interactive',
               plain && 'entry-plain',
               forceHover && 'entry-force-hover',
@@ -172,7 +175,14 @@ export const Entry = forwardRef(
               className="entry__content"
               id={rowNavigation ? contentId : undefined}
             >
-              {children}
+              {subtitle ? (
+                <>
+                  <span className="entry__title truncate">{children}</span>
+                  <span className="entry__subtitle truncate">{subtitle}</span>
+                </>
+              ) : (
+                children
+              )}
             </div>
 
             {(trailing || actions) && (
