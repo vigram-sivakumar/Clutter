@@ -1,0 +1,15 @@
+{
+  "version": "v24.24.0",
+  "source": "https://nodejs.org/download/release/v24.24.0/SHASUMS256.txt",
+  "checked": "2026-12-26",
+  "archives": {
+    "arm64": {
+      "file": "node-v24.24.0-darwin-arm64.tar.gz",
+      "sha256": "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14"
+    },
+    "x64": {
+      "file": "node-v24.24.0-darwin-x64.tar.gz",
+      "sha256": "584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272"
+    }
+  }
+}

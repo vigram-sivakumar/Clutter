@@ -222,10 +222,26 @@ the success and failure cases to verify, and the evidence or outstanding check.
   only that sample; do not use it to dismiss every failing integration test.
 - Update test expectations only for an intentional, authorized behaviour change
   or a demonstrated obsolete assertion, and record why. Do not weaken assertions,
-  delete coverage or relabel failures to obtain a green result.
+  delete coverage or relabel failures to obtain a green result. Scope UI selectors
+  to the owning surface: a resource can appear in Folders, Favorites and Recents
+  independently. Verify the current CSS state/placement contract instead of
+  obsolete selector spelling. Use bounded diagnostics for DOM presence/absence
+  rather than rendering an entire document on assertion failure.
 - Preserve the evidence and exact next action in the task ledger. These checks
   supplement the existing completion/merge gate; they confer no commit or merge
   permission and do not require rerunning unrelated historical qualification.
+
+### Stored schema verification
+
+For changes to Structured profile creation, upgrades or stored constraints,
+compare the actual fresh and upgraded SQLite schemas, not only `user_version`.
+Verify affected column constraints/defaults, foreign keys, indexes and triggers,
+retained rows, history and exact operation receipts, and reopen behavior using
+synthetic fixtures. Include already-current profiles when their shape may differ.
+Use the existing migration/transaction owner; do not introduce a parallel data
+path, discard supported development data or manufacture historical timestamps.
+Do not remove a data-bearing upgrade without scoped evidence and user approval.
+No private profile inspection or real user data is needed for these checks.
 
 ### Shared component verification
 

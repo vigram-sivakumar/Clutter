@@ -2411,6 +2411,42 @@ test('the Core client checks folder cover replies for links, uploads, clearing a
     patch: { cover: { provider: 'link', src: 'https://example.com/real.png' } } }), 'OUTCOME_UNKNOWN');
 });
 
+test('marked schema 3 import gives existing note heads their default metadata without changing receipts or history', async t => {
+  const { v, principal, head } = await seeded(t);
+  const { directory, spaceId } = v;
+  v.close();
+  // Reconstruct the input projections consumed by the marked v3 importer,
+  // using a real accepted root and receipt from the current shared Core.
+  // This is a synthetic importer fixture, not an original v3 database.
+  const file = join(directory, 'space.sqlite'), previous = join(directory, 'v3.sqlite');
+  const db = new DatabaseSync(file);
+  db.prepare('ATTACH DATABASE ? AS legacy').run(previous);
+  db.exec(`CREATE TABLE legacy.identity AS SELECT 'CLUTTER-I1-DISPOSABLE-25' AS format, profile_id AS space_id FROM identity;
+    CREATE TABLE legacy.roots AS SELECT page_id,kind,root_hash,payload FROM roots;
+    CREATE TABLE legacy.commits AS SELECT sequence,operation_id,fingerprint,receipt,actor_id FROM commits;
+    CREATE TABLE legacy.revisions AS SELECT sequence,page_id,root_hash FROM revisions;
+    CREATE TABLE legacy.asset_objects AS SELECT * FROM asset_objects;
+    CREATE TABLE legacy.asset_refs AS SELECT page_id,root_hash,attachment_id,hash,name,role FROM asset_refs;
+    CREATE TABLE legacy.heads AS SELECT page_id,sequence FROM heads;
+    CREATE TABLE legacy.protections AS SELECT sequence,page_id,context_id,actor_id,generation,base_head,root_hash,pending FROM protections;
+    PRAGMA legacy.user_version=3; DETACH DATABASE legacy;`);
+  db.close();
+  renameSync(previous, file);
+  const imported = SqliteStore.reopenDisposable(directory);
+  try {
+    const service = new SpaceService(imported, qualifiedEngine);
+    assert.equal(ok(await service.execute(create(spaceId), principal)).head, head, 'the original create receipt replays');
+    assert.equal(ok(await service.execute({ apiVersion: 1, spaceId, method: 'page.read', pageId: 'p' }, principal)).head, head);
+  } finally { imported.close(); }
+  const current = new DatabaseSync(file);
+  try {
+    assert.deepEqual({ ...current.prepare('SELECT page_id,created_at,updated_at,role,metadata_revision FROM page_metadata').get() },
+      { page_id: 'p', created_at: null, updated_at: null, role: 'note', metadata_revision: 1 });
+    assert.equal(current.prepare('SELECT COUNT(*) AS n FROM commits').get().n, 1, 'no history invented');
+    assert.equal(current.prepare('PRAGMA foreign_key_check').all().length, 0);
+  } finally { current.close(); }
+});
+
 test('schema 24 upgrade adds folder cover columns to an existing schema 23 store', async t => {
   const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-cover-upgrade-')), directory = join(fixture, 'profile');
   let profile = SqliteProfile.create(directory);
@@ -2420,6 +2456,7 @@ test('schema 24 upgrade adds folder cover columns to an existing schema 23 store
   // A schema 23 store has no cover columns. The table is empty, so rebuilding it in the old shape is safe here.
   const legacy = new DatabaseSync(join(directory, 'clutter.sqlite'));
   const parts = legacy.prepare("SELECT type,sql FROM sqlite_master WHERE tbl_name='folders' AND sql IS NOT NULL").all();
+  const freshForeignKeys = legacy.prepare('PRAGMA foreign_key_list(folders)').all();
   const table = String(parts.find(part => part.type === 'table').sql)
     .replace('    cover TEXT,\n', '').replace('    cover_hash TEXT,\n', '')
     .replace(',\n    FOREIGN KEY (space_id,cover_hash) REFERENCES space_assets(space_id,hash)', '');
@@ -2442,6 +2479,71 @@ test('schema 24 upgrade adds folder cover columns to an existing schema 23 store
   const after = new DatabaseSync(join(directory, 'clutter.sqlite'));
   assert.equal(after.prepare('PRAGMA user_version').get().user_version, 28);
   assert.deepEqual(['cover', 'cover_hash'].filter(name => after.prepare('PRAGMA table_info(folders)').all().some(row => row.name === name)), ['cover', 'cover_hash']);
+  assert.deepEqual(after.prepare('PRAGMA foreign_key_list(folders)').all(), freshForeignKeys,
+    'a schema 23 upgrade must enforce the same Space-scoped cover foreign key as fresh creation');
+  after.close();
+  profile = SqliteProfile.reopen(directory);
+});
+
+test('a current-version profile with the old folder-cover constraint retains rows, media, history and receipts', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-cover-constraint-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Upgrade'), principal = { scopes: ['read', 'write'], peerId: 'upgrade' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  let service = new SpaceService(profile.space(spaceId), qualifiedEngine);
+  const run = input => core.execute({ apiVersion: 1, spaceId, ...input }, principal);
+  const parent = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Parent', operationId: 'parent' }));
+  const child = ok(await run({ method: 'folder.create', area: 'notes', parentFolderId: parent.folderId, name: 'Child', operationId: 'child' }));
+  const png = screenshotPng(12, 7);
+  const upload = { method: 'folder.update', folderId: parent.folderId, expectedRevision: 1, operationId: 'cover',
+    patch: { cover: { provider: 'upload', name: 'cover.png', mime: 'image/png', payload: toBase64(png) }, favorite: true } };
+  const covered = ok(await run(upload));
+  const command = create(spaceId, { parentFolderId: child.folderId });
+  const note = ok(await service.execute(command, { ...principal, spaceId }));
+  ok(await run({ method: 'resource.opened', resourceType: 'folder', resourceId: parent.folderId, operationId: 'opened' }));
+  ok(await run({ method: 'collection.view.update', area: 'notes', parentFolderId: parent.folderId, expectedRevision: 0,
+    operationId: 'view', layout: 'gallery' }));
+  profile.close();
+  const raw = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  const schema = () => raw.prepare("SELECT type,name,sql FROM sqlite_master WHERE tbl_name='folders' AND sql IS NOT NULL ORDER BY name").all();
+  const expected = schema(), table = String(expected.find(part => part.type === 'table').sql);
+  const old = table.replace(',\n    FOREIGN KEY (space_id,cover_hash) REFERENCES space_assets(space_id,hash)', '');
+  assert.notEqual(old, table);
+  const tables = ['folders', 'page_metadata', 'resource_activity', 'collection_views', 'folder_operations', 'folder_creations', 'heads', 'commits', 'revisions', 'space_assets'];
+  const rows = Object.fromEntries(tables.map(name => [name, raw.prepare(`SELECT * FROM ${name} ORDER BY 1,2`).all()]));
+  const keys = raw.prepare('PRAGMA foreign_key_list(folders)').all();
+  raw.exec(`PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON;
+    DROP TRIGGER folder_activity_delete; ALTER TABLE folders RENAME TO previous_folders; DROP INDEX folders_by_parent;
+    ${old}; INSERT INTO folders SELECT * FROM previous_folders; DROP TABLE previous_folders;`);
+  for (const part of expected.filter(part => part.type !== 'table')) raw.exec(String(part.sql));
+  assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 28);
+  const oldKeys = raw.prepare('PRAGMA foreign_key_list(folders)').all();
+  assert.notDeepEqual(oldKeys, keys);
+  // A malformed historical reference must refuse and roll back the rebuild,
+  // not silently clear the cover or leave a half-migrated schema.
+  raw.prepare('UPDATE folders SET cover_hash=? WHERE folder_id=?').run('f'.repeat(64), parent.folderId);
+  raw.close();
+  assert.throws(() => SqliteProfile.reopen(directory), /BROKEN_STORE/);
+  const rollback = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.deepEqual(rollback.prepare('PRAGMA foreign_key_list(folders)').all(), oldKeys);
+  assert.equal(rollback.prepare('SELECT cover_hash FROM folders WHERE folder_id=?').get(parent.folderId).cover_hash, 'f'.repeat(64));
+  rollback.prepare('UPDATE folders SET cover_hash=? WHERE folder_id=?').run(covered.cover.hash, parent.folderId);
+  rollback.close();
+  profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  service = new SpaceService(profile.space(spaceId), qualifiedEngine);
+  assert.deepEqual(ok(await run(upload)), covered, 'the old upload receipt is still the exact replay');
+  assert.deepEqual(ok(await service.execute(command, { ...principal, spaceId })), note, 'the saved page receipt is still exact');
+  assert.deepEqual([...fromBase64(ok(await run({ method: 'folder.cover.read', folderId: parent.folderId, hash: covered.cover.hash })).payload)], [...png]);
+  assert.equal(profile.listPageMetadata(spaceId)[0].parentFolderId, child.folderId);
+  profile.close();
+  const after = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  assert.deepEqual(after.prepare('PRAGMA foreign_key_list(folders)').all(), keys);
+  assert.deepEqual(after.prepare("SELECT type,name,sql FROM sqlite_master WHERE tbl_name='folders' AND sql IS NOT NULL ORDER BY name").all(), expected);
+  for (const name of tables) assert.deepEqual(after.prepare(`SELECT * FROM ${name} ORDER BY 1,2`).all(), rows[name], name);
+  assert.throws(() => after.prepare('UPDATE folders SET cover_hash=? WHERE folder_id=?').run('f'.repeat(64), parent.folderId), /FOREIGN KEY/);
+  assert.equal(after.prepare('PRAGMA foreign_key_check').all().length, 0);
   after.close();
   profile = SqliteProfile.reopen(directory);
 });

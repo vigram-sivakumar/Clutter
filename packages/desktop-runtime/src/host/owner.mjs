@@ -19,9 +19,10 @@ import { isWindowId, WindowStateStore } from './view-state.mjs';
 import { createUnsplashService } from '../integrations/unsplash.mjs';
 import { UnsplashRequestError } from '../integrations/UnsplashRequestError.ts';
 import { syncDirectory } from '../media-files.mjs';
+import lock from './runtime-lock.json' with { type: 'json' };
 const [resources, directory] = process.argv.slice(2);
 if (
-  process.version !== 'v24.22.1' ||
+  process.version !== lock.version ||
   realpathSync(process.execPath) !==
     realpathSync(join(resources, 'runtime/node'))
 )

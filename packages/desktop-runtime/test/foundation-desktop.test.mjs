@@ -1190,15 +1190,19 @@ test('bundled welcome, in-app Space creation, peer commands and guarded per-wind
   })));
   assert.equal(created.code, 0, created.out);
   assert.equal(JSON.parse(created.out).ok, true);
-  const firstNote = () => [...ui.doc.querySelectorAll('.sidebar__note-title')]
-    .find((title) => title.textContent === 'First note')?.closest('.entry');
+  const section = name => [...ui.doc.querySelectorAll('.section-header__title')]
+    .find(node => node.textContent === name)?.closest('.section');
+  const firstNote = (root = ui.doc) => [...root.querySelectorAll('.sidebar__note-title')]
+    .find(title => title.textContent === 'First note')?.closest('.entry');
   // Open through the real host route; a whole-Space index is not a folder list.
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
   ui.dom.window.close();
   config.windowId = 'welcome-open-note';
   ui = renderBundledBrowser({ ...config, initialSpaceId: spaceId, initialPageId: 'studio-note' }, transport);
   await ui.wait(() => ui.active()?.textContent.includes('Saved in Studio'));
-  assert.equal(firstNote(), undefined, 'unfiled notes do not become top-level folders');
+  assert.ok(section('Folders'));
+  assert.ok(!firstNote(section('Folders')), 'unfiled notes do not become top-level folders');
+  assert.ok(section('Recents') && firstNote(section('Recents')), 'the unfiled note remains visible in Recents');
   const studioPane = ui.active().closest('[data-pane]').dataset.pane;
   const secondId = secondSpace.value.spaceId;
   const otherNote = {
@@ -1252,7 +1256,7 @@ test('bundled welcome, in-app Space creation, peer commands and guarded per-wind
   selectionFailure = undefined;
   const secondPane = ui.active().closest('[data-pane]').dataset.pane;
   assert.notEqual(secondPane, studioPane);
-  assert.equal(firstNote(), undefined);
+  assert.ok(!firstNote(), 'the previous Space note is absent from the entire new Space sidebar');
   assert.equal(selected(peer), 'Studio');
 
   const child = renderBundledBrowser({
@@ -2814,7 +2818,9 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.match(styles, /\.count-badge--small\s*\{/);
   assert.match(styles, /\.checkbox\s*\{/);
   assert.match(styles, /\.task__due-date\s*\{/);
-  assert.match(styles, /\.entry:is\(:hover,\s*:focus-visible,\s*:has\(:focus-visible\)\)\s+\.tree-entry-leading--has-caret\s+\.tree-entry-leading__caret/);
+  // Overlay carets replace the icon for hover/keyboard, but beside carets remain visible.
+  assert.match(styles, /\.entry:is\(:hover,\s*:focus-visible,\s*:has\(:focus-visible\)\)\s+\.tree-entry-leading--has-caret:not\(\.tree-entry-leading--beside\)\s+\.tree-entry-leading__caret,/);
+  assert.match(styles, /\.entry:where\(\[data-entry-row-navigation\]\):focus\s+\.tree-entry-leading--has-caret:not\(\.tree-entry-leading--beside\)\s+\.tree-entry-leading__caret\s*\{[^}]*opacity:\s*1;[^}]*pointer-events:\s*auto;/);
   assert.match(styles, /\.tags-tidy-divider__line\s*\{/);
   assert.match(styles, /\.overlay__backdrop\s*\{/);
   assert.match(styles, /\.menu__item-label\s*\{/);
@@ -3223,7 +3229,12 @@ test('runtime/bootstrap pins fail closed and no secret is placed in the navigati
   assert.doesNotThrow(() => checkBrowserGraph(['packages/ui/src/components/drag-ghost/DragGhost.tsx']));
   assert.throws(() => checkBrowserGraph(['packages/desktop-runtime/src/host/session.mjs']), /INVALID_BROWSER_GRAPH/);
   assert.throws(() => checkBrowserGraph(['host/session.mjs']), /INVALID_BROWSER_GRAPH/);
-  assert.equal(lock.version, 'v24.22.1');
+  assert.equal(lock.version, 'v24.24.0');
+  assert.equal(lock.source, `https://nodejs.org/download/release/${lock.version}/SHASUMS256.txt`);
+  for (const [arch, archive] of Object.entries(lock.archives)) {
+    assert.equal(archive.file, `node-${lock.version}-darwin-${arch}.tar.gz`);
+    assert.match(archive.sha256, /^[a-f0-9]{64}$/);
+  }
   assert.throws(() => verifyArchive(Buffer.from('bad'), 'arm64'), /CHECKSUM/);
   assert.throws(() =>
     bootstrap({ url: 'https://example.invalid/', bootNonce: 'x', token: 't' })
@@ -5737,7 +5748,8 @@ test('bundled saved-note Favorites use topbar catalogue, mixed shortcuts and exa
   const subfolder=()=>[...ui.doc.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()==='New subfolder');
   await ui.wait(subfolder);
   const items=[...subfolder().closest('[role="menu"]').querySelectorAll('[role="menuitem"]')];
-  assert.equal(items[0],subfolder()); assert.ok(items.some(item=>item.textContent.trim()==='Copy link'));
+  assert.deepEqual(items.slice(0, 3).map(item => item.textContent.trim()), ['Empty note', 'New subfolder', 'From template']);
+  assert.ok(items.some(item => item.textContent.trim() === 'Copy link'));
   subfolder().click();
   const dialog=()=>ui.doc.querySelector('[role="dialog"][aria-label="New folder"]');
   await ui.wait(dialog);
@@ -7344,6 +7356,18 @@ test('bundled folder page opens from the sidebar; description and top bar action
   assert.deepEqual(ui.errors, []);
 });
 
+// jsdom has no layout or elementFromPoint. Collection-drag fixtures already
+// supply explicit rectangles; project only those synthetic, visible targets
+// into the browser hit-test API. Real clipping/overlap remains a browser check.
+function mockCollectionHitTest(doc) {
+  doc.elementFromPoint = (x, y) => [...doc.querySelectorAll('[data-drag-kind][data-drag-id]')]
+    .find(element => {
+      if (element.closest('[hidden], [inert]')) return false;
+      const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
+      return width > 0 && height > 0 && x >= left && x < right && y >= top && y < bottom;
+    }) ?? doc.body;
+}
+
 test('bundled folder page batch actions: favorite, move, trash, the Delete key and a multi-item drop run per item through Core', async t => {
   const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
   const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
@@ -7462,6 +7486,7 @@ test('bundled folder page batch actions: favorite, move, trash, the Delete key a
 
   // A multi-item drop: two notes dragged together onto the Citrus card (the pressed note and the other checked one).
   await select('Honeydew', 'Kiwi');
+  mockCollectionHitTest(doc);
   for (const name of ['setPointerCapture', 'releasePointerCapture']) win.Element.prototype[name] = () => {};
   win.Element.prototype.hasPointerCapture = () => false;
   const pointer = (target, type, x, y) => {
@@ -7719,6 +7744,7 @@ test('bundled folder page notes table: a folder shows its notes with dates and c
 
   // Dragging a note onto a subfolder card moves it into that folder (one item: with Undo, which puts it back). Cherry is the newest
   // note, so a move and its undo leave the default order as it was.
+  mockCollectionHitTest(doc);
   const dragPointer = (target, type, x, y) => {
     const event = new ui.dom.window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
     Object.defineProperty(event, 'pointerId', { value: 1 }); Object.defineProperty(event, 'isPrimary', { value: true });
@@ -8403,6 +8429,7 @@ test('bundled Templates page: the top level and its folders are collection pages
   doc.querySelector('[role="dialog"]').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await ui.wait(() => !doc.querySelector('[role="dialog"]'));
 
+  mockCollectionHitTest(doc);
   // Dragging a template: the Meetings card is a target, the sidebar tree is not.
   for (const name of ['setPointerCapture', 'releasePointerCapture']) win.Element.prototype[name] = () => {};
   win.Element.prototype.hasPointerCapture = () => false;

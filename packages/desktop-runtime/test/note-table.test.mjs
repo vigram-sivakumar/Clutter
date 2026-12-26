@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { folderNotes, noteTableColumns } from '../../ui/src/features/collection/noteTableData.mjs';
 
 import { formatDateDisplay, formatActivityDate, formatDailyTitle, formatDateMention, formatOrdinalDay } from '../../ui/src/components/calendar/dates/dateDisplay.mjs';
-import { createDateClock } from '../../ui/src/components/calendar/dates/dateClock.mjs';
+import { createDateClock, useDateClock, useCalendarDay } from '../../ui/src/components/calendar/dates/dateClock.mjs';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const page = (pageId, title, extra = {}) => ({ pageId, kind: 'note', title, head: 'h', sequence: 1, ...extra });
 const meta = (pageId, extra = {}) => ({ pageId, parentFolderId: 'fruit', description: null, icon: null, favorite: false, revision: 1, role: 'note', ...extra });
@@ -153,4 +155,16 @@ test('the shared clock owns one timer, updates day subscribers at rollover and r
   assert.equal(pending.size, 1);
   a(); b();
   assert.equal(pending.size, 0);
+});
+
+// The real icon auditor renders registry components to static markup before
+// measuring them in Chromium. Render the clock hooks through React itself.
+test('shared date clock exposes stable snapshots to static React rendering', () => {
+  function Snapshot() {
+    const time = useDateClock(), day = useCalendarDay();
+    return React.createElement('time', { dateTime: day }, String(time));
+  }
+  const result = renderToStaticMarkup(React.createElement(Snapshot));
+  assert.match(result, /^<time dateTime="[0-9]{4}-[0-9]{2}-[0-9]{2}">[0-9]+<\/time>$/);
+  assert.equal(renderToStaticMarkup(React.createElement(Snapshot)), result);
 });

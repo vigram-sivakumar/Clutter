@@ -1041,6 +1041,10 @@ test('useSortableDrag rearranges rows live while one is dragged, settles into th
     window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
     for (let n = 0; n < 100 && !doc.querySelector('[role=checkbox]'); n++) await new Promise(resolve => setTimeout(resolve, 5));
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const until = async (condition, message) => {
+      for (let n = 0; n < 100 && !condition(); n++) await wait(5);
+      assert.ok(condition(), message);
+    };
     const labels = () => [...doc.querySelectorAll('[role=checkbox]')].map(row => row.textContent);
     const rowOf = name => [...doc.querySelectorAll('.reorder-list__row')].find(row => row.textContent === name);
     const pointer = (target, type, y) => {
@@ -1054,10 +1058,9 @@ test('useSortableDrag rearranges rows live while one is dragged, settles into th
     // Press Description (the second row) and drag it down past two rows: it follows the pointer and the rows it passes move up.
     pointer(rowOf('Description'), 'pointerdown', 44);
     pointer(doc, 'pointermove', 52);
-    await wait(10);
-    assert.equal(rowOf('Description').getAttribute('data-sortable-active'), 'true', 'the dragged row is marked');
+    await until(() => rowOf('Description').getAttribute('data-sortable-active') === 'true', 'the dragged row is marked');
     pointer(doc, 'pointermove', 44 + 55);
-    await wait(10);
+    await until(() => rowOf('Description').style.transform === 'translateY(55px)' && rowOf('Last edited').style.transform === 'translateY(-30px)', 'the dragged row and passed rows update');
     assert.equal(rowOf('Description').style.transform, 'translateY(55px)', 'the dragged row follows the pointer');
     assert.equal(rowOf('Created').style.transform, 'translateY(-30px)', 'a row it passed moves up into the gap');
     assert.equal(rowOf('Last edited').style.transform, 'translateY(-30px)');
@@ -1065,11 +1068,10 @@ test('useSortableDrag rearranges rows live while one is dragged, settles into th
     assert.equal(window.reorders.length, 0, 'nothing is reported until it is released');
     // The pointer cannot take it beyond the last slot.
     pointer(doc, 'pointermove', 400);
-    await wait(10);
-    assert.equal(rowOf('Description').style.transform, 'translateY(60px)');
+    await until(() => rowOf('Description').style.transform === 'translateY(60px)', 'the pointer is clamped to the final slot');
     // Release: it settles into the slot, then the move is reported once and every shift is cleared.
     pointer(doc, 'pointerup', 400);
-    await wait(250);
+    await until(() => window.reorders.length === 1 && !doc.querySelector('[data-sortable-active]'), 'release settles the drag');
     assert.deepEqual(JSON.parse(JSON.stringify(window.reorders)), [[['name', 'created', 'updated', 'description'], 'description']]);
     assert.deepEqual(labels(), ['Name', 'Created', 'Last edited', 'Description']);
     assert.deepEqual(Object.values(shifts()).filter(Boolean), [], 'no shift is left behind');
@@ -1078,10 +1080,9 @@ test('useSortableDrag rearranges rows live while one is dragged, settles into th
     // Escape puts everything back and reports nothing.
     pointer(rowOf('Name'), 'pointerdown', 14);
     pointer(doc, 'pointermove', 60);
-    await wait(10);
-    assert.ok(rowOf('Created').style.transform, 'rows move aside while it is held');
+    await until(() => Boolean(rowOf('Created').style.transform), 'rows move aside while it is held');
     doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    await wait(250);
+    await until(() => !doc.querySelector('[data-sortable-active]') && !Object.values(shifts()).some(Boolean), 'Escape settles the cancelled drag');
     pointer(doc, 'pointerup', 60);
     await wait(20);
     assert.equal(window.reorders.length, 1, 'a cancelled drag reports nothing');

@@ -42,8 +42,15 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   `99feba69ce7a6686b30e378016a5aba4c1de8ac9` (26 December IST).
   All five base/candidate blob identities matched, exact one-ahead compare
   contained five paths and no design-system files; non-forced ref verified.
-  The schema control-flow cleanup below is authorised for publication on
-  that reviewed base.
+  The schema control-flow cleanup was published at
+  `7e54dba5aac21d2c73436192de34d2a16c67a9e3` (26 December IST).
+  All three base and candidate blobs matched; compare was exactly one ahead
+  with three modified paths, no design-system changes, and the non-forced
+  branch ref update was verified. On 26 December IST, the later full-scan
+  request authorised qualification and evidence-based rule improvements.
+  The branch was rechecked and remains at 7e54dba5. The qualification
+  candidate below is uncommitted/unpublished; no later remote revision is
+  claimed.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -557,7 +564,8 @@ Removing them without verifying the actual minimum admitted profile would
 reject older valid profiles or lose saved state. No inspection of private
 profile data or assumption about its version.
 
-Two concrete evidence gaps remain:
+At that checkpoint two concrete evidence gaps remained (now investigated in
+Q03/Q04 below):
 - Fresh folders have the composite (space_id, cover_hash) foreign key to
   space_assets. The schema-23 column upgrade adds cover_hash as TEXT without
   that composite constraint. Existing guarded asset registration remains,
@@ -581,43 +589,146 @@ resulting constraints, triggers, defaults, row contents, historical receipts
 and reopen behavior. This checkpoint simplifies control flow only, preserving
 all admitted development profiles. Design tokens and theme CSS untouched.
 
-## Progress (16 original findings; not a release readiness measure)
+## Complete architecture qualification pass — 26 December 2026 (IST)
 
-10 source-verified and published: A01–A06, B01, B03, B04, B06.
-6 published without rerunning tests: A07, A08, B02, B05, B07, B08.
-All sixteen original findings and the separate cross-cutting cleanup are
-published, including the header attachment/CSS refinement. The schema
-control-flow cleanup is implemented and source-reviewed, authorised for
-publication in this checkpoint;
-it is not release qualification. No tests, typecheck, lint, build, install or native/
-browser runs performed after the user's instruction to skip tests.
+User authorised full audit/verification, rule additions where investigation
+justifies them, and preservation of all design tokens/themes. Working candidate
+is based on exact published `7e54dba5aac21d2c73436192de34d2a16c67a9e3` in an
+isolated source snapshot; the remote head was checked again before handoff.
+No private Space data, real profile, main, native locks or package dependency
+versions were changed. The user approved the pinned Node runtime upgrade in
+Q07. All 21 existing affected Git blob identities match the remote revision;
+the new lock path was confirmed absent. Remote head rechecked on resume and
+still equals 7e54dba5. User explicitly authorised publication of this checkpoint
+and continuation on 26 December. No automatic or force push and no merge.
 
-## Remaining cleanup and qualification
+Read root AGENTS, implementation rulebook, architecture, resume guide, stage3
+UX/plan, relevant contracts and the additional CLAUDE and architecture-rules
+entry points. Reconciled the 21 December baseline and all sixteen prior
+findings, the subsequent CSS/header/schema increments, real source paths and
+current checks. Core catalogue/ProfileSpaces/SpaceService remain the only
+semantic command owners; SQLite implements the existing ports, PM/Yjs retains
+editing and per-context history, UI/CLI/MCP are peer clients. WindowNavigation,
+WindowWorkspace, SurfaceRegistry, resource action catalogue/shared menu and
+shared date/drag owners remain intact. The 463-file mechanical boundary check
+is not a proof of every possible behavior; retain the separate test scopes.
 
-1. Confirm publication of the authorised schema control-flow cleanup,
-   checking the latest branch and preserving concurrent user work.
-2. Obtain explicit scope and qualification evidence before deleting any
-   historical reader or upgrade. Decide on v3 marked disposable support;
-   qualify fresh/upgraded constraints and old profile/receipt equivalence.
-3. Qualify A07, A08, B02, B05, B07, B08 and the cross-cutting checkpoints
-   once checks are authorised. Verify actual rendered CSS states, NoteView
-   portal/focus lifetimes and the four historical hook warnings. No removal
-   of intentional design tokens.
-4. Full pinned/installed owner CLI/MCP and desktop suite, baseline catalogue
-   failures, browser/accessibility, macOS caret/close/window chrome and media,
-   and manual regression/user acceptance. A fresh locked install is pending.
+| Finding / boundary | Confirmed correction and evidence |
+| --- | --- |
+| Q01: shared date clock / icon render | Existing geometric icon auditor crashed during static React rendering (`Missing getServerSnapshot`). Real React regression reproduced this for the shared clock hooks; use their existing stable getters as the public React 18 static snapshot arguments. No second clock, change to date format, icon shape, or browser timer. Eight date/table tests passed including the red-to-green static render. The checker advances to Chromium launch, now blocked by missing browser. Read dateClock, Calendar, CalendarTodayIcon, AppIcon, actual app/tab/sidebar consumers and icon auditor. |
+| Q02: shared menu / tab checked action | Existing bundled component test reproduced End immediately after commit being overwritten by the mount preference in `useMenuKeyboard`. Preserve a surviving explicit current intent on first reconciliation; later preference updates unchanged. The original early End and Enter regression now passes. Read Menu, MenuItem, OverflowMenuBody, Entry/activation, focus navigation and WorkspaceTabs. No tab-only keyboard path or accessibility workaround. |
+| Q03: storage folder cover | v23 fixture confirmed missing composite `(space_id, cover_hash)` FK after upgrade. Canonical table/index and folder activity trigger extracted from fresh SQL; existing SQLite owner transaction repairs even already-v28 stores lacking that FK. No schema version bump; check exact column membership, foreign keys, restore enforcement, refuse malformed references and roll back rather than clear data. Current-version fixture verifies exact fresh schema/index/trigger, existing parent/child, placed note, history, activity, saved view, media bytes and both receipts, failure rollback and durable reopen. |
+| Q04: marked disposable v3 | Synthetic importer fixture using actual Core-accepted root and receipt proved imported heads lack metadata. Reuse the existing unknown-date backfill immediately after importing heads. Preserve stable IDs, receipt, history and unknown dates. This specifically verifies the import projections, not an original historical v3 store or all old assets/recovery cases. Retain supported v3 path; no blanket backfill on ordinary current profiles, no data-bearing migration removal. |
+| Q05: drag test evidence | One `useSortableDrag` failure did not reproduce on isolated rerun; replace fixed sleeps for transitions with bounded assertions on actual settled state, retaining expected transforms, order, cancellation and exact dispatch. Three bundled collection tests failed after actual hit testing replaced rectangle-only targeting: jsdom lacks elementFromPoint. Supply the hit API from the explicit synthetic fixture rectangles and keep all move/undo, sidebar rejection and template-role assertions intact. Do not add a production geometry fallback. The three bundled tests passed after fixture repair. Real clipping/overlap/native hover still requires browser evidence. |
+| Q06: instructions and active docs | `ARCHITECTURE_RULES.md` was a second restatement (including the obsolete single SpaceService phrasing); retire it, point CLAUDE.md to existing AGENTS and canonical architecture; require agent-specific entry points to link to canonical rules. Add design-system token/theme preservation and dynamic CSS review to root AGENTS, stored actual-schema equivalence and synthetic verification to the one working rulebook. Scope verified against existing architecture, no competing authority. In Q08/Q09 also tighten the existing integration-evidence rule: scope UI selectors to the owner, assert current CSS state/placement, and bound DOM assertion diagnostics. Correct active Gallery label in resume/architecture, the stale deferred Inbox claim in architecture/development, and record schema repair/backfill. |
+| Q07: Node pin / packaged owner | The user explicitly approved upgrading the pinned Node runtime from 24.22.1 to 24.24.0 after the packaged owner refused the locally available 24.24.0 as designed. The lock now lives at `packages/desktop-runtime/src/host/runtime-lock.json`: bootstrap acquisition, build and owner import one authority, with the official [24.24.0 checksums](https://nodejs.org/download/release/v24.24.0/SHASUMS256.txt) for macOS arm64 and x64. The owner retains exact version and bundled executable checks, no fallback; the pack copies the inputs through the existing build path. README, active development docs and root AGENTS updated. No global Node, npm dependency or native lock change. |
+| Q08: bundled Welcome test scope | The full pinned run stopped at the file-level failure; targeted TAP reproduced SIGKILL. A disposable diagnostic copy bounded DOM assertion output, revealing the old whole-sidebar absence assertion now sees the legitimate `recent:page:studio-note` row. `WorkspaceSidebar` and `NotesSidebarList` already separate Recents from Folders per architecture. Scope the assertion to Folders; positively require the same unfiled note in Recents and preserve the entire-sidebar cross-Space absence check. Avoid expensive DOM object comparison on these absence checks. The isolated actual bundled Welcome/profile/switch test now passes on 24.24.0, 37.6s. No production UI change. The old navigation-helper tab/aria-selected selectors belong to `fixtures/development-controls.jsx` (test-only tab strip), not live WindowTabs; retain them. |
+| Q09: bundled startup stylesheet assertion | Isolated startup reached its final stylesheet assertions after its live UI steps and failed because the old selector expects `.tree-entry-leading--has-caret` with no placement exclusion. The shared `TreeEntryLeading` has overlay and beside placements: both hover/visible focus and keyboard row focus deliberately target only the overlay caret, leaving beside carets visible. The shared component, its CSS and live Folder caller were reviewed. Assert the current packaged selector, placement exclusion and keyboard visibility/pointer declarations rather than restore obsolete CSS. Exact focused startup run passed on pinned 24.24.0 (27.1s). No production CSS or tokens changed. |
+| Q10: bundled Favorites creation menu order | The Favorites test still expected New subfolder to be the first menu item. Isolated diagnostic showed actual first item Empty note. The live shared `folderCreationActions` catalogue and P-29 intentionally place Empty note, New subfolder, From template first. Assert all three labels in the exact approved order (bounded text comparison), retain the Copy link check and existing child creation/retry path. Isolated unmodified bundled Favorites test then passed on 24.24.0. No menu/catalogue change. |
+
+### Verification, actual scope
+
+- Baseline on Node 24.24.0/Linux with existing cached dependencies: direct
+  `node --test --test-concurrency=4` across every runtime test file except
+  `cli.test.mjs` and `foundation-desktop.test.mjs`: **458/460 passed**, two
+  failures traced in Q02 and Q05. Candidate equivalent `--test-concurrency=3`:
+  **463/463 passed** (three new cases), including an exact direct-suite repeat
+  after the extra storage rollback assertions. These include
+  Core/storage/editor, actual direct CLI/MCP adapters, template default and
+  explicit blank intent, role/placement, lifecycle, 32px auto-hide, split pane
+  controls, checked action, drag and schema cases. Not installed-owner proof.
+- Candidate targeted emitted-application/jsdom tests: stable header attachment
+  with retained editor identity, creation/preference menus, From template
+  present/empty and ordinary default-template creation, all passed (five).
+  The three collection drag tests (batch, note table, Templates root/folder)
+  pass after the fixture change (three). Real bundled browser code and SQLite,
+  injected transport, not native presentation. No deprecated action re-enabled.
+- Before the approved pin update, official `npm test` refused Node 24.24.0
+  (then required 24.22.1). Full fallback
+  attempt included installed and bundled suites; many `OWNER_UNAVAILABLE_NO_FALLBACK`
+  failures, some injected-transport bundled tests passed, hung in teardown
+  after the final bundled case and was interrupted. No final suite tally/pass.
+  The targeted installed CLI help/MCP discovery passed; owner connection failed.
+  A separate synthetic packed-owner probe reproduced the underlying exact
+  `BUNDLED_PINNED_RUNTIME_REQUIRED` error at startup on Node 24.24.0. Never
+  weaken the pinned runtime gate.
+- After Q07, `npm run desktop:check` reported developer and owner v24.24.0;
+  Linux only, macOS/native not run. Synthetic packed CLI started the owner,
+  listed Spaces and stopped cleanly. The packed lock/runtime test and build
+  graph test also passed. Post-upgrade `typecheck` and `check:boundaries`
+  passed. Official `npm test -- --test-concurrency=3` completed with **492
+  passing results / one failing test-file result** in 255s; all installed CLI
+  and named MCP tests passed. `foundation-desktop.test.mjs` reported only its
+  first eight cases passing before a file-level failure interrupted the rest.
+  Isolating the next case (bundled welcome / in-app Space creation) reproduced
+  a process SIGKILL under TAP; Q08 diagnosed and corrected the stale assertion.
+  Focused exact Welcome and startup cases passed after Q08/Q09. Continued
+  verification used positive test-name batches with the same pinned Node,
+  unchanged production source and existing dependencies (Linux):
+  - navigation/editor/native guard helpers: 22/22;
+  - resource integration: 15/16 in the batch; Q10 corrected the one stale
+    menu order expectation, and that exact case passed separately;
+  - collection creation, templates, Inbox, navigation, cover and drag: 11/11;
+  - in-flight close and Space deletion routing: 5/5;
+  - eight earlier passing bundled cases, two corrected focused cases and
+    one focused runtime-lock/bootstrap case complete the set.
+  Compared unique passing test names to all 65 authored foundation cases
+  (58 fixed names, two template variants and five lifecycle variants):
+  **65/65 covered by passing runs**. Combined with the other 463 runtime
+  cases and all 21 installed CLI/MCP cases, **549 unique runtime cases passed
+  across the runs**. The earlier 492/493 official invocation is still a
+  failed invocation, not a clean one-shot 549-case result. The only subsequent
+  source changes are test assertions and docs (Q08–Q10); no production
+  behavior altered. Full uninterrupted pinned suite on a fresh locked install
+  remains a final qualification gate.
+- `npm run typecheck`, `check:boundaries` (463 shared source files), `lint:hooks`
+  (zero warnings), `storybook:build` all passed on baseline and candidate.
+  `check:unused` is advisory, not clean: 12 files, 4 dependencies, 60 exports,
+  8 exported types. Reviewed dynamic host/pack entry points and crash/client
+  fixtures, checked declaration files and local/shared APIs; do not interpret
+  these counts as 84 dead items. No blind deletion, lock regeneration or
+  duplicate implementation. Review exact API surface as appropriate.
+- Icon static regression corrected; geometric check still blocked at missing
+  Playwright Chromium. Full browser run recorded 462 launch failures and one
+  pass (not accessibility/geometric qualification); system Chromium wrapper
+  also lacks its binary. Browser/axe/hover/computed-state and macOS are open.
+- Fresh isolated `npm ci --ignore-scripts --offline` refused `ENOTCACHED` for
+  the exact lru-cache tarball, registry unavailable here. Existing installed
+  tree has 12 extraneous packages from previous dependency graph, not a clean
+  lock installation. No npm or native dependency lock versions changed. Native target and installed
+  security/durability/scale/distribution remain unqualified.
+- Design-token and theme files compared byte for byte with the published
+  source; both are unchanged. No native/UI editor redesign, separate Core or
+  alternate rendering/operation path introduced. Regression fixtures are
+  synthetic only; no private data or raw logs included in repository changes.
+
+## Progress and remaining
+
+All sixteen original findings and cross-cutting/header/schema simplifications
+are published; the current qualification and ten follow-up findings above are
+source-reviewed and implemented in this authorised publication checkpoint,
+with scoped Linux evidence. This is not a release-readiness percentage.
+
+1. User approved publication; exact remote parent 7e54dba5 rechecked,
+   22-path incremental source patch validated for apply/byte equality/reapply
+   refusal/wrong-head/main refusal. Publish by normal fast-forward only; record
+   resulting commit identity on the next ledger update.
+2. Fresh locked install and one uninterrupted pinned Node24.24.0 suite on the
+   target. All 549 runtime cases have passing evidence across batches and
+   corrected targeted reruns; the earlier full invocation was interrupted.
+   Native installed UI and real browser cross-window presentation remain open.
+3. Chromium geometry/interaction/axe (including old catalogue failures),
+   macOS window chrome/32px hover, actual caret/focus/close/media and manual
+   acceptance. Do not infer real-browser geometry from jsdom or Storybook build.
+4. Historical Structured schema equivalence remains scoped: current folder
+   table repair and synthetic marked import are verified; original v3 asset/
+   protection fixtures and already-upgraded disposable profiles missing
+   metadata not proven. Do not retire or silently rewrite old profiles.
 5. Folder-open activity, task/tag/Trash/link discovery and other deferred
-   product features are separate scope, not part of this cleanup.
+   product features remain separate UX-authorised work, not audit findings.
 
-Prior phase evidence, approved product decisions, and qualified and deferred
-checks remain in the historical ledger and linked permanent documents. Do not
-treat source review as release or merge qualification. Delete this task ledger
-only at the actual merge gate after transferring lasting facts and receiving
-merge approval.
-
-Next action: confirm the authorised publication of the schema control-flow
-cleanup. Agree whether v3 disposable support needs retirement or
-qualification and which scoped checks may run. Full migration equivalence
-and runtime qualification remain deferred by user direction; do not
-inspect real profiles, merge or retire historical data-preserving paths
-without approval/evidence.
+Next action after authorised publication on `work/structured-ui-shell`:
+qualify a clean-install and uninterrupted pinned suite, followed by
+native/browser gates. Preserve the temporary ledger until the real merge gate,
+transfer lasting decisions/evidence, remove it in an authorised normal commit,
+and verify the exact merge candidate; no merge approval inferred.

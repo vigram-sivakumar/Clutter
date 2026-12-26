@@ -19,7 +19,7 @@ required. `npm run desktop` watches frontend changes and reuses its development
 Space on later runs. Ctrl+C or Ctrl+X requests guarded shutdown.
 `npm run desktop:reopen` reopens the last fixed bundle for packaged checks. This is a
 synthetic-content development entry, not a data-bearing release. Tests need
-Node24.22.1; the native bootstrap itself supports developer Node24.11.
+Node24.24.0; the native bootstrap itself supports developer Node24.11.
 
 The current app shows the themed workspace, sample sidebars, shared resource
 menus, and any restored block editor. Sample actions are local to the window.

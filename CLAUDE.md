@@ -1,6 +1,5 @@
 # Clutter Structured
 
-Read AGENTS.md and docs/foundation/START-HERE.md. ARCHITECTURE_RULES.md and
-docs/architecture.md replace the retired Markdown application's frozen class/API
-specification. Do not restore an old implementation to satisfy an obsolete test/doc.
-Preserve confirmed product requirements, one semantic Core and truthful current evidence.
+Follow [AGENTS.md](AGENTS.md) and [the implementation rulebook](docs/foundation/AGENTS.md).
+[Structured architecture](docs/architecture.md) is the architecture authority;
+[START-HERE.md](docs/foundation/START-HERE.md) records the current checkpoint.

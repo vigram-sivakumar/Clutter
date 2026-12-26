@@ -45,8 +45,8 @@ export function createDateClock({ now = Date.now, schedule = setTimeout, cancel 
 const clock = createDateClock();
 export const watchCalendarDay = clock.subscribeDay;
 export function useDateClock() {
-  return useSyncExternalStore(clock.subscribe, clock.getTime);
+  return useSyncExternalStore(clock.subscribe, clock.getTime, clock.getTime);
 }
 export function useCalendarDay() {
-  return useSyncExternalStore(clock.subscribe, clock.getDay);
+  return useSyncExternalStore(clock.subscribe, clock.getDay, clock.getDay);
 }

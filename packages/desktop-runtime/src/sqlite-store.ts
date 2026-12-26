@@ -88,7 +88,7 @@ import type {
   DuplicationPlan,
 } from '../../core/src/ports.ts';
 import { atomic, CommitUnknown } from './sql-transaction.ts';
-import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profileCollectionViewSchema, collectionViewLayoutColumn, profilePagePlacementIndex, pageRoleColumn, pageDailyDateColumn, pageHasContentColumn, profilePageRoleIndex, profileCommitHistorySchema, profileProtectionSchema, profileHistoryClockSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
+import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileFolderTableSchema, profileFolderActivityTrigger, profilePageMetadataBackfill, profileResourceSchema, profileCollectionViewSchema, collectionViewLayoutColumn, profilePagePlacementIndex, pageRoleColumn, pageDailyDateColumn, pageHasContentColumn, profilePageRoleIndex, profileCommitHistorySchema, profileProtectionSchema, profileHistoryClockSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
 const digest = hash;
 const markerName = 'I1-DISPOSABLE.json';
 const disposableFormat = 'CLUTTER-I1-DISPOSABLE-25';
@@ -267,6 +267,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         }
       }
       this.migrateCollectionViewSchema();
+      this.migrateFolderCoverConstraint();
       this.verify(existingDisposableId);
       this.finishSpaceDeletions();
       this.finishUnreferencedAssets();
@@ -291,6 +292,38 @@ export class SqliteProfile implements ProfileSpaceStore {
     const columns = this.db.prepare('PRAGMA table_info(folders)').all();
     if (!columns.some(row => row.name === 'cover')) this.db.exec('ALTER TABLE folders ADD COLUMN cover TEXT');
     if (!columns.some(row => row.name === 'cover_hash')) this.db.exec('ALTER TABLE folders ADD COLUMN cover_hash TEXT');
+  }
+
+  /** Older stores added cover_hash as a plain column. Reuse the actual
+   * fresh folder table and its activity trigger, including current-version
+   * stores with the older constraint. Preserve every row and its identity. */
+  private migrateFolderCoverConstraint(): void {
+    const keys = this.db.prepare('PRAGMA foreign_key_list(folders)').all();
+    const cover = keys.find(key => key.table === 'space_assets' && key.from === 'cover_hash' && key.to === 'hash');
+    if (cover && keys.some(key => key.id === cover.id && key.from === 'space_id' && key.to === 'space_id')) return;
+    // The closed profile is exclusively locked. Foreign-key enforcement
+    // must be disabled before the transaction to keep referenced table names
+    // stable during the rename; check all constraints before committing.
+    this.db.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON;');
+    try {
+      atomic(this.db, () => {
+        const previous = this.db.prepare('PRAGMA table_info(folders)').all().map(row => String(row.name));
+        this.db.exec(`DROP TRIGGER IF EXISTS folder_activity_delete;
+          ALTER TABLE folders RENAME TO folders_before_cover_constraint;
+          DROP INDEX folders_by_parent;
+          ${profileFolderTableSchema}
+          ${profileFolderFavoriteSchema}
+          ${profileFolderLifecycleColumns}`);
+        const columns = this.db.prepare('PRAGMA table_info(folders)').all().map(row => String(row.name));
+        if (previous.length !== columns.length || columns.some(column => !previous.includes(column)))
+          throw new Fault('BROKEN_STORE');
+        const names = columns.join(',');
+        this.db.exec(`INSERT INTO folders(${names}) SELECT ${names} FROM folders_before_cover_constraint;
+          DROP TABLE folders_before_cover_constraint;
+          ${profileFolderActivityTrigger}`);
+        if (this.db.prepare('PRAGMA foreign_key_check').all().length) throw new Fault('BROKEN_STORE');
+      });
+    } finally { this.db.exec('PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON;'); }
   }
 
   /** Schema 27: a folder's default template (a template note's id; NULL: none). Not a foreign key: a template that is trashed
@@ -423,6 +456,9 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.db.prepare(`INSERT INTO revisions(space_id,sequence,commit_space_id,page_id,root_hash)
         SELECT ?,sequence,?,page_id,root_hash FROM v3_revisions`).run(id,id);
       this.db.prepare('INSERT INTO heads SELECT ?,* FROM v3_heads').run(id);
+      // Initializing the fresh schema precedes importing heads. Apply the
+      // same unknown-date backfill once those historical heads exist.
+      this.db.exec(profilePageMetadataBackfill);
       this.db.prepare(`INSERT INTO protections(space_id,sequence,commit_space_id,page_id,context_id,actor_id,generation,base_head,root_hash,pending)
         SELECT ?,sequence,?,page_id,context_id,actor_id,generation,base_head,root_hash,pending FROM v3_protections`).run(id,id);
       this.db.exec('UPDATE history_clock SET last_sequence=(SELECT COALESCE(MAX(sequence),0) FROM commits)');

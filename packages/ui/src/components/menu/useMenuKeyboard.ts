@@ -95,6 +95,10 @@ export function useMenuKeyboard(
       )
         return;
       updateActiveId((current) => {
+        // A key can navigate the committed list before its first passive
+        // reconciliation. Do not replace that live intent with the mount
+        // preference; later preference changes retain their existing policy.
+        if (!previous && current && ids.includes(current)) return current;
         if (preferenceChanged)
           return preferredActiveId !== undefined
             ? preferred

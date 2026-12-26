@@ -18,16 +18,18 @@ blanket npm audit fix or install a new dependency graph to hide a missing lock e
 | npm run desktop:build -- --new --no-launch | Compile/package/signature-verify without launching a window |
 | npm run desktop:reopen | Reopen the last fixed bundle and its Space |
 | npm run desktop:check | Facts-only platform/bootstrap requirements; no compilation/pass inferred |
-| npm test | Core/editor/storage/transport/React integration tests; Node24.22.1 |
+| npm test | Core/editor/storage/transport/React integration tests; Node24.24.0 |
 | npm run typecheck | Strict Core/runtime TypeScript checks |
 | npm run check:boundaries | Package directions, retired source/dependency absence |
 | node tools/check-lifecycle.mjs --prepare | Prepare the bounded native quit-refusal check in a fresh empty disposable Space; [checklist/reset](foundation/rebuild/view-lifecycle-review.md#staged-native-quit-refusal-check--2026-12-17) |
 | node tools/check-lifecycle.mjs --prepare-recovery | After verified refusal saves, prepare the same session for [hidden-tab protection and controlled restart](foundation/rebuild/view-lifecycle-review.md#staged-hidden-tab-protection-and-controlled-restart--2026-12-17); no rebuild |
 
 Root and runtime-workspace `npm test` use `tools/test.mjs`, which selects the
-same pinned runtime as desktop. On macOS it reuses desktop's checksum-verified
+same pinned runtime as desktop. Its single checked-in lock is
+`packages/desktop-runtime/src/host/runtime-lock.json`, consumed by bootstrap,
+build, bundled owner and test runner. On macOS it reuses desktop's checksum-verified
 archive cache when the current Node version differs; it does not change global
-Node. On other platforms, install/run Node24.22.1 explicitly. Test-runner options
+Node. On other platforms, install/run Node24.24.0 explicitly. Test-runner options
 are forwarded, for example `npm test -- --test-name-pattern='bundled launcher'`.
 
 For day-to-day frontend work, run `npm run desktop` from a Mac Terminal and keep
@@ -92,7 +94,7 @@ Light/Dark changes and editor interaction below the header. Check a child window
 when the replacement UI exposes that action. Automated DOM/build checks do not
 qualify native geometry or gestures.
 
-The native runner bootstraps checksum-pinned Node24.22.1, requires the previously
+The native runner bootstraps checksum-pinned Node24.24.0, requires the previously
 verified existing Rust1.90.0/Xcode environment, copies exact checked-in native
 manifests/locks, uses npm ci and locked Cargo acquisition then locked/offline compile.
 Its generated projects, runtime, bundles and locator live under Git metadata
@@ -440,7 +442,8 @@ These are storage revisions, not the deferred version list/restore UI.
 Global Create remains unfiled; folder-row + creates a note in that folder;
 the Folders heading + creates a root folder. Blank title remains placeholder
 New note, not stored title content. An untouched saved blank note is not
-automatically removed. Inbox/Trash collection views remain deferred.
+automatically removed. Inbox is a live collection of unfiled notes with its own
+saved view; the standalone Trash collection remains deferred.
 
 ### Folder Move picker
 

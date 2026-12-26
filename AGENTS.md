@@ -12,6 +12,8 @@ owners, package directions, and command path. Review imported dependencies and
 the final diff against these rules and run the applicable boundary and behavior
 checks. Changes to accepted architecture require an explicit user decision
 and a coordinated update to its implementation, tests, and documentation.
+Agent-specific entry files must link to these canonical authorities, not
+maintain a second copy of the architecture or working rules.
 
 ## Read every component and its usage before using it
 
@@ -75,6 +77,12 @@ or changing what an existing package owns.
   through `packages/ui/src/App.css`, independently of feature stylesheets.
   A feature stylesheet imports only styles owned by that feature. Keep
   `App.css` as the stylesheet entry for both watched and packaged builds.
+  Treat `tokens.css` and `theme.css` as the design-system contract, including
+  intentionally reserved values. Unused-variable reports are advisory: inspect
+  dynamic style producers, runtime consumers, themes and computed states before
+  retiring component CSS. Do not delete or consolidate design tokens or theme
+  definitions merely because a static search finds no caller; obtain explicit
+  approval for a design-system change.
 - Keep the app entry at `packages/ui/src/app.jsx`. Platform code belongs in
   the host. The shared UI receives the host settings or callbacks it needs.
 - Define shared menu actions once in `features/resource-actions/`. Choose the
@@ -108,6 +116,10 @@ the choices that change folder order. Keep existing filenames during unrelated w
 When a file moves, update its imports, stylesheet references, tests, and any
 active setup instructions that point to it. Run `npm run check:boundaries`
 and verify the affected entry point before calling the move complete.
+The desktop runtime version and archive checksums have one lock in
+`packages/desktop-runtime/src/host/runtime-lock.json`. Update it only from
+the verified official release checksums; bootstrap, build, owner and tests
+must consume that authority without separate hardcoded production pins.
 
 ## Mandatory branch handover
 

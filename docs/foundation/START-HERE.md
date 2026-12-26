@@ -143,7 +143,7 @@ Trash removes resources from active lists; the immediate UI action offers
 guarded Undo. Permanent deletion is available through the guarded command
 and applicable resource menus; the standalone Trash view remains deferred.
 There is no separate Archive lifecycle.
-Collections use persisted Table/List/Card layouts, shared properties and
+Collections use persisted Table/Gallery/List layouts, shared properties and
 Name/Created/Last edited/Last opened/Manual ordering. Folder cards and
 selection use the same live membership and commands. Positional folder
 drops set Manual; collection drags revalidate origin and destination before

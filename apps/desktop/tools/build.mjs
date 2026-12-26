@@ -32,6 +32,7 @@ import {
   readWindowRecord,
 } from '../host/window-records.mjs';
 import { prepareLockedTools } from './locks.mjs';
+import { lock } from './runtime.mjs';
 import { setLoopbackPolicy } from './plist.mjs';
 import { fetchLockedCargo } from './cargo-cache.mjs';
 import { watchFrontend, runDevelopment } from './development.mjs';
@@ -39,7 +40,7 @@ const source = resolve(dirname(fileURLToPath(import.meta.url)), '..'),
   root = resolve(source, '../..');
 const [base, node, license, ...args] = process.argv.slice(2);
 if (
-  process.version !== 'v24.22.1' ||
+  process.version !== lock.version ||
   process.platform !== 'darwin' ||
   process.arch !== 'arm64'
 )

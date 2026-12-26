@@ -9,9 +9,8 @@ import {
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-export const lock = JSON.parse(
-  readFileSync(new URL('./runtime-lock.json', import.meta.url))
-);
+import lock from '../../../packages/desktop-runtime/src/host/runtime-lock.json' with { type: 'json' };
+export { lock };
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 export function verifyArchive(bytes, arch) {
   const item = lock.archives[arch];

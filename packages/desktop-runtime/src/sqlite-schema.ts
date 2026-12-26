@@ -123,7 +123,7 @@ export const profileFolderEditSchema = `
   );
 `;
 
-export const profileFolderSchema = `
+export const profileFolderTableSchema = `
   CREATE TABLE folders (
     folder_id TEXT PRIMARY KEY NOT NULL,
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
@@ -146,6 +146,10 @@ export const profileFolderSchema = `
     FOREIGN KEY (space_id,cover_hash) REFERENCES space_assets(space_id,hash)
   );
   CREATE INDEX folders_by_parent ON folders(space_id,area,parent_folder_id,name_key,folder_id);
+`;
+
+export const profileFolderSchema = `
+  ${profileFolderTableSchema}
   CREATE TABLE folder_creations (
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
     operation_id TEXT NOT NULL,
@@ -202,6 +206,17 @@ export const profileCollectionViewSchema = `
   );
 `;
 
+export const profileFolderActivityTrigger = `
+  CREATE TRIGGER IF NOT EXISTS folder_activity_delete AFTER DELETE ON folders BEGIN
+    DELETE FROM resource_activity WHERE space_id=OLD.space_id AND resource_type='folder' AND resource_id=OLD.folder_id;
+    DELETE FROM collection_views WHERE space_id=OLD.space_id AND area=OLD.area AND parent_id=OLD.folder_id;
+  END;
+`;
+
+export const profilePageMetadataBackfill = `
+  INSERT OR IGNORE INTO page_metadata(space_id,page_id,created_at,updated_at) SELECT space_id,page_id,NULL,NULL FROM heads;
+`;
+
 /** Content dates and personal activity/views are separate owners. Legacy page
  * dates remain unknown; migration time is never a substitute for creation. */
 export const profileResourceSchema = `
@@ -217,7 +232,7 @@ export const profileResourceSchema = `
     PRIMARY KEY(space_id,page_id),
     FOREIGN KEY(space_id,page_id) REFERENCES heads(space_id,page_id) ON DELETE CASCADE
   );
-  INSERT OR IGNORE INTO page_metadata(space_id,page_id,created_at,updated_at) SELECT space_id,page_id,NULL,NULL FROM heads;
+  ${profilePageMetadataBackfill}
   CREATE TABLE IF NOT EXISTS resource_activity (
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
     resource_type TEXT NOT NULL CHECK(resource_type IN ('folder','page')),
@@ -230,10 +245,7 @@ export const profileResourceSchema = `
     operation_id TEXT NOT NULL, actor_id TEXT NOT NULL, request TEXT NOT NULL, result TEXT NOT NULL,
     PRIMARY KEY(space_id,operation_id)
   );
-  CREATE TRIGGER IF NOT EXISTS folder_activity_delete AFTER DELETE ON folders BEGIN
-    DELETE FROM resource_activity WHERE space_id=OLD.space_id AND resource_type='folder' AND resource_id=OLD.folder_id;
-    DELETE FROM collection_views WHERE space_id=OLD.space_id AND area=OLD.area AND parent_id=OLD.folder_id;
-  END;
+  ${profileFolderActivityTrigger}
   CREATE TRIGGER IF NOT EXISTS page_activity_delete AFTER DELETE ON heads BEGIN
     DELETE FROM resource_activity WHERE space_id=OLD.space_id AND resource_type='page' AND resource_id=OLD.page_id;
   END;
