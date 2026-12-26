@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 /** What to draw: nothing, a highlight over a whole row ("into this"), or a line at a boundary ("between"). */
@@ -34,4 +34,27 @@ export function DropFeedback({ shape }: { readonly shape: DropFeedbackShape }) {
     />,
     document.body
   );
+}
+
+/** Pointer frames update the indicator, not its owning collection or tree. */
+export function createDropFeedbackStore() {
+  let target: DropFeedbackShape | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => target,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    set(next: DropFeedbackShape | null) {
+      if (JSON.stringify(target) === JSON.stringify(next)) return;
+      target = next;
+      listeners.forEach(listener => listener());
+    },
+  };
+}
+
+export function StoredDropFeedback({ store }: { readonly store: ReturnType<typeof createDropFeedbackStore> }) {
+  const target = useSyncExternalStore(store.subscribe, store.get);
+  return target ? <DropFeedback shape={target} /> : null;
 }

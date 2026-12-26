@@ -385,6 +385,61 @@ test('ported PickerList reuses tree disclosure and Search retains the shared cle
   assert.deepEqual(ui.errors, []);
 });
 
+test('collection drag origins and hit targets are scoped to visible panes of the same area', async () => {
+  const { collectionDragOrigin, validCollectionDragOrigin, collectionDragElements,
+    collectionDragScopes, collectionFolderAtPointer } = await import('../../ui/src/features/collection/collectionMoveScope.mjs');
+  const dom = new JSDOM(`
+    <aside><div id="sidebar" data-drag-kind="folder" data-drag-id="shared"></div></aside>
+    <section hidden>
+      <div id="hidden" data-drag-collection="notes" data-folder="other">
+        <div id="hidden-card" data-drag-kind="folder" data-drag-id="shared"></div>
+      </div>
+    </section>
+    <section id="source" data-drag-collection="notes" data-folder="origin">
+      <div id="first" data-drag-kind="note" data-drag-id="note"></div>
+      <div id="selected" data-drag-kind="folder" data-drag-id="shared"></div>
+    </section>
+    <section id="destination" data-drag-collection="notes" data-folder="other">
+      <div id="destination-card" data-drag-kind="folder" data-drag-id="shared"><span id="inside">Folder</span></div>
+    </section>
+    <section id="templates" data-drag-collection="templates" data-view="templates">
+      <div id="template-card" data-drag-kind="folder" data-drag-id="template"></div>
+    </section>`);
+  try {
+    const doc = dom.window.document, byId = id => doc.getElementById(id);
+    const origin = collectionDragOrigin(byId('first'));
+    assert.equal(origin.scope, byId('source'));
+    assert.equal(origin.area, 'notes');
+    assert.equal(origin.parentId, 'origin');
+    assert.equal(validCollectionDragOrigin(origin, byId('first')), true);
+    assert.equal(collectionDragOrigin(byId('sidebar')), null);
+    assert.equal(collectionDragOrigin(byId('hidden-card')), null);
+    assert.deepEqual(collectionDragElements(origin, [{ kind: 'folder', id: 'shared' }]), [byId('selected')]);
+    assert.deepEqual(collectionDragScopes(doc, 'notes'), [byId('source'), byId('destination')]);
+    assert.deepEqual(collectionDragScopes(doc, 'templates'), [byId('templates')]);
+    const pointer = { x: 30, y: 40 };
+    const hit = id => {
+      doc.elementFromPoint = () => id ? byId(id) : null;
+      return collectionFolderAtPointer(doc, 'notes', pointer);
+    };
+    assert.equal(hit('inside'), byId('destination-card'));
+    assert.equal(hit('hidden-card'), null);
+    assert.equal(hit('sidebar'), null);
+    assert.equal(hit('template-card'), null);
+    assert.equal(hit(null), null);
+    byId('destination-card').setAttribute('inert', '');
+    assert.equal(hit('inside'), null);
+    // The drag itself makes its source inert, not its pane.
+    byId('first').setAttribute('inert', '');
+    assert.equal(validCollectionDragOrigin(origin, byId('first')), true);
+    byId('source').dataset.folder = 'new-location';
+    assert.equal(validCollectionDragOrigin(origin, byId('first')), false);
+    byId('source').dataset.folder = 'origin';
+    byId('source').removeAttribute('data-drag-collection');
+    assert.equal(validCollectionDragOrigin(origin, byId('first')), false);
+  } finally { dom.window.close(); }
+});
+
 test('single-folder drop geometry preserves main expanded-subtree boundaries and nesting depth', async () => {
   const output = await build({ stdin: { resolveDir: resolve('packages/ui/src'), loader: 'js', contents: `
     import { collectFolderDragRows, resolveFolderDropTarget } from './features/sidebar/notes/folderDropTarget.mjs';

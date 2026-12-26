@@ -5,7 +5,7 @@ import { createDragAutoScroller, findScrollContainer } from '../../../interactio
 import { AppIcon } from '../../../components/icon/AppIcon.jsx';
 import { Button } from '../../../components/button/Button.jsx';
 import { useToast } from '../../../components/toast/ToastProvider';
-import { createFolderDropStore } from './folderDropFeedback.jsx';
+import { createDropFeedbackStore } from '../../../components/drag-ghost/DropFeedback';
 import { collectFolderDragRows, resolveFolderDropTarget } from './folderDropTarget.mjs';
 
 export const DRAG_REVEAL_DELAY_MS = 500;
@@ -14,7 +14,7 @@ export const DRAG_REVEAL_DELAY_MS = 500;
 export function useFolderDrag({ folders = [], views = [], onDrop }) {
   const rootRef = useRef(null), shown = useRef(null), updateRef = useRef(null);
   const storeRef = useRef(null);
-  storeRef.current ??= createFolderDropStore();
+  storeRef.current ??= createDropFeedbackStore();
   const [revealed, setRevealed] = useState({});
   const toast = useToast();
   const latest = useRef(); latest.current = { folders, views, onDrop };

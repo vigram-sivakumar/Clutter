@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { useFolderDrag } from './useFolderDrag.jsx';
-import { FolderDropFeedback } from './folderDropFeedback.jsx';
+import { StoredDropFeedback } from '../../../components/drag-ghost/DropFeedback';
 import { DragGhost } from '../../../components/drag-ghost/DragGhost';
 import { useRovingNavigation } from '../../../interaction/useRovingNavigation';
 import { navigateTreeRow } from '../../../interaction/navigateTreeRow';
@@ -309,7 +309,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
         })}
       </SidebarSection>
       {drag.drag && <DragGhost session={drag.drag.session} />}
-      <FolderDropFeedback store={drag.store} />
+      <StoredDropFeedback store={drag.store} />
     </>
   );
 }

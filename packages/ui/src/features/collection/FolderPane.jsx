@@ -96,8 +96,9 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
   const selection = useCollectionSelection(useMemo(() => [...subfolders.map(child => 'folder:' + child.folderId), ...notes.map(note => 'note:' + note.pageId)], [subfolders, notes]));
   const marquee = useMarqueeSelection(selection);
   // Dragging notes and subfolder cards onto a subfolder card moves them into it.
+  const dragEnabled = Boolean(itemActions) && writable && visible;
   const moveDrag = useCollectionMoveDrag({
-    enabled: Boolean(itemActions) && writable, folders, selection, tree: !templates,
+    enabled: dragEnabled, folders, selection,
     // Into a folder, or between two folders of the tree: the parent and, for a line, where in it (before or after a row).
     onDrop: (items, target) => itemActions.dropItems(
       items.map(item => item.kind === 'note' ? { kind: 'note', id: item.id } : { kind: 'folder', record: folders?.find(folder => folder.folderId === item.id) }).filter(entry => entry.kind === 'note' || entry.record),
@@ -247,6 +248,7 @@ export const FolderPane = memo(function FolderPane({ model, tabId, paneId, folde
       visible={visible}
       paneProps={{
         'data-pane': paneId, 'data-folder': folderId ?? undefined, 'data-view': isRoot ? (unsorted ? 'unsorted' : 'templates') : undefined, 'data-active': active,
+        'data-drag-collection': dragEnabled ? area : undefined,
         onFocusCapture: () => model.selectPane(tabId, paneId),
         onPointerDown: () => model.selectPane(tabId, paneId, false, true),
       }}

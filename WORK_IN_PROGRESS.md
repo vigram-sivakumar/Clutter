@@ -15,10 +15,16 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   `b63050546e6931df3bf36b392eba822b4e542a8e` (21 December).
   First cleanup checkpoint `c53ef58601587c26850aff6e797a807c7b7575f0`.
   A07 checkpoint `3da7e99ed13ff16e882a25d4fdafc8b9bf13d594`.
-  Latest published checkpoint A08 `d202d8bca15ed64086a16133f2f6c2d211a03437`
-  (26 December IST); verified the five changed base/blob identities, exact
+  A08 checkpoint `d202d8bca15ed64086a16133f2f6c2d211a03437`.
+  B02 checkpoint `548a189078a536f90ddae5f4a424d0bc8faec769`
+  (26 December IST); verified all eleven changed base/blob identities, exact
   single-parent compare and branch ref. No tests rerun at user's direction;
-  no merge. B02 source changes are uncommitted. No user profile changed.
+  no merge. Subsequent user commit `95d1df7742beaff1a9e264cd214d172074db1696`
+  updates the WindowTabs implementation (eleven files). B05 is based on that
+  commit and is authorised for publication without rerunning checks; all
+  existing B05 base blobs were unchanged by the user commit. The user's
+  redesign is preserved, and B07/B08 must be reviewed against it, not the
+  old tab implementation. No user profile changed.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -325,25 +331,51 @@ receipts reuse an already-current accepted summary or read the current page
 once for every cover kind (including removal), never treating picker input as
 the saved reference. Existing retry and close/settlement guards remain.
 Source changes and targeted regression cases authored for stale lists, drafts
-and cover receipts; user authorised publication without tests, typecheck, lint
-or build. Do not claim
+and cover receipts; published at `548a189078a536f90ddae5f4a424d0bc8faec769`
+on user authority without tests, typecheck, lint or build. Do not claim
 verified UI or release behaviour. Folder-open activity remains a distinct
 deferred capability, not part of this projection repair.
+
+## Implemented capability — collection drag origin and destination (B05)
+
+Source review found global resource-ID lookups for selected drag visuals and
+global card geometry for destinations. Another pane or sidebar representation
+could stand in for a dragged resource; a note-only drag could highlight an
+incompatible template folder before Core refused it. Capture the visible,
+writable originating collection and selection at press, resolve ghost rows
+only there, and use actual hit testing for visible writable same-area cards.
+The Notes sidebar tree retains its existing hierarchy/insertion resolver;
+Templates cannot target the Notes tree. Revalidate origin, membership and
+destination against current projections at release. Reuse the shared
+multi-scrollport autoscroller, pointer lifecycle, ghost and existing Core
+move/placement path. Consolidate the identical collection and sidebar
+indicator stores into the existing DropFeedback owner and remove the
+feature-local duplicate. No separate write path, new CSS or new control.
+Sidebar single-folder dragging remains tree-only; no new drag capability
+outside the collection's existing move flow.
+
+Source-reviewed; targeted regression authored for a duplicate resource in
+another pane/sidebar, hidden tabs, overlapping/other-area hit targets,
+inert items and stale origin. Neither it nor other tests, typecheck, build,
+lint or native interaction checks were run, as directed. B05 is authorised for publication in this checkpoint. Real pointer, autoscroll and keyboard/cancel behaviour
+remain unqualified.
 
 ## Progress (16 original findings; not a release readiness measure)
 
 10 source-verified and published: A01–A06, B01, B03, B04, B06.
-A07 and A08 published without tests; actual-profile compatibility and
-automated qualification pending. B02 implemented and approved for publication without tests;
-verification pending. Three other numbered findings remain open. Additional cross-cutting CSS and
-final platform verification remain outside this count.
+A07, A08 and B02 published without tests; verification pending. B05 is
+implemented/source-reviewed and authorised for publication without tests.
+This checkpoint brings the published count to fourteen of sixteen on
+publication; B07 and B08 remain open. Additional cross-cutting CSS and final platform
+verification remain outside this count.
 
 ## Remaining cleanup (open; not implemented)
 
 1. Finish A08 verification and determine whether older upgrade paths can be
    retired safely, using authorised schema evidence, not guessed versions.
-2. Verify and publish B02 when authorised; pending folder-open activity remains.
-3. B05: cross-pane drag origin/scope. B07: verify actual native proximity
+2. Qualify B02 and A07 when tests are authorised; pending folder-open activity
+   remains a distinct deferred capability.
+3. Qualify B05 when tests are authorised. B07: verify actual native proximity
    requirement before retiring polling. B08: nested tab interactive semantics
    and accessibility; preserve approved chrome, overlay and keyboard behavior.
 4. Review remaining CSS under actual rendered computed states before deleting
@@ -360,8 +392,7 @@ treat the current source results as release or merge qualification. Delete
 this task ledger only at the actual merge gate after transferring lasting
 facts and receiving merge approval.
 
-Next action: record B02 publication and continue B05 cross-pane drag
-origin/scope. Qualify B02 when tests are authorised. Verify A08 against schema
-fixtures when authorised; do not retire historical data-preserving paths
-without schema evidence. Requalify A07 and later changes once tests are
-authorised.
+Next action after this B05 checkpoint is published: review B07 native proximity
+against the latest user WindowTabs design, then B08.
+Qualify A07, A08, B02 and B05 when tests are authorised; do not retire
+historical data-preserving paths without schema evidence.
