@@ -770,8 +770,13 @@ configuration, shared design token or theme was changed.
 
 Current follow-up contains only this ledger, that storage evidence record,
 the existing runtime importer regression, the stale bundled assertion, and
-the quick-note path normalization. These local changes are prepared for
-the previously authorised fast-forward publication; no merge authorised.
+the quick-note path normalization. Published as
+`159028e59ada0959bb0cbd65e590cfd380329f92` on `17cd9b6`; all five blobs and
+the complete candidate tree matched local Git. Remote compare was exactly
+one commit ahead with those five paths. The non-forced expected-head ref
+update and resulting branch were independently verified. Recovery Git was
+aligned to that exact commit and was clean. No merge authorised. This
+subsequent handoff update changes documentation only; it is not a new test run.
 
 All sixteen original findings and cross-cutting/header/schema simplifications
 are published; the current qualification and ten follow-up findings above are
@@ -799,9 +804,8 @@ with scoped Linux evidence. This is not a release-readiness percentage.
 5. Folder-open activity, task/tag/Trash/link discovery and other deferred
    product features remain separate UX-authorised work, not audit findings.
 
-Next action on `work/structured-ui-shell`: publish the five-path follow-up
-on the independently checked `17cd9b6` parent, preserving concurrent work.
-Then rerun the listener-dependent installed/app checks and the existing
+Next action on `work/structured-ui-shell`: rerun the listener-dependent
+installed/app checks and the existing
 Storybook/browser/icon-geometry gates in an environment allowing their normal
 filesystem, local listeners and Chromium Mach registration. The former cloud
 suite's final log is unavailable; do not claim it passed. Native window,
