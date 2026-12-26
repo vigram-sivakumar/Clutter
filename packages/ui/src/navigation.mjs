@@ -359,16 +359,19 @@ export class WindowNavigation {
       return true;
     });
   }
-  selectTab(id) {
+  selectTab(id, paneId) {
     return this.mutate((draft) => {
-      if (!draft.tabs.some((t) => t.id === id) || draft.activeTabId === id)
+      const tab = draft.tabs.find(t => t.id === id);
+      if (!tab || (paneId !== undefined && !tab.panes.some(p => p.id === paneId)))
         return false;
-      draft.tabs = draft.tabs.filter(
-        (t) =>
-          t.id === id ||
-          tabHasLocation(t),
-      );
-      draft.activeTabId = id;
+      const changingTab = draft.activeTabId !== id;
+      const changingPane = paneId !== undefined && tab.activePaneId !== paneId;
+      if (!changingTab && !changingPane) return false;
+      if (changingTab) {
+        draft.tabs = draft.tabs.filter(t => t.id === id || tabHasLocation(t));
+        draft.activeTabId = id;
+      }
+      if (changingPane) tab.activePaneId = paneId;
       return true;
     });
   }

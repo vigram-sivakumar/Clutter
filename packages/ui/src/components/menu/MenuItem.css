@@ -35,8 +35,8 @@
   color: var(--foreground-primary);
 }
 
-/* A visual toggle switch placed in a menu row's `trailing` slot. Purely decorative (`aria-hidden`);
- * the `MenuItem` itself owns click and keyboard activation. */
+/* Checked OverflowMenu preferences expose one menuitemcheckbox with this
+ * decorative switch in its trailing slot, never a nested interactive control. */
 .menu__item-toggle {
   position: relative;
   display: inline-flex;

@@ -127,6 +127,29 @@ test('each tab owns a split layout and each pane navigates independently, includ
   const keys = nav.activeTab.panes.map((p) => nav.viewKey(nav.activeTab, p));
   assert.equal(new Set(keys).size, 3);
 });
+test('selecting a pane in another tab commits the exact destination without an intermediate selection', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('a');
+  const split = nav.activeTab.id, left = nav.activePane.id;
+  nav.split('b');
+  const right = nav.activePane.id;
+  nav.newTab('c');
+  const other = nav.activeTab.id, before = nav.snapshot();
+  assert.equal(nav.selectTab(split, 'missing-pane'), false);
+  assert.deepEqual(nav.snapshot(), before);
+  assert.equal(nav.selectTab(split, left), true);
+  assert.equal(nav.activeTab.id, split);
+  assert.equal(nav.activePane.id, left);
+  assert.equal(nav.page(), 'a');
+  assert.equal(nav.selectTab(split, left), false);
+  assert.equal(nav.selectTab(split, right), true);
+  assert.equal(nav.page(), 'b');
+  assert.equal(nav.selectTab(other), true);
+  assert.equal(nav.page(), 'c');
+  assert.equal(nav.selectTab(split), true);
+  assert.equal(nav.activePane.id, right);
+});
+
 test('restored navigation retains view identities, per-pane history and active tab without trusting malformed layouts', () => {
   const nav = new WindowNavigation(ids());
   nav.open('a');

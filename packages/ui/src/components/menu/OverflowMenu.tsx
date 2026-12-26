@@ -39,6 +39,8 @@ export interface OverflowMenuItemConfig {
   reserveIconSpace?: boolean;
   /** Same as `Entry`/`MenuItem`'s own `trailing` prop — rendered at the row's far right in the muted `.entry__meta` style (e.g. a current value like an assigned date). Omitted renders no trailing content. */
   trailing?: ReactNode;
+  /** A boolean preference, rendered and announced as one checked menu action. */
+  checked?: boolean;
   /** Rendered but non-interactive — never omitted from the menu. */
   disabled?: boolean;
   /**
@@ -420,6 +422,8 @@ export function OverflowMenuBody({
               variant={item.variant}
               disabled={item.disabled}
               selected={item.selected}
+              role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+              aria-checked={item.checked}
               // Hovering any non-submenu item closes an open submenu —
               // otherwise it would stay open, anchored to a row the
               // pointer has moved away from, while this item's own hover
@@ -468,6 +472,8 @@ export function OverflowMenuBody({
                     {item.trailing}
                     <AppIcon icon="caretRight" size={12} />
                   </>
+                ) : item.checked !== undefined ? (
+                  <span className="menu__item-toggle" data-checked={item.checked ? '' : undefined} aria-hidden="true" />
                 ) : (
                   item.trailing
                 )

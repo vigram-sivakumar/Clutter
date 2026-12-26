@@ -385,6 +385,104 @@ test('ported PickerList reuses tree disclosure and Search retains the shared cle
   assert.deepEqual(ui.errors, []);
 });
 
+test('window tabs expose independent selection and close controls with stable pane identities', async () => {
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React, { useState } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { WindowTab, WindowTabs } from './components/window-tabs/WindowTabs.jsx';
+      import { AppIcon } from './components/icon/AppIcon.jsx';
+      window.calls = { activate: [], close: [] };
+      function Harness() {
+        const [value, setValue] = useState('other');
+        const [pane, setPane] = useState('left');
+        const [panes, setPanes] = useState(['left', 'right']);
+        const close = id => {
+          window.calls.close.push(id);
+          setPanes(items => items.filter(item => item !== id));
+          if (id === pane) setPane(panes.find(item => item !== id));
+        };
+        return <WindowTabs aria-label="Open tabs" value={value} onValueChange={id => { window.calls.activate.push(id); setValue(id); }}>
+          <WindowTab value="other" paneId="other-pane">Other</WindowTab>
+          {panes.length > 1 ? <WindowTab value="split" activePane={pane}
+            panes={panes.map(id => ({ id, title: id, leading: <AppIcon icon="note" />, onClose: () => close(id) }))}
+            onPaneSelect={id => { window.calls.activate.push(id); setValue('split'); setPane(id); }} />
+            : <WindowTab value="split" paneId={panes[0]} onClose={() => close(panes[0])}>{panes[0]}</WindowTab>}
+        </WindowTabs>;
+      }
+      createRoot(document.querySelector('#root')).render(<Harness />);
+    ` }, bundle: true, write: false, format: 'iife', platform: 'browser',
+  });
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true });
+  try {
+    const { window } = dom, doc = window.document;
+    const wait = async check => {
+      for (let n = 0; n < 100 && !check(); n++) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.equal(Boolean(check()), true);
+    };
+    window.eval(output.outputFiles[0].text);
+    const button = label => doc.querySelector(`[aria-label="${label}"]`);
+    await wait(() => button('left'));
+    const group = doc.querySelector('[role="group"][aria-label="Open tabs"]');
+    const left = button('left'), right = button('right'), close = button('Close left'), rightId = right.id;
+    assert.ok(group);
+    assert.equal(left.getAttribute('role'), 'button');
+    assert.equal(left.contains(close), false);
+    assert.equal(close.parentElement, left.parentElement);
+    left.click();
+    await wait(() => left.getAttribute('aria-pressed') === 'true');
+    assert.deepEqual(Array.from(window.calls.activate), ['left']);
+    left.focus();
+    left.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    assert.equal(doc.activeElement, right, 'arrows visit selection controls, not dismiss');
+    close.focus(); close.click();
+    await wait(() => !button('left') && button('right')?.getAttribute('aria-pressed') === 'true');
+    assert.deepEqual(Array.from(window.calls.close), ['left']);
+    assert.deepEqual(Array.from(window.calls.activate), ['left'], 'dismiss never activates the pane');
+    assert.equal(button('right').id, rightId);
+    await wait(() => doc.activeElement === button('right'));
+  } finally { dom.window.close(); }
+});
+
+test('a checked overflow menu action exposes its boolean state and uses the shared keyboard path', async () => {
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React, { useRef, useState } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { OverflowMenuBody } from './components/menu/OverflowMenu';
+      function Harness() {
+        const [checked, setChecked] = useState(true);
+        const suppress = useRef(false);
+        return <OverflowMenuBody menuLabel="Tab actions" items={[
+          { id: 'close', label: 'Close' }, { id: 'auto-hide', label: 'Auto hide tabs', checked },
+        ]} onSelect={id => { if (id === 'auto-hide') setChecked(value => !value); }}
+          onOpenChange={() => {}} suppressReturnFocusRef={suppress} />;
+      }
+      createRoot(document.querySelector('#root')).render(<Harness />);
+    ` }, bundle: true, write: false, format: 'iife', platform: 'browser',
+  });
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true });
+  try {
+    const { window } = dom, doc = window.document;
+    const wait = async check => {
+      for (let n = 0; n < 100 && !check(); n++) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.equal(Boolean(check()), true);
+    };
+    window.eval(output.outputFiles[0].text);
+    const checked = () => doc.querySelector('[role="menuitemcheckbox"]');
+    await wait(checked);
+    const menu = doc.querySelector('[role="menu"]');
+    assert.equal(checked().getAttribute('aria-checked'), 'true');
+    assert.ok(checked().querySelector('.menu__item-toggle[data-checked]'));
+    menu.focus();
+    menu.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    await wait(() => menu.getAttribute('aria-activedescendant') === checked().id);
+    menu.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await wait(() => checked().getAttribute('aria-checked') === 'false');
+    assert.equal(checked().querySelector('.menu__item-toggle').hasAttribute('data-checked'), false);
+  } finally { dom.window.close(); }
+});
+
 test('auto-hide tabs reveal at the 32px page edge and stay open through the topbar', async () => {
   const output = await build({
     stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `

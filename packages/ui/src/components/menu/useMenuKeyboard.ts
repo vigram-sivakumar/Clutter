@@ -8,7 +8,7 @@ import {
 } from '../../interaction/focusNavigation';
 
 const LIST = '[data-active-navigation]';
-const ITEM = '[role="menuitem"]';
+const ITEM = '[role="menuitem"], [role="menuitemcheckbox"]';
 
 interface UseMenuKeyboardOptions {
   onArrowRight?: (activeId: string | undefined) => void;

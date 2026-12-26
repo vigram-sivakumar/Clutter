@@ -55,16 +55,12 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
   const frozen = model.frozen;
   // The last open tab has no dismiss: closing it would leave the window with no tab.
   const onClose = tabs.length > 1 && !frozen ? (id) => void model.closeTab(id) : undefined;
-  const closeButton = (title, close) => (
-    <Button size="xs" isIconOnly aria-label={`Close ${title}`} onClick={() => void close()}>
-      <AppIcon icon="dismiss" />
-    </Button>
-  );
-  // Only the active tab's panes can be selected, so a pane of another tab waits for its tab.
-  const selectPane = async (tabId, paneId) => {
+  // Within the active tab keep the existing immediate pane focus path.
+  // Across tabs select the exact pane in the single guarded navigation intent.
+  const selectPane = (tabId, paneId) => {
     if (frozen) return;
-    if (navigation.activeTab?.id !== tabId && !(await model.selectTab(tabId))) return;
-    model.selectPane(tabId, paneId, false, true);
+    if (model.navigation.activeTab?.id === tabId) model.selectPane(tabId, paneId, false, true);
+    else void model.selectTab(tabId, false, paneId);
   };
   const onTabContextMenu = (event, tab, index) => {
     if (frozen) return;
@@ -83,13 +79,7 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
           id: 'auto-hide-tabs',
           label: 'Auto hide tabs',
           separatorBefore: true,
-          trailing: (
-            <span
-              className="menu__item-toggle"
-              data-checked={autoHide ? '' : undefined}
-              aria-hidden="true"
-            />
-          ),
+          checked: autoHide,
         },
       ],
       onSelect: (action) => {
@@ -120,19 +110,20 @@ export function WorkspaceTabs({ model, pages, pageMetadata, folderRecords, onNew
             <WindowTab
               key={tab.id}
               value={tab.id}
+              disabled={frozen}
               onContextMenu={handleContextMenu}
               panes={items.map((item) => ({
                 id: item.id,
                 title: item.title,
                 leading: leading(item),
                 // Closes this pane only; the tab stays open with the others.
-                actions: frozen ? null : closeButton(item.title, () => model.closePane(tab.id, item.id)),
+                onClose: frozen ? undefined : () => void model.closePane(tab.id, item.id),
               }))}
               activePane={tab.activePaneId}
               onPaneSelect={(paneId) => void selectPane(tab.id, paneId)}
             />
           ) : (
-            <WindowTab key={tab.id} value={tab.id} leading={leading(items[0])} actions={onClose ? closeButton(items[0].title, () => model.closeTab(tab.id)) : null} onContextMenu={handleContextMenu}>
+            <WindowTab key={tab.id} value={tab.id} paneId={items[0].id} disabled={frozen} leading={leading(items[0])} onClose={onClose ? () => onClose(tab.id) : undefined} onContextMenu={handleContextMenu}>
               {items[0].title}
             </WindowTab>
           );

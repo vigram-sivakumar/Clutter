@@ -1572,8 +1572,8 @@ export class WindowWorkspace {
   reopenClosedTab(index = 0) {
     return this.navigate((nav) => nav.reopenClosedTab(index));
   }
-  selectTab(id, focusEditor = true) {
-    return this.navigate((nav) => nav.selectTab(id), {
+  selectTab(id, focusEditor = true, paneId) {
+    return this.navigate((nav) => nav.selectTab(id, paneId), {
       route: 'tab-selection',
       focus: focusEditor,
     });

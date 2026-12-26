@@ -42,11 +42,6 @@ function Example({ initial = INITIAL, leading, width = 520 }) {
     setTabs(next);
     if (value === id) setValue(next[0]?.id);
   };
-  const closeButton = tab => (
-    <Button size="xs" isIconOnly aria-label={`Close ${tab.title}`} onClick={() => close(tab.id)}>
-      <AppIcon icon="dismiss" />
-    </Button>
-  );
   return (
     <IdentityImageContext.Provider value={() => MOCK_IMAGE}>
       <div style={{ width }}>
@@ -62,7 +57,7 @@ function Example({ initial = INITIAL, leading, width = 520 }) {
               key={tab.id}
               value={tab.id}
               leading={tab.icon || tab.emoji || tab.image ? <AppIcon icon={tab.icon} noteId={tab.id} emoji={tab.emoji} iconImage={tab.image} /> : null}
-              actions={closeButton(tab)}
+              onClose={() => close(tab.id)}
             >
               {tab.title}
             </WindowTab>
@@ -90,11 +85,6 @@ function SplitExample({ paneCount = 2 }) {
     if (pane === id) setPane(next[0]?.id);
   };
   const draw = item => <AppIcon icon="note" noteId={item.id} emoji={item.emoji} />;
-  const closeButton = item => (
-    <Button size="xs" isIconOnly aria-label={`Close ${item.title}`} onClick={() => closePane(item.id)}>
-      <AppIcon icon="dismiss" />
-    </Button>
-  );
   const only = panes.length === 1 ? panes[0] : null;
   return (
     <div style={{ width: 520 }}>
@@ -109,12 +99,12 @@ function SplitExample({ paneCount = 2 }) {
         {panes.length > 1 ? (
           <WindowTab
             value="split"
-            panes={panes.map(item => ({ id: item.id, leading: draw(item), title: item.title, actions: closeButton(item) }))}
+            panes={panes.map(item => ({ id: item.id, leading: draw(item), title: item.title, onClose: () => closePane(item.id) }))}
             activePane={pane}
-            onPaneSelect={setPane}
+            onPaneSelect={id => { setValue('split'); setPane(id); }}
           />
         ) : only && (
-          <WindowTab value="split" leading={draw(only)} actions={closeButton(only)}>{only.title}</WindowTab>
+          <WindowTab value="split" paneId={only.id} leading={draw(only)} onClose={() => closePane(only.id)}>{only.title}</WindowTab>
         )}
       </WindowTabs>
     </div>
@@ -141,17 +131,24 @@ export const SelectAndClose = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const [first, second] = canvas.getAllByRole('tab');
-    expect(first).toHaveAttribute('aria-selected', 'true');
+    const group = canvas.getByRole('group', { name: 'Open tabs' });
+    const first = within(group).getByRole('button', { name: 'New Note', exact: true });
+    const second = within(group).getByRole('button', { name: 'Apple pie recipes', exact: true });
+    expect(first).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(second);
-    expect(second).toHaveAttribute('aria-selected', 'true');
+    expect(second).toHaveAttribute('aria-pressed', 'true');
     // Keyboard: Tab reaches each tab, Enter selects it.
     first.focus();
     await userEvent.keyboard('{Enter}');
-    expect(first).toHaveAttribute('aria-selected', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'true');
     // Closing never selects the tab it sits in.
-    await userEvent.click(canvas.getByRole('button', { name: 'Close Templates' }));
-    expect(canvas.getAllByRole('tab')).toHaveLength(2);
+    const templates = within(group).getByRole('button', { name: 'Templates', exact: true });
+    const dismiss = within(group).getByRole('button', { name: 'Close Templates' });
+    expect(templates.contains(dismiss)).toBe(false);
+    await userEvent.hover(templates);
+    await userEvent.click(dismiss);
+    expect(group.querySelectorAll('[aria-pressed]')).toHaveLength(2);
+    expect(first).toHaveAttribute('aria-pressed', 'true');
   },
 };
 
@@ -203,10 +200,17 @@ export const CloseOneHalf = {
   render: () => <SplitExample paneCount={2} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getAllByRole('tab')).toHaveLength(3);
-    // Each half closes itself: the other stays, as an ordinary selected tab.
-    await userEvent.click(canvas.getByRole('button', { name: 'Close Apple pie recipes' }));
-    expect(canvas.getAllByRole('tab')).toHaveLength(2);
-    expect(canvas.getByRole('tab', { name: /Shopping list/ })).toHaveAttribute('aria-selected', 'true');
+    const group = canvas.getByRole('group', { name: 'Open tabs with a split' });
+    expect(group.querySelectorAll('[aria-pressed]')).toHaveLength(3);
+    const survivor = within(group).getByRole('button', { name: 'Shopping list', exact: true });
+    const survivorId = survivor.id;
+    // Keyboard-close one half; the other stays selected and keeps its pane identity.
+    const dismiss = within(group).getByRole('button', { name: 'Close Apple pie recipes' });
+    dismiss.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(group.querySelectorAll('[aria-pressed]')).toHaveLength(2);
+    const remaining = within(group).getByRole('button', { name: 'Shopping list', exact: true });
+    expect(remaining).toHaveAttribute('aria-pressed', 'true');
+    expect(remaining.id).toBe(survivorId);
   },
 };

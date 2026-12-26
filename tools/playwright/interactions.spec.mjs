@@ -65,7 +65,7 @@ for (const theme of ['light', 'dark']) {
   test('leading tab button keeps the icon slot centre on hover in ' + theme, async ({ page }) => {
     expect(await openStory(page, 'components-windowtabs--variants', { theme })).toEqual([]);
     // The existing second example uses the same leading-dismiss placement as WorkspaceTabs.
-    const tab = page.locator('.window-tabs').nth(1).getByRole('tab', { name: /Apple pie recipes/ });
+    const tab = page.locator('.window-tabs').nth(1).getByRole('button', { name: 'Apple pie recipes', exact: true });
     await tab.scrollIntoViewIfNeeded();
     await settled(page);
     const leading = tab.locator('.entry__leading');
@@ -73,7 +73,7 @@ for (const theme of ['light', 'dark']) {
     const icon = await leading.locator(':scope > :first-child').boundingBox();
     await tab.hover();
     await settled(page);
-    const close = tab.getByRole('button', { name: 'Close Apple pie recipes', exact: true });
+    const close = tab.locator('..').getByRole('button', { name: 'Close Apple pie recipes', exact: true });
     await expect(close).toHaveCSS('opacity', '1');
     await expect(close).toHaveCSS('padding', '0px');
     const after = await leading.boundingBox(), button = await close.boundingBox();

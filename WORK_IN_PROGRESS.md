@@ -26,7 +26,10 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   were unchanged by the user commit. The exact candidate compare from the
   user's commit contained only B05's ten changed paths; the branch ref update
   was non-forced and verified. The user's redesign is preserved. No user
-  profile changed. B07 is implemented and authorised for publication without rerunning checks.
+  profile changed. B07 was published at `fc500ded883cb940585963e5a62c9519328806f3`
+  (26 December IST). All fourteen base and new blob identities matched;
+  candidate was one commit ahead with exactly fourteen paths. Non-forced
+  ref update verified. No tests rerun. B08 is authorised for publication without rerunning checks.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -392,21 +395,48 @@ assertions for actual reclaimed space. No tests, build, typecheck, lint,
 browser or native interaction checks run by user direction. Actual layout,
 focus/overlay transitions and macOS titlebar pointer delivery remain
 unqualified. No changes to Core, CLI, MCP or saved window schema.
-B07 is authorised for publication on the B05 parent without tests. No merge.
+B07 published at `fc500ded883cb940585963e5a62c9519328806f3` on the B05 parent without tests. No merge.
 
-B08 preliminary re-review against the redesign: WindowTab now puts each
-dismiss button in the leading slot of its `role="tab"` Entry, still nesting
-an interactive control under a tab. Split pane activation invokes both
-the tab selection callback and the pane selection callback, the latter
-already owning tab selection before pane selection. Inspect the shared
-focus/activation owners and existing Storybook contract before any change;
-retain the approved compact/split design and dismiss placement. Not fixed.
+## Implemented capability — independent window-tab controls (B08)
+
+On reviewing the user's latest WindowTabs design, a dismiss button was
+nested in the pane's role=tab Entry, and a split selection invoked both
+tab selection and pane selection. Tabs also used the tab ID instead of
+the surviving pane ID after a split became single. The auto-hide preference
+had only a decorative visual switch, with no announced checked state.
+
+The same visual cell now contains independent sibling selection and close
+buttons, in the named Open tabs group. A pressed selection button describes
+the active pane (several panes in a split may be visible simultaneously).
+The shared Entry, Button, AppIcon and roving focus owners remain; arrows
+visit choices, Tab reaches the sibling close. The same icon slot is reserved
+and swapped, including in compact cells. Close hands actual close-button
+focus to its own choice before removal, so shared recovery selects the
+surviving focus target, not a second bespoke focus controller. Frozen
+choices expose disabled semantics. Actual pane IDs survive split-to-single
+changes. The complete cross-tab pane destination is accepted in one
+existing WindowWorkspace/WindowNavigation intent; active-tab pane selection
+keeps its current immediate path. No Core, CLI, MCP or saved schema change.
+
+The existing OverflowMenu accepts a boolean checked leaf, supplies the
+existing switch appearance and menuitemcheckbox state, and uses the one
+menu keyboard/activation owner. The tab feature no longer builds a separate
+decorative switch. Retired the unreachable old WindowTabsMenu component
+(no source/story callers); kept recently closed navigation history and
+reopen operations, not claiming there is a live picker.
+
+Authored isolated regressions for exact destination and invalid pane,
+independent close/selection, sequential identity, checked menu keyboard
+activation; adapted existing Storybook interaction and browser slot
+geometry assertions. No tests, build, typecheck, lint, accessibility
+audit or native interaction checks run by user direction. Browser and
+screen-reader/native behaviour remains unqualified. B08 authorised for publication in this checkpoint without tests; no merge.
 
 ## Progress (16 original findings; not a release readiness measure)
 
 10 source-verified and published: A01–A06, B01, B03, B04, B06.
 A07, A08, B02 and B05 published without tests; verification pending.
-Fourteen findings previously published; publication of this B07 checkpoint brings that count to fifteen of sixteen. B08 remains open. Additional cross-cutting CSS and final platform
+Fifteen findings previously published; publication of this B08 checkpoint brings that count to sixteen of sixteen. Final cross-cutting review and qualification remain open. Additional cross-cutting CSS and final platform
 verification remain outside this count.
 
 ## Remaining cleanup (open; not implemented)
@@ -415,8 +445,8 @@ verification remain outside this count.
    retired safely, using authorised schema evidence, not guessed versions.
 2. Qualify B02 and A07 when tests are authorised; pending folder-open activity
    remains a distinct deferred capability.
-3. Qualify B05 and B07 when tests are authorised. B08: nested tab interactive semantics
-   and accessibility; preserve approved chrome, overlay and keyboard behavior.
+3. Qualify B05, B07 and B08 when tests are
+   authorised; preserve approved chrome, overlay and keyboard behaviour.
 4. Review remaining CSS under actual rendered computed states before deleting
    declarations, tokens or components; finish remaining verified-only unused
    exports/dependencies, stale guidance and hook warnings.
@@ -431,7 +461,7 @@ treat the current source results as release or merge qualification. Delete
 this task ledger only at the actual merge gate after transferring lasting
 facts and receiving merge approval.
 
-Next action after B07 publication: review B08 against the latest user
-WindowTabs design.
+Next action after B08 publication: complete the cross-cutting CSS,
+dependency and guidance review using current source and authorised evidence.
 Qualify A07, A08, B02 and B05 when tests are authorised; do not retire
 historical data-preserving paths without schema evidence.

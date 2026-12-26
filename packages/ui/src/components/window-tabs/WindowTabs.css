@@ -48,9 +48,16 @@
   color: var(--entry-selected-foreground);
 }
 
+/* Pane and dismiss share their visual cell, but are independent controls. */
+.window-tab__cell {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 /* Pane: hugs its content up to max-width. */
 .entry.window-tab__pane {
-  position: relative;
   width: auto;
   max-width: var(--window-tab-max-width);
   flex: 0 1 auto;
@@ -75,11 +82,11 @@
   max-width: var(--window-tab-split-max-width);
 }
 
-.window-tab--split .window-tab__pane:not([data-current]) {
+.window-tab--split .window-tab__cell:not([data-current]) > .window-tab__pane {
   color: var(--entry-muted-foreground);
 }
 
-.window-tab__pane + .window-tab__pane::before {
+.window-tab__cell + .window-tab__cell::before {
   content: '';
   position: absolute;
   inset-inline-start: 0;
@@ -92,18 +99,21 @@
 }
 
 /* Compact split (3+ panes): inactive panes collapse to a fixed 32px icon-only cell. */
-.window-tab--compact .entry.window-tab__pane[data-current] {
+.window-tab--compact .window-tab__cell[data-current] > .window-tab__pane {
   max-width: var(--window-tab-max-width);
 }
 
-.window-tab--compact .entry.window-tab__pane:not([data-current]) {
+.window-tab--compact .window-tab__cell:not([data-current]) {
   flex: none;
   width: 32px;
+}
+
+.window-tab--compact .window-tab__cell:not([data-current]) > .window-tab__pane {
   padding-inline-end: var(--space-6);
 }
 
 .window-tab--compact
-  .entry.window-tab__pane:not([data-current])
+  .window-tab__cell:not([data-current]) > .window-tab__pane
   .entry__content {
   display: none;
 }
@@ -119,34 +129,27 @@
   mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 
-/* Dismiss replaces the leading icon on hover or keyboard focus. */
-.entry.window-tab__pane--swap > .entry__leading {
-  display: grid;
-  place-items: center;
-}
-
-.entry.window-tab__pane--swap > .entry__leading > * {
-  grid-area: 1 / 1;
-}
-
-.entry.window-tab__pane--swap > .entry__leading > :last-child {
-  width: 100%;
-  height: 100%;
+/* Dismiss occupies the same leading slot without being inside the pane button.
+   It keeps its real keyboard stop; when focused, it reveals itself. */
+.button.window-tab__dismiss {
+  position: absolute;
+  inset-inline-start: var(--space-6);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  width: var(--icon-wrapper);
+  height: var(--icon-wrapper);
   min-width: 0;
   padding: 0;
   opacity: 0;
   pointer-events: none;
 }
 
-.window-tab__pane--swap:is(:hover, :focus-visible, :has(:focus-visible))
-  > .entry__leading
-  > :not(:last-child) {
+.window-tab__cell:has(> .window-tab__dismiss):is(:hover, :has(:focus-visible))
+  > .window-tab__pane > .entry__leading {
   visibility: hidden;
 }
 
-.window-tab__pane--swap:is(:hover, :focus-visible, :has(:focus-visible))
-  > .entry__leading
-  > :last-child {
+.window-tab__cell:is(:hover, :has(:focus-visible)) > .window-tab__dismiss {
   opacity: 1;
   pointer-events: auto;
 }

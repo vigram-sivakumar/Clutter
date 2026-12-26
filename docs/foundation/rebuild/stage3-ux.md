@@ -51,6 +51,17 @@
 - Use the shared sidebar/cover layout transition, retaining the approved
   tab geometry, fixed chrome and reduced-motion behaviour.
 
+### Window tab interaction — 26 December 2026
+
+- Keep the selection and dismiss independently operable while preserving the
+  existing leading-slot swap, compact split layout and shared focus rings.
+  Arrow navigation travels between pane choices; Tab reaches the close
+  controls without selecting a pane. Retain the remaining pane identity when
+  closing one half. The visible tab menu's Auto hide tabs state is announced
+  as a checked action; selecting it uses the existing menu activation path.
+- A split pane in an inactive tab is selected as one window navigation
+  destination, not an intermediate active tab followed by another selection.
+
 Recorded 17 November 2026, with later approved corrections below. This file owns
 UX decisions; current implementation/acceptance is in the
 [resume checkpoint](../START-HERE.md) and capability records, not the historical

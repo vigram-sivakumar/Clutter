@@ -8,7 +8,7 @@ import { useHorizontalOverflow } from '../../interaction/useHorizontalOverflow.j
  *
  * Returns `{ scrolling, start, end }`: whether the strip overflows, and whether there is more to the start / end side. A plain mouse
  * wheel over the strip scrolls it sideways (a trackpad swipe already does), and the active tab is brought into view when it
- * changes. `listRef` is the tablist, its children the tabs in order.
+ * changes. `listRef` is the named tabs group, its children the tabs in order.
  */
 export function useScrollingTabs(listRef, activeIndex, remeasureKey) {
   const scrolling = useHorizontalOverflow(listRef, remeasureKey);
