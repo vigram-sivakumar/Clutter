@@ -29,7 +29,7 @@ export function CalendarHeader({ month, year, onPrevious, onNext, onToday }) {
           aria-label="Today"
           onClick={onToday}
         >
-          <AppIcon icon="calendarDot" />
+          <AppIcon icon="circleDot" />
         </Button>
         <Button
           className="week-navigation"

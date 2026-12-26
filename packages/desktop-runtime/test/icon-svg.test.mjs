@@ -18,7 +18,7 @@ const OTHER_CANVAS = new Map([['swirl.jsx', '0 0 27 31'], ['discord.jsx', '0 0 1
 const SMALL_CANVAS = '0 0 12 12';
 const isSmall = (name) => /^caret-(up|down|left|right)\.jsx$/.test(name) || name.endsWith('-sm.jsx');
 const OWN_COLOUR = new Set([
-  'unsplash.jsx', 'calendar-dot.jsx', 'checkbox-checked.jsx',
+  'unsplash.jsx', 'calendar-dot.jsx', 'circle-dot.jsx', 'checkbox-checked.jsx',
   'checkbox-indeterminate.jsx', 'favourite-filled.jsx',
 ]);
 

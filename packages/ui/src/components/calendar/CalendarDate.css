@@ -41,7 +41,11 @@
   color: var(--foreground-on-calendar);
 }
 
-.calendar-cell:is(:hover, :focus-visible, :where(html[data-overlay-input='keyboard']) :focus):not(:disabled):not(.calendar-cell--selected) {
+.calendar-cell:is(
+    :hover,
+    :focus-visible,
+    :where(html[data-overlay-input='keyboard']) :focus
+  ):not(:disabled):not(.calendar-cell--selected) {
   background: var(--surface-hover);
 }
 
@@ -58,13 +62,14 @@
 
 .calendar-cell--today.calendar-cell--selected .calendar-cell__dot {
   background: var(--foreground-on-calendar);
-  opacity: var(--opacity-medium);
+  opacity: var(--opacity-high);
 }
 .calendar-cell__dot {
   display: block;
   width: 4px;
   height: 4px;
   background: var(--foreground-tertiary);
+  opacity: var(--opacity-low);
   border-radius: 50%;
 }
 

@@ -143,6 +143,40 @@ export const IconOptions = {
         <Case name="quick note"><AppIcon icon="quickNote" /></Case>
         <Case name="note (for comparison)"><AppIcon icon="note" /></Case>
       </Section>
+      <Section title="today options (Storybook only except A which is wired into CalendarHeader)">
+        <Case name="current (wired): A — now dot"><AppIcon icon="circleDot" /></Case>
+        <Case name="D: accent dot in ring (recommended)">
+          <span className="app-icon">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+              <circle cx={8} cy={8} r={5.5} stroke="currentColor" />
+              <circle cx={8} cy={8} r={1.75} fill="var(--calendar-accent, currentColor)" />
+            </svg>
+          </span>
+        </Case>
+        <Case name="E: solo dot (minimal)">
+          <span className="app-icon">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+              <circle cx={8} cy={8} r={3} fill="currentColor" />
+            </svg>
+          </span>
+        </Case>
+        <Case name="F: compact ring + dot (matches caret height)">
+          <span className="app-icon">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+              <circle cx={8} cy={8} r={4.25} stroke="currentColor" />
+              <circle cx={8} cy={8} r={1.4} fill="currentColor" />
+            </svg>
+          </span>
+        </Case>
+        <Case name="G: day-tile frame + dot">
+          <span className="app-icon">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+              <rect x={2.5} y={2.5} width={11} height={11} rx={3} stroke="currentColor" />
+              <circle cx={8} cy={8} r={1.75} fill="currentColor" />
+            </svg>
+          </span>
+        </Case>
+      </Section>
       <Section title="Unknown or absent icon renders an empty slot">
         <Case name="absent"><AppIcon /></Case>
       </Section>

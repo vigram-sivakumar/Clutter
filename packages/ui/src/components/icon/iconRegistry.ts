@@ -40,6 +40,7 @@ import Check from './svg/check.jsx';
 import Copy from './svg/copy.jsx';
 import Duplicate from './svg/duplicate.jsx';
 import CircleDashed from './svg/circle-dashed.jsx';
+import CircleDot from './svg/circle-dot.jsx';
 import CircleTick from './svg/circle-tick.jsx';
 import Clock from './svg/clock.jsx';
 import Code from './svg/code.jsx';
@@ -181,6 +182,7 @@ export const iconRegistry = {
   copy: Copy,
   duplicate: Duplicate,
   circleDashed: CircleDashed,
+  circleDot: CircleDot,
   circleTick: CircleTick,
   clock: Clock,
   code: Code,
