@@ -66,6 +66,18 @@ Markdown vault, filesystem-note index or Persistence Gate. Temporary marked
 development fixtures create real pages through page.create. The shared profile storage API uses one SQLite content
 database and one writer connection for multiple logical Spaces, with media
 beside the database. Current pages, access and media grants are scoped to their owning Space.
+The current Structured profile is schema 28. The existing SQLite owner
+admits only the explicitly supported earlier profile schemas 4–27, plus
+schema 3 through the marked disposable-store path (not an installed profile).
+Profile upgrades use the same ordered historical steps and converge on the
+same current resource-column checks under their existing transactions.
+The collection constraint repair also inspects the actual table definition
+in schema 28. A version marker alone cannot prove canonical stored property
+choices, constraint equivalence, or receipt/history equivalence. Preserve
+data-bearing readers, upgrade steps and durable replay identities until
+scoped equivalence evidence and retirement approval exist. This is not
+support for migration from the retired Markdown application.
+
 Schema 21 separates immutable history provenance (original Space and sequence)
 from the current Space on revisions and protections. Future accepted commits
 allocate a profile-wide monotonic sequence in the existing SQLite transaction;

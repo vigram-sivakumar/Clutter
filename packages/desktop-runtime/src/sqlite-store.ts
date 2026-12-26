@@ -165,9 +165,14 @@ export class SqliteProfile implements ProfileSpaceStore {
     }
     this.db = new DatabaseSync(file, { open: true });
     try {
-      const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
-      const upgrade = Boolean(existingDisposableId && !initialize && version === 3);
-      if (!initialize && !upgrade && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== 13 && version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20 && version !== 21 && version !== 22 && version !== 23 && version !== 24 && version !== 25 && version !== 26 && version !== 27 && version !== schemaVersion)
+      const storedVersion = this.db.prepare('PRAGMA user_version').get()?.user_version;
+      const version = typeof storedVersion === 'number' && Number.isInteger(storedVersion)
+        ? storedVersion : -1;
+      const disposableUpgrade = Boolean(existingDisposableId && !initialize && version === 3);
+      // Only the known contiguous Structured development schemas may upgrade.
+      // Do not implicitly admit a future schema just because the current version changes.
+      const profileUpgrade = version >= 4 && version <= 27;
+      if (!initialize && !disposableUpgrade && !profileUpgrade && version !== schemaVersion)
         throw new Fault('UNSUPPORTED_STORE');
       this.db.exec(
         (process.platform === 'darwin'
@@ -185,47 +190,40 @@ export class SqliteProfile implements ProfileSpaceStore {
           if (existingDisposableId) this.insertSpace(existingDisposableId, 'Development');
         });
         syncDirectory(directory);
-      } else if (version === 21 || version === 22 || version === 23 || version === 24 || version === 25 || version === 26 || version === 27) {
+      } else if (profileUpgrade && version >= 21) {
         atomic(this.db, () => {
           this.db.exec('DROP INDEX IF EXISTS folders_sibling_name');
-          this.ensurePageRoleColumns();
-          this.ensureFolderCoverColumns();
-          this.ensureCollectionViewProperties();
-          this.ensureCollectionViewLayout();
-          this.ensureFolderDefaultTemplateColumn();
+          this.ensureCurrentResourceColumns();
           this.verify(existingDisposableId);
           this.db.exec(`PRAGMA user_version=${schemaVersion}`);
         });
-      } else if (upgrade && existingDisposableId) {
+      } else if (disposableUpgrade && existingDisposableId) {
         this.upgradeDisposable(existingDisposableId);
         return;
-      } else if (version === 4 || version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === 20) {
+      } else if (profileUpgrade) {
         // Rebuilding referenced history tables requires legacy rename behaviour.
         // Disable FK enforcement ONLY during the closed, exclusive migration;
         // verify all foreign keys before commit and restore enforcement afterwards.
         this.db.exec('PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON;');
         try { atomic(this.db, () => {
-          if (version !== 14 && version !== 15 && version !== 16 && version !== 17 && version !== 18 && version !== 19 && version !== 20) {
-            if (version !== 13) {
-              if (version !== 10 && version !== 11 && version !== 12) {
-                if (version === 4) {
-                  this.db.exec(profileSpaceSchema);
-                  // Preserve the Space v4 would have reopened.
-                  this.db.exec(`INSERT INTO profile_workspace
-                    SELECT 1,space_id FROM spaces ORDER BY display_name,space_id LIMIT 1`);
-                }
-                if (version === 4 || version === 5) this.db.exec(profileAvatarSchema);
-                if (version === 4 || version === 5 || version === 6) this.db.exec(profileLifecycleSchema);
-                if (version !== 8 && version !== 9) this.db.exec(profileAvatarReceiptSchema);
-                if (version !== 9) this.db.exec(profileDeletionSchema);
-                this.db.exec(profileCreationTimeSchema);
-              }
-              if (version !== 11 && version !== 12) this.db.exec(profileFolderSchema);
-              if (version !== 12) this.db.exec(profileFolderEditSchema);
-              this.db.exec(profileResourceSchema);
-            }
-            this.db.exec(profileFolderFavoriteSchema);
+          // Each version records the last admitted schema. Apply the missing
+          // historical steps in their existing order, not a nested list of
+          // every later version that already contains them.
+          if (version === 4) {
+            this.db.exec(profileSpaceSchema);
+            // Preserve the Space v4 would have reopened.
+            this.db.exec(`INSERT INTO profile_workspace
+              SELECT 1,space_id FROM spaces ORDER BY display_name,space_id LIMIT 1`);
           }
+          if (version <= 5) this.db.exec(profileAvatarSchema);
+          if (version <= 6) this.db.exec(profileLifecycleSchema);
+          if (version <= 7) this.db.exec(profileAvatarReceiptSchema);
+          if (version <= 8) this.db.exec(profileDeletionSchema);
+          if (version <= 9) this.db.exec(profileCreationTimeSchema);
+          if (version <= 10) this.db.exec(profileFolderSchema);
+          if (version <= 11) this.db.exec(profileFolderEditSchema);
+          if (version <= 12) this.db.exec(profileResourceSchema);
+          if (version <= 13) this.db.exec(profileFolderFavoriteSchema);
           if (!this.db.prepare("PRAGMA table_info(folders)").all().some(row => row.name === 'trashed_at'))
             this.db.exec(profileFolderLifecycleColumns);
           this.db.exec(profileFolderLifecycleSchema);
@@ -249,11 +247,7 @@ export class SqliteProfile implements ProfileSpaceStore {
             this.db.exec('ALTER TABLE page_metadata ADD COLUMN parent_folder_id TEXT REFERENCES folders(folder_id)');
           if (!pageColumns.some(row=>row.name==='trashed_at')) this.db.exec('ALTER TABLE page_metadata ADD COLUMN trashed_at TEXT');
           this.db.exec(profilePagePlacementIndex);
-          this.ensurePageRoleColumns();
-          this.ensureFolderCoverColumns();
-          this.ensureCollectionViewProperties();
-          this.ensureCollectionViewLayout();
-          this.ensureFolderDefaultTemplateColumn();
+          this.ensureCurrentResourceColumns();
           // Schema 17 receipts are still exactly replayable: their original
           // metadata snapshot had no icon, even if a later edit adds one.
           this.db.exec(`UPDATE resource_operations SET result=json_set(result,'$.icon',NULL)
@@ -282,8 +276,16 @@ export class SqliteProfile implements ProfileSpaceStore {
     }
   }
 
-  /** Schema 23. Existing pages become plain notes; no day is invented. Fresh
-   * stores already have the columns from the shared definitions. */
+  /** Both profile-upgrade paths converge on the same resource columns.
+   * Keep historical receipt/history conversion in its existing transaction. */
+  private ensureCurrentResourceColumns(): void {
+    this.ensurePageRoleColumns();
+    this.ensureFolderCoverColumns();
+    this.ensureCollectionViewProperties();
+    this.ensureCollectionViewLayout();
+    this.ensureFolderDefaultTemplateColumn();
+  }
+
   /** Schema 24: a folder cover, stored like the folder icon (JSON plus the hash of an uploaded image). */
   private ensureFolderCoverColumns(): void {
     const columns = this.db.prepare('PRAGMA table_info(folders)').all();
@@ -333,6 +335,8 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.db.exec(`ALTER TABLE collection_views ADD COLUMN ${collectionViewLayoutColumn}`);
   }
 
+  /** Schema 23. Existing pages become plain notes; no day is invented. Fresh
+   * stores already have the columns from the shared definitions. */
   private ensurePageRoleColumns(): void {
     const columns = this.db.prepare('PRAGMA table_info(page_metadata)').all();
     if (!columns.some(row => row.name === 'role'))

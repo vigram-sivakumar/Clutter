@@ -38,8 +38,12 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   All fifteen base and candidate blobs matched, exact one-ahead compare
   contained fifteen modified files and no design-system paths, and the
   non-forced branch update was verified. No tests rerun. The follow-up
-  attachment/CSS refinement below is authorised for publication on that
-  reviewed base.
+  attachment/CSS refinement was published at
+  `99feba69ce7a6686b30e378016a5aba4c1de8ac9` (26 December IST).
+  All five base/candidate blob identities matched, exact one-ahead compare
+  contained five paths and no design-system files; non-forced ref verified.
+  The schema control-flow cleanup below is authorised for publication on
+  that reviewed base.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -516,25 +520,89 @@ WindowTabs/WorkspaceTabs, Entry and the tab strip styles. No style
 computed-state, native, browser, lint, build or test checks run.
 Actual visual/keyboard and lifecycle qualification remains pending.
 
+## Historical Structured schema review — implemented, source-reviewed
+
+Reviewed SqliteProfile constructor, sqlite-schema.ts, the marked disposable
+path, migration/history/receipt verification, collection property readers,
+asset registration and existing runtime fixtures. Current schema is 28;
+schema numbers 4–27 are explicitly supported Structured profile versions,
+not another product's storage. Schema 3 is a separate marked temporary
+development store only; it cannot be opened as an installed profile. Older
+or future unknown versions still refuse with UNSUPPORTED_STORE.
+
+Simplified the long enumerations and nested exclusions in the profile
+constructor to one bounded integer profile-upgrade gate and ordered
+historical thresholds. The same SQL steps run for each admitted old version:
+4 adds profile Space tables and restores the initial selection; through 5
+adds avatars; through 6 adds lifecycle; through 7 adds avatar receipts;
+through 8 adds permanent-deletion schema; through 9 adds creation time;
+through 10 folders; through 11 folder editing; through 12 resources; through
+13 favorites. Versions 14–20 retain column-based lifecycle, metadata,
+receipt and history checks; 21–27 retain the shorter current-column path.
+Both use one ensureCurrentResourceColumns owner for the identical five
+existing checks. No SQL table/column/index change, schema bump, migration
+deletion, new compatibility layer, change to transaction or ordering, or
+change to media, Core, CLI/MCP or user profile. Reviewed the old conditional
+sets against the new thresholds; all SQL checks, receipt updates, foreign
+key fence and verifications remain in their original sequence. No tests
+or actual database opening performed.
+
+Retirement assessment: retain collection schema repair (even a version 28
+table may lack the Inbox or support the former card name) and
+upgradePropertySettings (version 28 can still contain per-layout JSON).
+Retain historical folder Archive conversion and receipt retirement,
+Space creation/deletion/metadata upgrades and history ownership conversion:
+they preserve data or exact replay identities, not a second active API.
+Removing them without verifying the actual minimum admitted profile would
+reject older valid profiles or lose saved state. No inspection of private
+profile data or assumption about its version.
+
+Two concrete evidence gaps remain:
+- Fresh folders have the composite (space_id, cover_hash) foreign key to
+  space_assets. The schema-23 column upgrade adds cover_hash as TEXT without
+  that composite constraint. Existing guarded asset registration remains,
+  but actual fresh/upgraded constraint equivalence is not established.
+  Existing schema-23 regression checks columns and a linked cover, not the
+  composite FK or an uploaded cover. Compare schema/FK/index/trigger shape
+  and asset reachability using disposable fixtures before canonicalising.
+- The v3 marked disposable importer initializes page_metadata before
+  copying old heads; the ordinary resource-schema backfill consequently
+  precedes that import. Source indicates imported pages can lack metadata
+  until a later changed-root write. The historical storage research records
+  a schema-3 import smoke check for receipts/image, but it predates current
+  metadata and is not evidence of current equivalence; no current automated
+  v3 migration fixture was found. Decide explicitly whether to retire the
+  marked disposable import or qualify/repair it; do not infer removal from
+  the absence of current fixtures or change the importer untested.
+
+The fresh profile schema still composes some historical SQL fragments; do
+not replace them or drop supported versions without comparing the actual
+resulting constraints, triggers, defaults, row contents, historical receipts
+and reopen behavior. This checkpoint simplifies control flow only, preserving
+all admitted development profiles. Design tokens and theme CSS untouched.
+
 ## Progress (16 original findings; not a release readiness measure)
 
 10 source-verified and published: A01–A06, B01, B03, B04, B06.
 6 published without rerunning tests: A07, A08, B02, B05, B07, B08.
 All sixteen original findings and the separate cross-cutting cleanup are
-published. The header attachment/CSS refinement is source-reviewed and
-authorised for publication in this checkpoint; it is not release qualification. No tests, typecheck, lint, build, install or native/
+published, including the header attachment/CSS refinement. The schema
+control-flow cleanup is implemented and source-reviewed, authorised for
+publication in this checkpoint;
+it is not release qualification. No tests, typecheck, lint, build, install or native/
 browser runs performed after the user's instruction to skip tests.
 
 ## Remaining cleanup and qualification
 
-1. Confirm publication of the authorised header attachment/CSS refinement,
+1. Confirm publication of the authorised schema control-flow cleanup,
    checking the latest branch and preserving concurrent user work.
-2. Qualify A07, A08, B02, B05, B07, B08 and both cross-cutting checkpoints
-   once checks are authorised. Retire older schema upgrade paths only with
-   authorised equivalence evidence, not guesses about existing data.
-3. Verify actual rendered CSS states, NoteView header/portal/focus lifetimes
-   and the four historical hook warnings. No removal of design-system tokens
-   or uncertain selectors.
+2. Obtain explicit scope and qualification evidence before deleting any
+   historical reader or upgrade. Decide on v3 marked disposable support;
+   qualify fresh/upgraded constraints and old profile/receipt equivalence.
+3. Qualify A07, A08, B02, B05, B07, B08 and the cross-cutting checkpoints
+   once checks are authorised. Verify actual rendered CSS states, NoteView
+   portal/focus lifetimes and the four historical hook warnings. No removal
+   of intentional design tokens.
 4. Full pinned/installed owner CLI/MCP and desktop suite, baseline catalogue
    failures, browser/accessibility, macOS caret/close/window chrome and media,
    and manual regression/user acceptance. A fresh locked install is pending.
@@ -547,8 +615,9 @@ treat source review as release or merge qualification. Delete this task ledger
 only at the actual merge gate after transferring lasting facts and receiving
 merge approval.
 
-Next action: confirm publication of the authorised header attachment/CSS
-refinement, then review the current Structured schema upgrade paths and
-record which existing readers remain necessary. Do not merge or retire
-historical data-preserving paths without approval/evidence. No tests by
-user direction.
+Next action: confirm the authorised publication of the schema control-flow
+cleanup. Agree whether v3 disposable support needs retirement or
+qualification and which scoped checks may run. Full migration equivalence
+and runtime qualification remain deferred by user direction; do not
+inspect real profiles, merge or retire historical data-preserving paths
+without approval/evidence.
