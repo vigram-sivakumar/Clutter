@@ -10,7 +10,7 @@
   background: var(--surface-secondary);
 }
 
-/* The controls row and the view tabs. The gap between them is `--sidebar-header-gap`, set in Workspace.css. */
+/* The controls row and view tabs share the sidebar spacing tokens. */
 .sidebar__header {
   display: flex;
   flex-direction: column;

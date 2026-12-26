@@ -531,7 +531,6 @@ fn main() {
             }
             #[cfg(target_os = "macos")]
             macos_termination::install(app.handle(), windows.clone())?;
-            install_tab_strip_proximity(app.handle().clone());
             create_window(
                 app.handle(),
                 "main".to_owned(),
@@ -555,50 +554,6 @@ fn main() {
                 }
             }
         });
-}
-
-/// Tracks the global cursor position relative to each focused window's top edge so the tab strip
-/// can reveal even when the pointer approaches from outside the window or overshoots upward.
-fn install_tab_strip_proximity(app: AppHandle) {
-    use std::collections::HashMap;
-    std::thread::spawn(move || {
-        const ABOVE_LOGICAL_PX: f64 = 24.0;
-        const INSIDE_LOGICAL_PX: f64 = 16.0;
-        let mut last: HashMap<String, bool> = HashMap::new();
-        loop {
-            std::thread::sleep(std::time::Duration::from_millis(40));
-            let live = app.webview_windows();
-            last.retain(|label, _| live.contains_key(label));
-            for (label, window) in live {
-                let near = (|| -> Option<bool> {
-                    if !window.is_visible().ok()? || !window.is_focused().ok()? {
-                        return Some(false);
-                    }
-                    let cursor = window.cursor_position().ok()?;
-                    let pos = window.outer_position().ok()?;
-                    let size = window.outer_size().ok()?;
-                    let scale = window.scale_factor().ok().unwrap_or(1.0);
-                    let x_min = pos.x as f64;
-                    let x_max = x_min + size.width as f64;
-                    let y_min = pos.y as f64 - ABOVE_LOGICAL_PX * scale;
-                    let y_max = pos.y as f64 + INSIDE_LOGICAL_PX * scale;
-                    Some(
-                        cursor.x >= x_min
-                            && cursor.x <= x_max
-                            && cursor.y >= y_min
-                            && cursor.y <= y_max,
-                    )
-                })()
-                .unwrap_or(false);
-                if last.get(&label).copied() != Some(near) {
-                    last.insert(label, near);
-                    let _ = window.eval(&format!(
-                        "globalThis.__clutterTabStripProximity?.({near});"
-                    ));
-                }
-            }
-        }
-    });
 }
 
 #[cfg(test)]

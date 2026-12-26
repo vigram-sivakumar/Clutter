@@ -453,7 +453,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     useSidebarVisibility(ownerDocument.defaultView, sidebarState.visible, setSavedSidebarVisible, narrow);
   const coverSuppressed = compact || (narrow && Boolean(sidebar && sidebarVisible));
   const autoHideTabs = useModel(model, savedAutoHideTabs);
-  const tabStrip = useTabStripReveal();
+  const tabStrip = useTabStripReveal(ownerDocument, tabsVisible && autoHideTabs && revealed);
   const tabsShown = tabsVisible && (!autoHideTabs || tabStrip.revealed);
   const sidebarId = useId();
   const sidebarSlot = useRef(null);
@@ -570,6 +570,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const breadcrumb = spaceName ? locationCrumbs() : [...samplePageAncestors, previewPage];
   const topBar = (
     <PageTopBar
+      ref={tabStrip.topBar}
       titlebarOverlay={titlebarOverlay}
       canGoBack={historyBack} canGoForward={historyForward}
       onBack={() => void model.back()} onForward={() => void model.forward()}
@@ -665,12 +666,10 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               />
             </>
           )}
-          <main className="page-area" data-tabs-revealed={tabsShown ? '' : undefined}>
+          <main ref={tabStrip.area} className="page-area" data-tabs-revealed={tabsShown ? '' : undefined}>
             {/* The tab strip sits above the page, outside it. */}
             {tabsVisible && (
-              <div className="window-tabs-bar" ref={tabStrip.ref} data-revealed={tabsShown ? '' : undefined}
-                onPointerEnter={autoHideTabs ? tabStrip.onPointerEnter : undefined}
-                onPointerLeave={autoHideTabs ? tabStrip.onPointerLeave : undefined}
+              <div className="window-tabs-bar" ref={tabStrip.strip}
                 data-tauri-drag-region={titlebarOverlay ? 'deep' : undefined}>
                 <WorkspaceTabs
                   model={model}

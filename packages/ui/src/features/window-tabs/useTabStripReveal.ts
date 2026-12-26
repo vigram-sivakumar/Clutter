@@ -1,94 +1,73 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { hasOpenOverlay } from '../../components/overlay/hooks/useOverlayInteractions';
 
-/** How long the hidden tab strip stays open after the pointer leaves it, so a quick pass does not flicker it (ms). */
-export const TAB_STRIP_HIDE_DELAY = 80;
-/** A pointer that leaves the window within this many px of its top edge was heading for the strip: keep it open. */
-export const TAB_STRIP_TOP_REACH = 16;
+/** The top 32 CSS px of the window's page region admit a pointer reveal. */
+export const TAB_STRIP_HOVER_HEIGHT = 32;
 
 /**
- * Shows the window's tab strip while the pointer is on it, and holds it open when the pointer leaves the window through the top
- * edge (a fast upward flick can jump past the trigger). The hold ends when the pointer comes back below the strip.
- * Keyboard focus and an open tab menu are kept by the stylesheet (`:has`), not here. `ref` goes on the strip; spread the pointer
- * handlers onto it and set `data-revealed` from `revealed`.
+ * Temporary hover state only: the saved auto-hide preference stays with the
+ * window model. The real page and topbar bounds follow the flex transition.
+ * Keyboard focus and an open tab menu keep the strip visible through CSS.
  */
-export function useTabStripReveal() {
-  const [revealed, setRevealed] = useState(false);
+export function useTabStripReveal(ownerDocument: Document, enabled: boolean) {
+  const area = useRef<HTMLElement | null>(null);
   const strip = useRef<HTMLDivElement | null>(null);
-  const hideTimer = useRef<number | undefined>(undefined);
-  const inside = useRef(false);
-  const nativeNear = useRef(false);
-  const held = useRef(false);
-
-  const cancelHide = useCallback(() => {
-    window.clearTimeout(hideTimer.current);
-    hideTimer.current = undefined;
-  }, []);
-
-  const scheduleHide = useCallback(() => {
-    cancelHide();
-    hideTimer.current = window.setTimeout(() => {
-      hideTimer.current = undefined;
-      if (!held.current && !inside.current && !nativeNear.current) setRevealed(false);
-    }, TAB_STRIP_HIDE_DELAY);
-  }, [cancelHide]);
+  const topBar = useRef<HTMLDivElement | null>(null);
+  const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
-    const host = globalThis as typeof globalThis & {
-      __clutterTabStripProximity?: (near: boolean) => void;
+    if (!enabled) {
+      setRevealed(false);
+      return;
+    }
+
+    let showing = false;
+    const show = (next: boolean) => {
+      if (showing === next) return;
+      showing = next;
+      setRevealed(next);
     };
-    host.__clutterTabStripProximity = (near: boolean) => {
-      nativeNear.current = near;
-      if (near) {
-        cancelHide();
-        setRevealed(true);
-      } else if (!inside.current && !held.current) {
-        scheduleHide();
-      }
+    const overPage = (x: number) => {
+      const rect = area.current?.getBoundingClientRect();
+      return Boolean(rect && x >= rect.left && x <= rect.right);
     };
+    // An open overlay owns its anchor geometry; hover must not move it.
     const onPointerMove = (event: PointerEvent) => {
-      // Back below the strip: the overshoot hold ends and the strip closes after the grace delay.
-      const bottom = strip.current?.getBoundingClientRect().bottom ?? 0;
-      if (held.current && event.clientY > bottom) {
-        held.current = false;
-        scheduleHide();
+      if (event.pointerType === 'touch' || event.buttons !== 0 || hasOpenOverlay()) return;
+      const { clientX: x, clientY: y } = event;
+      // While hidden, ordinary editor pointer moves have no geometry to read.
+      if (y < 0 || (!showing && y >= TAB_STRIP_HOVER_HEIGHT) || !overPage(x)) {
+        show(false);
+        return;
       }
+      if (y < TAB_STRIP_HOVER_HEIGHT) {
+        show(true);
+        return;
+      }
+      // Once shown, the whole strip AND the topbar form the keep-open region,
+      // including their gap. Do not steal the editor's pointer events.
+      const bottom = Math.max(
+        strip.current?.getBoundingClientRect().bottom ?? 0,
+        topBar.current?.getBoundingClientRect().bottom ?? 0);
+      show(y <= bottom);
     };
-    // `relatedTarget` is null only when the pointer leaves the window itself.
-    // Check `event.clientY` directly (not the last `pointermove` Y): a fast upward flick can jump from y=80 straight to y<=0.
-    const onMouseOut = (event: MouseEvent) => {
-      if (event.relatedTarget !== null) return;
-      const exitedTop =
-        event.clientY <= TAB_STRIP_TOP_REACH &&
-        event.clientX >= 0 &&
-        event.clientX <= window.innerWidth;
-      if (!exitedTop) return;
-      held.current = true;
-      cancelHide();
-      setRevealed(true);
+    const onPointerOut = (event: PointerEvent) => {
+      if (event.relatedTarget !== null || event.pointerType === 'touch' || event.buttons !== 0 || hasOpenOverlay()) return;
+      // Preserve a fast exit through the top edge using the actual exit event.
+      // No sampling of the cursor outside the window is needed.
+      show(overPage(event.clientX) && event.clientY <= TAB_STRIP_HOVER_HEIGHT);
     };
-    document.addEventListener('pointermove', onPointerMove);
-    document.addEventListener('mouseout', onMouseOut);
+    const onBlur = () => show(false);
+
+    ownerDocument.addEventListener('pointermove', onPointerMove, true);
+    ownerDocument.addEventListener('pointerout', onPointerOut, true);
+    ownerDocument.defaultView?.addEventListener('blur', onBlur);
     return () => {
-      delete host.__clutterTabStripProximity;
-      document.removeEventListener('pointermove', onPointerMove);
-      document.removeEventListener('mouseout', onMouseOut);
-      cancelHide();
+      ownerDocument.removeEventListener('pointermove', onPointerMove, true);
+      ownerDocument.removeEventListener('pointerout', onPointerOut, true);
+      ownerDocument.defaultView?.removeEventListener('blur', onBlur);
     };
-  }, [cancelHide, scheduleHide]);
+  }, [ownerDocument, enabled]);
 
-  const onPointerEnter = useCallback(() => {
-    inside.current = true;
-    cancelHide();
-    setRevealed(true);
-  }, [cancelHide]);
-
-  const onPointerLeave = useCallback(
-    () => {
-      inside.current = false;
-      if (!held.current && !nativeNear.current) scheduleHide();
-    },
-    [scheduleHide],
-  );
-
-  return { ref: strip, revealed, onPointerEnter, onPointerLeave };
+  return { area, strip, topBar, revealed: enabled && revealed };
 }

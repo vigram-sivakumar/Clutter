@@ -82,9 +82,6 @@
   --layout-transition-duration: 320ms;
   --layout-transition-expand-easing: cubic-bezier(0.45, 0, 0.15, 1);
   --layout-transition-collapse-easing: cubic-bezier(0.45, 0, 0.15, 1);
-  /* Apple move spring: critically damped (damping 1, response 0.28s), scaled to 340ms. */
-  --spring-move-duration: 340ms;
-  --spring-move-easing: linear(0, 0.0597, 0.1861, 0.3297, 0.466, 0.5845, 0.6825, 0.7607, 0.8217, 0.8684, 0.9037, 0.93, 0.9495, 0.9638, 0.9742, 0.9818, 0.9872, 0.9912, 0.994, 0.996, 0.9974, 0.9984, 0.9991, 0.9996, 1);
 
   /* Spacing scale (single source of truth) */
   --space-0: 0px;

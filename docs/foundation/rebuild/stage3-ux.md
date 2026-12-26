@@ -39,6 +39,18 @@
   button has zero padding and swapping does not shift the slot. This specifies
   geometric centring; icon artwork's optical balance is a separate concern.
 
+### Window tabs auto-hide — 26 December 2026
+
+- The per-window Auto hide tabs setting keeps tabs permanently visible when
+  off. When on, the tab strip and its gutter take no layout space until
+  revealed, expanding the page and cover exactly as sidebar/cover collapse.
+- A 32px top-edge hover region over the page shows tabs. Moving through the
+  open tabs and page topbar keeps them shown; moving below the topbar or out
+  of the page region hides them. Keyboard focus and a tab menu keep the
+  strip visible. No pointer polling outside the window is needed.
+- Use the shared sidebar/cover layout transition, retaining the approved
+  tab geometry, fixed chrome and reduced-motion behaviour.
+
 Recorded 17 November 2026, with later approved corrections below. This file owns
 UX decisions; current implementation/acceptance is in the
 [resume checkpoint](../START-HERE.md) and capability records, not the historical

@@ -385,6 +385,61 @@ test('ported PickerList reuses tree disclosure and Search retains the shared cle
   assert.deepEqual(ui.errors, []);
 });
 
+test('auto-hide tabs reveal at the 32px page edge and stay open through the topbar', async () => {
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React, { useState, useEffect } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { useTabStripReveal } from './features/window-tabs/useTabStripReveal';
+      import { PageTopBar } from './components/page/PageTopBar.jsx';
+      function Harness() {
+        const [enabled, setEnabled] = useState(true);
+        const tabs = useTabStripReveal(document, enabled);
+        useEffect(() => { window.enableAutoHide = setEnabled; }, []);
+        return <main ref={tabs.area} data-tabs-revealed={(!enabled || tabs.revealed) ? '' : undefined}>
+          <div id="strip" ref={tabs.strip}>Tabs</div>
+          <PageTopBar ref={tabs.topBar} />
+        </main>;
+      }
+      createRoot(document.querySelector('#root')).render(<Harness />);
+    ` }, bundle: true, write: false, format: 'iife', platform: 'browser',
+  });
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', pretendToBeVisual: true });
+  try {
+    const { window } = dom, doc = window.document;
+    const wait = async check => {
+      for (let n = 0; n < 100 && !check(); n++) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.equal(Boolean(check()), true);
+    };
+    window.eval(output.outputFiles[0].text);
+    await wait(() => window.enableAutoHide && doc.querySelector('main'));
+    const area = doc.querySelector('main'), shown = () => area.hasAttribute('data-tabs-revealed');
+    area.getBoundingClientRect = () => ({ left: 200, right: 800, top: 6, bottom: 800 });
+    doc.querySelector('#strip').getBoundingClientRect = () => ({ bottom: shown() ? 46 : 6 });
+    doc.querySelector('.page-topbar').getBoundingClientRect = () => ({ bottom: shown() ? 92 : 46 });
+    const pointer = (x, y, type = 'pointermove', extra = {}) => doc.dispatchEvent(new window.PointerEvent(type, {
+      bubbles: true, pointerType: 'mouse', clientX: x, clientY: y, ...extra,
+    }));
+    const settle = async () => new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(shown(), false);
+    pointer(300, 32); await settle(); assert.equal(shown(), false, '32px is outside the hover region');
+    pointer(100, 10); await settle(); assert.equal(shown(), false, 'sidebar does not trigger');
+    pointer(300, 31, 'pointermove', { buttons: 1 }); await settle(); assert.equal(shown(), false, 'no reveal during a drag');
+    pointer(300, 31); await wait(shown);
+    pointer(300, 70); await settle(); assert.equal(shown(), true, 'topbar keeps tabs revealed');
+    pointer(300, 92); await settle(); assert.equal(shown(), true, 'through the actual topbar edge');
+    pointer(300, 93); await wait(() => !shown());
+    pointer(300, -1, 'pointerout'); await wait(shown);
+    pointer(100, 20); await wait(() => !shown());
+    pointer(300, 10); await wait(shown);
+    window.dispatchEvent(new window.Event('blur')); await wait(() => !shown());
+    window.enableAutoHide(false); await wait(shown);
+    pointer(300, 100); await settle(); assert.equal(shown(), true, 'disabled auto-hide stays shown');
+    window.enableAutoHide(true); await wait(() => !shown());
+    pointer(300, 10); await wait(shown);
+  } finally { dom.window.close(); }
+});
+
 test('collection drag origins and hit targets are scoped to visible panes of the same area', async () => {
   const { collectionDragOrigin, validCollectionDragOrigin, collectionDragElements,
     collectionDragScopes, collectionFolderAtPointer } = await import('../../ui/src/features/collection/collectionMoveScope.mjs');

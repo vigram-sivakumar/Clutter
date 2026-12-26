@@ -1040,31 +1040,35 @@ The breadcrumb's path/menu behavior and icon sizing are independent of this geom
 
 ## Window top layout
 
-`.workspace` in `Workspace.css` is the one owner of the window's top layout. The tab strip rests hidden above the
-window's top edge. Hovering that edge, a fast exit through the window's top, keyboard focus in the strip or an open tab menu slides the page down to show it. `useTabStripReveal` (`features/window-tabs/`) owns the pointer state: an 80ms grace delay on leave, and a hold while the pointer is above the window. On macOS the host also reports a pointer near the top edge, from outside too (`install_tab_strip_proximity`). `.page-area` moves with a `transform` and the `--spring-move-*` tokens:
+`.workspace` in `Workspace.css` owns the window's top layout. The WindowTabs
+strip uses the same real flex-space expansion/collapse as the sidebar and side
+cover, with the shared `--layout-transition-duration`, expand and collapse
+easings. It occupies 40px (28px entries plus 6px padding above and below) and
+a 6px bottom gutter when shown; both its flex basis and gutter become zero
+when hidden. The page and its cover fill the reclaimed space: no translation
+or overlay duplicates the document layout. The shell keeps its 6px outer
+margin. Hidden and revealed page tops are therefore 6px and 52px respectively.
 
-- `--chrome-row-gap` (6px) is the outer gutter above the strip and between the strip and the page.
-- `WindowTabs` owns 6px block padding around its 28px panes. `--chrome-tabs-height`
-  derives the strip's 40px height from those existing height and spacing tokens.
-- `--chrome-control-top` (12px) is the fixed top of the sidebar's 28px controls
-  and toggle, giving a shared vertical centre at 26px.
-- `--sidebar-header-gap` (8px) is the gap between the sidebar's controls row and its view tabs.
-- `--chrome-page-gap` (6px) is the page's side and bottom gap. `--chrome-leading-inset` is what the tab strip keeps clear for the
-  traffic lights and sidebar toggle when the sidebar is collapsed.
+The window's saved `autoHideTabs` preference belongs to WindowWorkspace and
+its existing layout checkpoint. When off, tabs stay visible. When on,
+`useTabStripReveal` owns temporary pointer reveal only, listening to in-window
+pointer events while the workspace has tabs. The top 32 CSS px of the page
+area admit a hover; once shown, the strip, intervening gutter and actual
+page topbar form the keep-open region. Moving below the topbar or outside
+the page region closes it; a fast upward exit may reveal from the exit event
+without sampling the global cursor. A keyboard-focused tab or active tab
+context menu keeps the strip revealed until focus/menu returns. Open overlays
+retain their anchor geometry; hover does not move the layout behind them. No native
+proximity thread, global callback, timer, invisible hit surface or additional
+persistent state is required. Reduced motion disables the layout transition.
 
-Other components read these tokens and do not repeat a top offset as a literal.
-With tabs hidden, the page starts at 6px and its topbar is 40px high (28px
-controls plus 6px padding on every side); its controls centre at 26px. Revealing
-the tabs translates the page area by 46px: tab panes start at 12px and the page
-starts at 52px, leaving equal 12px around the 28px tabs (6px gutter plus 6px
-component padding). Sidebar controls and toggle stay fixed in both states,
-including when the sidebar is collapsed. The hidden strip retains its 16px
-top-edge pointer trigger.
-
-The macOS traffic lights are fixed at build time by Tauri's `traffic_light_position` in `apps/desktop/src-tauri/src/main.rs`. They
-use the existing native position `(16, 28)` and never move with tab visibility.
-The CSS geometry has browser assertions; native macOS paint still requires a
-target-runtime observation and is not established by those assertions.
+Sidebar controls and toggle stay at the fixed 12px top offset in both states,
+with 28px controls. The collapsed-sidebar tab strip keeps the native traffic
+lights and sidebar toggle clear using the existing sidebar inset. The macOS
+traffic lights are fixed at `traffic_light_position(16, 28)` in
+`apps/desktop/src-tauri/src/main.rs`; they do not move with tab visibility.
+Prior browser geometry checks applied to the earlier layout; the new
+implementation needs browser and native acceptance.
 
 ## Stable surfaces and scoped operations (56)
 

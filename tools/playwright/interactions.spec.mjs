@@ -21,7 +21,7 @@ for (const theme of ['light', 'dark']) {
       };
       return { toggle: box('.sidebar-toggle'), controls: box('.sidebar__controls .button'),
         tab: box('.window-tab__pane'), breadcrumb: box('.page-breadcrumb'),
-        topbar: box('.page-topbar'), page: box('.page'), strip: box('.window-tabs') };
+        topbar: box('.page-topbar'), page: box('.page'), strip: box('.window-tabs'), bar: box('.window-tabs-bar') };
     });
     await settled(page);
     const hidden = await measure();
@@ -30,6 +30,7 @@ for (const theme of ['light', 'dark']) {
     expect(hidden.toggle.centre).toBe(26);
     expect(hidden.breadcrumb.centre).toBe(26);
     expect(hidden.page.top).toBe(6);
+    expect(hidden.bar.height).toBe(0);
     expect(hidden.topbar.height).toBe(40);
     expect(hidden.topbar.paddingStart).toBe('6px');
     expect(hidden.topbar.paddingEnd).toBe('6px');
@@ -41,7 +42,9 @@ for (const theme of ['light', 'dark']) {
     expect(shown.controls).toEqual(hidden.controls);
     expect(shown.tab).toMatchObject({ top: 12, height: 28, centre: 26, paddingStart: '6px', paddingEnd: '6px', radius: '10px' });
     expect(shown.strip.height).toBe(40);
+    expect(shown.bar.height).toBe(40);
     expect(shown.page.top).toBe(52);
+    expect(hidden.page.height - shown.page.height).toBe(46);
     expect(shown.tab.top).toBe(shown.page.top - shown.tab.top - shown.tab.height);
     await toggle.click();
     await settled(page);

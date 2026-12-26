@@ -62,11 +62,13 @@ the fixed bundle retains its checked resources and integrity verification.
 
 The shared native window builder uses 1020x920 initial and 600x500 minimum
 dimensions. macOS uses a decorated Overlay titlebar with hidden title and
-the traffic lights at x16, y24, set by `traffic_light_position` in `apps/desktop/src-tauri/src/main.rs`. That is level with the
-tab strip while it is shown. Change it together with `--chrome-control-top` (see
-[window top layout](architecture.md#window-top-layout)).
-The Page frame has an 8px gutter at the right and bottom. An 8px row gap (`--chrome-row-gap`) is
-above the tab strip, and the same 8px is below the strip.
+fixed traffic lights at x16, y28, set by `traffic_light_position` in
+`apps/desktop/src-tauri/src/main.rs`. Sidebar controls and toggle remain fixed.
+The Page has a 6px outer gutter; the 40px tab strip and its 6px bottom gutter
+collapse in real flex layout when auto-hide is on and the pointer is away.
+The in-window 32px hover region and topbar boundary are owned by shared UI,
+without background native cursor sampling. See
+[window top layout](architecture.md#window-top-layout).
 The Page topbar sits above the document content and uses main’s medium
 control height and 6px padding. Tauri's built-in window drag regions supply
 dragging and native double-click behavior. Over the Page, the topbar uses

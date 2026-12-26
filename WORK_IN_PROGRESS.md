@@ -21,10 +21,12 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   single-parent compare and branch ref. No tests rerun at user's direction;
   no merge. Subsequent user commit `95d1df7742beaff1a9e264cd214d172074db1696`
   updates the WindowTabs implementation (eleven files). B05 is based on that
-  commit and is authorised for publication without rerunning checks; all
-  existing B05 base blobs were unchanged by the user commit. The user's
-  redesign is preserved, and B07/B08 must be reviewed against it, not the
-  old tab implementation. No user profile changed.
+  commit and was published as `9f4d772c25ac75b70ea20623fc2d8af7003af680`
+  (26 December IST), without rerunning checks. All nine existing B05 base blobs
+  were unchanged by the user commit. The exact candidate compare from the
+  user's commit contained only B05's ten changed paths; the branch ref update
+  was non-forced and verified. The user's redesign is preserved. No user
+  profile changed. B07 is implemented and authorised for publication without rerunning checks.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -357,16 +359,54 @@ outside the collection's existing move flow.
 Source-reviewed; targeted regression authored for a duplicate resource in
 another pane/sidebar, hidden tabs, overlapping/other-area hit targets,
 inert items and stale origin. Neither it nor other tests, typecheck, build,
-lint or native interaction checks were run, as directed. B05 is authorised for publication in this checkpoint. Real pointer, autoscroll and keyboard/cancel behaviour
+lint or native interaction checks were run, as directed. B05 is published at `9f4d772c25ac75b70ea20623fc2d8af7003af680`. Real pointer, autoscroll and keyboard/cancel behaviour
 remain unqualified.
+
+## Implemented capability — window tabs real-layout auto-hide (B07)
+
+At user commit `95d1df7742beaff1a9e264cd214d172074db1696` the new per-window
+`autoHideTabs` preference is persisted by WindowWorkspace, but the redesign
+removed its visual consumers. The previous hook and native 40ms cursor
+sampling had no effective hidden layout. User clarified on 26 December:
+retain auto-hide, expand the page and cover like sidebar/cover collapse,
+use a 32px hover trigger and hide after the pointer leaves the topbar.
+
+Keep the new WindowTabs visuals and its saved preference. The existing
+Workspace flex column now collapses the tab strip's basis and bottom
+gutter to zero, using the shared sidebar/cover layout transition tokens;
+Page and cover occupy the actual freed space. No page transform, overlay
+trigger, timers, native cursor worker or global native callback.
+`useTabStripReveal` owns only in-window transient pointer state while tabs
+and auto-hide are enabled. The trigger is the top 32 CSS px over the page
+region; measured strip and PageTopBar bounds keep it open through the
+topbar (including its gap), with the strip alone for a launcher without
+a topbar. Fast top exit is handled by the existing DOM event, not an
+outside-window poll. Keyboard-visible focus and the open tab menu retain
+visibility; shared overlay ownership prevents moving an open anchor.
+The separate bar reveal attribute and unreferenced spring tokens are
+retired. Updated old geometry descriptions and product/UX contracts.
+
+Authored source regression for hover threshold, page/sidebar scope, topbar
+boundary, fast exit, drag and disabled preference; extended browser geometry
+assertions for actual reclaimed space. No tests, build, typecheck, lint,
+browser or native interaction checks run by user direction. Actual layout,
+focus/overlay transitions and macOS titlebar pointer delivery remain
+unqualified. No changes to Core, CLI, MCP or saved window schema.
+B07 is authorised for publication on the B05 parent without tests. No merge.
+
+B08 preliminary re-review against the redesign: WindowTab now puts each
+dismiss button in the leading slot of its `role="tab"` Entry, still nesting
+an interactive control under a tab. Split pane activation invokes both
+the tab selection callback and the pane selection callback, the latter
+already owning tab selection before pane selection. Inspect the shared
+focus/activation owners and existing Storybook contract before any change;
+retain the approved compact/split design and dismiss placement. Not fixed.
 
 ## Progress (16 original findings; not a release readiness measure)
 
 10 source-verified and published: A01–A06, B01, B03, B04, B06.
-A07, A08 and B02 published without tests; verification pending. B05 is
-implemented/source-reviewed and authorised for publication without tests.
-This checkpoint brings the published count to fourteen of sixteen on
-publication; B07 and B08 remain open. Additional cross-cutting CSS and final platform
+A07, A08, B02 and B05 published without tests; verification pending.
+Fourteen findings previously published; publication of this B07 checkpoint brings that count to fifteen of sixteen. B08 remains open. Additional cross-cutting CSS and final platform
 verification remain outside this count.
 
 ## Remaining cleanup (open; not implemented)
@@ -375,8 +415,7 @@ verification remain outside this count.
    retired safely, using authorised schema evidence, not guessed versions.
 2. Qualify B02 and A07 when tests are authorised; pending folder-open activity
    remains a distinct deferred capability.
-3. Qualify B05 when tests are authorised. B07: verify actual native proximity
-   requirement before retiring polling. B08: nested tab interactive semantics
+3. Qualify B05 and B07 when tests are authorised. B08: nested tab interactive semantics
    and accessibility; preserve approved chrome, overlay and keyboard behavior.
 4. Review remaining CSS under actual rendered computed states before deleting
    declarations, tokens or components; finish remaining verified-only unused
@@ -392,7 +431,7 @@ treat the current source results as release or merge qualification. Delete
 this task ledger only at the actual merge gate after transferring lasting
 facts and receiving merge approval.
 
-Next action after this B05 checkpoint is published: review B07 native proximity
-against the latest user WindowTabs design, then B08.
+Next action after B07 publication: review B08 against the latest user
+WindowTabs design.
 Qualify A07, A08, B02 and B05 when tests are authorised; do not retire
 historical data-preserving paths without schema evidence.
