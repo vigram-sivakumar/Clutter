@@ -136,12 +136,13 @@ export function createEditorReplica(
         accepted.destroy();
       }
     },
-    applyRemote(root, { ownSave = false } = {}) {
+    applyRemote(root, { ownSave = false, accepted: acceptedRoot = false } = {}) {
       if (root.pageId !== checkout.pageId || root.kind !== checkout.kind)
         throw new Fault('WRONG_DESTINATION');
       const accepted = read(root);
       try {
-        const next = projection(accepted, kind(checkout.kind)).content;
+        const acceptedProjection = projection(accepted, kind(checkout.kind));
+        const next = acceptedProjection.content;
         assertBodyRebase(
           acceptedBody,
           projection(doc, kind(checkout.kind)).content,
@@ -152,6 +153,7 @@ export function createEditorReplica(
           Y.applyUpdate(doc, Y.encodeStateAsUpdate(accepted), remote)
         );
         acceptedBody = next;
+        if (acceptedRoot) options.onAcceptedProjection?.(acceptedProjection, root);
       } finally {
         accepted.destroy();
       }

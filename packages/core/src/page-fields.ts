@@ -1,4 +1,4 @@
-import { Fault, stable, parseAssetLinks, parseExternalPageCover, type Json, type PageCover } from './contracts.ts';
+import { Fault, stable, parseAssetLinks, parseExternalPageCover, type Json, type PageCover, type PageSummary, type PageSnapshot } from './contracts.ts';
 type Fields = {
   get: (key: string) => unknown;
   entries: () => IterableIterator<[string, unknown]>;
@@ -60,6 +60,17 @@ export function pageCoverField(external: unknown, links: unknown): PageCover | u
   if (external !== undefined) return parseExternalPageCover(external);
   const cover = Object.entries(parseAssetLinks(links)).find(([, link]) => link.role === 'cover');
   return cover && { provider: 'asset', attachmentId: cover[0], hash: cover[1].hash };
+}
+
+/** One revision-tagged summary from the fields and identity of the same accepted root. */
+export function projectPageSummary(
+  root: Pick<PageSnapshot, 'pageId' | 'kind' | 'head' | 'sequence'>,
+  fields: Pick<PageSnapshot, 'title' | 'task' | 'cover'>
+): PageSummary {
+  const { pageId, kind, head, sequence } = root;
+  const { title, task, cover } = fields;
+  return { pageId, kind, head, sequence, title,
+    ...(task ? { pageEnabled: task.pageEnabled } : {}), ...(cover ? { cover } : {}) };
 }
 
 /** Rename the canonical structured title. Never flatten rich inline content. */

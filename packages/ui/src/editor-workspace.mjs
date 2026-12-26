@@ -1,6 +1,6 @@
 import { renderFormattingToolbar } from './formatting-toolbar.mjs';
 import { renderSlashMenu } from './slash-menu.mjs';
-import { EditorSession, EditingContextRegistry, sha256, toBase64, MAX_ASSET_BYTES } from '@clutter/core';
+import { EditorSession, EditingContextRegistry, sha256, toBase64, MAX_ASSET_BYTES, projectPageSummary } from '@clutter/core';
 import { createEditorReplica, browserCodec, OrderedHistory } from '@clutter/editor/browser';
 import { formatDateMention } from './components/calendar/dates/dateDisplay.mjs';
 import { watchCalendarDay } from './components/calendar/dates/dateClock.mjs';
@@ -27,6 +27,7 @@ export class EditorWorkspace {
     windowId,
     onStatus = () => {},
     onChanged = () => {},
+    onAccepted = () => {},
     onTaskChanged = () => {},
     nextId = () => crypto.randomUUID(),
     viewOptions = {},
@@ -43,6 +44,7 @@ export class EditorWorkspace {
       windowId,
       onStatus,
       onChanged,
+      onAccepted,
       onTaskChanged,
       nextId,
       viewOptions,
@@ -80,12 +82,17 @@ export class EditorWorkspace {
         ...scope,
         nextId,
         createReplica: (root, onLocal) => {
+          let acceptedSequence = root.sequence;
+          const publishAccepted = (projection, checkout) => {
+            acceptedSequence = checkout.sequence;
+            this.onAccepted(projectPageSummary(checkout, projection), projection.task?.active !== false);
+          };
           const publish = (projection) => {
             if (inline) {
               inline.projection = projection;
-              this.onTaskChanged(inline.taskId, projection);
+              this.onTaskChanged(inline.taskId, projection, acceptedSequence);
               for (const render of inline.renderers) render(projection);
-            } else this.onChanged(projection);
+            } else this.onChanged(projection, acceptedSequence);
           };
           const replica = createEditorReplica(root, () => {
             onLocal();
@@ -99,6 +106,12 @@ export class EditorWorkspace {
             renderSlashMenu,
             renderFormattingToolbar,
             onProjection: publish,
+            onAcceptedProjection: (projection, checkout) => {
+              publishAccepted(projection, checkout);
+              // Rebase may leave unsaved local title content. It is presentation,
+              // never a replacement for the accepted summary.
+              publish(replica.projection());
+            },
             ...(!inline ? {
               requestImage: (document) => this.requestImage(document),
               onInsertionError: this.onStatus,
@@ -132,10 +145,11 @@ export class EditorWorkspace {
               openTask,
             } : {}),
           });
-          // Publish the accepted initial projection through the same owner as
-          // subsequent document updates, including a saved cover on reopen.
+          // Initial checkout and subsequent accepted rebases share one summary
+          // projection; local/recovered drafts never advance its head.
           const initial = replica.projection();
           if (!inline) this.ownerNoteId = initial.task?.noteId;
+          publishAccepted(initial, root);
           publish(initial);
           return replica;
         },

@@ -13,3 +13,5 @@ export * from './folder-placement.ts';
 export * from './media-reference.ts';
 
 export { resolveFolderStatuses } from './folder-lifecycle.ts';
+
+export { projectPageSummary } from './page-fields.ts';

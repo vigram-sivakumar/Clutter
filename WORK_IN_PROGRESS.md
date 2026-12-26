@@ -14,10 +14,11 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
 - Task branch: `work/structured-ui-shell`. Architectural comparison baseline
   `b63050546e6931df3bf36b392eba822b4e542a8e` (21 December).
   First cleanup checkpoint `c53ef58601587c26850aff6e797a807c7b7575f0`.
-  Latest published checkpoint A07 `3da7e99ed13ff16e882a25d4fdafc8b9bf13d594`
-  (26 December IST); verified the 13 changed base/blob identities, single-parent
-  compare and branch ref. No tests rerun at user's direction; no merge.
-  A08 source changes are uncommitted. No user profile changed.
+  A07 checkpoint `3da7e99ed13ff16e882a25d4fdafc8b9bf13d594`.
+  Latest published checkpoint A08 `d202d8bca15ed64086a16133f2f6c2d211a03437`
+  (26 December IST); verified the five changed base/blob identities, exact
+  single-parent compare and branch ref. No tests rerun at user's direction;
+  no merge. B02 source changes are uncommitted. No user profile changed.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -307,24 +308,41 @@ schemas are left alone. Older upgrades reach the same check on the first open.
 The per-layout settings reader and other established historic upgrade paths
 remain because real profile equivalence is unknown; no reset or real profile
 access is authorised. Extended the existing dual-legacy regression to compare
-fresh/upgraded table and trigger SQL and exercise the Inbox. Source-reviewed; user authorised publication without running tests.
-Do not claim database migration qualification.
+fresh/upgraded table and trigger SQL and exercise the Inbox. Source-reviewed and published at `d202d8bca15ed64086a16133f2f6c2d211a03437`
+without running tests. Do not claim database migration qualification.
+
+## Implemented capability — revision-tagged accepted page projection (B02)
+
+Found a duplicate window cover map plus partial editor writes into page-list
+records that did not advance head or sequence. Core and the accepted editor
+checkout now use the same page summary projection. Authoritative rebases
+publish their exact accepted root, not the merged local/protected draft.
+One window index supplies the page cover, gallery preview and guarded
+actions; stale list/checkout responses cannot overwrite a newer sequence.
+Immediate edited titles are presentation-only, tagged by their accepted base;
+the collection panel retains accepted title/cover/head consistency. Cover
+receipts reuse an already-current accepted summary or read the current page
+once for every cover kind (including removal), never treating picker input as
+the saved reference. Existing retry and close/settlement guards remain.
+Source changes and targeted regression cases authored for stale lists, drafts
+and cover receipts; user authorised publication without tests, typecheck, lint
+or build. Do not claim
+verified UI or release behaviour. Folder-open activity remains a distinct
+deferred capability, not part of this projection repair.
 
 ## Progress (16 original findings; not a release readiness measure)
 
 10 source-verified and published: A01–A06, B01, B03, B04, B06.
-A07 published without tests. A08 source consolidation complete and approved
-for publication without tests; actual-profile compatibility and automated
-qualification pending.
-Four other numbered findings remain open. Additional cross-cutting CSS and
+A07 and A08 published without tests; actual-profile compatibility and
+automated qualification pending. B02 implemented and approved for publication without tests;
+verification pending. Three other numbered findings remain open. Additional cross-cutting CSS and
 final platform verification remain outside this count.
 
 ## Remaining cleanup (open; not implemented)
 
 1. Finish A08 verification and determine whether older upgrade paths can be
    retired safely, using authorised schema evidence, not guessed versions.
-2. B02: reconcile accepted cover/page summary projections and stale head
-   ownership. Pending folder-open activity remains.
+2. Verify and publish B02 when authorised; pending folder-open activity remains.
 3. B05: cross-pane drag origin/scope. B07: verify actual native proximity
    requirement before retiring polling. B08: nested tab interactive semantics
    and accessibility; preserve approved chrome, overlay and keyboard behavior.
@@ -342,7 +360,8 @@ treat the current source results as release or merge qualification. Delete
 this task ledger only at the actual merge gate after transferring lasting
 facts and receiving merge approval.
 
-Next action: record the A08 publication and continue B02. Verify A08 against
-schema fixtures when authorised; do not retire historical data-preserving
-paths without schema evidence. Requalify A07 and later changes once tests
-are authorised.
+Next action: record B02 publication and continue B05 cross-pane drag
+origin/scope. Qualify B02 when tests are authorised. Verify A08 against schema
+fixtures when authorised; do not retire historical data-preserving paths
+without schema evidence. Requalify A07 and later changes once tests are
+authorised.

@@ -1,4 +1,4 @@
-import { assertDailyNoteTitle, renamePageContent } from './page-fields.ts';
+import { assertDailyNoteTitle, renamePageContent, projectPageSummary } from './page-fields.ts';
 import { hasSubstantiveBodyContent } from './page-content.ts';
 import { defaultTemplateForCreation, planPageCopies } from './resource-duplication.ts';
 import { admitImport, validateAssociations } from './media-policy.mjs';
@@ -235,18 +235,9 @@ class PageOperations {
         const roots = this.vault.list(afterId, limit + 1);
         for (const p of roots) {
           afterId = p.pageId;
-          const { title, task, cover } = this.engine.project(p);
-          if (task?.active === false) continue;
-          pages.push({
-            pageId: p.pageId,
-            kind: p.kind,
-            head: p.head,
-            sequence: p.sequence,
-            title,
-            ...(task ? { pageEnabled: task.pageEnabled } : {}),
-            // Already projected for the title, so a list shows each note's cover with no second read.
-            ...(cover ? { cover } : {}),
-          });
+          const fields = this.engine.project(p);
+          if (fields.task?.active === false) continue;
+          pages.push(projectPageSummary(p, fields));
           if (pages.length > limit)
             return {
               pages: pages.slice(0, limit),

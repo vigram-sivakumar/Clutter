@@ -81,6 +81,7 @@ const workspacePhase = (m) =>
   m.startupError ? 'error' : m.ready ? 'ready' : 'loading';
 const hasOpenEditor = (m) => !m.initialEditorPending && m.navigation.tabs.length > 0;
 const pageSummaries = (m) => m.pages;
+const presentedPageSummaries = (m) => m.presentedPages;
 // Back and Forward follow the active pane's history (WindowNavigation owns it); both wait while the window cannot navigate.
 const canGoBack = (m) => m.canNavigate && m.navigation.canTravel(-1);
 const canGoForward = (m) => m.canNavigate && m.navigation.canTravel(1);
@@ -101,7 +102,6 @@ const activeOwnerNoteId = (m) => m.ownerNoteId(m.pageId);
 const activeFolderId = (m) => { const target = m.navigation.target(); return target?.kind === 'folder' ? target.id : null; };
 // The active pane's system view, if it shows one.
 const activeViewId = (m) => { const target = m.navigation.target(); return target?.kind === 'view' ? target.id : null; };
-const activeCover = (m) => m.covers.get(m.pageId);
 const navigation = (m) =>
   JSON.stringify([m.ready, m.frozen, m.navigation.snapshot()]);
 const statusText = (m) => m.status;
@@ -186,7 +186,7 @@ const NoteView = memo(function NoteView({
   const title = useModel(
     model,
     useCallback(
-      (m) => m.pages.find((p) => p.pageId === pageId)?.title || 'New note',
+      (m) => m.presentedPages.find((p) => p.pageId === pageId)?.title || 'New note',
       [pageId]
     )
   );
@@ -296,8 +296,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const ownerNoteId = useModel(model, activeOwnerNoteId);
   const folderId = useModel(model, activeFolderId);
   const viewId = useModel(model, activeViewId);
-  const cover = useModel(model, activeCover);
-  const pages = useModel(model, pageSummaries);
+  const pages = useModel(model, presentedPageSummaries);
   const spaces = useModel(model, savedSpaces);
   const folders = useModel(model, savedFolders);
   const folderRecords = useModel(model, savedFolderRecords);
@@ -703,7 +702,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               page={editorOpen ? {
                 id: pageId,
                 kind: model.pages.find((page) => page.pageId === pageId)?.kind ?? 'note',
-                cover,status:savedMetadata?.status,
+                cover:pageSummary?.cover,status:savedMetadata?.status,
                 icon: 'note', emoji: savedIcon?.emoji, image: savedIcon?.type === 'image' ? { src: iconSrc ?? '', pending: iconSrc === undefined } : undefined,
                 configuredIcon: Boolean(savedIcon), metadataRevision: model.metadataFor(pageId)?.revision,
                 hasDescription: description.visible,

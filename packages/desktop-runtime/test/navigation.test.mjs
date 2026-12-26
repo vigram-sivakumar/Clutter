@@ -1148,3 +1148,54 @@ test('default creation settles only its own source group without waiting for its
   model.creating = null;
   assert.equal(await model.prepareResourceMutation('uncertain', ['template'], 'template-create'), false);
 });
+
+
+test('accepted summaries keep title, cover and gallery head together despite draft titles and late list reads', async () => {
+  let finishList;
+  const model = unitWindow({ client: { execute: () => new Promise(resolve => { finishList = resolve; }) },
+    spaceId: 'space', windowId: 'window', nextId: ids() });
+  const first = { pageId: 'note', kind: 'note', title: 'Accepted', head: 'a'.repeat(64), sequence: 1,
+    cover: { provider: 'link', src: 'https://example.com/first.png' } };
+  model.acceptPageSummary(first);
+  model.setDraftTitle(first.pageId, 'Typing', first.sequence);
+  assert.equal(model.presentedPages[0].title, 'Typing');
+  assert.equal(model.pages[0].title, 'Accepted');
+  assert.equal(model.pages[0].head, first.head);
+  const pendingList = model.list();
+  const second = { pageId: first.pageId, kind: 'note', title: 'Peer saved', head: 'b'.repeat(64), sequence: 2 };
+  model.acceptPageSummary(second);
+  model.setDraftTitle(first.pageId, 'Old context title', first.sequence);
+  model.acceptPageSummary(first);
+  finishList({ ok: true, value: { pages: [first] } });
+  await pendingList;
+  assert.deepEqual(model.pages, [second]);
+  assert.equal(model.presentedPages[0].title, second.title);
+  assert.equal(model.pages[0].cover, undefined);
+  model.setDraftTitle(second.pageId, 'Typing again', second.sequence);
+  assert.equal(model.presentedPages[0].title, 'Typing again');
+  assert.equal(model.pages[0].title, second.title);
+});
+
+test('cover writes project an accepted current page, not the selected cover or an old receipt', async () => {
+  const first = { pageId: 'note', kind: 'note', title: 'Accepted', head: 'a'.repeat(64), sequence: 1 };
+  const committed = { ...first, head: 'b'.repeat(64), sequence: 2 };
+  const newer = { ...first, title: 'Peer changed it', head: 'c'.repeat(64), sequence: 3,
+    cover: { provider: 'link', src: 'https://example.com/peer.png' } };
+  const methods = [];
+  const model = unitWindow({ client: { execute: async command => {
+    methods.push(command.method);
+    return { ok: true, value: command.method === 'page.update' ? committed : newer };
+  } }, spaceId: 'space', windowId: 'window', nextId: ids() });
+  model.acceptPageSummary(first);
+  const entry = { pageId: first.pageId, cover: { provider: 'link', src: 'https://example.com/selected.png' },
+    command: { method: 'page.update' } };
+  model.coverWrites.set(first.pageId, entry);
+  await model.submitCover(entry);
+  assert.deepEqual(methods, ['page.update', 'page.read']);
+  assert.deepEqual(model.pages, [newer]);
+  assert.equal(model.coverWrites.size, 0);
+  model.coverWrites.set(first.pageId, entry);
+  await model.submitCover(entry);
+  assert.deepEqual(methods, ['page.update', 'page.read', 'page.update'], 'newer accepted projection needs no second read');
+  assert.deepEqual(model.pages, [newer]);
+});

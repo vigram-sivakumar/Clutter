@@ -17,8 +17,8 @@ export type HistoryOptions = { preserveSelection?: boolean };
 export interface EditorReplica {
   delta(base: EditorCheckout): string;
   applyRemote(
-    checkout: Pick<EditorCheckout, 'pageId' | 'kind' | 'head' | 'payload'>,
-    options?: { ownSave?: boolean }
+    checkout: Pick<EditorCheckout, 'pageId' | 'kind' | 'head' | 'sequence' | 'payload'>,
+    options?: { ownSave?: boolean; accepted?: boolean }
   ): void;
   mount(target: unknown): EditorViewHandle;
   history(
@@ -147,7 +147,7 @@ export class EditorSession {
       this.replica.clearHistory();
       this.historyBoundary = 'SERVICE_RESTART';
     }
-    this.replica.applyRemote(r.value, { ownSave: r.value.head === savedHead });
+    this.replica.applyRemote(r.value, { ownSave: r.value.head === savedHead, accepted: true });
     this.base = r.value;
     return r;
   }

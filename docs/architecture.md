@@ -830,9 +830,16 @@ Resizing may request
 a sharper tier, while the existing presentation retains the decoded visible
 image until the replacement is ready. Input within the top cover follows the
 active pane's existing focus-intent path, including two views of one note.
-EditorWorkspace publishes the accepted initial page projection through the
-same callback as subsequent updates; saved covers resolve on reopening without
-a second document reader. Neither placement nor presentation creates a Core
+EditorWorkspace publishes the accepted initial checkout and authoritative
+rebases using the same Core summary projection as page.list. The exact root's
+title, cover, head and sequence advance together, and late reads cannot
+replace newer accepted summaries. Local and recovered draft titles decorate
+the tab/sidebar presentation only; they do not mutate the accepted index.
+The active note cover is read from that index, not a separate cover map. An
+accepted cover mutation reuses a sufficiently recent index projection or
+reads current state once, regardless of its input provider, so a replaced
+cover or replay cannot overwrite a newer accepted revision. Saved covers
+resolve on reopening without a second document reader. Neither placement nor presentation creates a Core
 write or media attachment. The cover credit stays on
 one line and opens the photographer's profile and Unsplash through the existing host
 link action. Export produces a PNG of the displayed image. The desktop

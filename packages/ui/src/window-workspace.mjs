@@ -1,7 +1,7 @@
 import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
 import { parseWindowState } from './windowState.mjs';
 import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
-import { FOLDER_COLLECTION, applyPropertyPatch, defaultCollectionSort, pickCollectionSort, resolveLayout, toBase64, MAX_ASSET_BYTES, parseCommand, stable, usesFolderDefault } from '@clutter/core';
+import { FOLDER_COLLECTION, applyPropertyPatch, defaultCollectionSort, pickCollectionSort, resolveLayout, toBase64, MAX_ASSET_BYTES, parseCommand, stable, usesFolderDefault, projectPageSummary } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 import { formatDailyTitle } from './components/calendar/dates/dateDisplay.mjs';
@@ -61,6 +61,8 @@ export class WindowWorkspace {
     this.windowRequests = new Map();
     this.editors = new Map();
     this.pages = [];
+    this.pageListVersion = 0;
+    this.draftTitles = new Map();
     this.folders = [];
     // Trashed folders are not in the sidebar tree, but their own page still needs the record (banner, Restore).
     this.trashedFolders = [];
@@ -88,7 +90,6 @@ export class WindowWorkspace {
     this.folderCreate = null;
     this.pendingFolderCreate = null;
     this.spaces = [];
-    this.covers = new Map();
     this.coverWrites = new Map();
     this.next = undefined;
     this.status = 'Connecting…';
@@ -170,7 +171,11 @@ export class WindowWorkspace {
     if (status !== undefined) this.status = status;
     this.changed();
   }
+  /** Accepted summaries are revision-tagged. Read-side membership comes from
+   * Core; a late list must not roll back an accepted editor or cover projection. */
   async list(more = false) {
+    const version = ++this.pageListVersion;
+    const before = new Set(this.pages.map(page => page.pageId));
     let afterId = more ? this.next : undefined;
     const pages = more ? [...this.pages] : [];
     // A sort applies to the whole container, not just its first loaded page.
@@ -180,9 +185,65 @@ export class WindowWorkspace {
       if (!r.ok) throw Error(r.error.code);
       pages.push(...r.value.pages); afterId = r.value.next;
     } while (afterId);
-    this.pages = pages;
+    if (version !== this.pageListVersion) return;
+    const current = new Map(this.pages.map(page => [page.pageId, page]));
+    const next = new Map(pages.map(page => {
+      const previous = current.get(page.pageId);
+      return [page.pageId, previous && previous.sequence >= page.sequence ? previous : page];
+    }));
+    // An accepted creation can arrive while a complete index read is in flight.
+    for (const [id, page] of current) if (!before.has(id) && !next.has(id)) next.set(id, page);
+    for (const id of before) if (!current.has(id)) next.delete(id);
     this.next = undefined;
+    this.setAcceptedPages([...next.values()]);
+  }
+  setAcceptedPages(pages) {
+    if (pages.length === this.pages.length && pages.every((page, index) => page === this.pages[index])) return;
+    this.pages = pages;
+    if (this.draftTitles.size) {
+      const revisions = new Map(pages.map(page => [page.pageId, page.sequence]));
+      const retained = [...this.draftTitles].filter(([id, draft]) => revisions.get(id) === draft.sequence);
+      if (retained.length !== this.draftTitles.size) this.draftTitles = new Map(retained);
+    }
     this.changed();
+  }
+  acceptPageSummary(summary, active = true) {
+    const previous = this.pages.find(page => page.pageId === summary.pageId);
+    if (previous && (previous.sequence > summary.sequence ||
+        (previous.sequence === summary.sequence && previous.head !== summary.head))) return;
+    if (!active) {
+      if (!previous) return;
+      this.setAcceptedPages(this.pages.filter(page => page.pageId !== summary.pageId));
+    } else {
+      if (previous && stable(previous) === stable(summary)) return;
+      this.setAcceptedPages(previous ? this.pages.map(page => page === previous ? summary : page) : [...this.pages, summary]);
+    }
+  }
+  /** Live titles are presentation only, and may only decorate their accepted base.
+   * The gallery and guarded commands keep consuming the unmodified summaries. */
+  setDraftTitle(pageId, title, sequence) {
+    const page = this.pages.find(page => page.pageId === pageId);
+    if (!page || page.sequence !== sequence) return;
+    const previous = this.draftTitles.get(pageId);
+    if (title === page.title) {
+      if (!previous) return;
+      this.draftTitles = new Map(this.draftTitles);
+      this.draftTitles.delete(pageId);
+    } else {
+      if (previous?.title === title && previous.sequence === sequence) return;
+      this.draftTitles = new Map(this.draftTitles).set(pageId, { title, sequence });
+    }
+    this.changed();
+  }
+  get presentedPages() {
+    const cached = this.pagePresentation;
+    if (cached?.pages === this.pages && cached.drafts === this.draftTitles) return cached.value;
+    const value = this.draftTitles.size ? this.pages.map(page => {
+      const draft = this.draftTitles.get(page.pageId);
+      return draft?.sequence === page.sequence ? { ...page, title: draft.title } : page;
+    }) : this.pages;
+    this.pagePresentation = { pages: this.pages, drafts: this.draftTitles, value };
+    return value;
   }
   setSidebarState(update) {
     if (this.frozen || !this.ready) return;
@@ -286,6 +347,7 @@ export class WindowWorkspace {
         const editor=this.editors.get(id);if(!editor)continue;
         if(!item.safe || !await editor.retireAfterSavedMutation())throw Error('UNSAVED_CONTEXT');
         this.surfaces?.retirePages([id]);this.editors.delete(id);
+        if (this.draftTitles.has(id)) { this.draftTitles = new Map(this.draftTitles); this.draftTitles.delete(id); }
       }
     }
     this.resourceSettlements.delete(token);
@@ -1530,36 +1592,10 @@ export class WindowWorkspace {
           await this.list().catch(() => {});
           return opened;
         },
-        onTaskChanged: (taskId, { title, task }) => {
-          const page = this.pages.find((entry) => entry.pageId === taskId);
-          if (!page || !task || (page.title === title && page.pageEnabled === task.pageEnabled))
-            return;
-          this.pages = this.pages.map((entry) => entry === page
-            ? { ...entry, title, pageEnabled: task.pageEnabled }
-            : entry);
-          this.changed();
-        },
+        onTaskChanged: (taskId, { title }, sequence) => this.setDraftTitle(taskId, title, sequence),
         onStatus: (status) => this.notify(status),
-        onChanged: ({ title, cover }) => {
-          const coverChanged = JSON.stringify(this.covers.get(pageId)) !== JSON.stringify(cover);
-          if (coverChanged) {
-            if (cover) this.covers.set(pageId, cover);
-            else this.covers.delete(pageId);
-          }
-          const index = this.pages.findIndex((p) => p.pageId === pageId);
-          // The page list carries each note's cover too, so a collection table follows an open editor.
-          const listCoverChanged = index >= 0 && JSON.stringify(this.pages[index].cover) !== JSON.stringify(cover);
-          if (index >= 0 && (this.pages[index].title !== title || listCoverChanged)) {
-            this.pages = this.pages.map((p, i) => {
-              if (i !== index) return p;
-              const { cover: _previous, ...rest } = p;
-              return { ...rest, title, ...(cover ? { cover } : {}) };
-            });
-            this.changed();
-          } else if (coverChanged) {
-            this.changed();
-          }
-        },
+        onAccepted: (summary, active) => this.acceptPageSummary(summary, active),
+        onChanged: ({ title }, sequence) => this.setDraftTitle(pageId, title, sequence),
       });
       if (this.frozen) e.freeze();
       for(const item of this.resourceSettlements.values())if(item.pageIds.includes(pageId)){item.editors.set(pageId,{editor:e,wasFrozen:this.frozen});e.freeze();}
@@ -1642,12 +1678,8 @@ export class WindowWorkspace {
         pageId: command.pageId,
       });
       if (!read.ok) throw Error(read.error.code);
-      const { pageId, title, kind, head, sequence, cover } = read.value;
-      this.pages = [
-        ...this.pages.filter((p) => p.pageId !== pageId),
-        { pageId, title, kind, head, sequence, ...(cover ? { cover } : {}) },
-      ];
-      this.changed();
+      const { pageId } = read.value;
+      this.acceptPageSummary(projectPageSummary(read.value, read.value), read.value.task?.active !== false);
       if (this.spaceName !== undefined) await this.refreshPageMetadata().catch(() => {});
       // Accepted creations remain in the index even if newer navigation supersedes
       // their reveal. Do not restore an obsolete destination or steal focus.
@@ -1719,18 +1751,19 @@ export class WindowWorkspace {
           if (!uncertain) this.coverWrites.delete(entry.pageId);
           throw Error(result.error.code);
         }
-        let accepted = entry.cover;
-        if (accepted?.provider === 'upload') {
+        // The receipt identifies the committed head, not a display cover.
+        // An editor may already have projected this or a newer accepted root.
+        // Otherwise read current state once (including link/removal, not just upload).
+        const current = this.pages.find(page => page.pageId === entry.pageId);
+        if (!current || current.sequence < result.value.sequence) {
           const read = await this.client.execute({
             apiVersion: 1, spaceId: this.spaceId, pageId: entry.pageId, method: 'page.read',
           });
           if (!read.ok) throw Error(read.error.code);
-          accepted = read.value.cover;
+          if (read.value.sequence < result.value.sequence) throw Error('OUTCOME_UNKNOWN');
+          this.acceptPageSummary(projectPageSummary(read.value, read.value), read.value.task?.active !== false);
         }
         this.coverWrites.delete(entry.pageId);
-        if (accepted) this.covers.set(entry.pageId, accepted);
-        else this.covers.delete(entry.pageId);
-        this.changed();
       } catch (error) {
         if (!entry.command) this.coverWrites.delete(entry.pageId);
         throw error;
@@ -1832,6 +1865,7 @@ export class WindowWorkspace {
     await Promise.all([...this.editors.values()].map(editor => editor.discardAfterSpaceDeletion()));
     this.coverWrites.clear();
     this.editors.clear();
+    this.draftTitles = new Map();
   }
   async resumeAfterRefusedClose() {
     // Another window can refuse quit while this window is still preparing.
