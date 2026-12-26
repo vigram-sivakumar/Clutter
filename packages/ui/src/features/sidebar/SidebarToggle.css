@@ -1,6 +1,6 @@
 .sidebar-toggle {
   position: absolute;
-  inset-block-start: var(--chrome-control-top, var(--space-12));
+  inset-block-start: var(--space-12);
   inset-inline-start: var(--sidebar-toggle-inline-start);
   z-index: 3;
 }

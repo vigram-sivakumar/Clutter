@@ -6,6 +6,14 @@
   gap: var(--space-4);
   min-width: 0;
   padding-block: var(--space-6);
+  padding-right: var(--space-6);
+}
+
+.window-tabs__leading,
+.window-tabs__trailing {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .window-tabs__list {
@@ -19,17 +27,6 @@
   margin: calc(-1 * var(--space-4));
 }
 
-.window-tabs__actions,
-.window-tabs__overflow {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.window-tabs__overflow {
-  margin-inline-start: auto;
-}
-
 /* Tab wrapper: owns pill surface, hover and active state for both single and split tabs. */
 .window-tab {
   display: flex;
@@ -37,7 +34,9 @@
   flex: 0 0 auto;
   border-radius: var(--radius-lg);
   color: var(--entry-foreground);
-  transition: background-color var(--duration-interaction) var(--easing-interaction), color var(--duration-interaction) var(--easing-interaction);
+  transition:
+    background-color var(--duration-interaction) var(--easing-interaction),
+    color var(--duration-interaction) var(--easing-interaction);
 }
 
 .window-tab:not(.window-tab--active):hover {
@@ -103,7 +102,9 @@
   padding-inline-end: var(--space-6);
 }
 
-.window-tab--compact .entry.window-tab__pane:not([data-current]) .entry__content {
+.window-tab--compact
+  .entry.window-tab__pane:not([data-current])
+  .entry__content {
   display: none;
 }
 
@@ -118,7 +119,7 @@
   mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 
-/* Dismiss 1 (leading): icon and close button share the shared leading cell. */
+/* Dismiss replaces the leading icon on hover or keyboard focus. */
 .entry.window-tab__pane--swap > .entry__leading {
   display: grid;
   place-items: center;
@@ -137,101 +138,20 @@
   pointer-events: none;
 }
 
-.window-tab__pane--swap:is(:hover, :focus-visible, :has(:focus-visible)) > .entry__leading > :not(:last-child) {
+.window-tab__pane--swap:is(:hover, :focus-visible, :has(:focus-visible))
+  > .entry__leading
+  > :not(:last-child) {
   visibility: hidden;
 }
 
-.window-tab__pane--swap:is(:hover, :focus-visible, :has(:focus-visible)) > .entry__leading > :last-child {
+.window-tab__pane--swap:is(:hover, :focus-visible, :has(:focus-visible))
+  > .entry__leading
+  > :last-child {
   opacity: 1;
   pointer-events: auto;
 }
 
-/* Dismiss 2 (trailing): Entry's hover actions positioned out of flow so tab width never jumps. */
-.entry.window-tab__pane .entry__trailing:has(.entry__actions) {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: var(--space-4);
-}
-
-.entry.window-tab__pane:is(:hover, :focus-visible, :has(:focus-visible)):has(.entry__actions) .entry__content {
-  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent calc(100% - 12px));
-}
-
-/* variant="attached": active tab joins flush with the page card below it. */
-.window-tabs--attached {
-  --tab-join-radius: var(--space-6);
-  --tab-join-gap: var(--space-4);
-  align-items: flex-start;
-  height: calc(var(--height-md) + 2 * var(--space-6) + var(--tab-join-gap));
-  gap: var(--tab-join-radius);
-}
-
-.window-tabs--attached .window-tabs__list {
-  align-items: flex-start;
-  gap: var(--tab-join-radius);
-  padding: var(--space-4) var(--tab-join-radius) 1px;
-  margin: calc(-1 * var(--space-4)) calc(-1 * var(--tab-join-radius)) -1px;
-}
-
-.window-tabs--attached .window-tabs__actions {
-  margin-inline-start: calc(var(--space-4) - var(--tab-join-radius));
-}
-
-.window-tabs--attached .window-tab--active .window-tab__pane:focus-visible {
-  outline-offset: -2px;
-}
-
-.window-tabs--attached .window-tab--active {
-  position: relative;
-  height: calc(var(--height-md) + var(--space-6) + var(--tab-join-gap) + 2px);
-  padding-bottom: calc(var(--space-6) + var(--tab-join-gap) + 2px);
-  margin-bottom: -2px;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: var(--surface-primary);
-  color: var(--foreground-primary);
-  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-doc);
-}
-
-.window-tabs--attached .window-tab--active::before,
-.window-tabs--attached .window-tab--active::after {
-  content: '';
-  position: absolute;
-  bottom: 1px;
-  width: calc(var(--tab-join-radius) + 1px);
-  height: calc(var(--tab-join-radius) + 1px);
-  background:
-    radial-gradient(
-      circle at var(--tab-join-center) 0,
-      transparent calc(var(--tab-join-radius) - 1.25px),
-      var(--ring-outer-color) calc(var(--tab-join-radius) - 0.75px),
-      var(--ring-outer-color) calc(var(--tab-join-radius) - 0.25px),
-      var(--ring-inner-color) calc(var(--tab-join-radius) + 0.25px),
-      var(--ring-inner-color) calc(var(--tab-join-radius) + 0.75px),
-      transparent calc(var(--tab-join-radius) + 1.25px)
-    ),
-    radial-gradient(
-      circle at var(--tab-join-center) 0,
-      transparent calc(var(--tab-join-radius) - 0.25px),
-      var(--surface-primary) calc(var(--tab-join-radius) + 0.25px)
-    );
-  pointer-events: none;
-}
-
-.window-tabs--attached .window-tab--active::before {
-  --tab-join-center: 0%;
-  left: calc(-1 * var(--tab-join-radius));
-}
-
-.window-tabs--attached .window-tab--active::after {
-  --tab-join-center: 100%;
-  right: calc(-1 * var(--tab-join-radius));
-}
-
-.window-tabs--attached .window-tab--active:first-child::before {
-  display: none;
-}
-
-/* Horizontal overflow scroll + edge fades. */
+/* Horizontal overflow scroll + edge fade gradients. */
 .window-tabs--scrolling .window-tabs__list {
   --window-tabs-fade-start: linear-gradient(to right, #000, #000);
   --window-tabs-fade-end: linear-gradient(to right, #000, #000);
@@ -248,9 +168,17 @@
 }
 
 .window-tabs--scrolling .window-tabs__list[data-fade-start] {
-  --window-tabs-fade-start: linear-gradient(to right, transparent 8px, #000 64px);
+  --window-tabs-fade-start: linear-gradient(
+    to right,
+    transparent 8px,
+    #000 64px
+  );
 }
 
 .window-tabs--scrolling .window-tabs__list[data-fade-end] {
-  --window-tabs-fade-end: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 8px));
+  --window-tabs-fade-end: linear-gradient(
+    to right,
+    #000 calc(100% - 64px),
+    transparent calc(100% - 8px)
+  );
 }

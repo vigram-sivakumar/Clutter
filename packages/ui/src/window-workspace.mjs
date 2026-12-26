@@ -74,6 +74,7 @@ export class WindowWorkspace {
     this.templateViews = [];
     this.unsortedViews = [];
     this.sidebarState = initialSidebarState();
+    this.autoHideTabs = true;
     this.resourceMetadata = [];
     this.collectionViews = [];
     this.resourceStateVersion = 0;
@@ -250,6 +251,14 @@ export class WindowWorkspace {
     const next = parseSidebarState(typeof update === 'function' ? update(this.sidebarState) : update);
     if (stable(next) === stable(this.sidebarState)) return;
     this.sidebarState = next;
+    this.changed();
+    this.scheduleLayoutWrite();
+  }
+  setAutoHideTabs(next) {
+    if (this.frozen || !this.ready) return;
+    const value = Boolean(next);
+    if (value === this.autoHideTabs) return;
+    this.autoHideTabs = value;
     this.changed();
     this.scheduleLayoutWrite();
   }
@@ -1175,6 +1184,7 @@ export class WindowWorkspace {
         if (value !== null) {
           const saved = parseWindowState(JSON.parse(value));
           this.sidebarState = saved.sidebar;
+          this.autoHideTabs = saved.autoHideTabs;
           this.navigation = new WindowNavigation(this.nextId, saved.navigation, this.navigationOptions);
         }
       }
@@ -1233,7 +1243,12 @@ export class WindowWorkspace {
   }
   checkpoint(navigation = this.pendingNavigation ?? this.navigation) {
     if (!this.stateStore) return Promise.resolve();
-    const value = JSON.stringify({ version: 2, navigation: navigation.snapshot(), sidebar: this.sidebarState });
+    const value = JSON.stringify({
+      version: 2,
+      navigation: navigation.snapshot(),
+      sidebar: this.sidebarState,
+      autoHideTabs: this.autoHideTabs,
+    });
     const record =
       this.pendingLayout?.value === value
         ? this.pendingLayout

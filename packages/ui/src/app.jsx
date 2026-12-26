@@ -64,8 +64,6 @@ import { WorkspaceTabs } from './features/window-tabs/WorkspaceTabs.jsx';
 
 /** The note page's divider look: `solid` (line), `wavy` or `dotted`. */
 const DEFAULT_PAGE_DIVIDER = 'solid';
-/** The window tab strip look: `default` (floating above the page) or `attached` (joined flush to the page). */
-const DEFAULT_WINDOW_TABS_VARIANT = 'default';
 
 const COVER_HIDE_BREAKPOINT = 720;
 const SIDEBAR_COLLAPSE_BREAKPOINT = 920;
@@ -95,6 +93,7 @@ const savedTemplateViews = (m) => m.templateViews;
 const savedUnsortedViews = (m) => m.unsortedViews;
 const descriptionState = (m) => m.descriptionRevision;
 const savedSidebarState = (m) => m.sidebarState;
+const savedAutoHideTabs = (m) => m.autoHideTabs;
 const activePageId = (m) => m.pageId;
 // The note that owns the active page when it is a task.
 const activeOwnerNoteId = (m) => m.ownerNoteId(m.pageId);
@@ -453,7 +452,9 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const { visible: sidebarVisible, toggle: toggleSidebarVisible } =
     useSidebarVisibility(ownerDocument.defaultView, sidebarState.visible, setSavedSidebarVisible, narrow);
   const coverSuppressed = compact || (narrow && Boolean(sidebar && sidebarVisible));
+  const autoHideTabs = useModel(model, savedAutoHideTabs);
   const tabStrip = useTabStripReveal();
+  const tabsShown = tabsVisible && (!autoHideTabs || tabStrip.revealed);
   const sidebarId = useId();
   const sidebarSlot = useRef(null);
   const sidebarToggle = useRef(null);
@@ -664,14 +665,14 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
               />
             </>
           )}
-          <main className="page-area" data-tabs-revealed={tabsVisible && tabStrip.revealed ? '' : undefined}>
+          <main className="page-area" data-tabs-revealed={tabsShown ? '' : undefined}>
             {/* The tab strip sits above the page, outside it. */}
             {tabsVisible && (
-              <div className="window-tabs-bar" ref={tabStrip.ref} data-revealed={tabStrip.revealed ? '' : undefined}
-                onPointerEnter={tabStrip.onPointerEnter} onPointerLeave={tabStrip.onPointerLeave}
-                data-tauri-drag-region={titlebarOverlay ? '' : undefined}>
+              <div className="window-tabs-bar" ref={tabStrip.ref} data-revealed={tabsShown ? '' : undefined}
+                onPointerEnter={autoHideTabs ? tabStrip.onPointerEnter : undefined}
+                onPointerLeave={autoHideTabs ? tabStrip.onPointerLeave : undefined}
+                data-tauri-drag-region={titlebarOverlay ? 'deep' : undefined}>
                 <WorkspaceTabs
-                  variant={DEFAULT_WINDOW_TABS_VARIANT}
                   model={model}
                   pages={pages}
                   pageMetadata={model.pageMetadata}

@@ -35,6 +35,40 @@
   color: var(--foreground-primary);
 }
 
+/* A visual toggle switch placed in a menu row's `trailing` slot. Purely decorative (`aria-hidden`);
+ * the `MenuItem` itself owns click and keyboard activation. */
+.menu__item-toggle {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 26px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--border-strong, var(--surface-active));
+  transition: background-color 160ms ease;
+}
+
+.menu__item-toggle::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--surface-primary, #fff);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 160ms ease;
+}
+
+.menu__item-toggle[data-checked] {
+  background: var(--accent);
+}
+
+.menu__item-toggle[data-checked]::after {
+  transform: translateX(11px);
+}
+
 /* Global rule: the selection tick in any menu row (leading or trailing, any menu, present or future) reads at
  * the row's primary color. The trailing slot is muted metadata (see `.menu__item-indicator`), so a tick would
  * otherwise render gray there. Matched by icon kind (`AppIcon`'s `data-icon`), so no call site has to opt in. */

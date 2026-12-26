@@ -9,23 +9,17 @@ import { tabDomId } from '../tabs/Tabs.jsx';
 const WindowTabsContext = createContext(null);
 
 /**
- * The window's open tabs: a tablist of pill tabs, then `actions` (new tab) and `overflowAction` (the list of all tabs).
- * Selection is controlled. Every tab is a sequential stop; arrow keys move focus and Enter / Space select. It shares the
- * roving navigation and tab ids of `Tabs`, but each tab is an `Entry`, whose slots a native `<button>` tab cannot hold.
+ * The window's open tabs: an optional `leading` slot, a scrollable tablist of pill tabs (with edge fade gradients on overflow),
+ * and an optional `trailing` slot (e.g. the `+` button).
  *
- * Tabs hug their title up to a maximum width. When they no longer fit, the strip scrolls sideways and fades the edge that has more
- * tabs (see `useScrollingTabs`). `overflowAction` is drawn at the far end whenever it is passed.
- *
- * `variant` is `default` (pills above the page) or `attached` (the active tab joins the page below it). `dismissPlacement` is where
- * a tab's `actions` show on hover: `leading` takes the icon's place, `trailing` covers the end of the title.
+ * Selection is controlled. Every tab is a sequential stop; arrow keys move focus and Enter / Space select. Each tab's dismiss
+ * action replaces its leading icon on hover or keyboard focus.
  */
 export function WindowTabs({
   value,
   onValueChange,
-  variant = 'default',
-  dismissPlacement = 'leading',
-  actions,
-  overflowAction,
+  leading,
+  trailing,
   children,
   'aria-label': ariaLabel,
   id,
@@ -40,13 +34,13 @@ export function WindowTabs({
   const ids = tabs.flatMap(tab => (tab.props.panes ?? [{ id: tab.props.value }]).map(pane => pane.id));
   const navigation = useRovingNavigation(ids, value, 'horizontal', { sequential: true, recoverFocus: { enabled: canRecoverFocus } });
   return (
-    <WindowTabsContext.Provider value={{ value, onValueChange, dismissPlacement, scope, itemProps: navigation.itemProps }}>
-      <div className={['window-tabs', variant === 'attached' && 'window-tabs--attached', scrollState.scrolling && 'window-tabs--scrolling'].filter(Boolean).join(' ')}>
+    <WindowTabsContext.Provider value={{ value, onValueChange, scope, itemProps: navigation.itemProps }}>
+      <div className={['window-tabs', scrollState.scrolling && 'window-tabs--scrolling'].filter(Boolean).join(' ')}>
+        {leading && <div className="window-tabs__leading">{leading}</div>}
         <div ref={listRef} id={scope} className="window-tabs__list" data-fade-start={scrollState.start ? '' : undefined} data-fade-end={scrollState.end ? '' : undefined} role="tablist" aria-label={ariaLabel} aria-orientation="horizontal" {...navigation.groupProps}>
           {children}
         </div>
-        {actions && <div className="window-tabs__actions">{actions}</div>}
-        {overflowAction && <div className="window-tabs__overflow">{overflowAction}</div>}
+        {trailing && <div className="window-tabs__trailing">{trailing}</div>}
       </div>
     </WindowTabsContext.Provider>
   );
@@ -60,20 +54,18 @@ function WindowTabTitle({ children }) {
 }
 
 /**
- * One open tab: a wrapper that owns the tab's background, hover and selected look, around one `Entry` per pane. A tab of one
- * pane and a tab of several have the same structure, so a pane can come and go without the tab changing shape.
+ * One open tab: a wrapper that owns the tab's background, hover and selected look, around one `Entry` per pane.
  *
- * A single tab passes `leading` (the icon), children (the title) and `actions` (the close button, shown on hover or keyboard focus
- * where the strip's `dismissPlacement` says). A split tab passes `panes` instead: `{ id, leading, title, actions }` each, with
- * `activePane` the one that reads as current and `onPaneSelect(id)` called when one is chosen. From three panes the tab is compact:
- * only the active pane shows its title and the others are icons, named and hinted by their title.
+ * A single tab passes `leading` (the icon), children (the title) and `actions` (the close button, which replaces `leading` on
+ * hover or keyboard focus). A split tab passes `panes` instead: `{ id, leading, title, actions }` each, with `activePane` and
+ * `onPaneSelect(id)`. From three panes the tab is compact: only the active pane shows its title and the others are icon-only.
  */
 export function WindowTab({ value, leading, children, actions, panes, activePane, onPaneSelect, onContextMenu }) {
   const context = useContext(WindowTabsContext);
   if (!context) throw new Error('WindowTab must be used inside WindowTabs');
   const selected = context.value === value;
   const list = panes ?? [{ id: value, leading, title: children, actions }];
-  // Two titles are the most a tab holds.
+  // Two titles are the most a tab holds; 3+ panes collapse inactive panes to icon-only.
   const isCompact = list.length > 2;
   return (
     <div
@@ -83,24 +75,21 @@ export function WindowTab({ value, leading, children, actions, panes, activePane
       {list.map(pane => {
         const current = !panes || pane.id === activePane;
         const iconOnly = isCompact && !current;
-        // A pane shown as an icon has no visible title: its title names it, and hints it on hover.
         const iconOnlyName = iconOnly && typeof pane.title === 'string' ? pane.title : undefined;
-        // An icon-only pane has no title to cover, so its control always takes the icon's place.
-        const swaps = Boolean(pane.actions) && (iconOnly || context.dismissPlacement === 'leading');
+        const hasDismiss = Boolean(pane.actions);
         return (
           <Entry
             key={pane.id}
             {...context.itemProps(pane.id)}
             id={tabDomId(context.scope, pane.id)}
-            className={swaps ? 'window-tab__pane window-tab__pane--swap' : 'window-tab__pane'}
+            className={hasDismiss ? 'window-tab__pane window-tab__pane--swap' : 'window-tab__pane'}
             data-current={current ? '' : undefined}
             role="tab"
             aria-selected={selected && current}
             aria-label={iconOnlyName}
             title={iconOnlyName}
             plain
-            leading={swaps ? <>{pane.leading}{pane.actions}</> : pane.leading}
-            actions={swaps ? undefined : pane.actions}
+            leading={hasDismiss ? <>{pane.leading}{pane.actions}</> : pane.leading}
             onClick={() => { context.onValueChange?.(value); onPaneSelect?.(pane.id); }}
             onContextMenu={onContextMenu}
           >
