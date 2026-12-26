@@ -183,6 +183,25 @@ export const profilePageRoleIndex = `
     ON page_metadata(space_id,daily_date) WHERE daily_date IS NOT NULL AND trashed_at IS NULL;
 `;
 
+/** Current collection-view storage shape, shared by fresh creation, adding
+ * a missing layout column and upgrading older CHECK constraints. */
+export const collectionViewLayoutColumn =
+  "layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery'))";
+export const profileCollectionViewSchema = `
+  CREATE TABLE IF NOT EXISTS collection_views (
+    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
+    -- Schema 28: unsorted is the Inbox page's own saved view (parent_id is always empty); it is not a folder area.
+    area TEXT NOT NULL CHECK(area IN ('notes','assets','templates','unsorted')),
+    parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
+    descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK(revision>=1),
+    -- Shared property choices (JSON, intent only); NULL is no choices.
+    properties TEXT,
+    -- Chosen layout; NULL is the collection default.
+    ${collectionViewLayoutColumn}, PRIMARY KEY(space_id,area,parent_id)
+  );
+`;
+
 /** Content dates and personal activity/views are separate owners. Legacy page
  * dates remain unknown; migration time is never a substitute for creation. */
 export const profileResourceSchema = `
@@ -205,18 +224,7 @@ export const profileResourceSchema = `
     resource_id TEXT NOT NULL, opened_at TEXT NOT NULL,
     PRIMARY KEY(space_id,resource_type,resource_id)
   );
-  CREATE TABLE IF NOT EXISTS collection_views (
-    space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
-    -- Schema 28: unsorted is the Inbox page's own saved view (parent_id is always empty); it is not a folder area.
-    area TEXT NOT NULL CHECK(area IN ('notes','assets','templates','unsorted')),
-    parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
-    descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
-    revision INTEGER NOT NULL CHECK(revision>=1),
-    -- Schema 25: the user's shown/hidden property choices per layout (JSON, intent only); NULL is no choices.
-    properties TEXT,
-    -- Schema 26: the layout the user chose (list, table or gallery; it was called card until renamed); NULL is the collection's default.
-    layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery')), PRIMARY KEY(space_id,area,parent_id)
-  );
+  ${profileCollectionViewSchema}
   CREATE TABLE IF NOT EXISTS resource_operations (
     space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
     operation_id TEXT NOT NULL, actor_id TEXT NOT NULL, request TEXT NOT NULL, result TEXT NOT NULL,

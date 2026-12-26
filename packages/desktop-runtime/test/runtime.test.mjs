@@ -4119,6 +4119,8 @@ test('a store that still allows the card layout is rebuilt for the gallery and i
   profile.close();
   // Put the store back as it was before the rename: the old CHECK and a row saved as `card`.
   const raw = new DatabaseSync(join(directory, 'clutter.sqlite'));
+  const freshSchema = raw.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql;
+  const folderDeleteTrigger = raw.prepare("SELECT sql FROM sqlite_master WHERE name='folder_activity_delete'").get().sql;
   raw.exec('PRAGMA legacy_alter_table=ON');
   raw.exec(`ALTER TABLE collection_views RENAME TO current_views;
     CREATE TABLE collection_views (
@@ -4131,7 +4133,9 @@ test('a store that still allows the card layout is rebuilt for the gallery and i
     INSERT INTO collection_views SELECT space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,
       CASE layout WHEN 'gallery' THEN 'card' ELSE layout END FROM current_views;
     DROP TABLE current_views;`);
-  assert.match(String(raw.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql), /'card'/, 'the fixture really is the old shape');
+  const oldSchema = String(raw.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql);
+  assert.match(oldSchema, /'card'/, 'the fixture really is the old layout shape');
+  assert.doesNotMatch(oldSchema, /'unsorted'/, 'the fixture also predates the Inbox view');
   raw.close();
   profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, undefined, qualifiedEngine);
@@ -4139,9 +4143,15 @@ test('a store that still allows the card layout is rebuilt for the gallery and i
   assert.equal(views.find(item => item.parentFolderId === folder.folderId).layout, 'gallery', 'a saved card is now the gallery');
   assert.equal(views.find(item => item.parentFolderId === other.folderId).layout, 'list', 'other layouts are untouched');
   ok(await run({ method: 'collection.view.update', parentFolderId: folder.folderId, expectedRevision: 1, operationId: 'again', layout: 'table' }));
+  ok(await run({ method: 'collection.view.update', area: 'unsorted', parentFolderId: null,
+    expectedRevision: 0, operationId: 'inbox', layout: 'list' }));
   profile.close();
   const check = new DatabaseSync(join(directory, 'clutter.sqlite'));
-  assert.doesNotMatch(String(check.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql), /'card'/, 'the table now allows the gallery');
+  assert.equal(check.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql, freshSchema,
+    'an upgraded collection table has exactly the fresh-store definition');
+  assert.equal(check.prepare("SELECT sql FROM sqlite_master WHERE name='folder_activity_delete'").get().sql, folderDeleteTrigger,
+    'folder deletion retains its reference to the canonical table');
+  assert.equal(check.prepare('PRAGMA foreign_key_check').all().length, 0);
   check.close();
   profile = SqliteProfile.reopen(directory);
 });

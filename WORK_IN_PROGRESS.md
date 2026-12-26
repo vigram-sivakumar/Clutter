@@ -13,11 +13,11 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   feature work, legacy migration project, history rewrite or merge.
 - Task branch: `work/structured-ui-shell`. Architectural comparison baseline
   `b63050546e6931df3bf36b392eba822b4e542a8e` (21 December).
-  Last published revision and first cleanup checkpoint
-  `c53ef58601587c26850aff6e797a807c7b7575f0` (26 December IST); verified the
-  branch ref and all tree entries on publication. No tests rerun at user's
-  direction; no merge. Current A07 source changes are uncommitted. No user
-  profile changed.
+  First cleanup checkpoint `c53ef58601587c26850aff6e797a807c7b7575f0`.
+  Latest published checkpoint A07 `3da7e99ed13ff16e882a25d4fdafc8b9bf13d594`
+  (26 December IST); verified the 13 changed base/blob identities, single-parent
+  compare and branch ref. No tests rerun at user's direction; no merge.
+  A08 source changes are uncommitted. No user profile changed.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -273,9 +273,9 @@ correcting those fixtures, the final combined source run passed.
 
 ## Implemented capability — exact collection settings intent (A07)
 
-Implemented and source-reviewed against the first cleanup checkpoint. The user
-authorised publication of this A07 slice without tests on 26 December;
-verification is pending.
+Implemented, source-reviewed and published at
+`3da7e99ed13ff16e882a25d4fdafc8b9bf13d594`. The user authorised publication
+without tests on 26 December; verification is pending.
 The former CLI pre-read assembled a complete settings replacement from the
 latest view: retrying identical arguments and operation ID after a peer write
 could generate a different fingerprint. Core now accepts a mutually exclusive
@@ -295,10 +295,34 @@ patches, legacy full replay, named MCP schema and retained UI intent. No tests,
 typecheck, build or lint run by user direction. This slice requires verification
 before claiming qualification. No merge authorised.
 
+## Implemented capability — canonical collection schema (A08)
+
+Source review found three collection-view table definitions and two consecutive
+CHECK-constraint rebuilds. The gallery rebuild omitted the Inbox area; a
+second rebuild reintroduced it. Older schema 4–20 profiles could return before
+either check. One `profileCollectionViewSchema` plus the shared layout column
+now owns fresh and rebuilt SQL. One migration checks the actual stored schema,
+retains every row and converts only the former layout name; already-current
+schemas are left alone. Older upgrades reach the same check on the first open.
+The per-layout settings reader and other established historic upgrade paths
+remain because real profile equivalence is unknown; no reset or real profile
+access is authorised. Extended the existing dual-legacy regression to compare
+fresh/upgraded table and trigger SQL and exercise the Inbox. Source-reviewed; user authorised publication without running tests.
+Do not claim database migration qualification.
+
+## Progress (16 original findings; not a release readiness measure)
+
+10 source-verified and published: A01–A06, B01, B03, B04, B06.
+A07 published without tests. A08 source consolidation complete and approved
+for publication without tests; actual-profile compatibility and automated
+qualification pending.
+Four other numbered findings remain open. Additional cross-cutting CSS and
+final platform verification remain outside this count.
+
 ## Remaining cleanup (open; not implemented)
 
-1. A08: inspect actual profile schema equivalence before removing any
-   historical SQL upgrade; no real profile inspected.
+1. Finish A08 verification and determine whether older upgrade paths can be
+   retired safely, using authorised schema evidence, not guessed versions.
 2. B02: reconcile accepted cover/page summary projections and stale head
    ownership. Pending folder-open activity remains.
 3. B05: cross-pane drag origin/scope. B07: verify actual native proximity
@@ -318,6 +342,7 @@ treat the current source results as release or merge qualification. Delete
 this task ledger only at the actual merge gate after transferring lasting
 facts and receiving merge approval.
 
-Next action: continue A08 schema review after the authorised A07 publication.
-Record the published commit at the next ledger update. Requalify A07 and
-any subsequent changes once tests are authorised.
+Next action: record the A08 publication and continue B02. Verify A08 against
+schema fixtures when authorised; do not retire historical data-preserving
+paths without schema evidence. Requalify A07 and later changes once tests
+are authorised.

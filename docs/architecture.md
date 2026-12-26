@@ -940,6 +940,14 @@ while the view has no saved choice.
 
 ### Collection layout
 
+The SQLite collection-view table has one current definition in
+`sqlite-schema.ts`. Fresh profiles and older Structured profiles that still
+allow the former card layout or lack the Inbox area use the same table
+definition; a single transactional rebuild retains saved views and converts
+the old layout name to gallery. Existing schema 28 profiles with old CHECK
+constraints still require this upgrade on open. No user-data migration from
+the retired Markdown foundation is introduced.
+
 A folder's layout is part of its saved collection view, like the sort and the property
 choices. `collection.view.update` takes an optional `layout` (`table`, `gallery` or `list`;
 omitted keeps the saved one, null returns to the default; schema 26, a `layout` column on

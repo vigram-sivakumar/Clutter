@@ -88,7 +88,7 @@ import type {
   DuplicationPlan,
 } from '../../core/src/ports.ts';
 import { atomic, CommitUnknown } from './sql-transaction.ts';
-import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profilePagePlacementIndex, pageRoleColumn, pageDailyDateColumn, pageHasContentColumn, profilePageRoleIndex, profileCommitHistorySchema, profileProtectionSchema, profileHistoryClockSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
+import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileResourceSchema, profileCollectionViewSchema, collectionViewLayoutColumn, profilePagePlacementIndex, pageRoleColumn, pageDailyDateColumn, pageHasContentColumn, profilePageRoleIndex, profileCommitHistorySchema, profileProtectionSchema, profileHistoryClockSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
 const digest = hash;
 const markerName = 'I1-DISPOSABLE.json';
 const disposableFormat = 'CLUTTER-I1-DISPOSABLE-25';
@@ -271,12 +271,8 @@ export class SqliteProfile implements ProfileSpaceStore {
         }); } finally {
           this.db.exec('PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON;');
         }
-        this.finishSpaceDeletions();
-        this.finishUnreferencedAssets();
-        return;
       }
-      this.migrateGalleryLayout();
-      this.migrateCollectionViewAreas();
+      this.migrateCollectionViewSchema();
       this.verify(existingDisposableId);
       this.finishSpaceDeletions();
       this.finishUnreferencedAssets();
@@ -308,55 +304,25 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.db.exec('ALTER TABLE collection_views ADD COLUMN properties TEXT');
   }
 
-  /** The gallery layout was stored as `card`. A store whose `collection_views` still allows `card` is rebuilt to allow `gallery`
-   * (SQLite cannot change a CHECK in place) and its saved `card` layouts become `gallery`. A store already rebuilt, or one
-   * without the layout column yet (an older schema the upgrade adds it to), is left alone. */
-  private migrateGalleryLayout(): void {
+  /** Older Structured development stores may still have the gallery's former
+   * name or lack the Inbox area, even when user_version is already current.
+   * Rebuild at most once, using precisely the fresh-store schema. */
+  private migrateCollectionViewSchema(): void {
     const table = this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='collection_views'").get();
-    if (!table || !String(table.sql).includes("'card'")) return;
-    // Legacy rename behaviour: triggers that name `collection_views` must keep naming it, not follow the rename.
+    if (!table) return;
+    const sql = String(table.sql);
+    if (!sql.includes("'card'") && sql.includes("'unsorted'")) return;
+    // Triggers on other tables must keep referring to collection_views.
     this.db.exec('PRAGMA legacy_alter_table=ON');
     try {
       atomic(this.db, () => {
-        this.db.exec('ALTER TABLE collection_views RENAME TO collection_views_before_gallery');
-        this.db.exec(`CREATE TABLE collection_views (
-          space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
-          area TEXT NOT NULL CHECK(area IN ('notes','assets','templates')),
-          parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
-          descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
-          revision INTEGER NOT NULL CHECK(revision>=1),
-          properties TEXT,
-          layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery')), PRIMARY KEY(space_id,area,parent_id)
-        )`);
+        this.db.exec('ALTER TABLE collection_views RENAME TO collection_views_before_upgrade');
+        this.db.exec(profileCollectionViewSchema);
         this.db.exec(`INSERT INTO collection_views(space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,layout)
-          SELECT space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,CASE layout WHEN 'card' THEN 'gallery' ELSE layout END
-          FROM collection_views_before_gallery`);
-        this.db.exec('DROP TABLE collection_views_before_gallery');
-      });
-    } finally { this.db.exec('PRAGMA legacy_alter_table=OFF'); }
-  }
-
-  /** Schema 28: a saved view may live in the `unsorted` area (the Inbox page's own view). A store whose `collection_views` does not
-   * allow it yet is rebuilt to (SQLite cannot change a CHECK in place), keeping every saved row. A store already rebuilt is left alone. */
-  private migrateCollectionViewAreas(): void {
-    const table = this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='collection_views'").get();
-    if (!table || String(table.sql).includes("'unsorted'")) return;
-    this.db.exec('PRAGMA legacy_alter_table=ON');
-    try {
-      atomic(this.db, () => {
-        this.db.exec('ALTER TABLE collection_views RENAME TO collection_views_before_unsorted');
-        this.db.exec(`CREATE TABLE collection_views (
-          space_id TEXT NOT NULL REFERENCES spaces(space_id) ON DELETE CASCADE,
-          area TEXT NOT NULL CHECK(area IN ('notes','assets','templates','unsorted')),
-          parent_id TEXT NOT NULL, sort_key TEXT NOT NULL CHECK(sort_key IN ('name','created','updated','opened','manual')),
-          descending INTEGER NOT NULL CHECK(descending IN (0,1)), manual_order TEXT NOT NULL,
-          revision INTEGER NOT NULL CHECK(revision>=1),
-          properties TEXT,
-          layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery')), PRIMARY KEY(space_id,area,parent_id)
-        )`);
-        this.db.exec(`INSERT INTO collection_views(space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,layout)
-          SELECT space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,layout FROM collection_views_before_unsorted`);
-        this.db.exec('DROP TABLE collection_views_before_unsorted');
+          SELECT space_id,area,parent_id,sort_key,descending,manual_order,revision,properties,
+            CASE layout WHEN 'card' THEN 'gallery' ELSE layout END
+          FROM collection_views_before_upgrade`);
+        this.db.exec('DROP TABLE collection_views_before_upgrade');
       });
     } finally { this.db.exec('PRAGMA legacy_alter_table=OFF'); }
   }
@@ -364,7 +330,7 @@ export class SqliteProfile implements ProfileSpaceStore {
   /** Schema 26: the layout the user chose on a collection view (NULL: the collection's default). */
   private ensureCollectionViewLayout(): void {
     if (!this.db.prepare('PRAGMA table_info(collection_views)').all().some(row => row.name === 'layout'))
-      this.db.exec("ALTER TABLE collection_views ADD COLUMN layout TEXT CHECK(layout IS NULL OR layout IN ('list','table','gallery'))");
+      this.db.exec(`ALTER TABLE collection_views ADD COLUMN ${collectionViewLayoutColumn}`);
   }
 
   private ensurePageRoleColumns(): void {
