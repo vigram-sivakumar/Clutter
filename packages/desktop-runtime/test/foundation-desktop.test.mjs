@@ -2812,7 +2812,8 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.match(collapsedHandle, /inline-size:\s*var\(--space-20\);/);
   const collapsedBar = styles.match(/\[data-sidebar-collapsed=true\] > \.sidebar-resize-handle \.sidebar-resize-handle__bar\s*\{([^}]+)\}/)?.[1] ?? '';
   assert.match(collapsedBar, /inset-inline-start:\s*auto;/);
-  assert.match(collapsedBar, /inset-inline-end:\s*calc\(var\(--space-6\)\s*\/\s*2\);/);
+  // The collapsed bar uses the approved shared 6px edge inset.
+  assert.match(collapsedBar, /inset-inline-end:\s*var\(--space-6\);/);
   assert.match(styles, /\[data-sidebar-sliding\] > \.sidebar-resize-handle\s*\{\s*visibility:\s*hidden;/);
   assert.match(styles, /\.app-icon\s*\{/);
   assert.match(styles, /\.count-badge--small\s*\{/);

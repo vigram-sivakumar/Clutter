@@ -107,6 +107,19 @@ refused. Reopening a location with a missing database leaves it missing.
 The upgrade also passed a smoke check using the original schema 3 implementation
 to create a fixture with two receipts and an image.
 
+On 26 December 2026, Mac automation on Node24.24.0 qualified the importer
+at baseline `17cd9b6` against a disposable database written by the original
+Structured implementation at `fad22677c` with its original locked dependencies.
+Five exact receipts, three byte-identical roots, an associated image, a separate
+unused prepared image, protected draft and pending editor command survived
+import and two reopens. The current accepted head, media bytes, history and
+foreign-key checks were preserved; imported note metadata uses unknown dates.
+The existing runtime importer regression now covers those synthetic media,
+receipt and protection cases without depending on Git history at test time.
+This evidence covers that marked development fixture. It does not qualify
+arbitrary historical profiles, recover metadata from already-upgraded broken
+profiles, or establish native UI, security, durability or release acceptance.
+
 ## SQLite research fixture
 
 The disposable fixture ran with bundled Node 24.22.1 and SQLite 3.53.4 in

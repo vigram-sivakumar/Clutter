@@ -48,9 +48,16 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   with three modified paths, no design-system changes, and the non-forced
   branch ref update was verified. On 26 December IST, the later full-scan
   request authorised qualification and evidence-based rule improvements.
-  The branch was rechecked and remains at 7e54dba5. The qualification
-  candidate below is uncommitted/unpublished; no later remote revision is
-  claimed.
+  Qualification was published as `1dcd9e2988b446ef1decaa744ca72ffc4e995c50`.
+  Resume on 26 December independently verified that commit and the newer
+  `17cd9b6218253e24fca09da02760f4b589a4a208` user checkpoint (window tabs,
+  sidebar resize and quick-note Storybook icon). Preserve that later work.
+  The writable recovery checkout is
+  `/Users/sivakuv3/Documents/Codex/2026-12-26/new-chat-5/work/Clutter`,
+  cloned locally at that exact HEAD; its tracked tree was initially clean.
+  The original checkout and its ignored build/profile state are untouched.
+  Shell GitHub DNS is unavailable; connected GitHub independently verifies
+  the published branch. Origin in the recovery clone points to GitHub.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -704,31 +711,101 @@ is not a proof of every possible behavior; retain the separate test scopes.
 
 ## Progress and remaining
 
+### Recovery qualification — 26 December 2026 (IST)
+
+Mac recovery baseline `17cd9b6`, initially clean. Fresh
+`npm ci --ignore-scripts --offline --cache /Users/sivakuv3/.npm` passed
+(474 packages, unchanged lock). Pinned executable reports v24.24.0.
+Typecheck, boundary check (464 sources, including the newer quick-note icon)
+and hook lint (zero warnings) passed. These are automated Mac results,
+not native input/paint observations. The previous cloud suite's final
+result is still unavailable.
+
+The uninterrupted `node tools/test.mjs --test-concurrency=3` on pinned
+24.24.0 completed: **549 tests, 487 passed / 62 failed**, no skips, 67.5s.
+Two source/expectation failures are corrected below; the remaining 60 are
+listener-dependent failures in this sandbox. Fifty-nine report `listen EPERM`
+directly; the wrapper's exit-only failure was independently reproduced with
+a synthetic packaged CLI, whose JSON reply also reports `listen EPERM`.
+Do not count those as behaviour passes or weaken the owner/transport gates.
+Storybook production
+indexing also refuses ancestor-directory scandir at Documents (EPERM);
+the browser gate stops before its configured server starts. Browser/native
+acceptance remains open, despite cached Chromium executables being present.
+
+One separate source-contract failure was the new quick-note SVG's
+vectorEffect override. Read AppIcon, its shared defaults/CSS, the ordinary
+note glyph, registry, live Icons story and architecture rule 5. Bake the
+existing translate/scale into the absolute path points, preserving artwork,
+canvas, colour and default stroke while returning stroke control to AppIcon.
+Existing icon contracts are the regression: failed before, **7/7 passed**
+after. No exception/suppression or token change. Geometric measurement
+attempted the installed Chromium, which aborts at macOS Mach bootstrap
+permission denial before measuring; no geometric/native pass is claimed.
+
+The bundled startup case also reached its packaged stylesheet assertion and
+found the old collapsed-sidebar inset (3px), superseded by the user's
+`17cd9b6` change to the existing 6px token. Read SidebarResizeHandle, its
+stylesheet and live app.jsx caller plus the actual commit. Keep the user's
+production geometry and assert the new approved inset. The exact bundled
+startup case failed before and **passed 1/1** after (13.3s). This is a built
+asset/jsdom assertion, not native pointer or computed-pixel acceptance.
+
+Historical qualification passed using an isolated `git archive fad22677c`
+Structured writer and its original locked installation (npm ci offline
+passed). The original writer/engine produced five exact receipts, three
+roots, two immutable images (one associated, one only prepared), and a
+protected draft with its pending apply command. Current import and two
+reopens preserve all old table fields, root/media bytes, receipts, head and
+recovery data; metadata gains unknown dates, no new history; FK checks pass.
+This closes that original-writer fixture gap, not all old profile cases.
+Extended the existing synthetic importer regression with the same coverage.
+One initial test setup tried rebinding an already-bound store; corrected
+the fixture to create one service with editor-context options. No Core gate
+was weakened. Final **93/93 runtime and icon-source tests passed** on pinned
+Node24.24.0/Mac (33.5s), including actual source CLI/MCP media adapters and
+all storage regressions. Lasting scope is recorded in the existing
+space-storage-research.md. No user profile, storage implementation, native
+configuration, shared design token or theme was changed.
+
+Current follow-up contains only this ledger, that storage evidence record,
+the existing runtime importer regression, the stale bundled assertion, and
+the quick-note path normalization. These local changes are prepared for
+the previously authorised fast-forward publication; no merge authorised.
+
 All sixteen original findings and cross-cutting/header/schema simplifications
 are published; the current qualification and ten follow-up findings above are
 source-reviewed and implemented in this authorised publication checkpoint,
 with scoped Linux evidence. This is not a release-readiness percentage.
 
-1. User approved publication; exact remote parent 7e54dba5 rechecked,
-   22-path incremental source patch validated for apply/byte equality/reapply
-   refusal/wrong-head/main refusal. Publish by normal fast-forward only; record
-   resulting commit identity on the next ledger update.
-2. Fresh locked install and one uninterrupted pinned Node24.24.0 suite on the
-   target. All 549 runtime cases have passing evidence across batches and
-   corrected targeted reruns; the earlier full invocation was interrupted.
-   Native installed UI and real browser cross-window presentation remain open.
+1. Publication completed at `1dcd9e2` on parent `7e54dba5`; the connected
+   GitHub API verifies all 22 changed paths and no design-system files.
+   Newer user checkpoint `17cd9b6` is the recovery baseline. Publication is
+   not a test or native acceptance result.
+2. Fresh locked install passed on Mac. The uninterrupted pinned Node24.24.0
+   suite completed at 487/549 before the two follow-up corrections; it is a
+   failed invocation. Both corrected cases passed targeted checks; 60
+   listener-dependent cases remain blocked in this sandbox. Preserve the
+   older 549-case Linux batch evidence at its original scope. Native installed
+   UI and real-browser cross-window presentation remain open.
 3. Chromium geometry/interaction/axe (including old catalogue failures),
    macOS window chrome/32px hover, actual caret/focus/close/media and manual
    acceptance. Do not infer real-browser geometry from jsdom or Storybook build.
 4. Historical Structured schema equivalence remains scoped: current folder
-   table repair and synthetic marked import are verified; original v3 asset/
-   protection fixtures and already-upgraded disposable profiles missing
-   metadata not proven. Do not retire or silently rewrite old profiles.
+   table repair, synthetic marked import and the original `fad22677c` writer's
+   asset/protection fixture are verified. Already-upgraded disposable profiles
+   missing metadata and arbitrary old profile variants remain unqualified.
+   Do not retire or silently rewrite old profiles.
 5. Folder-open activity, task/tag/Trash/link discovery and other deferred
    product features remain separate UX-authorised work, not audit findings.
 
-Next action after authorised publication on `work/structured-ui-shell`:
-qualify a clean-install and uninterrupted pinned suite, followed by
-native/browser gates. Preserve the temporary ledger until the real merge gate,
+Next action on `work/structured-ui-shell`: publish the five-path follow-up
+on the independently checked `17cd9b6` parent, preserving concurrent work.
+Then rerun the listener-dependent installed/app checks and the existing
+Storybook/browser/icon-geometry gates in an environment allowing their normal
+filesystem, local listeners and Chromium Mach registration. The former cloud
+suite's final log is unavailable; do not claim it passed. Native window,
+caret/close/media/hover and manual acceptance remain separately outstanding.
+Preserve the temporary ledger until the real merge gate,
 transfer lasting decisions/evidence, remove it in an authorised normal commit,
 and verify the exact merge candidate; no merge approval inferred.

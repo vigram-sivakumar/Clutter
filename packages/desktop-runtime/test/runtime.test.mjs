@@ -2412,12 +2412,41 @@ test('the Core client checks folder cover replies for links, uploads, clearing a
 });
 
 test('marked schema 3 import gives existing note heads their default metadata without changing receipts or history', async t => {
-  const { v, principal, head } = await seeded(t);
+  const v = SqliteStore.createDisposable();
+  t.after(() => { try { v.close(); } catch {} rmSync(v.directory, { recursive: true, force: true }); });
   const { directory, spaceId } = v;
+  const originalPrincipal = { spaceId, scopes: ['read', 'write'] };
+  const principal = { ...originalPrincipal, peerId: 'schema3-fixture' };
+  const service = new SpaceService(v, qualifiedEngine, { newGrant: () => 'schema3-grant' });
+  const common = { apiVersion: 1, spaceId, pageId: 'p' };
+  const operations = [];
+  const run = async (command, actor = principal) => {
+    const receipt = ok(await service.execute(command, actor));
+    operations.push({ command, actor, receipt });
+    return receipt;
+  };
+  const { head } = await run(create(spaceId), originalPrincipal);
+  const png = screenshotPng(8, 7);
+  const prepared = await run({ ...common, method: 'media.prepare', operationId: 'v3-prepare',
+    mime: 'image/png', payload: toBase64(png) });
+  const content = body();
+  content.value.content.push({ type: 'image_block', attrs: { blockId: 'image', attachmentId: 'v3-image',
+    hash: prepared.preparedAsset, name: 'v3.png', parentId: null, indent: 0 } });
+  const saved = await run(update(spaceId, head, { operationId: 'v3-place', patch: { content } }));
+  const spare = await run({ ...common, method: 'media.prepare', operationId: 'v3-spare',
+    mime: 'image/png', payload: toBase64(screenshotPng(9, 6)) });
+  const opened = ok(await service.execute({ ...common, method: 'editor.open', contextId: 'v3-context' }, principal));
+  const draft = decode({ pageId: 'p', kind: 'notes', bytes: fromBase64(opened.payload), hash: opened.head });
+  const vector = Y.encodeStateVector(draft);
+  draft.getMap('page').get('content').toArray()[1].toArray()[0].insert(0, 'Protected v3 draft ');
+  const delta = toBase64(Y.encodeStateAsUpdate(draft, vector));
+  draft.destroy();
+  const pending = { ...common, method: 'editor.apply', contextId: 'v3-context', grant: opened.grant,
+    baseHead: opened.head, generation: 1, operationId: 'v3-pending', update: delta };
+  const protectedReceipt = await run({ ...pending, method: 'editor.protect', operationId: 'v3-protect', pending });
   v.close();
-  // Reconstruct the input projections consumed by the marked v3 importer,
-  // using a real accepted root and receipt from the current shared Core.
-  // This is a synthetic importer fixture, not an original v3 database.
+  // Synthetic importer regression. The separate original-writer qualification
+  // uses Git revision fad22677c; do not call this a historical database fixture.
   const file = join(directory, 'space.sqlite'), previous = join(directory, 'v3.sqlite');
   const db = new DatabaseSync(file);
   db.prepare('ATTACH DATABASE ? AS legacy').run(previous);
@@ -2432,19 +2461,39 @@ test('marked schema 3 import gives existing note heads their default metadata wi
     PRAGMA legacy.user_version=3; DETACH DATABASE legacy;`);
   db.close();
   renameSync(previous, file);
-  const imported = SqliteStore.reopenDisposable(directory);
-  try {
-    const service = new SpaceService(imported, qualifiedEngine);
-    assert.equal(ok(await service.execute(create(spaceId), principal)).head, head, 'the original create receipt replays');
-    assert.equal(ok(await service.execute({ apiVersion: 1, spaceId, method: 'page.read', pageId: 'p' }, principal)).head, head);
-  } finally { imported.close(); }
-  const current = new DatabaseSync(file);
-  try {
-    assert.deepEqual({ ...current.prepare('SELECT page_id,created_at,updated_at,role,metadata_revision FROM page_metadata').get() },
-      { page_id: 'p', created_at: null, updated_at: null, role: 'note', metadata_revision: 1 });
-    assert.equal(current.prepare('SELECT COUNT(*) AS n FROM commits').get().n, 1, 'no history invented');
-    assert.equal(current.prepare('PRAGMA foreign_key_check').all().length, 0);
-  } finally { current.close(); }
+  const snapshots = {};
+  const before = new DatabaseSync(file);
+  for (const table of ['commits', 'revisions', 'asset_objects', 'asset_refs', 'heads', 'protections'])
+    snapshots[table] = before.prepare('SELECT * FROM ' + table).all().map(row => ({ ...row }));
+  snapshots.roots = before.prepare('SELECT page_id,kind,root_hash,hex(payload) AS payload FROM roots').all().map(row => ({ ...row }));
+  before.close();
+  for (let reopen = 0; reopen < 2; reopen++) {
+    const imported = SqliteStore.reopenDisposable(directory);
+    try {
+      const core = new SpaceService(imported, qualifiedEngine, { newGrant: () => 'reopened-grant' });
+      for (const { command, actor, receipt } of operations)
+        assert.deepEqual(ok(await core.execute(command, actor)), receipt, command.operationId);
+      assert.equal(ok(await core.execute({ ...common, method: 'page.read' }, principal)).head, saved.head);
+      const media = ok(await core.execute({ ...common, method: 'media.read', attachmentId: 'v3-image' }, principal));
+      assert.deepEqual(Buffer.from(fromBase64(media.payload)), png);
+      assert.equal(imported.assetMeta(spare.preparedAsset).mime, 'image/png', 'unused prepared asset remains reachable');
+      const recovery = imported.recovery('p', 'v3-context', principal.peerId);
+      assert.equal(recovery.root.head, protectedReceipt.head);
+      assert.deepEqual(recovery.pending, pending);
+      assert.match(JSON.stringify(qualifiedEngine.project(recovery.root)), /Protected v3 draft/);
+    } finally { imported.close(); }
+    const current = new DatabaseSync(file);
+    try {
+      assert.deepEqual({ ...current.prepare('SELECT page_id,created_at,updated_at,role,metadata_revision FROM page_metadata').get() },
+        { page_id: 'p', created_at: null, updated_at: null, role: 'note', metadata_revision: 1 });
+      for (const [table, rows] of Object.entries(snapshots)) {
+        const columns = Object.keys(rows[0]).map(key => key === 'payload' ? 'hex(payload) AS payload' : key).join(',');
+        assert.deepEqual(current.prepare('SELECT ' + columns + ' FROM ' + table).all().map(row => ({ ...row })), rows, table);
+      }
+      assert.equal(current.prepare('PRAGMA user_version').get().user_version, 28);
+      assert.equal(current.prepare('PRAGMA foreign_key_check').all().length, 0);
+    } finally { current.close(); }
+  }
 });
 
 test('schema 24 upgrade adds folder cover columns to an existing schema 23 store', async t => {
