@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
+import { NoteCard } from '../../../packages/ui/src/components/icon/NoteCard.jsx';
 import { AppThumbnail } from '../../../packages/ui/src/components/icon/AppThumbnail.jsx';
 import { iconRegistry } from '../../../packages/ui/src/components/icon/iconRegistry';
 import { SpaceAvatar } from '../../../packages/ui/src/components/space-avatar/SpaceAvatar';
@@ -51,6 +52,23 @@ export const SmallSet = {
     </Section>
   ),
 };
+
+/** One task card drawing at the three sizes the app uses. */
+function TaskCardSizes({ name, children }) {
+  return (
+    <>
+      <Case name={`${name}, 20px`}><span className="app-icon">{children}</span></Case>
+      <Case name={`${name}, 16px`}><span className="app-icon" style={{ '--note-card-height': '16px' }}>{children}</span></Case>
+      <Case name={`${name}, 30px (recently opened row)`}>
+        <div className="new-tab__recent-list">
+          <div className="entry--two-line">
+            <div className="entry__leading"><span className="app-icon">{children}</span></div>
+          </div>
+        </div>
+      </Case>
+    </>
+  );
+}
 
 export const IconOptions = {
   render: () => (
@@ -117,6 +135,13 @@ export const IconOptions = {
           </div>
         </Case>
         <Case name="no noteId: system glyph"><AppIcon icon="template" /></Case>
+      </Section>
+      <Section title="task: solid checkbox over two lines, 20px, 16px and 30px (Storybook only, not wired into the app)">
+        <TaskCardSizes name="task"><NoteCard variant="task" /></TaskCardSizes>
+      </Section>
+      <Section title="quick note: squiggle line over one long and one short line">
+        <Case name="quick note"><AppIcon icon="quickNote" /></Case>
+        <Case name="note (for comparison)"><AppIcon icon="note" /></Case>
       </Section>
       <Section title="Unknown or absent icon renders an empty slot">
         <Case name="absent"><AppIcon /></Case>

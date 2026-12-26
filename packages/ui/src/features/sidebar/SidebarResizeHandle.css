@@ -1,7 +1,7 @@
 .sidebar-resize-handle {
   position: absolute;
   inset-block: 0;
-  inset-inline-start: calc(var(--workspace-sidebar-width) + var(--space-2));
+  inset-inline-start: calc(var(--workspace-sidebar-width) + 0px);
   inline-size: var(--space-12);
   z-index: 3;
   cursor: col-resize;
@@ -15,10 +15,10 @@
   inset-block-start: 50%;
   inset-inline: 0;
   margin-inline: auto;
-  inline-size: var(--space-6);
+  inline-size: var(--space-4);
   block-size: var(--space-48);
   border-radius: var(--space-6);
-  background: var(--border-strong);
+  background: var(--foreground-secondary);
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
@@ -34,9 +34,11 @@
   cursor: e-resize;
 }
 
-.workspace[data-sidebar-collapsed='true'] > .sidebar-resize-handle .sidebar-resize-handle__bar {
+.workspace[data-sidebar-collapsed='true']
+  > .sidebar-resize-handle
+  .sidebar-resize-handle__bar {
   inset-inline-start: auto;
-  inset-inline-end: calc(var(--space-6) / 2);
+  inset-inline-end: var(--space-6);
 }
 
 .workspace[data-sidebar-sliding] > .sidebar-resize-handle {

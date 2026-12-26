@@ -100,6 +100,7 @@ import PositionLeft from './svg/position-left.jsx';
 import PositionRight from './svg/position-right.jsx';
 import PositionTop from './svg/position-top.jsx';
 import Question from './svg/question.jsx';
+import QuickNote from './svg/quick-note.jsx';
 import Portrait from './svg/portrait.jsx';
 import Refresh from './svg/refresh.jsx';
 import Restore from './svg/restore.jsx';
@@ -239,6 +240,7 @@ export const iconRegistry = {
   positionRight: PositionRight,
   positionTop: PositionTop,
   question: Question,
+  quickNote: QuickNote,
   portrait: Portrait,
   refresh: Refresh,
   restore: Restore,

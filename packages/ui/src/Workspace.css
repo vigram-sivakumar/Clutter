@@ -61,6 +61,12 @@
   min-width: 0;
   min-height: 0;
   margin: var(--space-6);
+  margin-left: var(--space-0);
+  transition: margin-left var(--layout-transition-duration)
+    var(--sidebar-slide-easing);
+}
+.workspace[data-sidebar-collapsed='true'] > .page-area {
+  margin-left: var(--space-6);
 }
 .native-window-shell .page-area {
   /* The Page topbar owns dragging over the Page so its controls receive clicks. */
@@ -75,9 +81,12 @@
   overflow: clip;
   margin-block-end: var(--space-6);
   transition:
-    flex-basis var(--layout-transition-duration) var(--layout-transition-expand-easing),
-    margin-block-end var(--layout-transition-duration) var(--layout-transition-expand-easing),
-    padding-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing);
+    flex-basis var(--layout-transition-duration)
+      var(--layout-transition-expand-easing),
+    margin-block-end var(--layout-transition-duration)
+      var(--layout-transition-expand-easing),
+    padding-inline-start var(--layout-transition-duration)
+      var(--sidebar-slide-easing);
 }
 
 .page-area:not([data-tabs-revealed])
@@ -86,8 +95,7 @@
   margin-block-end: 0;
   transition-timing-function:
     var(--layout-transition-collapse-easing),
-    var(--layout-transition-collapse-easing),
-    var(--sidebar-slide-easing);
+    var(--layout-transition-collapse-easing), var(--sidebar-slide-easing);
 }
 
 /* The bar is a drag region (Tauri drags only from the element that carries the attribute). The strip's empty space lets the press
@@ -101,7 +109,9 @@
   pointer-events: auto;
 }
 .workspace[data-sidebar-collapsed='true'] > .page-area > .window-tabs-bar {
-  padding-inline-start: calc(var(--sidebar-toggle-inline-start) + var(--height-md));
+  padding-inline-start: calc(
+    var(--sidebar-toggle-inline-start) + var(--height-md)
+  );
 }
 @media (prefers-reduced-motion: reduce) {
   .window-tabs-bar,
