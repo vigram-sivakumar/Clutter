@@ -2496,6 +2496,48 @@ test('marked schema 3 import gives existing note heads their default metadata wi
   }
 });
 
+for (const fixtureKind of ['disposable', 'profile']) {
+  test(`an already-current ${fixtureKind} with missing note metadata refuses reopen without inventing state`, async t => {
+    let store, profile;
+    const parent = fixtureKind === 'profile'
+      ? mkdtempSync(join(realpathSync(tmpdir()), 'clutter-missing-metadata-')) : undefined;
+    if (parent) {
+      profile = SqliteProfile.create(join(parent, 'profile'));
+      store = profile.space(profile.createSpace('Integrity').spaceId);
+    } else store = SqliteStore.createDisposable();
+    const { directory, spaceId } = store;
+    const close = () => { try { profile ? profile.close() : store.close(); } catch {} };
+    t.after(() => { close(); rmSync(parent ?? directory, { recursive: true, force: true }); });
+    const principal = { spaceId, scopes: ['read', 'write'] };
+    const service = new SpaceService(store, qualifiedEngine);
+    // A current profile can have a template role which cannot be inferred
+    // from its title/body after metadata loss. Do not recreate it as a note.
+    ok(await service.execute(create(spaceId, fixtureKind === 'profile' ? { role: 'template' } : {}), principal));
+    ok(await service.execute(create(spaceId, {
+      pageId: 'retained', operationId: 'retained', content: body('Retained body'),
+    }), principal));
+    close();
+    const file = join(directory, fixtureKind === 'profile' ? 'clutter.sqlite' : 'space.sqlite');
+    const damaged = new DatabaseSync(file);
+    damaged.prepare('DELETE FROM page_metadata WHERE space_id=? AND page_id=?').run(spaceId, 'p');
+    assert.equal(damaged.prepare('PRAGMA user_version').get().user_version, 28);
+    assert.equal(damaged.prepare('PRAGMA foreign_key_check').all().length, 0, 'the missing reverse relationship passes SQLite FKs');
+    const snapshot = db => Object.fromEntries(db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()
+      .map(({ name }) => [name, db.prepare('SELECT * FROM ' + name).all()]));
+    const before = snapshot(damaged);
+    damaged.close();
+    assert.throws(() => {
+      const reopened = fixtureKind === 'profile' ? SqliteProfile.reopen(directory) : SqliteStore.reopenDisposable(directory);
+      reopened.close();
+    }, /BROKEN_STORE/);
+    const refused = new DatabaseSync(file);
+    try {
+      assert.deepEqual(snapshot(refused), before, 'rows, roots, receipts and existing metadata remain untouched');
+      assert.equal(refused.prepare('SELECT COUNT(*) AS n FROM page_metadata').get().n, 1);
+    } finally { refused.close(); }
+  });
+}
+
 test('schema 24 upgrade adds folder cover columns to an existing schema 23 store', async t => {
   const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-folder-cover-upgrade-')), directory = join(fixture, 'profile');
   let profile = SqliteProfile.create(directory);

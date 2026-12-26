@@ -1,0 +1,47 @@
+name: Structured runtime qualification
+
+on:
+  push:
+    branches: [work/structured-ui-shell]
+    paths:
+      - '.github/workflows/structured-runtime.yml'
+      - 'packages/**'
+      - 'apps/desktop/**'
+      - 'tools/**'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: structured-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Read the authoritative runtime lock
+        id: runtime
+        run: node -e 'console.log("version=" + require("./packages/desktop-runtime/src/host/runtime-lock.json").version)' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ steps.runtime.outputs.version }}
+      - name: Record candidate and runtime
+        run: |
+          git rev-parse HEAD
+          node --version
+          npm --version
+      - name: Install the exact dependency graph
+        run: npm ci --ignore-scripts
+      - name: Verify types and package boundaries
+        run: |
+          npm run typecheck
+          npm run check:boundaries
+      - name: Run the existing runtime suite
+        run: npm test -- --test-concurrency=3

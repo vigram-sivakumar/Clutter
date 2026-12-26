@@ -711,6 +711,57 @@ is not a proof of every possible behavior; retain the separate test scopes.
 
 ## Progress and remaining
 
+### Current authorised continuation — 26 December 2026 (IST)
+
+User explicitly requests publication and completion of the remaining runtime
+integration checks and the already-upgraded-profile metadata investigation.
+Skip Storybook, browser/accessibility, icon geometry and native presentation
+checks in this pass; these are excluded by user direction, not passing results.
+Remote and local branch both verified at `8e91dc0`, clean; the earlier
+five-path source follow-up is already pushed. Preserve all newer user work.
+
+The local environment's listener denial remains unchanged. There is no
+existing workflow in this Structured tree and no push run for this SHA.
+Prepare a minimal branch-scoped GitHub runtime job using the existing
+`npm test` composition and its one runtime lock, then attempt ordinary
+publication/execution. Do not weaken transport checks or use another writer.
+The metadata investigation must reproduce the old importer on disposable
+fixtures; never inspect a private profile or guess a lost note role/date.
+
+Reproduced with original `fad22677c` writer followed by original `7e54dba5`
+importer: schema 28 retains one accepted note, five receipts, two media objects
+and a protected pending edit but has zero metadata rows. Current opener
+accepts that inconsistent database; note metadata/collection reads omit it.
+Modern metadata also owns template/Daily Note role, parent, Trash and personal
+fields. Neither content nor opaque replay fingerprints is a replacement for
+lost metadata. Do not invent a role, parse a fingerprint, clear data or run
+blanket backfill on a current profile.
+
+| Boundary | Existing owner / correction | Evidence |
+| --- | --- | --- |
+| Reopen integrity | SqliteProfile.verify checks every accepted note head has its metadata row; use existing BROKEN_STORE refusal | Two regression cases fail before the check (marked disposable and current profile with a lost template row); require unchanged logical database on refusal |
+| Historical v3 import | Existing upgradeDisposable performs the validated unknown-date backfill before verification | Existing original-writer and synthetic import/media/protection/reopen cases must continue to pass |
+| UI/CLI/MCP | Existing profile owner opens/verifies before exposing the shared Core | No client-side repair, semantic command, second writer or new storage schema |
+| Runtime checks | Branch-only GitHub Actions executes existing npm test on locked Node from runtime-lock.json | Clean dependency install; no skipped runtime assertions, no Storybook/browser/native jobs |
+
+Metadata investigation completed: added the missing reverse-relationship
+check to the existing SqliteProfile.verify owner. No schema change, second
+repair path, blanket backfill, fingerprint decoding or history rewrite.
+Both new refusal cases failed before implementation and pass afterward;
+refusal retains every logical row. Original writer -> original broken
+importer -> current opener also refuses without changes. Original writer ->
+current valid importer still preserves all five receipts/media/protection
+and passes two reopens. Full runtime.test.mjs **88/88 passed** on pinned
+Node24.24.0/Mac (34.2s); typecheck and boundaries pass. These are automated
+storage/client results, not native observations. An already-damaged store is
+identified and preserved, not claimed automatically recovered.
+
+Prepared the branch-only workflow using verified upstream checkout/setup-node
+commit pins, read-only contents access and the existing Node lock/test command.
+YAML parses successfully. Hosted runtime execution and its exact candidate
+result remain pending publication. Prior sandbox-listener failures remain
+recorded; no runtime check is skipped to make the suite green.
+
 ### Recovery qualification — 26 December 2026 (IST)
 
 Mac recovery baseline `17cd9b6`, initially clean. Fresh
@@ -793,23 +844,25 @@ with scoped Linux evidence. This is not a release-readiness percentage.
    listener-dependent cases remain blocked in this sandbox. Preserve the
    older 549-case Linux batch evidence at its original scope. Native installed
    UI and real-browser cross-window presentation remain open.
-3. Chromium geometry/interaction/axe (including old catalogue failures),
-   macOS window chrome/32px hover, actual caret/focus/close/media and manual
-   acceptance. Do not infer real-browser geometry from jsdom or Storybook build.
+3. Storybook, Chromium geometry/interaction/axe, icon geometry and native
+   presentation checks are excluded from this pass by the user's explicit
+   direction. Prior failed/unavailable results remain recorded; no pass is
+   inferred and the exclusion is not merge/release approval.
 4. Historical Structured schema equivalence remains scoped: current folder
    table repair, synthetic marked import and the original `fad22677c` writer's
-   asset/protection fixture are verified. Already-upgraded disposable profiles
-   missing metadata and arbitrary old profile variants remain unqualified.
-   Do not retire or silently rewrite old profiles.
+   asset/protection fixture are verified. The already-upgraded missing-metadata
+   investigation is complete: current integrity refuses the reproduced
+   inconsistent store without changes. Arbitrary old variants and recovery
+   of deleted metadata remain outside this qualification. Do not silently
+   rewrite profiles or retire data-bearing paths.
 5. Folder-open activity, task/tag/Trash/link discovery and other deferred
    product features remain separate UX-authorised work, not audit findings.
 
-Next action on `work/structured-ui-shell`: rerun the listener-dependent
-installed/app checks and the existing
-Storybook/browser/icon-geometry gates in an environment allowing their normal
-filesystem, local listeners and Chromium Mach registration. The former cloud
-suite's final log is unavailable; do not claim it passed. Native window,
-caret/close/media/hover and manual acceptance remain separately outstanding.
+Next action on `work/structured-ui-shell`: publish the metadata-integrity
+follow-up and branch-scoped runtime job; obtain its exact hosted result and
+resolve any real runtime failures. Keep the user's Storybook/browser/icon/
+native exclusions. The former cloud suite's final log is unavailable; do not
+claim it passed. Native/manual acceptance is not established by this pass.
 Preserve the temporary ledger until the real merge gate,
 transfer lasting decisions/evidence, remove it in an authorised normal commit,
 and verify the exact merge candidate; no merge approval inferred.

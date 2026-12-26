@@ -120,6 +120,18 @@ This evidence covers that marked development fixture. It does not qualify
 arbitrary historical profiles, recover metadata from already-upgraded broken
 profiles, or establish native UI, security, durability or release acceptance.
 
+The subsequent investigation reproduced the already-upgraded case with the
+original `fad22677c` writer and `7e54dba5` importer: a schema-28 database can
+retain accepted roots, receipts, media and recovery while its metadata table
+is empty. SQLite's forward foreign keys cannot detect this absent reverse
+relationship. Current profile verification now refuses BROKEN_STORE when a
+saved note lacks metadata, preserving all existing logical rows. It never
+derives lost template/Daily Note role, folder, Trash or personal fields from
+content or opaque receipt fingerprints. Two synthetic regressions failed
+before that check and pass after it; the original affected database refuses
+without changes, while a fresh original-v3 import and two reopens still pass.
+This is integrity enforcement, not automatic recovery of lost metadata.
+
 ## SQLite research fixture
 
 The disposable fixture ran with bundled Node 24.22.1 and SQLite 3.53.4 in

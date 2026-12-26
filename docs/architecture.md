@@ -76,7 +76,12 @@ in schema 28. The folder-cover constraint repair uses the canonical fresh
 folder table, indexes and activity trigger, retaining all existing rows and
 requiring the Space-scoped cover foreign key before commit. The marked v3
 import applies the same page metadata backfill after importing saved heads;
-legacy creation and edit dates remain unknown. A version marker alone cannot prove canonical stored property
+legacy creation and edit dates remain unknown. Every accepted note head must
+have its metadata row. Reopen verifies that reverse relationship as well as
+SQLite foreign keys; a missing current row refuses with BROKEN_STORE instead
+of hiding the note or guessing its lost role, placement or lifecycle.
+Only the admitted historical import/upgrade backfill may supply unknown defaults.
+A version marker alone cannot prove canonical stored property
 choices, constraint equivalence, or receipt/history equivalence. Preserve
 data-bearing readers, upgrade steps and durable replay identities until
 scoped equivalence evidence and retirement approval exist. This is not

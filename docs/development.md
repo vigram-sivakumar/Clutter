@@ -32,6 +32,12 @@ archive cache when the current Node version differs; it does not change global
 Node. On other platforms, install/run Node24.24.0 explicitly. Test-runner options
 are forwarded, for example `npm test -- --test-name-pattern='bundled launcher'`.
 
+The branch-scoped `.github/workflows/structured-runtime.yml` runs that same
+suite on a clean Linux runner after `npm ci --ignore-scripts`, typecheck and
+package boundaries. It reads the Node version from the existing runtime lock.
+It excludes Storybook, browser, icon geometry and native presentation checks;
+a hosted runtime pass does not establish native Mac acceptance.
+
 For day-to-day frontend work, run `npm run desktop` from a Mac Terminal and keep
 that Terminal open. CSS changes update in the existing window. React/JavaScript
 changes request application quit through the existing all-window save/protection

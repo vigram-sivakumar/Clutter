@@ -508,6 +508,15 @@ export class SqliteProfile implements ProfileSpaceStore {
       this.db.prepare('PRAGMA foreign_key_check').all().length
     )
       throw new Fault('BROKEN_STORE');
+    // Metadata owns note role, placement and lifecycle. A missing row must
+    // not hide an accepted note or be guessed from its document content.
+    // Only the validated historical importer may backfill unknown metadata.
+    if (this.db.prepare(`SELECT 1 FROM heads h
+      JOIN revisions v ON v.space_id=h.space_id AND v.sequence=h.sequence AND v.page_id=h.page_id
+      JOIN roots r ON r.space_id=v.space_id AND r.page_id=v.page_id AND r.root_hash=v.root_hash
+      LEFT JOIN page_metadata m ON m.space_id=h.space_id AND m.page_id=h.page_id
+      WHERE r.kind='note' AND m.page_id IS NULL LIMIT 1`).get())
+      throw new Fault('BROKEN_STORE');
     // The folder ID FK protects existence; current note kind and Space/area
     // membership are independently checked as profile integrity constraints.
     if (this.db.prepare(`SELECT 1 FROM page_metadata m
