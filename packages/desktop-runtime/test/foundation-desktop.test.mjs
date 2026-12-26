@@ -5858,6 +5858,11 @@ test('bundled saved page shares the title section and centered column without re
     content: pageContent('Project kickoff', 'Bring together the ideas, decisions and next steps.'), properties: {} });
   await command({ method: 'page.metadata.update', pageId, expectedRevision: 1,
     operationId: 'layout-identity', patch: { icon: { type: 'emoji', emoji: '🍊' }, description: 'A shared space for the project.' } });
+  const otherPageId = 'layout-other';
+  await command({ method: 'page.create', pageId: otherPageId, operationId: 'layout-other-create', kind: 'note',
+    content: pageContent('Other layout note', 'Another body'), properties: {} });
+  await command({ method: 'page.metadata.update', pageId: otherPageId, expectedRevision: 1,
+    operationId: 'layout-other-metadata', patch: { description: 'Another description', favorite: true } });
   const before = await command({ method: 'page.read', pageId });
   const config = { url: 'http://127.0.0.1:12345', spaceId: null, initialSpaceId: spaceId,
     token: 'test-ui', bootNonce: 'shared-page-layout', initialPageId: pageId, windowId: 'shared-page-layout' };
@@ -5909,6 +5914,30 @@ test('bundled saved page shares the title section and centered column without re
   assert.equal(initial.querySelector('.ProseMirror'), editor);
   // With the description gone the divider stays, right after the title.
   assert.ok(editor.querySelector('h1[data-title]').nextElementSibling.matches('.page-divider-slot'));
+  assert.deepEqual(await command({ method: 'page.read', pageId }), before);
+  assert.equal(editor.querySelector('.page-divider-slot > .page-divider'), divider,
+    'metadata changes keep the same header host');
+  const originalDividerHost = divider.parentElement;
+  const pane = initial.closest('.editor-pane');
+  const otherShortcut = () => [...ui.doc.querySelectorAll('.sidebar__note-title')]
+    .find(node => node.textContent === 'Other layout note')?.closest('.entry');
+  await ui.wait(otherShortcut);
+  otherShortcut().click();
+  await ui.wait(() => pane.dataset.page === otherPageId &&
+    pane.querySelector('.page-description')?.textContent === 'Another description');
+  assert.equal(section().closest('.editor-pane'), pane, 'the pane frame stays mounted');
+  const otherEditor = pane.querySelector('.ProseMirror');
+  assert.notEqual(otherEditor, editor);
+  const otherDividerHost = otherEditor.querySelector('.page-divider-slot');
+  assert.ok(otherDividerHost);
+  assert.notEqual(otherDividerHost, originalDividerHost,
+    'another page cannot inherit a previous header host');
+  ui.doc.querySelector('.page-topbar button[aria-label="Back"]').click();
+  await ui.wait(() => pane.dataset.page === pageId &&
+    pane.querySelector('.ProseMirror') === editor &&
+    pane.querySelector('.page-divider-slot'));
+  assert.equal(pane.querySelector('.page-description-slot'), null);
+  assert.notEqual(editor.querySelector('.page-divider-slot'), otherDividerHost);
   assert.deepEqual(await command({ method: 'page.read', pageId }), before);
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
   assert.deepEqual(ui.errors, []);

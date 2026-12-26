@@ -104,13 +104,14 @@ const activeViewId = (m) => { const target = m.navigation.target(); return targe
 const navigation = (m) =>
   JSON.stringify([m.ready, m.frozen, m.navigation.snapshot()]);
 const statusText = (m) => m.status;
-const focusState = (m) => JSON.stringify([m.focusRevision, m.frozen]);
+const editorFocusRevision = (m) => m.focusRevision;
 
 const NoteView = memo(function NoteView({
   model,
   tabId,
   paneId,
   pageId,
+  viewKey,
   active,
   visible,
   focusReady,
@@ -118,25 +119,26 @@ const NoteView = memo(function NoteView({
 }) {
   const target = useRef(null),
     viewRef = useRef(null);
-  const key = JSON.stringify([tabId, paneId]);
   const viewport = useRef(null);
   const descriptionRef = useRef(null);
   const headerSlot = useRef(null);
-  const descriptionHost = useMemo(() => {
-    const node = model.surfaces.document.createElement('div');
-    node.className = 'page-description-slot';
-    return node;
-  }, [model, pageId, key]);
-  const dividerHost = useMemo(() => {
-    const node = model.surfaces.document.createElement('div');
-    node.className = 'page-divider-slot';
-    return node;
-  }, [model, pageId, key]);
-  const actionsHost = useMemo(() => {
-    const node = model.surfaces.document.createElement('div');
-    node.className = 'page-title-section__actions';
-    return node;
-  }, [model, pageId, key]);
+  // These non-document portal hosts belong to one page/view attachment.
+  // Keep them together across metadata renders, but never move them between
+  // different pages or panes. The retained editor surface stays in its owner.
+  const attachment = useMemo(() => {
+    const createHost = (className) => {
+      const node = model.surfaces.document.createElement('div');
+      node.className = className;
+      return node;
+    };
+    return {
+      pageId, viewKey,
+      descriptionHost: createHost('page-description-slot'),
+      dividerHost: createHost('page-divider-slot'),
+      actionsHost: createHost('page-title-section__actions'),
+    };
+  }, [model, pageId, viewKey]);
+  const { descriptionHost, dividerHost, actionsHost } = attachment;
   const hasTitleActions = Boolean(heading?.titleSlot);
   useModel(model, descriptionState);
   const description = model.descriptionFor(pageId);
@@ -145,27 +147,30 @@ const NoteView = memo(function NoteView({
   const ownTrashBanner=noteTrashBanner(metadata,()=>runResourceMenuChange(noteToast,()=>model.restoreNote(pageId,metadata.revision),'restore'),model.frozen);
   usePageScrollClearance(viewport, visible);
   useModel(model, lifecycle);
-  useModel(model, focusState);
-  const ownsFocus = () =>
-    model.focusTarget === 'editor' &&
-    !model.frozen &&
-    model.navigation.activeTab?.id === tabId &&
-    model.navigation.activePane?.id === paneId &&
-    model.pageId === pageId;
+  const focusRevision = useModel(model, editorFocusRevision);
   useLayoutEffect(() => {
     if (!visible) return;
-    viewRef.current = model.surfaces.attach(pageId, key, target.current);
+    const { pageId, viewKey } = attachment;
+    viewRef.current = model.surfaces.attach(pageId, viewKey, target.current);
     return () => {
-      model.endDescription(pageId, key);
+      model.endDescription(pageId, viewKey);
       viewRef.current = null;
-      model.surfaces.detach(pageId, key);
+      model.surfaces.detach(pageId, viewKey);
     };
-  }, [model, pageId, key, visible]);
+  }, [model, attachment, visible]);
+  // The navigation owner issues a focus revision on accepted intent. Check
+  // current ownership at effect time; unrelated renders must not refocus.
   useLayoutEffect(() => {
-    if (visible && active && focusReady && ownsFocus()) viewRef.current?.focus();
-  }, [visible, active, focusReady, pageId, key, model.focusRevision]);
+    if (visible && active && focusReady &&
+        model.focusTarget === 'editor' && !model.frozen &&
+        model.navigation.activeTab?.id === tabId &&
+        model.navigation.activePane?.id === paneId &&
+        model.pageId === pageId)
+      viewRef.current?.focus();
+  }, [model, visible, active, focusReady, pageId, tabId, paneId, focusRevision]);
   useLayoutEffect(() => {
     if (!visible || !viewRef.current) return;
+    const { descriptionHost, dividerHost, actionsHost } = attachment;
     const slot = mountPageHeaderSlot(viewRef.current, { description: showDescription ? descriptionHost : undefined, divider: dividerHost, actions: hasTitleActions ? actionsHost : undefined }, (edge, x) => {
       if (model.frozen || !descriptionRef.current || !descriptionHost.isConnected) return false;
       descriptionRef.current.focusAtEdge(edge, x);
@@ -176,12 +181,12 @@ const NoteView = memo(function NoteView({
       headerSlot.current = null;
       slot.destroy();
     };
-  }, [model, pageId, key, visible, showDescription, descriptionHost, dividerHost, actionsHost, hasTitleActions]);
+  }, [model, attachment, visible, showDescription, hasTitleActions]);
   useLayoutEffect(() => {
-    if (showDescription && active && focusReady && description.focusRequest === key &&
+    if (showDescription && active && focusReady && description.focusRequest === viewKey &&
         !model.frozen && model.pageId === pageId && descriptionHost.isConnected)
       descriptionRef.current?.focus();
-  }, [model, pageId, key, showDescription, active, focusReady, description.focusRequest, descriptionHost]);
+  }, [model, pageId, viewKey, showDescription, active, focusReady, description.focusRequest, descriptionHost]);
   const title = useModel(
     model,
     useCallback(
@@ -216,11 +221,11 @@ const NoteView = memo(function NoteView({
             ref={descriptionRef}
             editable={!model.isPageReadOnly(pageId)}
             isDisabled={model.frozen||model.isPageReadOnly(pageId)}
-            onFocus={() => model.beginDescription(pageId, key, description)}
-            onEdit={value => model.editDescription(pageId, key, value)}
-            onCommit={value => model.editDescription(pageId, key, value)}
-            onFlush={() => model.endDescription(pageId, key)}
-            onCancel={() => model.cancelDescription(pageId, key)}
+            onFocus={() => model.beginDescription(pageId, viewKey, description)}
+            onEdit={value => model.editDescription(pageId, viewKey, value)}
+            onCommit={value => model.editDescription(pageId, viewKey, value)}
+            onFlush={() => model.endDescription(pageId, viewKey)}
+            onCancel={() => model.cancelDescription(pageId, viewKey)}
             onNavigate={(direction, x) => headerSlot.current?.focusAdjacent(direction, x) ?? false}
           >{description.value}</PageDescription>
           {description.error && <div className="page-description-error" role="alert">{description.error}</div>}
@@ -882,6 +887,7 @@ const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, i
           tabId={tab.id}
           paneId={item.id}
           pageId={model.navigation.page(item)}
+          viewKey={model.navigation.viewKey(tab, item)}
           visible={tab.id === model.navigation.activeTab?.id}
           focusReady={focusReady}
           heading={tab.id === model.navigation.activeTab?.id && item.id === tab.activePaneId ? heading : null}

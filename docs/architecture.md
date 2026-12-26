@@ -859,7 +859,13 @@ actions are passed.
 
 `mountPageHeaderSlot` is the one owner of the non-document widgets at the title
 boundary: `actions` (before the title, floated right), `description` and
-`divider` (after it, in that order). `PageDivider` is page layout, not
+`divider` (after it, in that order). The React note attachment groups these
+portal hosts by page ID and the navigation owner's existing view key. Metadata
+renders retain their hosts; navigation to another page or pane gets its own
+hosts without replacing the retained editor or its history. SurfaceRegistry
+continues to attach/detach the actual editor. Editor focus follows the
+window's accepted focus revision and live pane/page ownership at effect time,
+not a new callback on each render. `PageDivider` is page layout, not
 Markdown: it is drawn between the title/description and the body of a note or
 daily note in the solid, wavy or dotted shape (default solid), never saved in
 the document. There is no divider setting or Settings control yet, and

@@ -92,24 +92,20 @@
   inset-inline-start: 0;
   top: 50%;
   width: 1px;
-  height: 16px;
+  height: var(--space-16);
   transform: translateY(-50%);
   background: var(--border-strong);
   pointer-events: none;
 }
 
-/* Compact split (3+ panes): inactive panes collapse to a fixed 32px icon-only cell. */
+/* Compact split (3+ panes): one icon slot plus the shared inline padding (32px). */
 .window-tab--compact .window-tab__cell[data-current] > .window-tab__pane {
   max-width: var(--window-tab-max-width);
 }
 
 .window-tab--compact .window-tab__cell:not([data-current]) {
   flex: none;
-  width: 32px;
-}
-
-.window-tab--compact .window-tab__cell:not([data-current]) > .window-tab__pane {
-  padding-inline-end: var(--space-6);
+  width: calc(var(--icon-wrapper) + 2 * var(--space-6));
 }
 
 .window-tab--compact

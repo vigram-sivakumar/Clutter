@@ -33,8 +33,13 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   `05c0f3d55f880cd873b742b4c948f5c4d56534ab` (26 December IST).
   Exact candidate compare was one commit ahead of B07, with seventeen paths
   (sixteen modifications and one deletion); non-forced branch ref verified.
-  Final cross-cutting cleanup is authorised for publication on that reviewed
-  base, with tokens.css and theme.css unchanged.
+  Final cross-cutting cleanup published at
+  `fb0f74a53ad536726115b5400465016b799369e9` on B08 (26 December IST).
+  All fifteen base and candidate blobs matched, exact one-ahead compare
+  contained fifteen modified files and no design-system paths, and the
+  non-forced branch update was verified. No tests rerun. The follow-up
+  attachment/CSS refinement below is authorised for publication on that
+  reviewed base.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -437,7 +442,7 @@ geometry assertions. No tests, build, typecheck, lint, accessibility
 audit or native interaction checks run by user direction. Browser and
 screen-reader/native behaviour remains unqualified. B08 published at `05c0f3d55f880cd873b742b4c948f5c4d56534ab` without tests; no merge.
 
-## Cross-cutting cleanup — implemented, source-reviewed, awaiting publication
+## Cross-cutting cleanup — published; source-reviewed without tests
 
 Reviewed the previous advisory unused report against the current source,
 native/bundler entry points, package exports, locked dependencies, styles,
@@ -472,33 +477,64 @@ fresh installation check. Updated the active resume guide to remove stale
 sample-only, deferred folder pages/Inbox/placement, and inactive topbar
 claims; durable product decisions remain in their existing authorities.
 
-The previous hook lint found four warnings in NoteView. Three memo dependency
-pairs retain per-page/pane header host identity deliberately: changing them
-without checking detach/attach and DOM portal lifetimes could reuse hosts
-across documents. The fourth focus effect warning needs the same targeted
-lifecycle review. Do not suppress warnings or remove required dependencies to
-make lint appear clean. Current lint was not run. No runtime changes to
-editor selection, Core commands, CLI/MCP, persistence, or native host.
+## Header attachment and CSS consistency — implemented, source-reviewed
+
+Previous hook lint identified three unnecessary dependency warnings in
+NoteView's separate DOM host memos and a missing dependency in its focus
+effect. These dependency pairs represented real identity lifetimes; simply
+deleting them could share a description or divider portal across pages.
+The caller now passes WindowNavigation.viewKey (the same owner already
+used by SurfaceRegistry and editor preparation) instead of encoding the
+pane identity again in React. One memoised attachment groups the three
+header hosts with their actual page/view identity. The existing attach,
+detach, mountPageHeaderSlot and portal paths consume that attachment;
+the pane frame, retained PM surface, editor/session/history and Core
+command path remain intact. Focus subscribes to the owner's explicit
+focus revision and checks live ownership inside its effect; unrelated
+metadata renders do not create new focus dependencies. No lint suppression,
+extra focus controller, key-driven pane remount or duplicate view key.
+
+Read NoteView/Panels, SurfaceRegistry, WindowNavigation/WindowWorkspace
+focus and settlement paths, the editor's mountPageHeaderSlot, shared
+PageTitleSection/PageDescription/PageDivider and live collection and
+note usage. Existing bundled page layout regression is extended to
+check metadata host stability, distinct header hosts between two notes
+in the same pane, retained editor identity on Back, and unchanged document
+history. Authored only; not executed. The four historical warnings are
+addressed structurally, not claimed to pass lint.
+
+Reviewed the remaining style variable consumers: the unmatched CSS
+definitions are runtime values from CardGrid, GradientGrainy, previews,
+Overlay, covers, PickerList, Workspace, Table and Entry; EditableText's
+caret-room variable has an intentional documented fallback. Retain
+those and all design-system tokens. WindowTabs uses the existing icon
+slot and padding tokens to derive the compact cell's 32px width, uses
+the existing 16px token for split separators, and removes a redundant
+compact inline padding rule. No change to the user's current tab widths,
+auto-hide, hover, close hit targets, motion or layout owners. Read
+WindowTabs/WorkspaceTabs, Entry and the tab strip styles. No style
+computed-state, native, browser, lint, build or test checks run.
+Actual visual/keyboard and lifecycle qualification remains pending.
 
 ## Progress (16 original findings; not a release readiness measure)
 
 10 source-verified and published: A01–A06, B01, B03, B04, B06.
 6 published without rerunning tests: A07, A08, B02, B05, B07, B08.
-All sixteen original findings are published. The separate final cross-cutting
-source cleanup (excluding all token removals) is authorised for publication in this checkpoint; it is not
-release qualification. No tests, typecheck, lint, build, install or native/
+All sixteen original findings and the separate cross-cutting cleanup are
+published. The header attachment/CSS refinement is source-reviewed and
+authorised for publication in this checkpoint; it is not release qualification. No tests, typecheck, lint, build, install or native/
 browser runs performed after the user's instruction to skip tests.
 
 ## Remaining cleanup and qualification
 
-1. Confirm publication of this final source checkpoint on the latest verified
-   branch; preserve concurrent user work.
-2. Qualify A07, A08, B02, B05, B07, B08 and the final cleanup once checks are
-   authorised. Retire older schema upgrade paths only with authorised
-   equivalence evidence, not guesses about existing data.
-3. Review rendered CSS states and NoteView header/portal/focus lifetimes with
-   targeted checks. No uncertain selector/token removal or hook change in
-   this source-only checkpoint.
+1. Confirm publication of the authorised header attachment/CSS refinement,
+   checking the latest branch and preserving concurrent user work.
+2. Qualify A07, A08, B02, B05, B07, B08 and both cross-cutting checkpoints
+   once checks are authorised. Retire older schema upgrade paths only with
+   authorised equivalence evidence, not guesses about existing data.
+3. Verify actual rendered CSS states, NoteView header/portal/focus lifetimes
+   and the four historical hook warnings. No removal of design-system tokens
+   or uncertain selectors.
 4. Full pinned/installed owner CLI/MCP and desktop suite, baseline catalogue
    failures, browser/accessibility, macOS caret/close/window chrome and media,
    and manual regression/user acceptance. A fresh locked install is pending.
@@ -511,7 +547,8 @@ treat source review as release or merge qualification. Delete this task ledger
 only at the actual merge gate after transferring lasting facts and receiving
 merge approval.
 
-Next action: confirm the authorised publication against B08, then review
-NoteView header/portal/focus ownership and CSS consistency without tests,
-without removing design-system tokens or altering approved visuals. Do not
-merge or retire historical data-preserving paths without approval/evidence.
+Next action: confirm publication of the authorised header attachment/CSS
+refinement, then review the current Structured schema upgrade paths and
+record which existing readers remain necessary. Do not merge or retire
+historical data-preserving paths without approval/evidence. No tests by
+user direction.
