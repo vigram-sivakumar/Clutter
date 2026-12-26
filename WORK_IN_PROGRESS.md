@@ -29,7 +29,12 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   profile changed. B07 was published at `fc500ded883cb940585963e5a62c9519328806f3`
   (26 December IST). All fourteen base and new blob identities matched;
   candidate was one commit ahead with exactly fourteen paths. Non-forced
-  ref update verified. No tests rerun. B08 is authorised for publication without rerunning checks.
+  ref update verified. No tests rerun. B08 was published at
+  `05c0f3d55f880cd873b742b4c948f5c4d56534ab` (26 December IST).
+  Exact candidate compare was one commit ahead of B07, with seventeen paths
+  (sixteen modifications and one deletion); non-forced branch ref verified.
+  Final cross-cutting cleanup is authorised for publication on that reviewed
+  base, with tokens.css and theme.css unchanged.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -430,38 +435,83 @@ independent close/selection, sequential identity, checked menu keyboard
 activation; adapted existing Storybook interaction and browser slot
 geometry assertions. No tests, build, typecheck, lint, accessibility
 audit or native interaction checks run by user direction. Browser and
-screen-reader/native behaviour remains unqualified. B08 authorised for publication in this checkpoint without tests; no merge.
+screen-reader/native behaviour remains unqualified. B08 published at `05c0f3d55f880cd873b742b4c948f5c4d56534ab` without tests; no merge.
+
+## Cross-cutting cleanup — implemented, source-reviewed, awaiting publication
+
+Reviewed the previous advisory unused report against the current source,
+native/bundler entry points, package exports, locked dependencies, styles,
+Storybook and direct test imports. An unused export is not necessarily unused
+logic: editor commands, dynamic host entry points, declarations and internal
+helpers still have live consumers. Retained those owners instead of deleting
+them to satisfy the advisory report. Retired the unused blockCommands alias,
+the image visibility helper and its thumbnail re-export, and the unreachable
+overlay return-target helper/re-export; existing insertion, media presentation,
+menu exit and return-focus owners remain unchanged.
+
+User decision: preserve the complete design system, including all 33
+previously proposed token removals, for future use. Restored tokens.css
+byte-for-byte to the B08 base; theme.css remains untouched. An unused token
+alone is not grounds for deleting an intentional design-system definition.
+Breadcrumb typography now references the defined shared letter-spacing
+token; the checked menu switch and Card story no longer reference
+nonexistent fallback tokens. Read PageBreadcrumb and its live app
+topbar caller, OverflowMenu and WorkspaceTabs, Card and FolderCardGrid,
+AppThumbnail and PageHeaderControls, the image presentation hook and its
+thumbnail/progressive consumers, Overlay interaction owner and its live
+Overlay/Menu callers, and the editor's insertion plugin and replica.
+
+Removed two unused root testing-library declarations and their twelve
+exclusively reached development lock nodes. Removed an unused editor package
+Core declaration (no editor source imports it). The runtime's direct
+ProseMirror state/tables/view and Yjs test imports now explicitly declare
+the existing exact locked versions as devDependencies. Preserved the desktop
+composition dependencies and all remaining locked package resolutions.
+No npm install or lock regeneration was run. Source inspection is not a
+fresh installation check. Updated the active resume guide to remove stale
+sample-only, deferred folder pages/Inbox/placement, and inactive topbar
+claims; durable product decisions remain in their existing authorities.
+
+The previous hook lint found four warnings in NoteView. Three memo dependency
+pairs retain per-page/pane header host identity deliberately: changing them
+without checking detach/attach and DOM portal lifetimes could reuse hosts
+across documents. The fourth focus effect warning needs the same targeted
+lifecycle review. Do not suppress warnings or remove required dependencies to
+make lint appear clean. Current lint was not run. No runtime changes to
+editor selection, Core commands, CLI/MCP, persistence, or native host.
 
 ## Progress (16 original findings; not a release readiness measure)
 
 10 source-verified and published: A01–A06, B01, B03, B04, B06.
-A07, A08, B02 and B05 published without tests; verification pending.
-Fifteen findings previously published; publication of this B08 checkpoint brings that count to sixteen of sixteen. Final cross-cutting review and qualification remain open. Additional cross-cutting CSS and final platform
-verification remain outside this count.
+6 published without rerunning tests: A07, A08, B02, B05, B07, B08.
+All sixteen original findings are published. The separate final cross-cutting
+source cleanup (excluding all token removals) is authorised for publication in this checkpoint; it is not
+release qualification. No tests, typecheck, lint, build, install or native/
+browser runs performed after the user's instruction to skip tests.
 
-## Remaining cleanup (open; not implemented)
+## Remaining cleanup and qualification
 
-1. Finish A08 verification and determine whether older upgrade paths can be
-   retired safely, using authorised schema evidence, not guessed versions.
-2. Qualify B02 and A07 when tests are authorised; pending folder-open activity
-   remains a distinct deferred capability.
-3. Qualify B05, B07 and B08 when tests are
-   authorised; preserve approved chrome, overlay and keyboard behaviour.
-4. Review remaining CSS under actual rendered computed states before deleting
-   declarations, tokens or components; finish remaining verified-only unused
-   exports/dependencies, stale guidance and hook warnings.
-5. Full pinned/installed owner CLI/MCP and desktop suite, baseline catalogue
+1. Confirm publication of this final source checkpoint on the latest verified
+   branch; preserve concurrent user work.
+2. Qualify A07, A08, B02, B05, B07, B08 and the final cleanup once checks are
+   authorised. Retire older schema upgrade paths only with authorised
+   equivalence evidence, not guesses about existing data.
+3. Review rendered CSS states and NoteView header/portal/focus lifetimes with
+   targeted checks. No uncertain selector/token removal or hook change in
+   this source-only checkpoint.
+4. Full pinned/installed owner CLI/MCP and desktop suite, baseline catalogue
    failures, browser/accessibility, macOS caret/close/window chrome and media,
-   and manual regression/user acceptance. Existing task/tag/Trash/link
-   discovery and other deferred product features are not newly implemented.
+   and manual regression/user acceptance. A fresh locked install is pending.
+5. Folder-open activity, task/tag/Trash/link discovery and other deferred
+   product features are separate scope, not part of this cleanup.
 
 Prior phase evidence, approved product decisions, and qualified and deferred
 checks remain in the historical ledger and linked permanent documents. Do not
-treat the current source results as release or merge qualification. Delete
-this task ledger only at the actual merge gate after transferring lasting
-facts and receiving merge approval.
+treat source review as release or merge qualification. Delete this task ledger
+only at the actual merge gate after transferring lasting facts and receiving
+merge approval.
 
-Next action after B08 publication: complete the cross-cutting CSS,
-dependency and guidance review using current source and authorised evidence.
-Qualify A07, A08, B02 and B05 when tests are authorised; do not retire
-historical data-preserving paths without schema evidence.
+Next action: confirm the authorised publication against B08, then review
+NoteView header/portal/focus ownership and CSS consistency without tests,
+without removing design-system tokens or altering approved visuals. Do not
+merge or retire historical data-preserving paths without approval/evidence.

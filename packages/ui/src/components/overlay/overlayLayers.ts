@@ -330,25 +330,6 @@ export function menuExitChain(entry: OpenOverlay): OpenOverlay[] {
   return chain;
 }
 
-/** Capture a command menu's actual return control before the entire
- * menu interaction closes. Direct/modal requests keep their old policy. */
-export function captureActiveOverlayReturnTarget(): HTMLElement | null {
-  const entry = layerForTarget(document.activeElement);
-  if (!entry || entry.options().modal || !interactionLayers().includes(entry))
-    return null;
-  const menuSurface = surface(entry);
-  if (!menuSurface || !ownedElements(menuSurface, '[role="menu"]').length)
-    return null;
-  const chain = menuExitChain(entry);
-  const options = chain[chain.length - 1]!.options();
-  const target = options.returnFocusRef
-    ? options.returnFocusRef.current
-    : origin(options);
-  return target?.isConnected && target.getAttribute('aria-hidden') !== 'true'
-    ? target
-    : null;
-}
-
 export function isRegisteredPortal(node: HTMLElement): boolean {
   return openOverlays.some((entry) => portal(entry) === node);
 }

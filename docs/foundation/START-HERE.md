@@ -58,8 +58,8 @@ acceptance and installed localhost/browser checks remain outstanding at their
 recorded scopes. Note/folder Duplicate now uses shared Core commands and new
 identities, prefixes only the selected root with Copy of, and excludes trashed
 notes and folder branches. Task values remain unchanged. Sidebar duplication
-keeps the current view; the note topbar opens its accepted copy. Folder pages
-remain deferred. Schema 22 allows identical folder names across operations.
+keeps the current view; the note topbar opens its accepted copy. Schema 22
+allows identical folder names across operations.
 Current duplication verification and native limitations are in the branch ledger.
 Step 2 connects the title-section Description action to the current note metadata
 commands through the profile resource owner, including schema 17 and the separate
@@ -81,7 +81,9 @@ order, with peer refresh and unchanged document versions. No success toast.
 Native acceptance and installed localhost integration remain pending.
 Schema21 completes safe Note placement/lifecycle over that metadata owner:
 folder-row + creates a note inside that folder, while heading + creates a root
-folder. Direct Move/Trash/Restore/purge and containing-folder operations retain
+folder. The ordinary note action uses its active default template in Core, if
+assigned; deliberate blank or explicit content bypasses it. Direct
+Move/Trash/Restore/purge and containing-folder operations retain
 note/task/history/media identity through the shared Core. Cross-Space moves
 settle source windows and reconcile confirmed unavailable history references
 without changing tab identity or creating a dummy note. Reversible Trash keeps
@@ -117,46 +119,38 @@ editor are ready. Fresh profile builds use the shared store and the name-only
 welcome flow ported from Markdown main. After creation, the shell displays the
 Space name and saved notes. On reopen, the profile shell appears before the
 saved note's editor is prepared. Light and dark themes follow system appearance.
-The disposable sidebar
-includes Notes, Daily Notes with a calendar, Tasks, and Tags with sample
-records. Resource menus share one action catalog and resource profiles.
-Drag the sidebar's right edge to resize it. Click that edge or the sidebar
-toggle to collapse it. The toggle and the left edge reopen it. The chosen
-width and visibility last for the current window session.
-Sample favorites, task completion, sorting, disclosure, and selection are
-local UI behavior. Live note/task commands will be connected incrementally.
-The top Create button opens the shared catalog’s Create menu. New note is
-connected in the profile workspace.
-Notes folders support creation, combined metadata editing, icon picking and
-movement within or between Spaces through the same Core as CLI and MCP.
-Folder Favorites persist on their folder records and refresh across windows.
-Add/remove them through the same folder menu in the tree or flat Favorites
-shortcut. Shortcuts keep the folder icon and actions; nested folders can be
-favorited without expanding their parents. Saved note Favorites now share the
-flat shortcuts and existing menu catalogue.
-The flag follows the folder ID across moves and is removed with its Space.
-CLI favorite/unfavorite and MCP folder.update use the same guarded Core patch.
-The folder tree and Favorites menu offer **Move to Trash** through the shared
-Core, CLI and named MCP command. Trashed folders and their descendants leave
-the active lists. The immediate action offers Undo using the same guarded
-Core restore command. Restore and guarded permanent deletion are available through
-CLI/MCP. The footer Trash view remains deferred. There is no separate Archive
-lifecycle. Scope is folders/subfolders and unshared icons, not unfiled notes/tasks.
-Each level has persistent Name/Created/Last edited/Last opened/Manual ordering;
-item dates and opened activity are accessible through shared resource commands.
-Disclosure, Show more and sidebar layout restore per window/Space; sort/manual
-settings refresh across windows. Single-folder dragging reorders/reparents through folder.move with optional
-position; positional drops under any sort make the destination Manual. Shared
-main visuals, temporary More reveal, scrolling and cancellation are retained.
-Multi-select and animation improvements remain deferred. Move
-uses the imported tree/search picker and New folder overlay. Its move toast has
-an arrow-down-right leading icon and trailing Undo, using the same guarded Core
-move to restore the original Space/parent. Current folders
-contain subfolders and icon metadata; note-folder placement and note transfer
-remain future work. New subfolder in the folder menu reuses the existing dialog;
-the folder row + still creates a subfolder until the joint safety gate passes. Unfiled notes stay in their Space, accessible through page
-commands and open editors, and do not appear under Folders. The Inbox view is
-deferred. See [folder usage and scope](../development.md#folder-commands).
+The live Notes sidebar projects saved Notes and Templates folders, Favorites,
+Inbox (the collection for unfiled notes) and Daily Notes. Tasks and Tags show
+that discovery is not available; synthetic records remain for component
+previews. Sidebar width, visibility, disclosure and Show more restore per
+window/Space. Drag the sidebar edge to resize; use the resize edge or sidebar
+toggle to collapse it, and the toggle or left edge to reopen it.
+
+The New tab offers note, folder and Daily Note creation and recent notes;
+Task and Search are visibly unavailable. Folder-row + creates an ordinary
+note using the default template policy in Core, while the heading + creates
+a root folder. Notes folder menus offer Empty note, New subfolder and From
+template; the collection dropdown offers Empty note, New folder and From
+template before its separate Default template group. Templates collections
+offer Empty template, New folder and From template (New subfolder in folder
+context menus); they create template-role pages and have no default setting.
+See [P-29](product-contracts.md) and the
+[shared resource menus](../architecture.md#shared-resource-menus).
+
+Notes/folders support persisted metadata, Favorites, duplication, placement,
+movement, Trash and guarded restore through the shared Core, CLI and MCP.
+Trash removes resources from active lists; the immediate UI action offers
+guarded Undo. Permanent deletion is available through the guarded command
+and applicable resource menus; the standalone Trash view remains deferred.
+There is no separate Archive lifecycle.
+Collections use persisted Table/List/Card layouts, shared properties and
+Name/Created/Last edited/Last opened/Manual ordering. Folder cards and
+selection use the same live membership and commands. Positional folder
+drops set Manual; collection drags revalidate origin and destination before
+the same move/placement path. Scope and remaining verification are in
+[architecture](../architecture.md) and the branch ledger. Folder opened
+activity is not yet recorded by the live folder-open path.
+See [folder usage and scope](../development.md#folder-commands).
 The footer Space selector shows all Spaces in a local profile, including ones
 created through the shared CLI or MCP command. Selecting another Space checks
 pending work before changing this window. Reopening restores its chosen Space
@@ -186,17 +180,13 @@ The workspace shows the shared Page frame. Preview and saved-note title
 sections now share the main-derived controls, centered content column,
 title typography and gap-based page layout. The saved note retains its
 single ProseMirror title/body surface, pane scroll and description widget.
-The shared PageBanner above the title/top cover now identifies Note Trash
-and provides Restore (or Restore folder for inherited Trash). The topbar displays disabled Back
-and Forward buttons. Its sample breadcrumb opens a location menu with disabled
-navigation choices and a tick beside the current page. The sample topbar More actions
-button previews the shared note profile, with all actions disabled. Saved notes
-use that profile with the connected Favorites action. A workspace
-in a disposable session with no open note shows the sample Project kickoff title and emoji in the
-document area. Click the sample icon to open the Emoji and Image picker.
-Emoji, image links and local images update the header and breadcrumb for
-the current window session. After removing the icon, use Change icon from
-the title-section menu to add it back. Cover image opens a picker with
+The shared PageBanner identifies trashed notes and folders and supplies
+guarded Restore (or Restore folder for inherited Trash). Per-pane Back and
+Forward follow navigation history; the topbar shows the active resource's
+breadcrumb and catalogue menu. Saved note and folder identity edits use the
+same Core metadata and resource actions as the sidebar and peer clients.
+Sample pages and their local icon/description interactions are preview
+fixtures, not live saved resources. Cover image opens a picker with
 Images, Link, and Unsplash sources. Images accepts local uploads. Unsplash
 browses the Editorial feed, supports search and shuffle, and shows a loader
 while fetching the photo list. Search disables autocorrection and spell checking.
@@ -260,10 +250,11 @@ native development Terminal behavior, and pending-operation timing during quit.
 The editor marquee and build 91 Control+click observations remain at their
 recorded scopes. Selection dots are deferred by the user.
 
-Live sidebar data and commands, the page topbar and collection interface,
-remaining navigation UI, search, properties, interchange, and other planned
-features need their own implementation slices. Windows/browser builds and
-installed storage, security, durability, scale, and distribution remain open.
+Task/tag discovery, standalone Trash, search, copy-link semantics, note
+properties, interchange, and other deferred features need their own approved
+implementation slices. The current branch ledger distinguishes published
+source changes from executed checks and outstanding qualification.
+Windows/browser builds and installed storage, security, durability, scale, and distribution remain open.
 
 Use the current [implementation plan](rebuild/stage3-implementation-plan.md)
 and the branch ledger for continuation.

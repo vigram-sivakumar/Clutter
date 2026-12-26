@@ -4,7 +4,6 @@ import { thumbnailClassName, thumbnailStyle } from './thumbnailPresentation';
 import { useImagePresentation } from '../image-picker/useImagePresentation';
 export {
   useImagePresentation as useThumbnailLoadState,
-  hasVisibleImage as hasVisibleThumbnail,
 } from '../image-picker/useImagePresentation';
 function ThumbnailFrame({
   loadState,

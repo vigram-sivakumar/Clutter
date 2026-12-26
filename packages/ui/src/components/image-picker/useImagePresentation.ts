@@ -122,7 +122,3 @@ export function useImagePresentation(src: string, retention?: ImageRetention, ti
     showSpinner: replacing && spinnerAttempt === current,
   };
 }
-
-export function hasVisibleImage(state: ImagePresentation): boolean {
-  return state.status === 'loaded' || !!state.retainedImage || !!state.retainedFallback;
-}

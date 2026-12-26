@@ -39,7 +39,6 @@ import {
 // register another dispatcher or reach into the internal layer registry.
 export {
   captureOverlayOrigin,
-  captureActiveOverlayReturnTarget,
   hasModalOverlay,
   hasOpenOverlay,
   mayRestoreOverlayFocus,

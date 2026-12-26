@@ -13,7 +13,7 @@ const Frame = ({ width = 240, children }) => <div style={{ width, display: 'grid
 const Body = ({ cover = false }) => (
   <>
     {cover && <img src={sampleWide} alt="" style={{ width: '100%', height: 96, objectFit: 'cover', borderRadius: 'var(--radius-sm)', flex: 'none' }} />}
-    <div style={{ flex: 1, minHeight: 0, background: 'var(--surface-sunken, var(--surface-hover))', borderRadius: 'var(--radius-sm)' }} />
+    <div style={{ flex: 1, minHeight: 0, background: 'var(--surface-hover)', borderRadius: 'var(--radius-sm)' }} />
   </>
 );
 

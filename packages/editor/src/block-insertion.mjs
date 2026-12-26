@@ -10,7 +10,6 @@ import {
   createBlockDefinitions,
 } from './block-definitions.mjs';
 import { afterSubtree } from './block-structure.mjs';
-export const blockCommands = blockDefinitions;
 const key = new PluginKey('block-insertion');
 function queryAt(state, definitions = blockDefinitions) {
   const { $from, empty } = state.selection;

@@ -144,6 +144,11 @@ emitted-app tests, Core/CLI/MCP coverage and the required target macOS/WKWebView
 observations. The existing boundary checker remains the architecture authority.
 Knip is advisory: its dynamic native and bundler entry points need source review
 before anything is removed. Hosted Chromatic and Sentry are not configured.
+Story interactions use
+`storybook/test`; the runtime's direct ProseMirror/Yjs test imports are
+declared as exact test dependencies at the runtime workspace. Package lock
+entries for actual desktop composition and runtime entry points are not
+removed solely because an import scan misses them.
 
 ### Adding or changing a shared component story
 
