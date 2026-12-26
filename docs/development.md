@@ -289,8 +289,12 @@ day; a second create fails with `DAILY_NOTE_EXISTS`, and Trash frees the day.
 moved or duplicated. The named MCP `clutter_page_create` accepts `role` and `day`
 and `clutter_page_metadata_list` returns them.
 
-`pages create` translates plain title/body into the editor's existing structured
-page format, with one paragraph per body line. Alternatively supply
+Ordinary `pages create --folder FOLDER_ID` (with no title, body,
+content file or properties) lets Core apply that Notes folder's active default.
+Use `--blank` for an explicit empty note, or combine `--template --blank` to
+create an empty template in Templates. Explicit content/properties bypass the
+default. `pages create` translates supplied plain title/body into the editor's
+existing structured page format, with one paragraph per body line. Alternatively supply
 `--content-file` containing the structured content envelope instead of title
 and body; optionally set typed properties with `--properties JSON`.
 `--page-id` is optional; otherwise a stable ID is derived from the Space and
@@ -342,7 +346,7 @@ For an uncertain result, retry the original head, operation ID and inputs.
 
 | Named MCP tool | Core operation and input |
 | --- | --- |
-| `clutter_page_create` | `page.create`: spaceId, pageId, kind, content, properties, optional parentFolderId, operationId |
+| `clutter_page_create` | `page.create`: spaceId, pageId, kind, operationId; optional content, properties, parentFolderId, role, day. Omit content/properties for ordinary default-template resolution; supply either to bypass it. |
 | `clutter_page_list` | `page.list`: spaceId, optional limit/afterId; each page includes its `cover` when it has one |
 | `clutter_page_read` | `page.read`: spaceId, pageId, optional atSequence or atHead |
 | `clutter_page_update` | `page.update`: spaceId, pageId, expectedHead, patch (including plain-title shortcut), optional metadata { expectedRevision, patch }, operationId |
@@ -608,11 +612,7 @@ in one transaction and advances each transferred folder's revision. Same-Space
 reparenting advances only the moved root; a same-location request is a receipted
 no-op. Cycles, missing destinations and stale revisions
 leave the source intact. Notes, Assets and Templates remain separate areas.
-Note-folder placement is not implemented yet: this slice moves folder trees and
-icons, notes, owned tasks and their history in the same atomic transfer. Unfiled
-notes remain saved in their Space and accessible through page commands and open
-editors. They are excluded from Folders rather than treated as top-level folder
-children. Their Inbox view is deferred; no synthetic folder is created.
+Note placement is implemented using page.create and page.move. A cross-Space folder move transfers its tree, icons, notes, owned tasks and history atomically. Unfiled notes stay in the Space's Inbox view, not the Folders root; no synthetic folder is created.
 
 ### Note and folder duplication
 
@@ -624,10 +624,10 @@ clutter folders duplicate FOLDER_ID --space SPACE_ID --revision FOLDER_REVISION 
 ```
 
 Named MCP tools are `clutter_page_duplicate` and `clutter_folder_duplicate`.
-A Notes folder can have a default template: `clutter folders default-template FOLDER_ID TEMPLATE_ID|none --space SPACE_ID --revision FOLDER_REVISION` (`folder.update` with `defaultTemplateId`; a live template of the Space, `NOT_A_TEMPLATE` otherwise, `FOLDER_HAS_NO_DEFAULT_TEMPLATE` on a Templates folder). Only the app's plus button makes a note from it; `pages create` stays blank. The stored choice is kept if the template is trashed, and a duplicated folder does not copy it (schema 27).
-A note from a template: `clutter pages from-template TEMPLATE_ID [--folder FOLDER_ID] --space SPACE_ID --head CONTENT_HEAD --revision METADATA_REVISION` (the same `page.duplicate` with `fromTemplate`; the copy is an ordinary note keeping the template's title; a non-template is refused with `NOT_A_TEMPLATE`).
+A Notes folder can have a default template: `clutter folders default-template FOLDER_ID TEMPLATE_ID|none --space SPACE_ID --revision FOLDER_REVISION` (`folder.update` with `defaultTemplateId`; a live template of the Space, `NOT_A_TEMPLATE` otherwise, `FOLDER_HAS_NO_DEFAULT_TEMPLATE` on a Templates folder). Core applies it for ordinary creation across UI, CLI and MCP; explicit empty creation or supplied content/properties bypasses it. The stored choice is kept if the template is trashed, and a duplicated folder does not copy it (schema 27).
+Apply a template: `clutter pages from-template TEMPLATE_ID [--folder FOLDER_ID] [--template] --space SPACE_ID --head CONTENT_HEAD --revision METADATA_REVISION`. Omit `--template` for an ordinary note in Notes; include it for a new template in Templates. Both keep the template title, not a Copy of prefix. The named MCP operation is `clutter_page_duplicate` with `fromTemplate: { parentFolderId, role? }` (omit role or use note for Notes; template for Templates, null parent denotes the area's top level). Core refuses non-template sources and mismatched destinations. Templates have no default template.
 They take the same IDs, guards and operation ID. Retain the entire request on
-retry; an exact replay returns the same copied identities. Only the selected
+retry; an exact replay returns the same copied identities. For ordinary duplication only, the selected
 note title or folder name gets `Copy of `, with no number. An untitled note's copy
 stays untitled. Subfolder/note names
 inside a copied folder remain unchanged. Copying a copy adds another prefix.

@@ -328,7 +328,8 @@ test('system views are title only, an unknown view is not found, and every sideb
       window.render = selectedViewId => root.render(<ToastProvider><WorkspaceSidebar spaceName="Space" spaceId="s"
         spaces={[{spaceId:'s',displayName:'Space'}]} folders={[]} selectedViewId={selectedViewId}
         onOpenView={id => window.opened.push(id)} /></ToastProvider>);
-      window.pane = viewId => root.render(<ViewPane model={{ selectPane() {} }} tabId="t" paneId="p" viewId={viewId} visible active />);
+      window.created = [];
+      window.pane = viewId => root.render(<ToastProvider><ViewPane model={{ selectPane() {}, create(...args) { window.created.push(args); }, openDailyNote(day) { window.created.push(day); } }} tabId="t" paneId="p" viewId={viewId} visible active /></ToastProvider>);
       window.render(null);
     ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
   });
@@ -353,17 +354,37 @@ test('system views are title only, an unknown view is not found, and every sideb
     dom.window.opened.length = 0;
     doc.querySelector('[role="tab"][aria-label^="Tasks"]').click();
     await wait(() => row('Tasks'));
+    assert.match(doc.body.textContent, /Tasks are not available yet/);
+    assert.doesNotMatch(doc.body.textContent, /all clear for today/);
     row('Task inbox').click(); row('Tasks').click();
     assert.equal(JSON.stringify(dom.window.opened), JSON.stringify(['task-inbox', 'tasks']));
     dom.window.render('tasks');
     await wait(() => selected('Tasks'));
     assert.equal(selected('Task inbox'), false);
     // The page is the shared shell with a title only.
+    doc.querySelector('[role="tab"][aria-label="Tags"]').click();
+    await wait(() => doc.body.textContent.includes('Tags are not available yet'));
+    assert.doesNotMatch(doc.body.textContent, /No tags yet/);
+    dom.window.pane('tasks');
+    await wait(() => doc.querySelector('section[aria-label="Tasks pane"]'));
+    assert.match(doc.body.textContent, /Tasks are not available yet/);
     dom.window.pane('unsorted');
     await wait(() => doc.querySelector('section[aria-label="Inbox pane"]'));
     assert.equal(doc.querySelector('[data-view="unsorted"]') !== null, true);
     assert.equal(doc.querySelector('.page-title-section')?.textContent.includes('Inbox'), true);
     assert.equal(doc.querySelector('[aria-label="More actions"], [aria-label="Change icon"]'), null, 'no icon or menu is drawn');
+    dom.window.pane('new-tab');
+    await wait(() => doc.querySelector('[data-card="new-task"]'));
+    const task = doc.querySelector('[data-card="new-task"]');
+    assert.ok(task.hasAttribute('data-disabled'));
+    assert.match(task.textContent, /Coming soon/);
+    assert.equal(task.querySelector('[role="button"], [tabindex="0"]'), null);
+    task.querySelector('.card').click();
+    assert.deepEqual(Array.from(dom.window.created), []);
+    const search = doc.querySelector('input[type="search"]');
+    assert.equal(search.disabled, true);
+    assert.match(search.placeholder, /Coming soon/);
+    assert.equal(doc.querySelectorAll('.create-cards [role="button"]').length, 3, 'real create actions remain available');
     dom.window.pane('nope');
     await wait(() => doc.querySelector('section[aria-label="View not found pane"]'));
     assert.deepEqual(errors, []);

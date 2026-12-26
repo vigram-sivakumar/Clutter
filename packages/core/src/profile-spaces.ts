@@ -1,8 +1,8 @@
-import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, parseResourceOpened, folderNameKey, toBase64 } from './contracts.ts';
-import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput, FolderCover, UnsplashCover } from './contracts.ts';
+import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, parseResourceOpened, folderNameKey, toBase64, isActiveCollectionPage, isNewUnsplashSelection } from './contracts.ts';
+import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput, FolderCover, UnsplashCover, FolderArea, PageCreateCommand } from './contracts.ts';
 import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore, PageEngine, PageTransfer } from './ports.ts';
-import { normalizePropertySettings } from './collection-properties.ts';
-import { activeFolderCopySources, planResourceDuplication } from './resource-duplication.ts';
+import { compactPropertyRequest } from './collection-properties.ts';
+import { activeFolderCopySources, defaultTemplateForCreation, planResourceDuplication } from './resource-duplication.ts';
 import { reportCommandFailure, type CommandFailureObserver } from './command-diagnostics.ts';
 
 type CoverInput = NonNullable<Extract<ProfileCommand, { method: 'folder.update' }>['patch']['cover']>;
@@ -27,10 +27,14 @@ export class ProfileSpaces {
 
   /** Core owns semantic task placement; storage only sees the exact root
    * set and expected heads. No parsing of encoded content in the adapter. */
+  private folderArea(spaceId: string, folderId: string): FolderArea | undefined {
+    return (['notes', 'templates', 'assets'] as const).find(area =>
+      this.store.listFolders(spaceId, area, undefined, 'all').some(folder => folder.folderId === folderId));
+  }
+
   private folderTransferPages(spaceId: string, folderId: string): PageTransfer[] {
-    // A folder's descendants are in its own area (a templates folder has templates folders and template pages).
-    const area = (['notes', 'templates'] as const).find(candidate =>
-      this.store.listFolders(spaceId, candidate, undefined, 'all').some(folder => folder.folderId === folderId)) ?? 'notes';
+    // A folder's descendants are in its own area.
+    const area = this.folderArea(spaceId, folderId) ?? 'notes';
     const folders = this.store.listFolders(spaceId, area, undefined, 'all');
     const ids = new Set([folderId]);
     // Include all descendants, including independently trashed folders.
@@ -65,15 +69,24 @@ export class ProfileSpaces {
     return pages;
   }
 
-  private noteSortProjections(spaceId: string, parentFolderId: string | null) {
-    if (parentFolderId === null) return [];
+  private noteSortProjections(spaceId: string, area: FolderArea | undefined, parentFolderId: string | null) {
+    if (!area) return [];
     return this.store.listPageMetadata(spaceId).filter(page =>
-      page.parentFolderId === parentFolderId && page.status !== 'trashed').map(page => {
+      isActiveCollectionPage(page, area, parentFolderId)).map(page => {
       if (!this.engine) throw new Fault('PAGE_TRANSFER_UNAVAILABLE');
       const root = this.store.space(spaceId).load(page.pageId);
       if (!root) throw new Fault('PAGE_TRANSFER_CONFLICT');
       return { pageId: page.pageId, expectedHead: root.head, title: this.engine.project(root).title || 'New note' };
     });
+  }
+
+  /** Host settlement uses the same accepted default resolution as the create command. Exact retries need no source hold. */
+  defaultCreationPageIds(command: PageCreateCommand, principal: Pick<Principal, 'scopes' | 'peerId'>): string[] {
+    if (!principal.scopes.includes('read') || !principal.scopes.includes('write')) throw new Fault('FORBIDDEN');
+    const source = this.store.space(command.spaceId);
+    if (source.outcome(command)) return [];
+    const selected = defaultTemplateForCreation(source, command);
+    return selected ? this.noteTransferPages(command.spaceId, new Set([selected.template.pageId])).map(page => page.pageId) : [];
   }
 
   affectedPageIds(command:ProfileCommand,principal:Pick<Principal,'scopes'|'peerId'>):string[] {
@@ -98,14 +111,6 @@ export class ProfileSpaces {
     if ('payload' in avatar)
       return this.store.publishAvatarImage(avatar.mime, fromBase64(avatar.payload));
     return avatar;
-  }
-
-  private currentFolderCover(spaceId: string, folderId: string): FolderCover | undefined {
-    for (const area of ['notes', 'assets', 'templates'] as const) {
-      const folder = this.store.listFolders(spaceId, area, undefined, 'all').find(item => item.folderId === folderId);
-      if (folder) return folder.cover;
-    }
-    return undefined;
   }
 
   /** An uploaded cover is stored once by hash like a folder icon; a link or Unsplash photo is kept as given. */
@@ -206,8 +211,8 @@ export class ProfileSpaces {
       if (command.method === 'collection.view.update') {
         if (command.sort?.key === 'manual' && command.sort.descending) throw new Fault('INVALID_REQUEST');
         if (!command.sort && command.manualOrder === undefined && command.properties === undefined && command.layout === undefined) throw new Fault('INVALID_REQUEST');
-        // No saved choices has one stored form: null clears, and empty layouts are dropped.
-        const properties = command.properties === undefined ? undefined : normalizePropertySettings(command.properties ?? undefined) ?? null;
+        // Preserve the established request fingerprint; canonical accepted settings are resolved inside the store transaction.
+        const properties = command.properties === undefined ? undefined : compactPropertyRequest(command.properties ?? undefined) ?? null;
         const view = this.store.updateCollectionView(command.spaceId, command.area, command.parentFolderId,
           command.expectedRevision, command.sort, command.manualOrder, properties, command.layout, operation);
         return { ok: true, value: { ...view, operationId: operation.id } };
@@ -237,7 +242,7 @@ export class ProfileSpaces {
         const pages = command.spaceId === command.destinationSpaceId ? undefined
           : this.folderTransferPages(command.spaceId, command.folderId);
         const folder = this.store.moveFolder(command.spaceId, command.folderId, command.expectedRevision,
-          command.destinationSpaceId, command.parentFolderId, operation, parseSpaceCreatedAt(this.now())!, command.position, pages, command.position ? this.noteSortProjections(command.destinationSpaceId, command.parentFolderId) : undefined);
+          command.destinationSpaceId, command.parentFolderId, operation, parseSpaceCreatedAt(this.now())!, command.position, pages, command.position ? this.noteSortProjections(command.destinationSpaceId, this.folderArea(command.spaceId, command.folderId), command.parentFolderId) : undefined);
         return { ok: true, value: { ...folder, operationId: operation.id } };
       }
       if (command.method === 'folder.rename' || command.method === 'folder.update') {
@@ -257,15 +262,14 @@ export class ProfileSpaces {
         if (input.description !== undefined) patch.description = input.description?.trim() || null;
         if (input.icon !== undefined) patch.icon = input.icon && await this.prepareAvatar(input.icon);
         if (input.cover !== undefined) patch.cover = input.cover && await this.prepareCover(input.cover);
-        const previousCover = patch.cover?.provider === 'unsplash' ? this.currentFolderCover(command.spaceId, command.folderId) : undefined;
-        const folder = this.store.updateFolder(command.spaceId, command.folderId,
+        const outcome = this.store.updateFolder(command.spaceId, command.folderId,
           command.expectedRevision, patch, operation, parseSpaceCreatedAt(this.now())!);
-        // Provider reporting follows an accepted selection, outside the save path. An exact operation replay
-        // already holds this photo, so it never reports again (the same rule as a note cover).
+        // Report only after a fresh acknowledged transaction, never by inferring
+        // freshness from the current cover. The note path has the same policy.
         const cover = patch.cover;
-        if (cover?.provider === 'unsplash' && !(previousCover?.provider === 'unsplash' && previousCover.photoId === cover.photoId))
+        if (!outcome.replayed && cover?.provider === 'unsplash' && isNewUnsplashSelection(outcome.previousCover, cover))
           void Promise.resolve().then(() => this.onCoverSelected?.(cover)).catch(() => {});
-        return { ok: true, value: { ...folder, operationId: operation.id } };
+        return { ok: true, value: { ...outcome.folder, operationId: operation.id } };
       }
       if (command.method === 'space.delete')
         return { ok: true, value: this.store.deleteSpace(command.spaceId, command.confirmationName, operation) };

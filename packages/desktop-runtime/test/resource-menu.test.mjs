@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildCollectionCreateMenu, buildCollectionPreferencesMenu, buildCreateMenu, buildResourceMenu, buildSpaceMenu } from '../../ui/src/features/resource-actions/buildResourceMenu.ts';
+import { buildCollectionItemMenu, buildCollectionCreateMenu, buildCollectionPreferencesMenu, buildCreateMenu, buildResourceMenu, buildSpaceMenu } from '../../ui/src/features/resource-actions/buildResourceMenu.ts';
 import { folderSortMenu, sortKeyFromAction, sortKeys } from '../../ui/src/features/resource-actions/sortChoices.mjs';
 import { menuActions } from '../../ui/src/features/resource-actions/resourceActions.ts';
 import { createMenuProfile, resourceMenuProfiles } from '../../ui/src/features/resource-actions/resourceMenuProfiles.ts';
@@ -53,10 +53,11 @@ test('folder sorting is supplied by the caller and runs only enabled choices for
   const folder = { kind: 'folder', id: 'projects' };
   const calls = [];
   const editMenu = buildResourceMenu(folder, { 'edit': id => calls.push(id) });
-  assert.equal(editMenu.items[0].label, 'New subfolder');
-  assert.equal(editMenu.items[0].icon, 'plus');
-  assert.equal(editMenu.items[1].label, 'Edit');
-  assert.ok(editMenu.items[1].separatorBefore);
+  assert.deepEqual(editMenu.items.slice(0, 3).map(item => item.label), ['Empty note', 'New subfolder', 'From template']);
+  assert.equal(editMenu.items[0].icon, 'note');
+  assert.equal(editMenu.items[1].icon, 'plus');
+  assert.equal(editMenu.items[3].label, 'Edit');
+  assert.ok(editMenu.items[3].separatorBefore);
   assert.equal(editMenu.items.find(item => item.id === 'copy-path').label, 'Copy link');
   const create = buildResourceMenu(folder, { 'new-subfolder': id => calls.push(id) });
   create.onSelect('new-subfolder');
@@ -243,13 +244,18 @@ test('collection Preferences and Create menus take their actions, order and divi
 
   const create = buildCollectionCreateMenu(target, { 'add-folder': id => calls.push(['folder', id]) });
   assert.deepEqual(create.items.map(item => [item.id, item.label, item.disabled === true, item.separatorBefore === true]), [
+    ['empty-note', 'Empty note', true, false],
     ['add-folder', 'New folder', false, false],
     ['from-template', 'From template', true, false],
     ['select-default-template', 'Select template', true, true],
   ]);
-  assert.equal(create.items[2].groupTitle, 'Default template');
-  // A Templates page (the top level or a template folder) offers New folder only.
-  assert.deepEqual(buildCollectionCreateMenu(target, { 'add-folder': () => {} }, true).items.map(item => item.id), ['add-folder']);
+  assert.equal(create.items[3].groupTitle, 'Default template');
+  // A Templates page creates templates only, and has no Default template group.
+  assert.deepEqual(buildCollectionCreateMenu(target, { 'add-folder': () => {} }, true).items.map(item => item.label), ['Empty template', 'New folder', 'From template']);
+  const withDefault = buildCollectionCreateMenu(target, { 'empty-note': id => calls.push(['blank', id]) }, false, { name: 'Meeting notes' });
+  assert.equal(withDefault.items[0].id, 'empty-note');
+  withDefault.onSelect('empty-note');
+  assert.deepEqual(calls.at(-1), ['blank', 'fruit']);
   create.onSelect('add-folder'); create.onSelect('from-template');
   assert.deepEqual(calls.at(-1), ['folder', 'fruit']);
 });
@@ -265,4 +271,31 @@ test('Sort by choices live beside the catalog: one key list, one parser, the sav
   assert.deepEqual(items.filter(item => item.icon === 'tick').map(item => [item.id, item.trailing]), [['sort:updated', 'Newest first']]);
   // No saved choice: Core's default (Last edited, newest first).
   assert.equal(folderSortMenu().find(item => item.icon === 'tick').id, 'sort:updated');
+});
+
+test('folder creation actions share one catalogue order across tree, favourites and cards, independent of defaults', () => {
+  const calls = [];
+  const actions = { 'empty-note': id => calls.push(['empty', id]), 'new-subfolder': id => calls.push(['folder', id]), 'from-template': id => calls.push(['template', id]) };
+  for (const build of [buildResourceMenu, buildCollectionItemMenu]) {
+    for (const favorite of [false, true]) {
+      const menu = build({ kind: 'folder', id: 'target', area: 'notes', favorite }, actions);
+      assert.deepEqual(menu.items.slice(0, 3).map(item => [item.label, Boolean(item.disabled)]), [['Empty note', false], ['New subfolder', false], ['From template', false]]);
+      assert.equal(menu.items[3].label, 'Edit');
+      assert.ok(menu.items[3].separatorBefore);
+      menu.onSelect('empty-note'); menu.onSelect('new-subfolder'); menu.onSelect('from-template');
+      assert.deepEqual(calls.splice(0), [['empty', 'target'], ['folder', 'target'], ['template', 'target']]);
+    }
+    const template = build({ kind: 'folder', id: 'templates', area: 'templates' }, actions);
+    assert.deepEqual(template.items.slice(0, 3).map(item => item.label), ['Empty template', 'New subfolder', 'From template']);
+    template.onSelect('empty-note');
+    assert.deepEqual(calls.splice(0), [['empty', 'templates']]);
+    assert.deepEqual(build({ kind: 'folder', id: 'trash', status: 'trashed' }, actions).items.map(item => item.id), ['restore', 'delete-permanently']);
+  }
+  for (const defaultTemplate of [undefined, { name: 'Agenda' }]) {
+    const menu = buildCollectionCreateMenu({ kind: 'folder', id: 'target' }, { ...actions, 'add-folder': actions['new-subfolder'] }, false, defaultTemplate);
+    assert.deepEqual(menu.items.slice(0, 3).map(item => [item.label, Boolean(item.disabled)]), [['Empty note', false], ['New folder', false], ['From template', false]]);
+    assert.equal(menu.items[3].groupTitle, 'Default template');
+    menu.onSelect('empty-note');
+    assert.deepEqual(calls.splice(0), [['empty', 'target']]);
+  }
 });

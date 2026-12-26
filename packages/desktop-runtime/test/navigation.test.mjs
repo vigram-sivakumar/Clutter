@@ -1111,3 +1111,40 @@ test('a New tab page is replaced on navigation, stays out of Back history, and i
   assert.equal(nav.activeTab.id, existingTabId);
   assert.equal(nav.closedTabs.length, 0, 'discarding a New tab on switch is not kept in recently closed');
 });
+
+test('New tab-only panes and closed history are discarded by every navigation close path', () => {
+  const nav = new WindowNavigation(ids());
+  nav.open('a');
+  nav.split(NEW_TAB_ENTRY);
+  assert.equal(nav.closePane(nav.activeTab.id, nav.activePane.id), true);
+  assert.deepEqual(nav.closedTabs, []);
+  assert.equal(nav.entry(), 'a');
+  nav.split(NEW_TAB_ENTRY);
+  nav.openFolder('folder');
+  assert.equal(nav.closePane(nav.activeTab.id, nav.activePane.id), true);
+  assert.deepEqual(nav.closedTabs[0].panes[0].history, [folderEntry('folder')]);
+  assert.equal(nav.reopenClosedTab(), true);
+  assert.deepEqual(nav.activePane.history, [folderEntry('folder')]);
+
+  const closed = {
+    id: 'old-new-tab', activePaneId: 'old-pane',
+    panes: [{ id: 'old-pane', history: [NEW_TAB_ENTRY], index: 0, visited: [] }],
+  };
+  const restored = new WindowNavigation(ids(), { ...nav.snapshot(), closed: [closed] });
+  assert.deepEqual(restored.closedTabs, [], 'do not revive a previously saved empty New tab');
+  assert.equal(Object.hasOwn(restored.snapshot(), 'closed'), false);
+});
+
+test('default creation settles only its own source group without waiting for its own receipt', async () => {
+  const model = unitWindow({ client: client(), spaceId: 's', windowId: 'w', nextId: ids() });
+  await model.start();
+  model.creating = Promise.resolve();
+  model.pendingCreate = { method: 'page.create', pageId: 'created', operationId: 'template-create', kind: 'note', parentFolderId: 'folder' };
+  assert.equal(await model.prepareResourceMutation('other', ['template'], 'unrelated'), false);
+  assert.equal(await model.prepareResourceMutation('self', ['created'], 'template-create'), false);
+  assert.equal(await model.prepareResourceMutation('template', ['template'], 'template-create'), true);
+  assert.equal(model.resourceSettlements.get('template').safe, true);
+  model.resourceSettlements.clear();
+  model.creating = null;
+  assert.equal(await model.prepareResourceMutation('uncertain', ['template'], 'template-create'), false);
+});

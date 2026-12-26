@@ -1,4 +1,4 @@
-import { Fault, parseAssetLinks, parseExternalPageCover, type Json, type PageCover } from './contracts.ts';
+import { Fault, stable, parseAssetLinks, parseExternalPageCover, type Json, type PageCover } from './contracts.ts';
 type Fields = {
   get: (key: string) => unknown;
   entries: () => IterableIterator<[string, unknown]>;
@@ -28,6 +28,15 @@ export function plainTitle(content: Json): string {
     )
     .join('');
 }
+/** Daily Notes have no stored title content. Once created, even the title node
+ * identity is immutable. Compare canonical engine projections, not display text. */
+export function assertDailyNoteTitle(content: Json, previous?: Json): void {
+  const title = (content as { content: { content?: Json[] }[] }).content[0];
+  if (previous === undefined ? Boolean(title.content?.length) :
+      stable(title) !== stable((previous as { content: Json[] }).content[0]))
+    throw new Fault('DAILY_NOTE_TITLE_READ_ONLY');
+}
+
 export function pageFields(
   doc: Document,
   readContent: (fragment: unknown) => Json

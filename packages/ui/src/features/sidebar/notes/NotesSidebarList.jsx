@@ -50,7 +50,7 @@ function visibleFolderRows(items, state, views, parent = null, level = 0, reveal
   return rows;
 }
 
-export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onOpenNote, onOpenFolder, selectedFolderId, selectedPageId, prepareNoteIcon, onNoteIconChange, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onOpenFolderInNewTab, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders, templateActions, templateViews }) {
+export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMoveNote, onNewFolder, onNewNote, onEmptyNote, onFromTemplate, onOpenNote, onOpenFolder, selectedFolderId, selectedPageId, prepareNoteIcon, onNoteIconChange, onEditNote, onEditFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onDuplicateFolder, onOpenFolderInNewTab, onMoveFolder, collectionViews, onSort, onDropFolder, dropFolders, templateActions, templateViews }) {
   const favoritesHeader = useRef(null);
   const recentHeader = useRef(null);
   const foldersHeader = useRef(null);
@@ -76,7 +76,7 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
     menu(
       favoriteRow ? favoriteKey(row) : row.id,
       buildResourceMenu(
-        { kind: 'folder', id: row.id, favorite: row.favorite === true },
+        { kind: 'folder', id: row.id, area: row.area, favorite: row.favorite === true },
         {
           ...handlers,
           'duplicate': onDuplicateFolder ? () => onDuplicateFolder(row.id, row.revision) : undefined,
@@ -181,6 +181,8 @@ export function NotesSidebarList({ folders, state, setState, buildNoteMenu, onMo
       folderId={row.id}
       revision={row.revision}
       onEdit={onEditFolder}
+      onEmptyNote={onEmptyNote && (id => onEmptyNote(id, row.area))}
+      onFromTemplate={onFromTemplate && ((id, handoff) => onFromTemplate(id, handoff, row.area))}
       onNewSubfolder={row.area === 'templates' ? templateActions?.newSubfolder : onNewFolder}
       onMove={row.area === 'templates' ? templateActions?.moveFolder : onMoveFolder}
       onUpdateIcon={onUpdateFolder}

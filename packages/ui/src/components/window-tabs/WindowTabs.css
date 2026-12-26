@@ -37,7 +37,7 @@
   flex: 0 0 auto;
   border-radius: var(--radius-lg);
   color: var(--entry-foreground);
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color var(--duration-interaction) var(--easing-interaction), color var(--duration-interaction) var(--easing-interaction);
 }
 
 .window-tab:not(.window-tab--active):hover {
@@ -61,13 +61,13 @@
   color: inherit;
 }
 
-/* Always reserve 20px for the leading slot so adding/removing the close button never shifts tab width. */
+/* Always reserve the shared icon-wrapper for the leading slot so adding/removing the close button never shifts tab width. */
 .entry.window-tab__pane > .entry__leading {
   --thumbnail-size: var(--top-bar-item-image-size);
   --thumbnail-radius: var(--top-bar-item-image-radius);
   --note-card-height: var(--top-bar-item-image-size);
-  width: 20px;
-  height: 20px;
+  width: var(--icon-wrapper);
+  height: var(--icon-wrapper);
   font-size: var(--top-bar-item-emoji-size);
 }
 
@@ -118,7 +118,7 @@
   mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 
-/* Dismiss 1 (leading): icon and close button share Entry's 20px leading cell. */
+/* Dismiss 1 (leading): icon and close button share the shared leading cell. */
 .entry.window-tab__pane--swap > .entry__leading {
   display: grid;
   place-items: center;

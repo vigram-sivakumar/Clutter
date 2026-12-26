@@ -2319,6 +2319,10 @@ test('folder cover: link, Unsplash and upload go through folder.update; replay, 
   assert.equal(uploaded.cover.mime, 'image/png');
   assert.equal(uploaded.cover.bytes, png.length);
   assert.equal(reports.length, 1, 'an upload is never reported to Unsplash');
+  // A receipt from a superseded cover is still a replay, not a fresh selection.
+  same(ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 2, patch: { cover: photo }, operationId: 'photo' })), splashed);
+  await flush();
+  same(reports, ['fruit-photo'], 'replay after replacement does not report again');
   const { hash } = uploaded.cover;
   const meta = ok(await run({ method: 'folder.cover.read', folderId: folder.folderId, hash, payload: false }));
   assert.equal(meta.mime, 'image/png'); assert.equal('payload' in meta, false);
@@ -2338,9 +2342,12 @@ test('folder cover: link, Unsplash and upload go through folder.update; replay, 
   same(copy.cover, uploaded.cover);
   assert.equal(ok(await run({ method: 'folder.cover.read', folderId: copyId, hash, payload: false })).mime, 'image/png');
 
-  // Reopen validates the stored cover.
+  // Reopen validates the stored cover and the durable receipt remains a replay.
   profile.close(); profile = SqliteProfile.reopen(directory);
-  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine, undefined, { onCoverSelected: async cover => { reports.push(cover.photoId); } });
+  same(ok(await run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: 2, patch: { cover: photo }, operationId: 'photo' })), splashed);
+  await flush();
+  same(reports, ['fruit-photo'], 'replay after reopening does not report again');
   same(ok(await run({ method: 'folder.list', area: 'notes' })).folders.find(item => item.folderId === folder.folderId).cover, uploaded.cover);
 
   // Clearing removes it; a trashed folder refuses edits.
@@ -2527,6 +2534,9 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
       assert.equal(tool.annotations.readOnlyHint, method === 'page.list' || method === 'page.read' || method === 'page.metadata.list' || method === 'page.icon.read');
       assert.equal(tool.annotations.destructiveHint, method === 'page.update');
     }
+    assert.equal(tools.find(tool => tool.name === 'clutter_page_delete').annotations.destructiveHint, true);
+    assert.match(tools.find(tool => tool.name === 'clutter_collection_view_update').description, /sort, manualOrder, properties or layout/);
+    assert.match(tools.find(tool => tool.name === 'clutter_folder_delete').description, /Permanently deletes contained notes/);
     const response = rows.find(row => row.id === 3).result, parsed = JSON.parse(response.content[0].text);
     assert.equal(response.isError, !parsed.ok);
     return parsed;
@@ -3799,7 +3809,7 @@ test('a folder view saves property choices through the shared Core, keeps them a
 
   // The whole object replaces the choices, and one shape serves every layout.
   const replaced = ok(await update({ properties: { visibility: { description: false }, order: ['cover', 'name'] } }, 3, 'replace'));
-  sameJson(replaced.properties, { visibility: { description: false }, order: ['cover', 'name'] });
+  sameJson(replaced.properties, { visibility: { description: false }, order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] });
   assert.equal(replaced.sort.key, 'manual', 'changing only properties leaves the sort alone');
 
   // An empty visibility or order is not stored, and null clears every choice; "no choices" has one stored form.
@@ -3835,6 +3845,33 @@ test('a folder view saves property choices through the shared Core, keeps them a
   sameJson((await view()).properties, { visibility: { opened: true } });
 });
 
+test('Core stores only effective property overrides and retains distinct request receipts', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-canonical-')), directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Canonical'), principal = { scopes: ['read', 'write'], peerId: 'canonical' };
+  let core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const client = new CoreClient(command => core.execute(command, principal));
+  const base = { apiVersion: 1, spaceId, area: 'unsorted', parentFolderId: null };
+  const update = { ...base, method: 'collection.view.update', operationId: 'inert', expectedRevision: 0,
+    properties: { visibility: { name: false, description: true, opened: false }, order: ['name', 'description', 'created', 'updated', 'opened', 'cover'] } };
+  const inert = ok(await client.execute(update));
+  assert.equal('properties' in inert, false);
+  const read = async () => ok(await client.execute({ apiVersion: 1, spaceId, area: 'unsorted', method: 'collection.view.list' })).views[0];
+  assert.equal('properties' in await read(), false);
+  const real = { ...base, method: 'collection.view.update', operationId: 'real', expectedRevision: 1,
+    properties: { visibility: { name: false, description: false, cover: true }, order: ['cover'] } };
+  const accepted = ok(await client.execute(real));
+  sameJson(accepted.properties, { visibility: { description: false }, order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] });
+  sameJson(ok(await client.execute(update)), inert, 'an older operation replays its original result');
+  code(await client.execute({ ...update, properties: null }), 'OPERATION_ID_REUSED');
+  sameJson((await read()).properties, accepted.properties);
+  profile.close(); profile = SqliteProfile.reopen(directory);
+  core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  sameJson((await read()).properties, accepted.properties);
+  sameJson(ok(await client.execute(real)), accepted);
+});
+
 test('choices saved per layout before the layouts shared them are read as the folder layout choices', async t => {
   const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-properties-legacy-')), directory = join(fixture, 'profile');
   let profile = SqliteProfile.create(directory);
@@ -3851,7 +3888,7 @@ test('choices saved per layout before the layouts shared them are read as the fo
   profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, undefined, qualifiedEngine);
   const views = ok(await run({ method: 'collection.view.list' })).views;
-  sameJson(views.find(item => item.parentFolderId === folder.folderId).properties, { visibility: { created: true }, order: ['updated', 'name'] });
+  sameJson(views.find(item => item.parentFolderId === folder.folderId).properties, { visibility: { created: true }, order: ['updated', 'name', 'description', 'created', 'opened', 'cover'] });
 });
 
 
@@ -3939,16 +3976,16 @@ test('a folder view saves a property order through the shared Core, keeps it acr
 
   // An order is part of the saved property choices, so it creates the view like any other choice.
   const ordered = ok(await update({ properties: { order: ['cover', 'updated', 'name'] } }, 0, 'order'));
-  sameJson(ordered.properties, { order: ['cover', 'updated', 'name'] });
+  sameJson(ordered.properties, { order: ['cover', 'updated', 'name', 'description', 'created', 'opened'] });
   sameJson(ok(await update({ properties: { order: ['cover', 'updated', 'name'] } }, 0, 'order')), ordered, 'the same request replays exactly');
   code(await update({ properties: { order: ['name'] } }, 0, 'order'), 'OPERATION_ID_REUSED');
   // Other changes keep it, and it sits beside the show or hide choices.
   const sorted = ok(await update({ sort: { key: 'name', descending: false } }, 1, 'sort'));
   sameJson(sorted.properties, ordered.properties);
   const both = ok(await update({ properties: { visibility: { created: true }, order: ['cover', 'updated', 'name'] } }, 2, 'both'));
-  sameJson(both.properties, { visibility: { created: true }, order: ['cover', 'updated', 'name'] });
+  sameJson(both.properties, { visibility: { created: true }, order: ['cover', 'updated', 'name', 'description', 'created', 'opened'] });
   // An empty order is dropped, repeated ids collapse, and only known property ids are accepted.
-  sameJson(ok(await update({ properties: { order: ['name', 'name'] } }, 3, 'tidy')).properties, { order: ['name'] });
+  assert.equal(ok(await update({ properties: { order: ['name', 'name'] } }, 3, 'tidy')).properties, undefined);
   for (const properties of [{ order: ['size'] }, { order: { table: ['name'] } }, { order: 'name' }, { order: ['toString'] }])
     code(await update({ properties }, 4, 'invalid'), 'INVALID_REQUEST');
 
@@ -3960,12 +3997,12 @@ test('a folder view saves a property order through the shared Core, keeps it acr
   raw.close();
   profile = SqliteProfile.reopen(directory);
   core = new ProfileSpaces(profile, undefined, qualifiedEngine);
-  sameJson((await view()).properties, { order: ['cover', 'updated', 'name'] }, 'the order is there after a restart');
+  sameJson((await view()).properties, { order: ['cover', 'updated', 'name', 'description', 'created', 'opened'] }, 'the order is there after a restart');
 
   // A folder copy carries it; null clears it with every other property choice.
   const copy = ok(await core.execute({ apiVersion: 1, spaceId, method: 'folder.duplicate', folderId: folder.folderId, expectedRevision: folder.revision, operationId: 'copy' }, principal));
   const copyId = copy.folders.find(item => item.sourceId === folder.folderId).resourceId;
-  sameJson(ok(await run({ method: 'collection.view.list' })).views.find(item => item.parentFolderId === copyId)?.properties, { order: ['cover', 'updated', 'name'] });
+  sameJson(ok(await run({ method: 'collection.view.list' })).views.find(item => item.parentFolderId === copyId)?.properties, { order: ['cover', 'updated', 'name', 'description', 'created', 'opened'] });
   const cleared = ok(await update({ properties: null }, 5, 'clear'));
   assert.equal('properties' in cleared, false);
 });
@@ -4038,4 +4075,50 @@ test('a store that still allows the card layout is rebuilt for the gallery and i
   assert.doesNotMatch(String(check.prepare("SELECT sql FROM sqlite_master WHERE name='collection_views'").get().sql), /'card'/, 'the table now allows the gallery');
   check.close();
   profile = SqliteProfile.reopen(directory);
+});
+
+test('named MCP ordinary creation and explicit blank use the same Core default-template intent as CLI', async t => {
+  const directory = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-mcp-default-'));
+  const profile = SqliteProfile.create(join(directory, 'profile'));
+  t.after(() => { profile.close(); rmSync(directory, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('MCP default');
+  const principal = { spaceId, scopes: ['read', 'write'], peerId: 'template-peer' };
+  const profiles = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const service = new SpaceService(profile.space(spaceId), qualifiedEngine);
+  const route = { execute: (command, actor) => isProfileCommand(command) ? profiles.execute(command, actor) : service.execute(command, actor) };
+  const run = input => route.execute({ apiVersion: 1, spaceId, ...input }, principal);
+  const destination = ok(await run({ method: 'folder.create', operationId: 'folder', area: 'notes', name: 'Projects', parentFolderId: null }));
+  ok(await run({ method: 'page.create', role: 'template', kind: 'note', pageId: 'agenda', operationId: 'agenda', content: pageContent('Meeting notes', 'Agenda'), properties: {} }));
+  ok(await run({ method: 'folder.update', folderId: destination.folderId, expectedRevision: destination.revision, operationId: 'default', patch: { defaultTemplateId: 'agenda' } }));
+  const templates = ok(await run({ method: 'folder.create', operationId: 'template-folder', area: 'templates', name: 'Meetings', parentFolderId: null }));
+  const template = ok(await run({ method: 'page.read', pageId: 'agenda' }));
+  const expectedRevision = ok(await run({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === 'agenda').revision;
+  const templateCopy = { spaceId, pageId: 'agenda', expectedHead: template.head, expectedRevision, operationId: 'template-copy',
+    fromTemplate: { parentFolderId: templates.folderId, role: 'template' } };
+  const entry = join(here, 'fixtures/stdio-entry.mjs');
+  const normal = { spaceId, pageId: 'made', kind: 'note', parentFolderId: destination.folderId, operationId: 'made' };
+  const frames = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', clientInfo: { name: 'default-peer', version: '1' }, capabilities: {} } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'clutter_page_create', arguments: normal } },
+    { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'clutter_page_create', arguments: { ...normal, pageId: 'blank', operationId: 'blank', content: pageContent() } } },
+    { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'clutter_page_duplicate', arguments: templateCopy } },
+  ];
+  const result = await processRun([entry, 'mcp'], frames.map(row => JSON.stringify(row)).join('\n') + '\n', route, principal);
+  assert.equal(result.exit, 0, result.err);
+  const rows = result.out.trim().split('\n').map(JSON.parse);
+  const tool = rows.find(row => row.id === 2).result.tools.find(tool => tool.name === 'clutter_page_create');
+  assert.equal(tool.inputSchema.required.includes('content'), false);
+  assert.equal(tool.inputSchema.required.includes('properties'), false);
+  for (const id of [3, 4, 5]) assert.equal(rows.find(row => row.id === id).result.isError, false);
+  assert.equal(ok(await run({ method: 'page.read', pageId: 'made' })).title, 'Meeting notes');
+  assert.equal(ok(await run({ method: 'page.read', pageId: 'blank' })).title, '');
+  const copy = ok(JSON.parse(rows.find(row => row.id === 5).result.content[0].text));
+  const copyMeta = ok(await run({ method: 'page.metadata.list' })).metadata.find(item => item.pageId === copy.resourceId);
+  assert.deepEqual([copyMeta.role, copyMeta.parentFolderId], ['template', templates.folderId]);
+  assert.equal(ok(await run({ method: 'page.read', pageId: copy.resourceId })).title, 'Meeting notes');
+  sameJson(ok(await run({ method: 'page.duplicate', ...templateCopy })), copy);
+  const receipt = ok(JSON.parse(rows.find(row => row.id === 3).result.content[0].text));
+  assert.deepEqual(ok(await run({ method: 'page.create', ...normal })), receipt);
 });

@@ -386,6 +386,12 @@ const folderCoverAsset = object({ provider: literal('asset'), hash: head, mime: 
 const folderCover = union(externalCover, folderCoverAsset);
 export type FolderCover = Infer<typeof folderCover>;
 export const parseFolderCover = folderCover.parse;
+/** Report only a genuinely new provider photo after an accepted write, not
+ * changes to its presentation or an exact receipt replay. */
+export function isNewUnsplashSelection(previous: PageCover | FolderCover | undefined, selected: UnsplashCover): boolean {
+  return previous?.provider !== 'unsplash' || previous.photoId !== selected.photoId;
+}
+
 const folderStatus = union(literal('active'), literal('trashed'));
 export type FolderStatus = Infer<typeof folderStatus>;
 export type FolderStatusFilter = FolderStatus | 'all';
@@ -481,6 +487,11 @@ const pageMetadataPatch: Schema<Infer<typeof pageMetadataPatchFields>> = {
 /** A page's identity: a stored role, never its title. A Daily Note also has an immutable calendar day. */
 export const pageRoles = ['note', 'daily-note', 'template'] as const;
 export type PageRole = (typeof pageRoles)[number];
+// A Daily Note never joins Favorites. Allow removing an old invalid favorite
+// without rewriting existing metadata/history on read or replay.
+export function assertPageFavoriteAllowed(role: PageRole | undefined, favorite: boolean | undefined): void {
+  if (role === 'daily-note' && favorite === true) throw new Fault('DAILY_NOTE_NOT_FAVORITABLE');
+}
 const pageRole = union(literal('note'), literal('daily-note'), literal('template'));
 /** The folder area a page of this role lives in: a template in templates, every other note in notes. The one rule for Core, storage and clients. */
 export function pageArea(role: PageRole | undefined): FolderArea {
@@ -525,6 +536,20 @@ const collectionLayout = union(...COLLECTION_LAYOUTS.map(layout => literal(layou
  * folder area: no folder is ever stored in it, so it has its own saved view and never shares the Folders header's order. */
 const viewArea = union(literal('notes'), literal('assets'), literal('templates'), literal('unsorted'));
 export type CollectionViewArea = FolderArea | 'unsorted';
+/** The actual note collection is not always its folder area: unfiled notes
+ * belong to Inbox, while root Templates may contain template pages. Daily
+ * Notes have no collection membership. */
+export function pageCollectionArea(role: PageRole | undefined, parentFolderId: string | null): CollectionViewArea | undefined {
+  if (role === 'daily-note') return undefined;
+  return role === 'template' ? 'templates' : parentFolderId === null ? 'unsorted' : 'notes';
+}
+/** One membership rule for accepted order, positional moves and UI collection projections. */
+export function isActiveCollectionPage(page: Pick<PageMetadata, 'role' | 'parentFolderId' | 'status'>,
+  area: CollectionViewArea, parentFolderId: string | null): boolean {
+  const parent = page.parentFolderId ?? null;
+  return page.status !== 'trashed' && parent === parentFolderId && pageCollectionArea(page.role, parent) === area;
+}
+
 const collectionFields = {
   spaceId: id, area: viewArea, parentFolderId: union(id, literalNull()),
   sort: collectionSort, manualOrder: arrayOf(resourceRef, 10000), revision: nonnegative,
@@ -544,11 +569,11 @@ export const parseFolderPosition = folderPosition.parse;
 export type FolderPosition = ReturnType<typeof parseFolderPosition>;
 
 export const catalogue = {
-  // `fromTemplate` makes a new note from a template: the copy is an ordinary note (not a template) in the given Notes folder
-  // (null is the top level), titled as the template is, instead of a copy beside its source.
+  // Apply a template in the chosen destination area (ordinary note by default, or an explicit template role).
+  // Null is the top level of that area; retain the template title instead of adding Copy of.
   'page.duplicate': object({ ...base, method: literal('page.duplicate'), operationId: id,
     pageId: id, expectedHead: head, expectedRevision: sequence,
-    fromTemplate: optional(object({ parentFolderId: union(id, literalNull()) })) }),
+    fromTemplate: optional(object({ parentFolderId: union(id, literalNull()), role: optional(union(literal('note'), literal('template'))) })) }),
   'folder.duplicate': object({ ...base, method: literal('folder.duplicate'), operationId: id,
     folderId: id, expectedRevision: sequence }),
   'page.trash': object({...base,method:literal('page.trash'),operationId:id,pageId:id,expectedRevision:sequence}),
@@ -700,8 +725,8 @@ export const catalogue = {
     parentFolderId: optional(union(id,literalNull())),
     role: optional(pageRole),
     day: optional(dailyDay),
-    content,
-    properties,
+    content: optional(content),
+    properties: optional(properties),
   }),
   'page.read': object({
     ...base,
@@ -729,10 +754,14 @@ export function isProfileCommand(command: Command): command is ProfileCommand {
 export type Mutation = Extract<SpaceCommand, { operationId: string }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
 export type EditorProtect = Extract<Command, { method: 'editor.protect' }>;
-export type PageContent = Pick<
-  Extract<Command, { method: 'page.create' }>,
-  'content' | 'properties'
->;
+export type PageCreateCommand = Extract<Command, { method: 'page.create' }>;
+export type PageContent = { content: Infer<typeof content>; properties: Infer<typeof properties> };
+/** Omission of both content and properties is ordinary creation, not a request for explicit blank content. */
+export function usesFolderDefault(command: PageCreateCommand): boolean {
+  return command.kind === 'note' && (command.role ?? 'note') === 'note' &&
+    command.day === undefined && !!command.parentFolderId &&
+    command.content === undefined && command.properties === undefined;
+}
 export type PageKind = Extract<Command, { method: 'page.create' }>['kind'];
 export type PageSnapshot = PageContent & {
   title: string;

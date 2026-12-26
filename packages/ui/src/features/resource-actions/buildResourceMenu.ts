@@ -162,7 +162,7 @@ export function buildCollectionSelectionMenu(
   return { ...buildTargetMenu(target, collectionSelectionMenuProfile, handlers), menuLabel: `${state.count} selected` };
 }
 
-/** A collection page's Create menu: New folder, From template, then the Default template group. */
+/** A Notes collection's Create menu: Empty note, New folder, From template, then the Default template group. */
 export function buildCollectionCreateMenu(
   target: ResourceMenuTarget,
   handlers: ResourceActionHandlers,
@@ -170,10 +170,11 @@ export function buildCollectionCreateMenu(
   defaultTemplate?: { name: string; leading?: ReactNode } | null
 ) {
   // A Templates page has no default template to choose.
-  const menu = buildTargetMenu(target, inTemplates ? templatesCreateMenuProfile : collectionCreateMenuProfile, handlers);
+  const menu = buildTargetMenu({ ...target, area: inTemplates ? 'templates' : 'notes' }, inTemplates ? templatesCreateMenuProfile : collectionCreateMenuProfile, handlers);
   // With a default chosen, its own row replaces Select template (and opens the picker to change it) with Edit template and
   // Remove below it; with none, only Select template shows.
-  menu.items = menu.items.filter(item => defaultTemplate || (item.id !== 'edit-default-template' && item.id !== 'remove-default-template'));
+  menu.items = menu.items.filter(item =>
+    (defaultTemplate || (item.id !== 'edit-default-template' && item.id !== 'remove-default-template')));
   for (const item of menu.items) {
     if (item.id === 'select-default-template') {
       item.groupTitle = 'Default template';

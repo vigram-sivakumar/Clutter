@@ -1,4 +1,4 @@
-import { PROPERTY_IDS, defaultCollectionSort, propertyLabel, propertySortKey, propertyType, sortResources } from '@clutter/core';
+import { PROPERTY_IDS, defaultCollectionSort, isActiveCollectionPage, propertyLabel, propertySortKey, propertyType, sortResources } from '@clutter/core';
 
 /** A folder page's table of notes, as data: which notes, in what order, which columns. No drawing here (see
  * `noteTable.jsx`), so it is the same for any layout and testable without a DOM. */
@@ -9,11 +9,11 @@ import { PROPERTY_IDS, defaultCollectionSort, propertyLabel, propertySortKey, pr
 export function folderNotes({ folderId, pages = [], pageMetadata = [], resourceMetadata = [], view, template = false }) {
   const saved = new Map(pageMetadata.map(item => [item.pageId, item]));
   const dates = new Map(resourceMetadata.filter(item => item.resourceType === 'page').map(item => [item.resourceId, item]));
+  const parent = folderId ?? null;
+  const area = template ? 'templates' : parent === null ? 'unsorted' : 'notes';
   const notes = pages.flatMap(page => {
     const metadata = saved.get(page.pageId);
-    // A template page belongs to Templates, every other note to Notes; the top level of each is a folder of null.
-    if (page.kind !== 'note' || !metadata || (metadata.parentFolderId ?? null) !== (folderId ?? null)
-      || metadata.status === 'trashed' || metadata.role === 'daily-note' || (metadata.role === 'template') !== template) return [];
+    if (page.kind !== 'note' || !metadata || !isActiveCollectionPage(metadata, area, parent)) return [];
     const date = dates.get(page.pageId);
     return [{
       resourceType: 'page', resourceId: page.pageId, pageId: page.pageId, head: page.head, role: metadata.role,

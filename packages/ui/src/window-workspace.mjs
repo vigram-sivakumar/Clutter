@@ -1,7 +1,7 @@
 import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
 import { parseWindowState } from './windowState.mjs';
 import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
-import { FOLDER_COLLECTION, defaultCollectionSort, normalizePropertySettings, pickCollectionSort, resolveLayout, setPropertyOrder, setPropertyVisible, toBase64, MAX_ASSET_BYTES, parseCommand, stable } from '@clutter/core';
+import { FOLDER_COLLECTION, defaultCollectionSort, normalizePropertySettings, pickCollectionSort, resolveLayout, setPropertyOrder, setPropertyVisible, toBase64, MAX_ASSET_BYTES, parseCommand, stable, usesFolderDefault } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 import { formatDailyTitle } from './components/calendar/dates/dateDisplay.mjs';
@@ -240,8 +240,11 @@ export class WindowWorkspace {
     const ownerId=this.ownerNoteId(pageId) ?? pageId;
     return this.metadataFor(ownerId)?.status==='trashed' || [...this.resourceSettlements.values()].some(item=>item.pageIds.includes(pageId)||item.pageIds.includes(ownerId));
   }
-  async prepareResourceMutation(token,pageIds) {
-    if(!this.ready || this.initialEditorPending || this.frozen || this.closing || this.creating || this.pendingCreate){
+  async prepareResourceMutation(token,pageIds,creationOperationId) {
+    const settlingOwnTemplate = Boolean(creationOperationId && this.creating && this.pendingCreate &&
+      this.pendingCreate.operationId === creationOperationId && usesFolderDefault(this.pendingCreate) &&
+      !pageIds.includes(this.pendingCreate.pageId));
+    if(!this.ready || this.initialEditorPending || this.frozen || this.closing || ((this.creating || this.pendingCreate) && !settlingOwnTemplate)){
       this.recordResourceFailure('resource.prepare',pageIds[0],'window.not-ready',Error('WINDOW_NOT_READY'),undefined,token);return false;}
     if(this.resourceSettlements.has(token))return this.resourceSettlements.get(token).safe;
     const item={pageIds:[...new Set(pageIds)],editors:new Map(),safe:false};
@@ -356,8 +359,8 @@ export class WindowWorkspace {
     })().finally(()=>this.preparing.delete(task));
     this.preparing.add(task);return task;
   }
-  async noteSnapshot(pageId) {
-    const result=await this.client.execute({apiVersion:1,method:'page.read',spaceId:this.spaceId,pageId});
+  async noteSnapshot(pageId, atHead) {
+    const result=await this.client.execute({apiVersion:1,method:'page.read',spaceId:this.spaceId,pageId,...(atHead === undefined ? {} : { atHead })});
     if(!result.ok)throw Error('This note is no longer available.');
     return result.value;
   }
@@ -798,10 +801,10 @@ export class WindowWorkspace {
   duplicateNote(pageId) {
     return this.duplicateResource('page', pageId);
   }
-  /** A new note from a template, in a Notes folder (null is the top level), then opened in the active pane. The template is not
-   * changed. The same `page.duplicate` the CLI and MCP use, asked to make an ordinary note. */
-  createNoteFromTemplate(templateId, parentFolderId = null) {
-    return this.duplicateThenOpen(() => this.duplicateResource('page', templateId, undefined, { fromTemplate: { parentFolderId } }), saved => saved.resourceId);
+  /** Apply a template in the chosen area and open the copy, without changing its source. The same page.duplicate command as CLI/MCP. */
+  createFromTemplate(templateId, parentFolderId = null, role = 'note') {
+    const fromTemplate = { parentFolderId, ...(role === 'template' ? { role } : {}) };
+    return this.duplicateThenOpen(() => this.duplicateResource('page', templateId, undefined, { fromTemplate }), saved => saved.resourceId);
   }
   duplicateAndOpenNote(pageId) {
     return this.duplicateThenOpen(() => this.duplicateNote(pageId), saved => saved.resourceId);
@@ -839,10 +842,15 @@ export class WindowWorkspace {
           const captured = await this.prepareNoteEdit(resourceId);
           input = { apiVersion: 1, method: 'page.duplicate', spaceId: this.spaceId,
             pageId: resourceId, expectedHead: captured.page.head, expectedRevision: captured.revision,
-            ...(fromTemplate ? { fromTemplate: { parentFolderId: fromTemplate.parentFolderId } } : {}) };
+            ...(fromTemplate ? { fromTemplate } : {}) };
         } else input = { apiVersion: 1, method: 'folder.duplicate', spaceId: this.spaceId, folderId: resourceId, expectedRevision };
       }
       const prior = this.resourceWrites.get(target);
+      // The pending request is retryable only for its original destination.
+      // A new folder selection is not permission to silently create there instead.
+      if (prior && fromTemplate && (prior.input.fromTemplate?.parentFolderId !== fromTemplate.parentFolderId ||
+        (prior.input.fromTemplate?.role ?? 'note') !== (fromTemplate.role ?? 'note')))
+        throw Error('Retry the previous template creation before choosing another folder.');
       if (prior) input = prior.input;
       const operationId = prior?.command.operationId ?? this.nextId();
       const attempt = async () => {
@@ -1577,9 +1585,11 @@ export class WindowWorkspace {
   }
   /** `title` names a note made with a name already chosen (a template made from the From template picker). `kind: 'task'` makes an
    * independent task page; Core gives a task no folder, day or role, so those stay empty for one. */
-  create(parentFolderId=null, day, role, title='', { newTab = false, kind = 'note' } = {}) {
+  create(parentFolderId=null, day, role, title='', { newTab = false, kind = 'note', blank = false } = {}) {
+    const ordinary = kind === 'note' && !day && role !== 'template' && !title && !blank;
+    const explicitContent = !ordinary;
     if(this.resourceSettlements.size){this.notify('Wait until the current note change finishes.');return Promise.resolve();}
-    if(this.pendingCreate&&((this.pendingCreate.parentFolderId??null)!==parentFolderId||(this.pendingCreate.day??null)!==(day??null)||(this.pendingCreate.role==='template')!==(role==='template')||this.pendingCreate.kind!==kind))return Promise.reject(Error('Retry the original note creation first.'));
+    if(this.pendingCreate&&((this.pendingCreate.parentFolderId??null)!==parentFolderId||(this.pendingCreate.day??null)!==(day??null)||(this.pendingCreate.role==='template')!==(role==='template')||this.pendingCreate.kind!==kind||Boolean(this.pendingCreate.content)!==explicitContent))return Promise.reject(Error('Retry the original note creation first.'));
     if (!this.canSelectView) return Promise.resolve();
     if (this.creating) return this.creating;
     if (!this.pendingCreate) {
@@ -1596,11 +1606,10 @@ export class WindowWorkspace {
         ...(parentFolderId?{parentFolderId}:{}),
         ...(day?{role:'daily-note',day}:{}),
         ...(role==='template'?{role:'template'}:{}),
-        content: pageContent(title, '', {
+        ...(explicitContent ? { content: pageContent(title, '', {
           title: this.nextId(),
           body: this.nextId(),
-        }),
-        properties: {},
+        }), properties: {} } : {}),
       };
     }
     const command = this.pendingCreate,
@@ -1639,10 +1648,10 @@ export class WindowWorkspace {
         pageId: command.pageId,
       });
       if (!read.ok) throw Error(read.error.code);
-      const { pageId, title, kind, head, sequence } = read.value;
+      const { pageId, title, kind, head, sequence, cover } = read.value;
       this.pages = [
         ...this.pages.filter((p) => p.pageId !== pageId),
-        { pageId, title, kind, head, sequence },
+        { pageId, title, kind, head, sequence, ...(cover ? { cover } : {}) },
       ];
       this.changed();
       if (this.spaceName !== undefined) await this.refreshPageMetadata().catch(() => {});

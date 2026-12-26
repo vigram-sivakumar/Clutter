@@ -70,6 +70,9 @@ function mergeUpdate(previous, update) {
   }
 }
 export const qualifiedEngine = {
+  blankContent() {
+    return { content: pageContent(), properties: {} };
+  },
   createInlineTask(id, task) {
     return staged(() => {
       const d = fresh('tasks', { content: pageContent().value, properties: {} });

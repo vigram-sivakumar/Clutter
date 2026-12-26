@@ -168,7 +168,6 @@ async function movePickerFixture(t, { centered = false, autoHighlightFirst = tru
         import React, { useRef, useState } from 'react';
         import { createRoot } from 'react-dom/client';
         import { MoveDestinationPicker } from './components/move-destination-picker/MoveDestinationPicker';
-        import { useMoveDestinationTrigger } from './components/move-destination-picker/useMoveDestinationTrigger';
         import { ROOT_DESTINATION_ID } from './components/picker-list/PickerList.types';
         import { PickerList } from './components/picker-list/PickerList';
         import { Search } from './components/search/Search';
@@ -182,24 +181,26 @@ async function movePickerFixture(t, { centered = false, autoHighlightFirst = tru
           { id: 'deep', title: 'Deep', level: 2, parentId: 'design', ancestors: [{ id: 'alpha', title: 'Alpha' }, { id: 'design', title: 'Design' }] },
           ...['Beta', 'Gamma', 'Delta', 'Epsilon'].map(title => ({ id: title.toLowerCase(), title, level: 0, parentId: null })),
         ];
-        window.calls = { selected: [], created: [], fallback: [], beforeOpen: 0 };
+        window.calls = { selected: [], created: [], fallback: [] };
         function Harness() {
           const [granted, setGranted] = useState(true);
           const [space, setSpace] = useState({ name: 'Studio', avatar: { type: 'emoji', emoji: '🍊' } });
           const [clearQuery, setClearQuery] = useState('Search text');
-          const move = useMoveDestinationTrigger(granted ? items : undefined, () => { window.calls.beforeOpen++; return true; });
-          window.revokeMove = () => setGranted(false);
+          // Exercise the controlled picker itself. Menu handoff has its own production-component stories.
+          const triggerRef = useRef(null);
+          const [open, setOpen] = useState(false);
+          const close = () => setOpen(false);
+          window.revokeMove = () => { setGranted(false); close(); };
           window.setDestinationSpace = () => setSpace({ name: 'Research', avatar: { type: 'emoji', emoji: '🍐' } });
-          const choose = id => { window.calls.selected.push(id); move.close(); };
+          const choose = id => { window.calls.selected.push(id); close(); };
           return <>
-            <button ref={move.triggerRef} onClick={() => move.handleSelect('move-to', id => window.calls.fallback.push(id))}>Move resource</button>
-            <button onClick={() => move.handleSelect('unrelated', id => window.calls.fallback.push(id))}>Other action</button>
+            <button ref={triggerRef} onClick={() => granted ? setOpen(true) : window.calls.fallback.push('move-to')}>Move resource</button>
             ${tree ? `<Search aria-label="Standalone search" value={clearQuery} onChange={event => setClearQuery(event.target.value)} onClear={() => setClearQuery('')} clearButton="round" />
-            <PickerList items={items.filter(item => !item.isRoot)} onSelect={item => window.calls.selected.push(item.id)} />` : `<MoveDestinationPicker anchorRef={${centered ? 'undefined' : 'move.triggerRef'}} returnFocusRef={move.triggerRef}
-              open={move.open && granted} onClose={move.close} items={items} recentDestinationIds={['deep', 'zulu']}
+            <PickerList items={items.filter(item => !item.isRoot)} onSelect={item => window.calls.selected.push(item.id)} />` : `<MoveDestinationPicker anchorRef={${centered ? 'undefined' : 'triggerRef'}} returnFocusRef={triggerRef}
+              open={open && granted} onClose={close} items={items} recentDestinationIds={['deep', 'zulu']}
               rootAvatar={space} spaces={[{ id: 'studio', name: space.name, avatar: space.avatar }]}
               spaceId="studio" onSpaceChange={() => {}} autoHighlightFirst={${autoHighlightFirst}} onSelect={choose}
-              onCreate={name => { window.calls.created.push(name); move.close(); }} />`}
+              onCreate={name => { window.calls.created.push(name); close(); }} />`}
           </>;
         }
         createRoot(document.querySelector('#root')).render(<Harness />);

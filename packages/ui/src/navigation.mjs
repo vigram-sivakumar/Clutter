@@ -6,6 +6,9 @@ const COLLECTION = /^(folder|view):[a-zA-Z0-9_-]{1,128}$/;
 export const folderEntry = (folderId) => `folder:${folderId}`;
 export const viewEntry = (viewId) => `view:${viewId}`;
 export const NEW_TAB_ENTRY = viewEntry('new-tab');
+// A New tab is a transient starting surface, not a location to reopen.
+const hasLocation = (pane) => pane.history.some(entry => entry !== NEW_TAB_ENTRY);
+const tabHasLocation = (tab) => tab.panes.some(hasLocation);
 export const isCollectionEntry = (entry) => typeof entry === 'string' && COLLECTION.test(entry);
 /** The typed location a history entry stands for. */
 export function entryTarget(entry) {
@@ -92,6 +95,10 @@ export function parseNavigation(value) {
   const result = structuredClone(value);
   // Version 1 holds only note IDs, so it is already valid version 2. Saves write version 2.
   result.version = 2;
+  if (result.closed) {
+    result.closed = result.closed.filter(tabHasLocation);
+    if (!result.closed.length) delete result.closed;
+  }
   if (JSON.stringify(result).length > 524288)
     throw Error('WINDOW_LAYOUT_TOO_LARGE');
   return result;
@@ -169,7 +176,7 @@ export class WindowNavigation {
     return this.mutate((draft) => {
       if (entry === NEW_TAB_ENTRY) {
         const existing = draft.tabs.find((t) =>
-          t.panes.every((pane) => pane.history.every((item) => item === NEW_TAB_ENTRY))
+          !tabHasLocation(t)
         );
         if (existing) {
           if (draft.activeTabId === existing.id) return false;
@@ -285,7 +292,7 @@ export class WindowNavigation {
       // A recently closed tab with nothing left to show is dropped, not reopened empty.
       if (draft.closed) {
         for (const tab of draft.closed) clean(tab);
-        draft.closed = draft.closed.filter(tab => tab.panes.some(pane => pane.history.length));
+        draft.closed = draft.closed.filter(tabHasLocation);
         if (!draft.closed.length) delete draft.closed;
       }
       return changed;
@@ -309,7 +316,7 @@ export class WindowNavigation {
         const index = draft.tabs.findIndex((t) => t.id === id);
         if (index < 0) continue;
         const [tab] = draft.tabs.splice(index, 1);
-        if (tab.panes.some((pane) => pane.history.some((entry) => entry !== NEW_TAB_ENTRY)))
+        if (tabHasLocation(tab))
           draft.closed = [tab, ...(draft.closed ?? [])].slice(0, MAX_CLOSED_TABS);
         if (draft.activeTabId === id)
           draft.activeTabId = (draft.tabs[index] ?? draft.tabs[index - 1])?.id ?? null;
@@ -327,7 +334,7 @@ export class WindowNavigation {
       const index = tab?.panes.findIndex((p) => p.id === paneId) ?? -1;
       if (index < 0 || tab.panes.length < 2) return false;
       const [pane] = tab.panes.splice(index, 1);
-      if (pane.history.length)
+      if (hasLocation(pane))
         draft.closed = [{ id: this.nextId(), panes: [pane], activePaneId: pane.id }, ...(draft.closed ?? [])].slice(0, MAX_CLOSED_TABS);
       if (tab.activePaneId === paneId)
         tab.activePaneId = (tab.panes[index] ?? tab.panes[index - 1]).id;
@@ -359,7 +366,7 @@ export class WindowNavigation {
       draft.tabs = draft.tabs.filter(
         (t) =>
           t.id === id ||
-          t.panes.some((pane) => pane.history.some((entry) => entry !== NEW_TAB_ENTRY)),
+          tabHasLocation(t),
       );
       draft.activeTabId = id;
       return true;

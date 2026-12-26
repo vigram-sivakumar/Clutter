@@ -94,20 +94,26 @@ test('setPropertyOrder stores intent only: the canonical order is no choice', ()
   assert.deepEqual(setPropertyOrder(FOLDER_COLLECTION, ['description', 'name', 'created', 'updated', 'opened', 'cover']), ['description', 'name', 'created', 'updated', 'opened', 'cover']);
 });
 
-test('normalizing property settings drops empty choices and repeated ids', () => {
+test('normalizing property settings drops empty choices, repeated ids and canonical defaults', () => {
   assert.equal(normalizePropertySettings({ order: [] }), undefined);
   assert.equal(normalizePropertySettings({ visibility: {}, order: [] }), undefined);
-  assert.deepEqual(normalizePropertySettings({ visibility: {}, order: ['cover', 'cover', 'name'] }), { order: ['cover', 'name'] });
-  assert.deepEqual(normalizePropertySettings({ visibility: { created: true }, order: ['cover'] }), { visibility: { created: true }, order: ['cover'] });
+  assert.deepEqual(normalizePropertySettings({ visibility: {}, order: ['cover', 'cover', 'name'] }), { order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] });
+  assert.deepEqual(normalizePropertySettings({ visibility: { created: true }, order: ['cover'] }), { visibility: { created: true }, order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] });
+});
+
+test('only effective nondefault property choices are canonical', () => {
+  assert.equal(normalizePropertySettings({ visibility: { name: false, description: true, opened: false }, order: PROPERTY_IDS }), undefined);
+  assert.deepEqual(normalizePropertySettings({ visibility: { name: false, description: false, cover: true, opened: true }, order: ['cover'] }),
+    { visibility: { description: false, opened: true }, order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] });
 });
 
 test('choices saved per layout are read as the shared choices of the layout the folder was in', () => {
   const saved = { table: { opened: true }, list: { created: true }, order: { table: ['cover', 'name'], list: ['updated'] } };
-  assert.deepEqual(upgradePropertySettings(saved, 'list'), { visibility: { created: true }, order: ['updated'] });
-  assert.deepEqual(upgradePropertySettings(saved, null), { visibility: { opened: true }, order: ['cover', 'name'] }, 'no saved layout is the default one, the table');
+  assert.deepEqual(upgradePropertySettings(saved, 'list'), { visibility: { created: true }, order: ['updated', 'name', 'description', 'created', 'opened', 'cover'] });
+  assert.deepEqual(upgradePropertySettings(saved, null), { visibility: { opened: true }, order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] }, 'no saved layout is the default one, the table');
   assert.deepEqual(upgradePropertySettings({ card: { cover: false } }, 'list'), undefined, 'the other layouts are dropped');
-  assert.deepEqual(upgradePropertySettings({ card: { cover: false }, order: { card: ['cover'] } }, 'gallery'), { visibility: { cover: false }, order: ['cover'] }, 'the gallery was saved as card'); 
-  assert.deepEqual(upgradePropertySettings({ visibility: { opened: true }, order: ['cover'] }, 'list'), { visibility: { opened: true }, order: ['cover'] }, 'shared settings pass through');
+  assert.deepEqual(upgradePropertySettings({ card: { cover: false }, order: { card: ['cover'] } }, 'gallery'), { visibility: { cover: false }, order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] }, 'the gallery was saved as card');
+  assert.deepEqual(upgradePropertySettings({ visibility: { opened: true }, order: ['cover'] }, 'list'), { visibility: { opened: true }, order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] }, 'shared settings canonicalize');
   assert.equal(upgradePropertySettings(null, 'list'), undefined);
 });
 

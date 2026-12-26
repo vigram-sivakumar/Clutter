@@ -126,7 +126,7 @@ function TagContextEntry({ item, menu }) {
   );
 }
 
-export function TagsSidebarView({ tags, state, setState, buildNoteMenu }) {
+export function TagsSidebarView({ tags, state, setState, buildNoteMenu, unavailable = false }) {
   const menu = useSidebarMenus();
   const { groups, ids, parents, visibleTags } = projectTags(tags, state);
   const toggleTag = (id) =>
@@ -161,12 +161,12 @@ export function TagsSidebarView({ tags, state, setState, buildNoteMenu }) {
         </SidebarSection>
       }
     >
-      {tags.length === 0 && (
+      {unavailable ? <SidebarSection><EmptyEntry>Tags are not available yet</EmptyEntry></SidebarSection> : tags.length === 0 && (
         <SidebarSection hasHeader title="No tags yet">
           <EmptyEntry>Type # followed by a tag name in any note</EmptyEntry>
         </SidebarSection>
       )}
-      {groups.map(({ id, title, expanded, rows }) => (
+      {!unavailable && groups.map(({ id, title, expanded, rows }) => (
         <SidebarSection
           key={id}
           hasHeader={!!title}

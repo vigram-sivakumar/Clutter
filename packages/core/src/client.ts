@@ -138,10 +138,11 @@ export class CoreClient {
         }
         if (c.method === 'collection.view.update') {
           const view = parseCollectionViewUpdate(v);
+          // Historical exact receipts retain their accepted shape; compare the canonical effective settings.
           if (view.spaceId !== c.spaceId || view.area !== c.area || view.parentFolderId !== c.parentFolderId ||
               view.operationId !== c.operationId || view.revision !== c.expectedRevision + 1 ||
               (c.sort && stable(view.sort) !== stable(c.sort)) || (c.manualOrder && stable(view.manualOrder) !== stable(c.manualOrder)) ||
-              (c.properties !== undefined && stable(view.properties ?? null) !== stable(normalizePropertySettings(c.properties ?? undefined) ?? null)) ||
+              (c.properties !== undefined && stable(normalizePropertySettings(view.properties) ?? null) !== stable(normalizePropertySettings(c.properties ?? undefined) ?? null)) ||
               (c.layout !== undefined && (view.layout ?? null) !== c.layout))
             throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
@@ -330,7 +331,7 @@ export class CoreClient {
             if (page.kind !== 'task') throw Error('INVALID_REPLY');
             parseTaskPlacement(page.task);
           }
-          if (page.title !== plainTitle(page.content?.value))
+          if (!page.content || !page.properties || page.title !== plainTitle(page.content.value))
             throw Error('INVALID_REPLY');
           parseCommand({
             apiVersion: 1,

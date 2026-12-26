@@ -49,24 +49,25 @@ export const collectionPreferencesMenuProfile = [
   'layout-table', 'layout-gallery', 'layout-list', 'view-properties', 'sort-by', 'reset-view',
 ] as const satisfies readonly ResourceActionId[];
 
-/** A collection page's Create menu (the caret beside the plus): New folder, From template, Default template. */
 /** The right-click menu of a selection of several items on a collection page, and the labels of the selection group's buttons. */
 export const collectionSelectionMenuProfile = ['select-all', 'toggle-favorite', 'move-to', 'trash'] as const satisfies readonly ResourceActionId[];
 
+/** A Notes collection's creation dropdown; Default template remains a separate group. */
 export const collectionCreateMenuProfile = [
-  'add-folder', 'from-template', 'select-default-template', 'edit-default-template', 'remove-default-template',
+  'empty-note', 'add-folder', 'from-template', 'select-default-template', 'edit-default-template', 'remove-default-template',
 ] as const satisfies readonly ResourceActionId[];
 
-/** The Create menu on a Templates page (the top level or a template folder): only New folder. A template is not made from another
- * template here (From template makes a note, in a Notes folder) and a template folder has no default template. */
+/** Templates pages create empty templates, folders or templates from existing templates. No default template settings. */
 export const templatesCreateMenuProfile = [
-  'add-folder',
+  'empty-note', 'add-folder', 'from-template',
 ] as const satisfies readonly ResourceActionId[];
 
 export const pageCoverMenuProfile = [
   'change-cover-image', 'cover-right', 'cover-top', 'reposition-cover-image',
   'copy-cover-image', 'copy-cover-url', 'download', 'hide-cover-image', 'remove-cover-image',
 ] as const satisfies readonly ResourceActionId[];
+
+const folderCreationActions = ['empty-note', 'new-subfolder', 'from-template'] as const;
 
 /** Profiles choose membership. The catalog supplies the order and dividers. */
 export const resourceMenuProfiles = {
@@ -94,7 +95,7 @@ export const resourceMenuProfiles = {
     'trash',
   ],
   folder: [
-    'new-subfolder',
+    ...folderCreationActions,
     'edit',
     'change-icon',
     'toggle-favorite',
@@ -129,7 +130,7 @@ export const resourceMenuProfiles = {
 export const collectionItemMenuProfiles = {
   note: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'create-template', 'open-in-new-tab', 'copy-path', 'trash'],
   template: ['edit', 'toggle-favorite', 'duplicate', 'move-to', 'new-note-from-template', 'open-in-new-tab', 'copy-path', 'trash'],
-  folder: ['new-subfolder', 'edit', 'toggle-favorite', 'duplicate', 'move-to', 'open-in-new-tab', 'copy-path', 'trash'],
+  folder: [...folderCreationActions, 'edit', 'toggle-favorite', 'duplicate', 'move-to', 'open-in-new-tab', 'copy-path', 'trash'],
 } as const satisfies Partial<Record<ResourceKind, readonly ResourceActionId[]>>;
 
 /** The page top bar menu. The page already edits the title, icon and description in place, and the star

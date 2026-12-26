@@ -1,6 +1,6 @@
 /** Browser entry: no Node/SQLite/backend codec or OS mechanisms. */
 export { createEditorReplica } from './replica.mjs';
-export { createReadOnlyBody, bodyIsEmpty, truncateBody } from './readonly-body.mjs';
+export { createReadOnlyBody, isBodyPreviewEmpty, truncateBody, READ_ONLY_BODY_MAX_BLOCKS } from './readonly-body.mjs';
 export { browserCodec } from './browser-codec.mjs';
 export { OriginHistoryContext } from './origin-history-context.mjs';
 export { noteSchema, taskSchema, pageContent } from './schema.mjs';

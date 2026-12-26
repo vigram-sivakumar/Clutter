@@ -5600,3 +5600,18 @@ test('Core refuses an editor save that changes a Daily Note title', async (t) =>
   assert.equal(refused.error.code, 'DAILY_NOTE_TITLE_READ_ONLY');
   assert.equal(ok(await x.read()).title, '');
 });
+
+
+test('Core refuses an editor save that replaces the immutable Daily Note title node', async (t) => {
+  const x = setup(t);
+  ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId, pageId: 'p', method: 'page.create', operationId: 'create-daily-title',
+    kind: 'note', role: 'daily-note', day: '2030-05-01', content: body(), properties: {} }));
+  const initial = ok(await x.read());
+  const a = await x.open('D'), view = x.mount(a);
+  view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.firstChild.attrs, blockId: 'replacement-title' }));
+  assert.equal(view.state.doc.firstChild.attrs.blockId, 'replacement-title');
+  const refused = await a.save();
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error.code, 'DAILY_NOTE_TITLE_READ_ONLY');
+  assert.equal(ok(await x.read()).head, initial.head);
+});

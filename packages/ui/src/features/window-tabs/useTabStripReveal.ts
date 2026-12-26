@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
 
 /** How long the hidden tab strip stays open after the pointer leaves it, so a quick pass does not flicker it (ms). */
 export const TAB_STRIP_HIDE_DELAY = 80;
@@ -19,7 +18,6 @@ export function useTabStripReveal() {
   const inside = useRef(false);
   const nativeNear = useRef(false);
   const held = useRef(false);
-  const lastY = useRef(Number.POSITIVE_INFINITY);
 
   const cancelHide = useCallback(() => {
     window.clearTimeout(hideTimer.current);
@@ -48,7 +46,6 @@ export function useTabStripReveal() {
       }
     };
     const onPointerMove = (event: PointerEvent) => {
-      lastY.current = event.clientY;
       // Back below the strip: the overshoot hold ends and the strip closes after the grace delay.
       const bottom = strip.current?.getBoundingClientRect().bottom ?? 0;
       if (held.current && event.clientY > bottom) {
@@ -86,9 +83,8 @@ export function useTabStripReveal() {
   }, [cancelHide]);
 
   const onPointerLeave = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
+    () => {
       inside.current = false;
-      lastY.current = event.clientY;
       if (!held.current && !nativeNear.current) scheduleHide();
     },
     [scheduleHide],

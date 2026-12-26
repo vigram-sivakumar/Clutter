@@ -355,7 +355,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     if(action==='open-in-new-tab'){void model.openInNewTab(id);return true;}
     if(action==='duplicate') return runResourceMenuChange(toast,()=>model.duplicateNote(id),'duplicate');
     // From a template: an ordinary note at the top level of Notes (Inbox), opened; the template is untouched.
-    if(action==='new-from-template') return runResourceMenuChange(toast,()=>model.createNoteFromTemplate(id,null),'duplicate');
+    if(action==='new-from-template') return runResourceMenuChange(toast,()=>model.createFromTemplate(id,null),'duplicate');
     if(action==='move-to'){
       setNoteMove({kind:'note',spaceId:model.spaceId,...handoff,folder:{...metadata,folderId:id,name:summary?.title||'New note'}});return true;
     }
@@ -384,8 +384,9 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   // dialogs and model commands. A frozen window offers none.
   const itemActions = model.frozen ? undefined : {
     editNote, favoriteNote, noteAction,
-    // The picker opens from the Create menu: `handoff` is that menu's hand-off (its caret, where the picker anchors, and the way back).
-    fromTemplate: (parentFolderId, handoff) => setTemplatePick({ parentFolderId, handoff, purpose: 'create' }),
+    emptyNote: !model.resourceSettlements.size ? (id, area = 'notes') => runResourceMenuChange(toast, () => model.create(id, undefined, area === 'templates' ? 'template' : undefined, '', { blank: true }), 'note') : undefined,
+    // The picker opens from any creation menu using the same handoff (anchor, placement and the way back).
+    fromTemplate: (parentFolderId, handoff, area = 'notes') => setTemplatePick({ parentFolderId, handoff, area, purpose: 'create' }),
     selectDefaultTemplate: (folder, handoff) => setTemplatePick({ parentFolderId: folder.folderId, folder, handoff, purpose: 'default' }),
     setDefaultTemplate: (folder, templateId) => runResourceMenuChange(toast, () => model.setFolderDefaultTemplate(folder.folderId, folder.revision, templateId), 'template'),
     openTemplate: templateId => model.open(templateId),
@@ -633,6 +634,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       onOpenFolder={model.frozen ? undefined : id => void model.openFolder(id)}
                       onNoteAction={model.frozen?undefined:noteAction}
                       onEditNote={model.frozen ? undefined : editNote}
+                      onEmptyNote={itemActions?.emptyNote} onFromTemplate={itemActions?.fromTemplate}
                       onNewNote={!model.frozen&&!model.resourceSettlements.size ? id=>runResourceMenuChange(toast,()=>model.create(id),'note') : undefined}
                       onFavoriteNote={model.frozen ? undefined : favoriteNote}
                       prepareNoteIcon={model.frozen ? undefined : prepareNoteIcon} onNoteIconChange={model.frozen ? undefined : changeNoteIcon}
@@ -738,12 +740,12 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       <OverlayPresence>{folderMove&&<FolderMoveDialog source={folderMove} {...moveProps(folderMove)}
         recentDestinations={{}} onUseDestination={()=>{}} onMoveFolder={(...args)=>model.moveFolder(...args)} onPrepareMoveUndo={(moved,original)=>model.prepareFolderMoveUndo(moved,original)}
         onClose={()=>{folderMove.onClose();setFolderMove(null);}} onEscape={()=>{folderMove.onEscape();setFolderMove(null);}} />}</OverlayPresence>
-      <OverlayPresence>{templatePick&&<TemplatePickerDialog trigger={templatePick.handoff.trigger} alignment={templatePick.handoff.alignment} folders={model.templateFolders} pageMetadata={model.pageMetadata} pages={model.pages}
+      <OverlayPresence>{templatePick&&<TemplatePickerDialog trigger={templatePick.handoff.trigger} alignment={templatePick.handoff.alignment} offset={templatePick.handoff.offset} returnFocus={templatePick.handoff.returnFocus} folders={model.templateFolders} pageMetadata={model.pageMetadata} pages={model.pages}
         purpose={templatePick.purpose} defaultId={templatePick.folder?.defaultTemplateId ?? null}
-        onChoose={templateId=>{const {parentFolderId,folder,purpose,handoff}=templatePick;handoff.onClose();setTemplatePick(null);
+        onChoose={templateId=>{const {parentFolderId,folder,purpose,handoff,area}=templatePick;handoff.onClose();setTemplatePick(null);
           if(purpose==='default')runResourceMenuChange(toast,()=>model.setFolderDefaultTemplate(folder.folderId,folder.revision,templateId),'template');
-          else runResourceMenuChange(toast,()=>model.createNoteFromTemplate(templateId,parentFolderId),'duplicate');}}
-        onCreate={name=>{templatePick.handoff.onClose();setTemplatePick(null);runResourceMenuChange(toast,()=>model.create(null,undefined,'template',name),'note');}}
+          else runResourceMenuChange(toast,()=>model.createFromTemplate(templateId,parentFolderId,area === 'templates' ? 'template' : 'note'),'duplicate');}}
+        onCreate={name=>{const {area,parentFolderId,handoff}=templatePick;handoff.onClose();setTemplatePick(null);runResourceMenuChange(toast,()=>model.create(area === 'templates' ? parentFolderId : null,undefined,'template',name),'note');}}
         onClose={()=>{templatePick.handoff.onClose();setTemplatePick(null);}} onEscape={()=>{templatePick.handoff.onEscape();setTemplatePick(null);}} />}</OverlayPresence>
       <OverlayPresence>{subfolderTarget&&<NewFolderDialog open onClose={()=>setSubfolderTarget(null)} returnFocusRef={subfolderTrigger}
         onSubmit={async (name, icon, description) => {

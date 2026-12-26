@@ -1,5 +1,5 @@
 import React from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { Card } from '../../../packages/ui/src/components/card/Card.jsx';
 import { CardGrid } from '../../../packages/ui/src/components/card-grid/CardGrid.jsx';
 import { Case } from '../storyHelpers.jsx';
@@ -133,11 +133,11 @@ const sampleBody = (name) => ({
     block('paragraph', 'p4', 'Everything below this line is clipped by the card and fades out before it reaches the edge.'),
   ],
 });
-const readySource = createNotePreviewSource(async (pageId) => ({ content: { value: pageId.startsWith('empty') ? { type: 'doc', content: [{ type: 'title', attrs: { blockId: 't' } }, block('paragraph', 'e')] } : sampleBody('Fruit notes') } }));
+const readySource = createNotePreviewSource(async (pageId, head) => ({ head, content: { value: pageId.startsWith('empty') ? { type: 'doc', content: [{ type: 'title', attrs: { blockId: 't' } }, block('paragraph', 'e')] } : sampleBody('Fruit notes') } }));
 
 export const ReadyPreview = {
   render: () => {
-    const notes = folderNotes({ ...folderSource({ wide: sampleWide, square: sampleSquare }), view: { sort: { key: 'updated', descending: true } } }).slice(0, 3);
+    const notes = folderNotes({ ...folderSource({ wide: sampleWide, square: sampleSquare }), view: { sort: { key: 'updated', descending: true } } }).slice(0, 3).map(note => ({ ...note, head: 'sample-' + note.pageId }));
     return (
       <div style={{ width: 780 }}>
         <NoteCardGrid label="Notes, preview ready" notes={notes} onOpen={() => {}} visible={['name', 'updated', 'cover']} previewSource={readySource} now={new Date('2026-12-22T12:00:00Z')} />
@@ -152,6 +152,19 @@ export const ReadyPreview = {
 };
 
 export const ReadyPreviewDark = { ...ReadyPreview, globals: { theme: 'dark' }, play: undefined };
+
+const unavailableSource = createNotePreviewSource(async () => { throw Error('Preview unavailable'); });
+
+export const UnavailablePreview = {
+  render: () => {
+    const notes = folderNotes({ ...folderSource({ wide: sampleWide, square: sampleSquare }), view: { sort: { key: 'updated', descending: true } } }).slice(0, 1).map(note => ({ ...note, head: 'sample-' + note.pageId }));
+    return <div style={{ width: 780 }}><NoteCardGrid label="Notes, preview unavailable" notes={notes} onOpen={() => {}} visible={['name', 'updated', 'cover']} previewSource={unavailableSource} now={new Date('2026-12-22T12:00:00Z')} /></div>;
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('.note-preview[data-preview-state="unavailable"]')).toBeInTheDocument());
+    expect(canvasElement.querySelectorAll('.note-preview__skeleton')).toHaveLength(0);
+  },
+};
 
 // Subfolders: a row of compact header-only cards (title, then "N Subfolders" and "N Notes" with a gap), above the notes. There is no create card.
 function SubfoldersAndNotes() {

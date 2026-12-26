@@ -2,6 +2,7 @@ import type { OverflowMenuItemConfig } from '../../components/menu/OverflowMenu.
 
 export interface ResourceMenuState {
   readonly status?: 'active'|'trashed';
+  readonly area?: 'notes' | 'templates';
   readonly favorite?: boolean;
   readonly pinned?: boolean;
   readonly dueDateLabel?: string;
@@ -72,8 +73,9 @@ const helpDefinitions = [
 const resourceDefinitions = [
   // The multi-selection menu's checkbox row: "N selected", half checked until every item is selected (choosing it selects or clears all).
   { id: 'select-all', label: ({ selectionCount = 0 }) => `${selectionCount} selected`, icon: ({ allSelected }) => (allSelected ? 'checkboxChecked' : 'checkboxIndeterminate'), group: 'selection' },
+  { id: 'empty-note', label: ({ area }) => area === 'templates' ? 'Empty template' : 'Empty note', icon: ({ area }) => area === 'templates' ? 'template' : 'note', group: 'create' },
   { id: 'new-subfolder', label: 'New subfolder', icon: 'plus', group: 'create' },
-  // The collection Create menu (a folder page's caret): the page's own wording, as in Markdown main.
+  // The collection Create menu (a folder page's caret): the page's own wording.
   { id: 'add-folder', label: 'New folder', icon: 'folder', group: 'create' },
   { id: 'from-template', label: 'From template', icon: 'template', group: 'create' },
   { id: 'select-default-template', label: 'Select template', icon: 'plus', group: 'default-template' },

@@ -1,5 +1,6 @@
-import { plainTitle, renamePageContent } from './page-fields.ts';
-import { hasBodyContent } from './page-content.ts';
+import { assertDailyNoteTitle, renamePageContent } from './page-fields.ts';
+import { hasSubstantiveBodyContent } from './page-content.ts';
+import { defaultTemplateForCreation, planPageCopies } from './resource-duplication.ts';
 import { admitImport, validateAssociations } from './media-policy.mjs';
 import {
   Fault,
@@ -12,6 +13,7 @@ import {
   isImageMime,
   parseSpaceCreatedAt,
   isCalendarDay,
+  isNewUnsplashSelection,
 } from './contracts.ts';
 import type {
   SpaceCommand,
@@ -139,7 +141,7 @@ class PageOperations {
   /** Body content, a cover or a property. Icon and description are metadata, counted by storage. */
   private hasContent(root: Root, links: AssetLinks): boolean {
     const fields = this.engine.project(root);
-    return hasBodyContent(fields.content.value) || fields.cover !== undefined ||
+    return hasSubstantiveBodyContent(fields.content.value) || fields.cover !== undefined ||
       Object.keys(fields.properties ?? {}).length > 0 ||
       Object.values(links).some(link => link.role === 'cover');
   }
@@ -356,12 +358,22 @@ class PageOperations {
     if (c.method === 'page.create') {
       this.vault.assertPageCreationAvailable(c.pageId);
       if (this.vault.load(c.pageId)) throw new Fault('ALREADY_EXISTS');
-      const root = this.engine.create(c.pageId, c.kind, c);
       if (c.kind!=='note' && c.parentFolderId!=null) throw new Fault('INVALID_REQUEST');
       const role = c.role ?? 'note';
       if (c.kind !== 'note' && (c.role !== undefined || c.day !== undefined)) throw new Fault('INVALID_REQUEST');
       if ((role === 'daily-note') !== (c.day !== undefined)) throw new Fault('INVALID_REQUEST');
       if (c.day !== undefined && (!isCalendarDay(c.day) || c.parentFolderId != null)) throw new Fault('INVALID_REQUEST');
+      const defaultTemplate = defaultTemplateForCreation(this.vault, c);
+      if (defaultTemplate) {
+        const { folder, template } = defaultTemplate;
+        const { pages } = planPageCopies(this.vault, this.engine, [template], () => crypto.randomUUID(), new Map(),
+          { pageId: template.pageId, copyId: c.pageId, destination: { parentFolderId: folder.folderId } });
+        return this.commit(c, pages.map(page => this.change(page.root, null)),
+          { creationFolderId: folder.folderId, creationRole: 'note', defaultTemplateCopy: { folder, pages } });
+      }
+      const blank = c.content === undefined ? this.engine.blankContent().content : c.content;
+      const root = this.engine.create(c.pageId, c.kind, { content: blank, properties: c.properties ?? {} });
+      if (role === 'daily-note') assertDailyNoteTitle(this.engine.project(root).content.value);
       return this.commit(c, this.pageChanges(root),{creationFolderId:c.parentFolderId,creationDay:c.day,creationRole:role});
     }
     const previous = this.page(c.pageId, c.method === 'editor.protect');
@@ -462,10 +474,8 @@ class PageOperations {
       const update = fromBase64(c.update);
       if (c.method === 'editor.apply') {
         const root = this.engine.applyUpdate(previous, base, update);
-        // A Daily Note's title is its day; an editor save cannot change it either.
-        if (this.vault.pageRole(c.pageId) === 'daily-note' &&
-            this.engine.project(root).title !== this.engine.project(previous).title)
-          throw new Fault('DAILY_NOTE_TITLE_READ_ONLY');
+        if (this.vault.pageRole(c.pageId) === 'daily-note')
+          assertDailyNoteTitle(this.engine.project(root).content.value, this.engine.project(previous).content.value);
         return this.commit(c, this.pageChanges(root, previous), { actorId });
       }
       if (
@@ -505,13 +515,21 @@ class PageOperations {
     const fields = this.engine.project(previous);
     const { cover, title, ...patch } = c.patch;
     if (title !== undefined && patch.content !== undefined) throw new Fault('INVALID_REQUEST');
-    // A Daily Note's title is its day. Its stored title never changes.
-    if (this.vault.pageRole(c.pageId) === 'daily-note' &&
-        (title !== undefined || (patch.content !== undefined && plainTitle(patch.content.value) !== fields.title)))
-      throw new Fault('DAILY_NOTE_TITLE_READ_ONLY');
+    const daily = this.vault.pageRole(c.pageId) === 'daily-note';
+    if (daily && title !== undefined) throw new Fault('DAILY_NOTE_TITLE_READ_ONLY');
     if (c.metadata && previous.kind !== 'note') throw new Fault('NOTE_REQUIRED');
     if (title !== undefined) patch.content = { ...fields.content,
       value: renamePageContent(fields.content.value, title) };
+    const objects: Record<string, AssetMeta> = {};
+    const upload = cover?.provider === 'upload' ? cover : undefined;
+    // Keep the local cover solely in the revision's attachment map. An explicit
+    // cover change replaces either source in one guarded commit.
+    let root = this.engine.update(previous, {
+      content: fields.content, properties: fields.properties, ...patch,
+      ...(cover !== undefined ? { cover: cover?.provider === 'upload' ? null : cover } : {}),
+    });
+    if (daily && patch.content !== undefined)
+      assertDailyNoteTitle(this.engine.project(root).content.value, fields.content.value);
     let metadata: CommitOptions['metadata'];
     if (c.metadata) {
       const prepared: PageMetadataPatch = {};
@@ -527,14 +545,6 @@ class PageOperations {
       }
       metadata = { expectedRevision: c.metadata.expectedRevision, patch: prepared };
     }
-    const objects: Record<string, AssetMeta> = {};
-    const upload = cover?.provider === 'upload' ? cover : undefined;
-    // Keep the local cover solely in the revision's attachment map. An explicit
-    // cover change replaces either source in one guarded commit.
-    let root = this.engine.update(previous, {
-      content: fields.content, properties: fields.properties, ...patch,
-      ...(cover !== undefined ? { cover: cover?.provider === 'upload' ? null : cover } : {}),
-    });
     if (cover !== undefined) {
       const links = this.links(previous);
       const existing = Object.entries(links).find(([, link]) => link.role === 'cover');
@@ -556,7 +566,7 @@ class PageOperations {
     }
     const receipt = await this.commit(c, this.pageChanges(root, previous, objects), { objects, metadata });
     if (c.patch.cover?.provider === 'unsplash' &&
-        (fields.cover?.provider !== 'unsplash' || c.patch.cover.photoId !== fields.cover.photoId)) {
+        isNewUnsplashSelection(fields.cover, c.patch.cover)) {
       const cover = c.patch.cover;
       // Provider reporting follows an accepted selection, outside the save path.
       // Exact operation replay returns earlier and never reports again.

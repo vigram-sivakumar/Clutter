@@ -78,17 +78,31 @@ export interface PropertySettings {
   order?: readonly PropertyId[];
 }
 
-/** The settings without an empty visibility or order, or `undefined` when nothing is left, so "no choices" has one stored form. */
-export function normalizePropertySettings(settings: PropertySettings | undefined): PropertySettings | undefined {
+/** The established operation-request shape, before applying product policy.
+ * Its old empty/duplicate handling is part of durable receipt identity.
+ * Do not use it as the saved/effective collection policy. */
+export function compactPropertyRequest(settings: PropertySettings | undefined): PropertySettings | undefined {
   const visibility = settings?.visibility && Object.keys(settings.visibility).length ? settings.visibility : undefined;
   const order = [...new Set(settings?.order ?? [])];
   return visibility || order.length ? { ...(visibility ? { visibility } : {}), ...(order.length ? { order } : {}) } : undefined;
 }
 
+/** One canonical representation of effective user choices: locked/default
+ * visibility and the canonical order are never saved as overrides. */
+export function normalizePropertySettings(settings: PropertySettings | undefined, definition = FOLDER_COLLECTION): PropertySettings | undefined {
+  let visibility: PropertyOverrides | undefined;
+  for (const id of PROPERTY_IDS) {
+    const chosen = settings?.visibility?.[id];
+    if (typeof chosen === 'boolean') visibility = setPropertyVisible(definition, visibility, id, chosen);
+  }
+  const order = settings?.order && setPropertyOrder(definition, settings.order);
+  return visibility || order ? { ...(visibility ? { visibility } : {}), ...(order ? { order } : {}) } : undefined;
+}
+
 /**
  * Settings saved before the layouts shared them (`{ table: {...}, list: {...}, order: { table: [...] } }`) as shared
  * settings: the choices of the layout the folder was in (the default layout when none was chosen) are kept and the rest
- * dropped. Settings already in the shared shape pass through.
+ * dropped. Both shapes resolve to the same canonical effective settings.
  */
 export function upgradePropertySettings(saved: unknown, layout?: string | null): PropertySettings | undefined {
   if (!saved || typeof saved !== 'object') return undefined;

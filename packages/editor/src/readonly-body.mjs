@@ -14,13 +14,16 @@ import { imageBlockView } from './image-block-view.mjs';
 /** The blocks a body holds, after the title (a document is a title and then blocks). */
 const bodyBlocks = (json) => (Array.isArray(json?.content) ? json.content.slice(1) : []);
 
-/** Whether a document has nothing to show: no block after the title, or only paragraphs with no text. Atoms (an image, a
- * task, a table) and separators count as content. */
-export function bodyIsEmpty(json) {
+/** Whether a gallery body preview has nothing to show: no block after the title, or only blank paragraphs.
+ * Structural blocks such as blank headings and lists still render; this is not Daily Note activity. */
+export function isBodyPreviewEmpty(json) {
   return bodyBlocks(json).every((block) => block.type === 'paragraph' && !(block.content ?? []).some(
     (node) => node.type !== 'text' || node.text?.trim()
   ));
 }
+
+/** Maximum body blocks in a bounded read-only preview. */
+export const READ_ONLY_BODY_MAX_BLOCKS = 40;
 
 /** The document cut to its title and its first `maxBlocks` blocks. A card clips the body anyway, so the rest is never built. */
 export function truncateBody(json, maxBlocks) {
@@ -37,7 +40,7 @@ export function truncateBody(json, maxBlocks) {
  *
  * The title is part of the document and is drawn by the view; a host that shows the title elsewhere hides `[data-title]`.
  */
-export function createReadOnlyBody(target, json, { imageSource, watchImages, formatDateMention, watchCalendarDay, maxBlocks = 40 } = {}) {
+export function createReadOnlyBody(target, json, { imageSource, watchImages, formatDateMention, watchCalendarDay, maxBlocks = READ_ONLY_BODY_MAX_BLOCKS } = {}) {
   const doc = parse(noteSchema, truncateBody(json, maxBlocks));
   const view = new EditorView(target, {
     state: EditorState.create({ schema: noteSchema, doc }),

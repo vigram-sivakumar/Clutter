@@ -2,7 +2,7 @@ import { resolveFolderStatuses } from '../../core/src/folder-lifecycle.ts';
 import { folderMoveError } from '../../core/src/folder-placement.ts';
 import { activeFolderCopySources } from '../../core/src/resource-duplication.ts';
 import { defaultCollectionSort, placeResource } from '../../core/src/resource-sort.ts';
-import { upgradePropertySettings } from '../../core/src/collection-properties.ts';
+import { normalizePropertySettings, upgradePropertySettings } from '../../core/src/collection-properties.ts';
 import type { CollectionLayout, PropertySettings } from '../../core/src/collection-properties.ts';
 import { purgeSpaceFiles } from './purge-space-files.mjs';
 import { hash } from './media-formats.mjs';
@@ -41,6 +41,9 @@ import {
   parsePageMetadata,
   parseCollectionView,
   pageArea,
+  pageCollectionArea,
+  isActiveCollectionPage,
+  assertPageFavoriteAllowed,
 } from '../../core/src/contracts.ts';
 import type {
   Mutation,
@@ -75,6 +78,7 @@ import type {
   PageSortProjection,
   NewFolder,
   FolderPatch,
+  FolderUpdateOutcome,
   SpaceOperation,
   Stored,
   SpaceStore,
@@ -643,9 +647,9 @@ export class SqliteProfile implements ProfileSpaceStore {
     if (prior) return prior;
     const spaceId = command.spaceId;
     return this.writeProfile(() => {
-      // A new note from a template goes in an active Notes folder (or the top level).
-      const target = command.method === 'page.duplicate' ? command.fromTemplate?.parentFolderId : undefined;
-      if (target) this.assertNoteDestination(spaceId, target);
+      // Applying a template validates its destination against the requested copy role in the same transaction.
+      const target = command.method === 'page.duplicate' ? command.fromTemplate : undefined;
+      if (target?.parentFolderId) this.assertNoteDestination(spaceId, target.parentFolderId, target.role);
       // Source snapshots and complete membership are guarded before any write.
       const actualMetadata = this.listPageMetadata(spaceId);
       for (const { source } of plan.folders)
@@ -660,11 +664,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         if (stable(noteIds) !== stable(plan.pages.filter(page => page.source.kind === 'note').map(page => page.source.pageId).sort())) throw new Fault('CONFLICT');
       }
       const store = this.storeFor(spaceId);
-      for (const page of plan.pages) {
-        if (store.load(page.source.pageId)?.head !== page.source.head ||
-            (page.metadata && stable(actualMetadata.find(item => item.pageId === page.source.pageId)) !== stable(page.metadata))) throw new Fault('CONFLICT');
-        store.assertPageCreationAvailable(page.root.pageId);
-      }
+      this.assertCopySources(spaceId, plan.pages);
       for (const { copy } of plan.folders) {
         const icon = copy.icon;
         if (icon && 'hash' in icon) this.registerAsset(spaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
@@ -681,16 +681,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         store.commitInTransaction(plan.creation, plan.pages.map(page => ({ root: page.root, expectedHead: null, links: page.links })),
           { actorId: operation.actorId, timestamp });
       }
-      for (const page of plan.pages) {
-        const m = page.metadata;
-        if (!m) continue; // Task metadata has no independent editable fields.
-        const icon = m.icon;
-        if (icon && 'hash' in icon) this.registerAsset(spaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
-        // A copy of a template is a template, so it stays in the templates area with its source, unless it is a new note made from one.
-        this.db.prepare(`UPDATE page_metadata SET parent_folder_id=?,description=?,icon=?,icon_hash=?,favorite=?,trashed_at=?,role=?
-          WHERE space_id=? AND page_id=?`).run(page.parentFolderId, m.description, icon ? stable(icon) : null,
-            icon && 'hash' in icon ? icon.hash : null, page.favorite ? 1 : 0, m.trashedAt ?? null, page.role, spaceId, page.root.pageId);
-      }
+      this.applyCopiedPageMetadata(spaceId, plan.pages);
       for (const { source, copy } of plan.views) {
         const current = this.listCollectionViews(spaceId, source.area).find(view => view.parentFolderId === source.parentFolderId);
         if (stable(current) !== stable(source)) throw new Fault('CONFLICT');
@@ -708,6 +699,38 @@ export class SqliteProfile implements ProfileSpaceStore {
       if (!plan.creation) this.hooks.beforeCommit?.(command);
       return result;
     }, () => this.hooks.afterCommit?.(plan.creation ?? command));
+  }
+
+  noteCreationContext(spaceId: string, folderId: string) {
+    this.assertNoteDestination(spaceId, folderId);
+    const folder = this.currentFolder(spaceId, folderId);
+    const template = folder.defaultTemplateId ? this.pageMetadata(spaceId, folder.defaultTemplateId)[0] : undefined;
+    return { folder, template };
+  }
+
+  assertCopySources(spaceId: string, pages: DuplicationPlan['pages'], folder?: Folder): void {
+    if (!this.db.isTransaction) throw new Fault('TRANSACTION_REQUIRED');
+    if (folder && stable(this.currentFolder(spaceId, folder.folderId)) !== stable(folder)) throw new Fault('CONFLICT');
+    const store = this.storeFor(spaceId);
+    for (const page of pages) {
+      const current = page.metadata && this.pageMetadata(spaceId, page.source.pageId)[0];
+      if (store.load(page.source.pageId)?.head !== page.source.head ||
+          (page.metadata && (!current || stable(current) !== stable(page.metadata)))) throw new Fault('CONFLICT');
+      store.assertPageCreationAvailable(page.root.pageId);
+    }
+  }
+
+  applyCopiedPageMetadata(spaceId: string, pages: DuplicationPlan['pages']): void {
+    if (!this.db.isTransaction) throw new Fault('TRANSACTION_REQUIRED');
+    for (const page of pages) {
+      const m = page.metadata;
+      if (!m) continue; // Task metadata has no independent editable fields.
+      const icon = m.icon;
+      if (icon && 'hash' in icon) this.registerAsset(spaceId, icon.hash, { mime: icon.mime, bytes: icon.bytes });
+      this.db.prepare(`UPDATE page_metadata SET parent_folder_id=?,description=?,icon=?,icon_hash=?,favorite=?,trashed_at=?,role=?
+        WHERE space_id=? AND page_id=?`).run(page.parentFolderId, m.description, icon ? stable(icon) : null,
+          icon && 'hash' in icon ? icon.hash : null, page.favorite ? 1 : 0, m.trashedAt ?? null, page.role, spaceId, page.root.pageId);
+    }
   }
 
   private pageMetadata(spaceId: string, pageId?: string): PageMetadata[] {
@@ -741,6 +764,7 @@ export class SqliteProfile implements ProfileSpaceStore {
     if (!previous) throw new Fault('PAGE_NOT_FOUND');
     this.assertPageWritable(spaceId, pageId);
     if (previous.revision !== expectedRevision) throw new Fault('CONFLICT');
+    assertPageFavoriteAllowed(previous.role, patch.favorite);
     const next = parsePageMetadata({ ...previous, ...patch, revision: expectedRevision + 1 });
     const iconHash = next.icon && 'hash' in next.icon ? next.icon.hash : null;
     if (patch.icon && 'hash' in patch.icon) this.registerAsset(spaceId, patch.icon.hash, { mime: patch.icon.mime, bytes: patch.icon.bytes });
@@ -844,6 +868,9 @@ export class SqliteProfile implements ProfileSpaceStore {
         if ((previous?.revision ?? 0) !== expectedRevision) throw new Fault('CONFLICT');
         if (manualOrder) {
           const seen = new Set<string>();
+          const pages = manualOrder.some(resource => resource.resourceType === 'page')
+            ? new Set(this.listPageMetadata(spaceId).filter(page => isActiveCollectionPage(page, area, parentFolderId)).map(page => page.pageId))
+            : new Set<string>();
           for (const resource of manualOrder) {
             const key = resource.resourceType + ':' + resource.resourceId;
             if (seen.has(key)) throw new Fault('INVALID_ORDER');
@@ -852,14 +879,13 @@ export class SqliteProfile implements ProfileSpaceStore {
             const sibling = resource.resourceType === 'folder' ? this.db.prepare(
               'SELECT 1 FROM folders WHERE space_id=? AND area=? AND parent_folder_id IS ? AND folder_id=? AND trashed_at IS NULL')
               .get(spaceId, area, parentFolderId, resource.resourceId)
-              : parentFolderId !== null && this.db.prepare('SELECT 1 FROM page_metadata WHERE space_id=? AND parent_folder_id=? AND page_id=? AND trashed_at IS NULL')
-                .get(spaceId,parentFolderId,resource.resourceId);
+              : pages.has(resource.resourceId);
             if (!sibling) throw new Fault('INVALID_ORDER');
           }
         }
         // Omitted fields keep what was saved; a view that only holds property choices starts from the default sort.
         const nextSort = sort ?? previous?.sort ?? defaultCollectionSort;
-        const nextProperties = properties === undefined ? previous?.properties : properties ?? undefined;
+        const nextProperties = properties === undefined ? previous?.properties : normalizePropertySettings(properties ?? undefined);
         const nextLayout = layout === undefined ? previous?.layout : layout ?? undefined;
         const result = parseCollectionView({ spaceId, area, parentFolderId, sort: nextSort,
           manualOrder: manualOrder ?? previous?.manualOrder ?? [], revision: expectedRevision + 1,
@@ -945,10 +971,11 @@ export class SqliteProfile implements ProfileSpaceStore {
       const area=pageArea(current.role);
       if(parentFolderId)this.assertFolderParent(destinationSpaceId,area,parentFolderId);
       if(destinationSpaceId===spaceId && parentFolderId===current.parentFolderId)return current;
-      const previousView = this.listCollectionViews(spaceId, area).find(view => view.parentFolderId === current.parentFolderId);
+      const sourceCollection = pageCollectionArea(current.role, current.parentFolderId)!; // Daily Notes were refused above.
+      const previousView = this.listCollectionViews(spaceId, sourceCollection).find(view => view.parentFolderId === current.parentFolderId);
       if (previousView?.manualOrder.some(item => item.resourceType === 'page' && item.resourceId === pageId))
         this.db.prepare('UPDATE collection_views SET manual_order=?,revision=revision+1 WHERE space_id=? AND area=? AND parent_id=?')
-          .run(stable(previousView.manualOrder.filter(item => item.resourceType !== 'page' || item.resourceId !== pageId)), spaceId, area, current.parentFolderId ?? '');
+          .run(stable(previousView.manualOrder.filter(item => item.resourceType !== 'page' || item.resourceId !== pageId)), spaceId, sourceCollection, current.parentFolderId ?? '');
       if(destinationSpaceId!==spaceId)this.transferFolderPages(spaceId,destinationSpaceId,undefined,pages,timestamp);
       this.db.prepare('UPDATE page_metadata SET parent_folder_id=?,metadata_revision=metadata_revision+?,updated_at=? WHERE space_id=? AND page_id=?')
         .run(parentFolderId,destinationSpaceId===spaceId?1:0,timestamp,destinationSpaceId,pageId);
@@ -1080,7 +1107,7 @@ export class SqliteProfile implements ProfileSpaceStore {
   }
 
   updateFolder(spaceId: string, folderId: string, expectedRevision: number, patch: FolderPatch,
-    operation: SpaceOperation, updatedAt: string): Folder {
+    operation: SpaceOperation, updatedAt: string): FolderUpdateOutcome {
     return this.writeProfile(() => {
       if (!this.findSpace(spaceId)) throw new Fault('SPACE_NOT_FOUND');
       const request = stable({ folderId, expectedRevision, patch });
@@ -1094,7 +1121,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       if (prior) {
         if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
         if (prior.request !== request) throw new Fault('OPERATION_ID_REUSED');
-        return parseFolder(JSON.parse(String(prior.result)));
+        return { folder: parseFolder(JSON.parse(String(prior.result))), replayed: true };
       }
       const row = this.db.prepare('SELECT * FROM folders WHERE space_id=? AND folder_id=?').get(spaceId, folderId);
       if (!row) throw new Fault('FOLDER_NOT_FOUND');
@@ -1136,7 +1163,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       const saved = this.folderFromRow(this.db.prepare('SELECT * FROM folders WHERE folder_id=?').get(folderId)!);
       this.db.prepare('INSERT INTO folder_operations VALUES (?,?,?,?,?)')
         .run(spaceId, operation.id, operation.actorId, request, stable(saved));
-      return saved;
+      return { folder: saved, replayed: false, previousCover: folder.cover };
     });
   }
 
@@ -1183,8 +1210,8 @@ export class SqliteProfile implements ProfileSpaceStore {
         if (position.anchorFolderId === folderId || !siblings.some(sibling => sibling.folderId === position.anchorFolderId))
           throw new Fault('INVALID_ORDER');
         const dates = new Map(this.listResourceMetadata(destinationSpaceId).map(item => [item.resourceType + ':' + item.resourceId, item]));
-        const actualPages = this.listPageMetadata(destinationSpaceId).filter(page => parentFolderId !== null &&
-          page.parentFolderId === parentFolderId && page.status !== 'trashed');
+        const actualPages = this.listPageMetadata(destinationSpaceId).filter(page =>
+          isActiveCollectionPage(page, folder.area, parentFolderId));
         if (stable(actualPages.map(page => page.pageId).sort()) !== stable(pageSiblings.map(page => page.pageId).sort()) ||
           pageSiblings.some(page => this.storeFor(destinationSpaceId).load(page.pageId)?.head !== page.expectedHead))
           throw new Fault('PAGE_TRANSFER_CONFLICT');
@@ -1685,6 +1712,10 @@ export class SqliteStore implements SpaceStore {
     };
   }
 
+  noteCreationContext(folderId: string) {
+    return this.owner.noteCreationContext(this.spaceId, folderId);
+  }
+
   publishAvatarImage(mime: string, bytes: Uint8Array) {
     return this.owner.publishAvatarImage(mime, bytes);
   }
@@ -1999,6 +2030,8 @@ export class SqliteStore implements SpaceStore {
           if(command.method==='page.create' && options.creationFolderId)this.owner.assertNoteDestination(this.spaceId,options.creationFolderId,options.creationRole);
           if (command.method === 'page.create') this.assertPageCreationAvailable(command.pageId);
           if (command.method === 'page.create' && options.creationDay) this.owner.assertDailyDayFree(this.spaceId, options.creationDay);
+          if (options.defaultTemplateCopy) this.owner.assertCopySources(this.spaceId,
+            options.defaultTemplateCopy.pages, options.defaultTemplateCopy.folder);
           // All guards are checked before any root/head/outcome write.
           for (const { root, expectedHead } of changes)
             if ((this.load(root.pageId)?.head ?? null) !== expectedHead)
@@ -2091,6 +2124,7 @@ export class SqliteStore implements SpaceStore {
           for (const change of changes) if (change.hasContent && this.owner.pageRole(this.spaceId, change.root.pageId) === 'daily-note' && change.hasContent())
             this.db.prepare('UPDATE page_metadata SET has_content=1 WHERE space_id=? AND page_id=?').run(this.spaceId, change.root.pageId);
           if(command.method==='page.create' && options.creationFolderId)this.db.prepare('UPDATE page_metadata SET parent_folder_id=? WHERE space_id=? AND page_id=?').run(options.creationFolderId,this.spaceId,command.pageId);
+          if (options.defaultTemplateCopy) this.owner.applyCopiedPageMetadata(this.spaceId, options.defaultTemplateCopy.pages);
           this.hooks.beforeCommit?.(command);
           return receipt;
         };

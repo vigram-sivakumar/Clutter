@@ -1,4 +1,5 @@
 import { pageContent } from '../../editor/src/schema.mjs';
+import { hasSubstantiveBodyContent } from '../../core/src/page-content.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
@@ -104,6 +105,50 @@ test('a Daily Note keeps its title, cannot move or be duplicated, and its role a
   assert.deepEqual([(await x.meta('today')).role, (await x.meta('today')).day], ['daily-note', '2026-12-22']);
 });
 
+test('Core refuses a titled Daily Note before creation, including rich content', async t => {
+  const x = setup(t);
+  const rich = pageContent('', '');
+  rich.value.content[0].content = [{ type: 'date', attrs: { value: '2030-01-05' } }];
+  for (const [i, content] of [pageContent('Arbitrary title', ''), rich].entries())
+    code(await x.run(x.daily('bad-title-' + i, '2030-01-05', { content })), 'DAILY_NOTE_TITLE_READ_ONLY');
+  assert.deepEqual(ok(await x.run({ method: 'page.list' })).pages, []);
+  assert.deepEqual(ok(await x.run({ method: 'page.metadata.list' })).metadata, []);
+  const valid = x.daily('good-title', '2030-01-05', { content: pageContent('', 'Body') });
+  const result = ok(await x.run(valid));
+  assert.deepEqual(ok(await x.run(valid)), result, 'the valid exact operation still replays');
+});
+
+test('both Daily Note mutation paths reject favorite without changing accepted state', async t => {
+  const x = setup(t);
+  const created = ok(await x.run(x.daily('today', '2030-01-05')));
+  const previous = await x.meta('today');
+  const metadata = { expectedRevision: previous.revision, patch: { favorite: true, description: 'Must not be saved' } };
+  code(await x.run({ method: 'page.metadata.update', pageId: 'today', operationId: 'forbidden-favorite', ...metadata }), 'DAILY_NOTE_NOT_FAVORITABLE');
+  code(await x.run({ method: 'page.update', pageId: 'today', operationId: 'forbidden-combined', expectedHead: created.head,
+    patch: { content: pageContent('', 'Must not be saved') }, metadata }), 'DAILY_NOTE_NOT_FAVORITABLE');
+  assert.deepEqual(await x.meta('today'), previous);
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: 'today' })).head, created.head);
+  const allowed = { method: 'page.metadata.update', pageId: 'today', operationId: 'legal-description', expectedRevision: previous.revision,
+    patch: { favorite: false, description: 'Planning' } };
+  const saved = ok(await x.run(allowed));
+  assert.equal(saved.favorite, false);
+  assert.equal(saved.description, 'Planning');
+  assert.deepEqual(ok(await x.run(allowed)), saved);
+  ok(await x.run(x.note('ordinary')));
+  assert.equal(ok(await x.run({ method: 'page.metadata.update', pageId: 'ordinary', operationId: 'legal-favorite',
+    expectedRevision: (await x.meta('ordinary')).revision, patch: { favorite: true } })).favorite, true);
+});
+
+test('a Daily Note title node identity cannot be replaced by a complete content patch', async t => {
+  const x = setup(t);
+  const created = ok(await x.run(x.daily('today', '2030-01-05')));
+  const changed = pageContent('', 'Body');
+  changed.value.content[0].attrs.blockId = 'replacement-title';
+  code(await x.run({ method: 'page.update', pageId: 'today', operationId: 'replace-title-node',
+    expectedHead: created.head, patch: { content: changed } }), 'DAILY_NOTE_TITLE_READ_ONLY');
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: 'today' })).head, created.head);
+});
+
 test('the database itself refuses a day on a note, a Daily Note without a day, and a second active day', async t => {
   const x = setup(t);
   ok(await x.run(x.note('plain')));
@@ -164,7 +209,10 @@ test('CLI creates, finds and lists a Daily Note through the same Core command', 
   // pages create --day is the explicit form and shares the one-per-day rule and its message.
   const clash = await human(x, ['pages', 'create', '--day', '2030-01-05'], false);
   assert.match(clash, /already has a Daily Note/);
-  assert.match(await human(x, ['pages', 'create', 'Title', '--day', '2030-01-06'], false), /no title/);
+  const rejectedTitle = await human(x, ['pages', 'create', 'Title', '--day', '2030-01-06'], false);
+  assert.match(rejectedTitle, /DAILY_NOTE_TITLE_READ_ONLY/);
+  assert.match(rejectedTitle, /no title/);
+  assert.match(await human(x, ['pages', 'favorite', created.pageId, '--revision', String(listed.revision)], false), /DAILY_NOTE_NOT_FAVORITABLE/);
   assert.match(await human(x, ['pages', 'daily', '2026-02-30'], false), /real day/);
   const explicit = await human(x, ['pages', 'create', '--day', '2030-01-07']);
   assert.equal((await x.meta(explicit.pageId)).day, '2030-01-07');
@@ -209,6 +257,26 @@ test('named MCP tools carry role and day and enforce the same rules', async t =>
   const clash = await mcp('clutter_page_create', { ...input, pageId: 'mcp-day-2', operationId: 'create-mcp-day-2' });
   assert.equal(clash.call.isError, true);
   assert.match(JSON.stringify(clash.call), /DAILY_NOTE_EXISTS/);
+  const titled = await mcp('clutter_page_create', { ...input, pageId: 'mcp-titled', operationId: 'create-mcp-titled', day: '2030-01-05', content: pageContent('Named title', '') });
+  assert.equal(titled.call.isError, true);
+  assert.match(JSON.stringify(titled.call), /DAILY_NOTE_TITLE_READ_ONLY/);
+  const saved = await x.meta('mcp-day');
+  const favorite = await mcp('clutter_page_metadata_update', { spaceId: x.spaceId, pageId: 'mcp-day', operationId: 'mcp-favorite', expectedRevision: saved.revision, patch: { favorite: true } });
+  assert.equal(favorite.call.isError, true);
+  assert.match(JSON.stringify(favorite.call), /DAILY_NOTE_NOT_FAVORITABLE/);
+  assert.deepEqual(await x.meta('mcp-day'), saved);
+});
+
+test('Daily Note substantive activity excludes blank text structures, but includes inline objects and atoms', () => {
+  const doc = (...body) => ({ type: 'doc', content: [{ type: 'title' }, ...body] });
+  for (const type of ['paragraph', 'heading', 'list_item']) {
+    assert.equal(hasSubstantiveBodyContent(doc({ type })), false);
+    assert.equal(hasSubstantiveBodyContent(doc({ type, content: [{ type: 'text', text: '  ' }] })), false);
+    assert.equal(hasSubstantiveBodyContent(doc({ type, content: [{ type: 'text', text: 'Words' }] })), true);
+  }
+  for (const type of ['separator', 'task_block', 'image_block', 'table', 'note_reference', 'date']) {
+    assert.equal(hasSubstantiveBodyContent(doc({ type })), true);
+  }
 });
 
 test('a Daily Note is listed only after it has content, and stays listed once it has had some', async t => {

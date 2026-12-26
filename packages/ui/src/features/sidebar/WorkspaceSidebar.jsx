@@ -53,15 +53,15 @@ const shortcuts = [
   { label: 'Assets', icon: 'layers', view: 'assets' },
 ];
 
-function SidebarAction({ label, icon }) {
+function SidebarAction({ label, icon, unavailable }) {
   return (
-    <Button size="medium" isIconOnly aria-label={label} disabled>
+    <Button size="medium" isIconOnly aria-label={label} title={unavailable} disabled>
       <AppIcon icon={icon} />
     </Button>
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, onEmptyNote, onFromTemplate, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -232,13 +232,18 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
       }
     );
   };
+  // The two immediate creation actions expand the same Notes folder; Templates has no Notes tree row.
+  const createInFolder = create => live && create ? (id, area = 'notes') => {
+    if (area !== 'templates') setNotesState(state => ({ ...state, folders: { ...state.folders, [id]: true } }));
+    create(id, area);
+  } : undefined;
   const tabsId = useId();
   const panelId = tabsId + '-panel';
   return (
     <Sidebar
       controls={
         <>
-          <SidebarAction label="Search" icon="magnifyingGlass" />
+          <SidebarAction label="Search" icon="magnifyingGlass" unavailable="Search is not available yet" />
           <SidebarCreateMenu onCreate={onCreate} onOpenToday={live && onOpenDailyNote ? () => onOpenDailyNote(toISODate(new Date())) : undefined} onNewFolder={onCreateFolder && ((trigger) => showFolderDialog(null, trigger))} />
         </>
       }
@@ -312,7 +317,9 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
             onEditNote={onEditNote}
             onMoveNote={onNoteAction && ((id, context) => onNoteAction('move-to', id, context))}
             onNewFolder={onCreateFolder && showFolderDialog}
-            onNewNote={live&&onNewNote ? id=>{setNotesState(state=>({...state,folders:{...state.folders,[id]:true}}));onNewNote(id);} : undefined}
+            onNewNote={createInFolder(onNewNote)}
+            onEmptyNote={createInFolder(onEmptyNote)}
+            onFromTemplate={live ? onFromTemplate : undefined}
             onOpenNote={live ? onOpen : undefined}
             selectedPageId={selectedPageId}
             onOpenFolder={live ? onOpenFolder : undefined}
@@ -353,6 +360,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
       )}
       {activeView === 'tasks' && (
         <TasksSidebarView
+          unavailable={live}
           groups={taskGroups}
           count={tasks.length}
           today={today}
@@ -364,6 +372,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
       )}
       {activeView === 'tags' && (
         <TagsSidebarView
+          unavailable={live}
           tags={live ? [] : sampleTags}
           state={tagsState}
           setState={setTagsState}

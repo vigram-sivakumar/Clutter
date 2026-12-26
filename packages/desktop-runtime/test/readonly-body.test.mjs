@@ -20,7 +20,7 @@ async function load() {
   const output = await build({
     stdin: {
       resolveDir: resolve('packages/editor/src'), loader: 'js',
-      contents: "export { createReadOnlyBody, bodyIsEmpty, truncateBody } from './readonly-body.mjs';",
+      contents: "export { createReadOnlyBody, isBodyPreviewEmpty, truncateBody } from './readonly-body.mjs';",
     },
     bundle: true, write: false, outfile: 'fixture.js', format: 'iife', globalName: 'ReadOnly', platform: 'browser',
   });
@@ -76,13 +76,15 @@ test('the read-only body builds only the first blocks, and says when a body is e
     assert.equal(api.truncateBody(many, 3).content.length, 4, 'the title and three blocks');
     assert.equal(api.truncateBody(many, 50), many, 'a short note is left as it is');
     // Empty: only the title, or paragraphs with no text. A separator, a table, an image or a task is content.
-    assert.equal(api.bodyIsEmpty(doc(p('a'))), true);
-    assert.equal(api.bodyIsEmpty(doc(p('a'), p('b', '   '))), true);
-    assert.equal(api.bodyIsEmpty(doc(p('a', 'Text'))), false);
-    assert.equal(api.bodyIsEmpty(doc(p('a'), separator)), false);
-    assert.equal(api.bodyIsEmpty(doc(image)), false);
-    assert.equal(api.bodyIsEmpty(doc(table)), false);
-    assert.equal(api.bodyIsEmpty(doc(p('a'), task)), false);
+    assert.equal(api.isBodyPreviewEmpty(doc(p('a'))), true);
+    assert.equal(api.isBodyPreviewEmpty(doc(p('a'), p('b', '   '))), true);
+    assert.equal(api.isBodyPreviewEmpty(doc(p('a', 'Text'))), false);
+    assert.equal(api.isBodyPreviewEmpty(doc(p('a'), separator)), false);
+    assert.equal(api.isBodyPreviewEmpty(doc(image)), false);
+    assert.equal(api.isBodyPreviewEmpty(doc(table)), false);
+    assert.equal(api.isBodyPreviewEmpty(doc(p('a'), task)), false);
+    assert.equal(api.isBodyPreviewEmpty(doc({ type: 'heading', attrs: { blockId: 'heading', level: 2 } })), false);
+    assert.equal(api.isBodyPreviewEmpty(doc({ type: 'list_item', attrs: { blockId: 'list', listStyle: 'unordered' } })), false);
     // A document that is not a note is refused, so the caller can show a failure state instead of a half-built view.
     assert.throws(() => api.createReadOnlyBody(dom.window.document.createElement('div'), { type: 'doc', content: [{ type: 'bogus' }] }));
   } finally { dom.window.close(); }

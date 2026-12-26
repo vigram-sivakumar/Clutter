@@ -9,7 +9,7 @@ import { dirname, basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { Fault, commandIdentity, parseCommand, isProfileCommand, ProfileSpaces, SpaceService, MAX_COMMAND_FRAME_BYTES,
+import { Fault, commandIdentity, parseCommand, isProfileCommand, usesFolderDefault, ProfileSpaces, SpaceService, MAX_COMMAND_FRAME_BYTES,
   MEDIA_PATH_PREFIX, parseMediaReferencePath, mediaReadCommand, mediaReplyMatches } from '@clutter/core';
 import { SqliteProfile, SqliteStore } from '@clutter/desktop-runtime/sqlite';
 import { qualifiedEngine } from '@clutter/editor/backend';
@@ -108,6 +108,21 @@ async function execute(input, peerId, initiatingWindowId, scopes) {
         : profileSpaces.execute(command, principal(peerId, undefined, scopes)));
     }
     const spaceId = profile ? command.spaceId : m.spaceId;
+    if (profile && command.method === 'page.create' && usesFolderDefault(command)) {
+      return await admission.mutate([spaceId], async () => {
+        const actor = principal(peerId, spaceId, scopes);
+        const { service } = await routeProfileSpace(spaceId);
+        const affected = () => profileSpaces.defaultCreationPageIds(command, actor);
+        if (!affected().length) return service.execute(command, actor);
+        // The creating window can settle the template it is copying without waiting for its own result.
+        const group = await windows.prepareResourceGroup(spaceId, affected, randomUUID, undefined, command.operationId);
+        try {
+          const result = await service.execute(command, actor);
+          group.finish([], result.ok);
+          return result;
+        } catch (error) { group.finish(); throw error; }
+      });
+    }
     return await admission.run([spaceId], async () => {
       const { service } = await (profile ? routeProfileSpace(spaceId) : routes.get(spaceId));
       return service.execute(command, principal(peerId, spaceId, scopes));

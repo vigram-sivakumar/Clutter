@@ -46,7 +46,8 @@ function useScale(ref) {
  * drawn:
  *
  * - `loading`: a skeleton of text lines with a soft moving highlight, while the note is being read.
- * - `static`: the same skeleton held still, for a card that is off screen or whose note could not be read.
+ * - `static`: the same skeleton held still, for a card that is off screen.
+ * - `unavailable`: the requested preview could not be read or rendered; do not present a loading skeleton.
  * - `empty`: nothing. A note with no body has no preview, and that is not a loading state.
  * - `ready`: the note's body. When a loading card becomes ready the skeleton stays for `CROSSFADE_MS` and fades out as the body
  *   fades in (a crossfade), so the card is never briefly empty. A card that is ready from the start has no skeleton to fade.
@@ -55,7 +56,7 @@ function useScale(ref) {
  * only while it is on screen or near it, and shows the body once it has it. Give it `state` and it just draws that state (the
  * stories use this). A card and its callers only place this component, so what fills it can change without touching them.
  *
- * @param {{ state?: 'loading' | 'static' | 'empty' | 'ready', pageId?: string, head?: string, source?: { peek: Function, load: Function } }} props
+ * @param {{ state?: 'loading' | 'static' | 'unavailable' | 'empty' | 'ready', pageId?: string, head?: string, source?: { peek: Function, load: Function } }} props
  */
 export function NotePreviewBody({ state: forced, pageId, head, source }) {
   const resolveMedia = useMediaUrlResolver();
@@ -100,7 +101,7 @@ export function NotePreviewBody({ state: forced, pageId, head, source }) {
   }, [showsBody, value, pageId, id, resolveMedia]);
 
   const state = forced ?? (!live ? 'loading'
-    : failure === id ? 'static'
+    : failure === id ? 'unavailable'
     : value?.empty ? 'empty'
     : showsBody ? 'ready'
     : near ? 'loading' : 'static');

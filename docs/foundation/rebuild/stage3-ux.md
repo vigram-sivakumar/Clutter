@@ -553,9 +553,9 @@ in their original Space, without automatically switching Space or closing
 the tabs. In each affected view, return to the previous eligible note in its
 navigation history, skipping notes also moved or otherwise unavailable.
 If there is no eligible previous note, show the Space's empty state.
-When Daily Notes are implemented, today's note will be the final fallback
-when navigation history has no available note. Daily Notes remain deferred;
-do not create one as part of placement. Same-Space folder moves preserve
+Today's Daily Note remains the planned final fallback
+when navigation history has no available note. This automatic fallback is
+deferred; do not create a Daily Note as part of placement. Same-Space folder moves preserve
 open note views. The Note completion increment connects this reconciliation to guarded
 transfers and permanent purge.
 This fallback does not apply to reversible Trash.

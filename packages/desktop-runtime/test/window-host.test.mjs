@@ -362,7 +362,8 @@ test('settlement includes records materialised while saving and holds both round
     if (serial === 1) pages = ['note', 'new-owned-task'];
     lifecycle.acknowledgeResources('view', event.token, true);
   }, () => {});
-  const group = await lifecycle.prepareResourceGroup('space', () => pages, () => String(++serial));
+  const group = await lifecycle.prepareResourceGroup('space', () => pages, () => String(++serial), undefined, 'template-create');
+  assert.deepEqual(events.filter(event => event.type === 'resources-prepare').map(event => event.creationOperationId), ['template-create', 'template-create']);
   assert.equal(serial, 2);
   assert.deepEqual(group.pageIds, ['note', 'new-owned-task']);
   assert.equal(lifecycle.settlements.size, 2);

@@ -1,9 +1,10 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useMemo } from 'react';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { IdentityImageContext } from '../../components/icon/IdentityImageContext';
 import { useResourceIconSource } from '../../components/icon/useResourceIconSource';
 import { Search } from '../../components/search/Search';
 import { Entry } from '../../components/entry/Entry.jsx';
+import { EmptyEntry } from '../../components/entry/EmptyEntry.jsx';
 import { useToast } from '../../components/toast/ToastProvider';
 import { toISODate } from '../../components/calendar/dates/toISODate.ts';
 import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.jsx';
@@ -28,17 +29,17 @@ function RecentLeading({ item }) {
   );
 }
 
-/** The New tab page's create cards. Each goes through the window's one create path, which replaces this page with what it made. */
+/** Available New tab create actions use the window's one create path. Task discovery is not implemented yet. */
 function NewTabCreate({ model }) {
   const toast = useToast();
   const run = (change, icon) => () => void runResourceMenuChange(toast, change, icon);
   return (
     <CreateCards
+      unavailable={{ 'new-task': 'Coming soon' }}
       handlers={model.frozen ? {} : {
         'new-note': run(() => model.create(), 'note'),
         // The day is read when chosen, so a page left open past midnight still opens today's note.
         'open-todays-daily-note': run(() => model.openDailyNote(toISODate(new Date())), 'calendarToday'),
-        'new-task': run(() => model.create(null, undefined, undefined, '', { kind: 'task' }), 'circleTick'),
         'new-template': run(() => model.create(null, undefined, 'template'), 'template'),
       }}
     />
@@ -49,7 +50,6 @@ function NewTabCreate({ model }) {
  * Only New tab's create cards write, through the window's create path; later bodies read the Core projections the CLI and MCP already expose. */
 export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, pages = [], pageMetadata = [], resourceMetadata = [], active, visible }) {
   const descriptor = viewDescriptor(viewId);
-  const [query, setQuery] = useState('');
   const now = new Date(useDateClock());
   const today = useCalendarDay();
   const recentlyOpened = useMemo(() => {
@@ -86,17 +86,16 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
       }}
       title={viewId === 'new-tab' ? 'Create' : descriptor.title}
     >
+      {(viewId === 'tasks' || viewId === 'task-inbox') && <div className="collection-body"><EmptyEntry>Tasks are not available yet</EmptyEntry></div>}
       {viewId === 'new-tab' && (
         <div className="collection-body">
           <NewTabCreate model={model} />
           <Search
             hasBorder={false}
             size="large"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onClear={() => setQuery('')}
-            placeholder="Open it here..."
-            aria-label="Search"
+            disabled
+            placeholder="Search · Coming soon"
+            aria-label="Search — not available yet"
           />
           {recentlyOpened.length > 0 && (
             <SettingsSection title="Recently opened" className="new-tab__recent-section">

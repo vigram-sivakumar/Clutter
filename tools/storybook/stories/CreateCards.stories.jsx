@@ -30,6 +30,20 @@ export const Default = {
 
 export const Dark = { ...Default, args: { handlers: handlers(), today }, globals: { theme: 'dark' } };
 
+export const TaskUnavailable = {
+  render: args => <Frame><CreateCards {...args} /></Frame>,
+  args: { handlers: handlers(), unavailable: { 'new-task': 'Coming soon' }, today },
+  play: async ({ canvasElement, args }) => {
+    const task = canvasElement.querySelector('[data-card="new-task"]');
+    await expect(task).toHaveAttribute('data-disabled');
+    await expect(task).toHaveTextContent('Coming soon');
+    await expect(within(task).queryByRole('button')).toBeNull();
+    await userEvent.click(task);
+    await expect(args.handlers['new-task']).not.toHaveBeenCalled();
+    await expect(within(canvasElement).getAllByRole('button')).toHaveLength(3);
+  },
+};
+
 /** A narrow split pane: two by two. */
 export const Narrow = {
   render: args => <Frame width={300}><CreateCards {...args} /></Frame>,

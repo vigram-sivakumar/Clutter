@@ -60,13 +60,14 @@ export function CollectionPreferences({ resourceId, view, onSortChange, onProper
  * its menu. The menu's entries come from the catalog (`collectionCreateMenuProfile`); this supplies the handlers.
  * `defaultTemplate` ({ name, onEdit, onRemove }) is the folder's chosen default, when it has one. `hasOptions` false leaves the caret out for a
  * collection whose Create is the plus alone (Inbox). */
-export function CollectionCreate({ resourceId, onAdd, onAddFolder, onFromTemplate, onSelectDefaultTemplate, defaultTemplate, addLabel = 'New note', inTemplates, hasOptions = true }) {
+export function CollectionCreate({ resourceId, onAdd, onAddEmpty, onAddFolder, onFromTemplate, onSelectDefaultTemplate, defaultTemplate, addLabel = 'New note', inTemplates, hasOptions = true }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const suppressReturnFocusRef = useRef(false);
   // From template and Select template hand off from this menu to a picker; Escape or Dismiss there returns here.
   const handoff = useMenuHandoff({ onOpenChange: setOpen }, anchorRef, 'end');
   const menu = buildCollectionCreateMenu({ id: resourceId, kind: 'folder' }, {
+    ...(onAddEmpty && { 'empty-note': onAddEmpty }),
     ...(onAddFolder && { 'add-folder': () => onAddFolder(anchorRef.current) }),
     ...(onFromTemplate && { 'from-template': () => handoff.openChild(onFromTemplate) }),
     ...(onSelectDefaultTemplate && { 'select-default-template': () => handoff.openChild(onSelectDefaultTemplate) }),

@@ -65,11 +65,12 @@ function avatar(options) {
 }
 const messages = {
   DAILY_NOTE_EXISTS: 'That day already has a Daily Note. Use clutter pages daily DAY to open it.',
-  DAILY_NOTE_TITLE_READ_ONLY: 'A Daily Note’s title is its date and cannot be changed.',
+  DAILY_NOTE_TITLE_READ_ONLY: 'A Daily Note has no title of its own: its title is its date and cannot be changed.',
+  DAILY_NOTE_NOT_FAVORITABLE: 'A Daily Note cannot be added to Favorites.',
   DAILY_NOTE_NOT_MOVABLE: 'A Daily Note cannot be moved.',
   DAILY_NOTE_NOT_DUPLICABLE: 'A Daily Note cannot be duplicated.',
   FOLDER_HAS_NO_DEFAULT_TEMPLATE: 'Only a Notes folder can have a default template.',
-  NOT_A_TEMPLATE: 'That note is not a template. Make a new note from a template in Templates.',
+  NOT_A_TEMPLATE: 'That note is not a template. Choose an existing template in Templates.',
   RICH_TITLE: 'This title contains links, dates or references. Read its structured content and use --patch or --patch-file to edit it.',
   FOLDER_INACTIVE: 'Restore this folder and its ancestors before editing or moving it.',
   FOLDER_PARENT_INACTIVE: 'Restore the trashed parent first.',
@@ -359,11 +360,11 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       sort: { key: options.by, descending: options.ascending ? false : options.descending ? true : !['name', 'manual'].includes(options.by) } }));
   }, true);
   action(collectionOptions(folders.command('order').description('Save a manual sibling order without dragging'))
-    .requiredOption('--items <items>', 'Comma-separated folder:ID entries; empty text clears the saved order'), async (_, options) => {
+    .requiredOption('--items <items>', 'Comma-separated folder:ID or page:ID entries; empty text clears the saved order'), async (_, options) => {
     const space = await target(options.space, options);
     const manualOrder = options.items ? options.items.split(',').map(value => {
       const split = value.indexOf(':');
-      if (split < 0) throw failure('INVALID_ARGUMENT', 'Use folder:ID for each entry.');
+      if (split < 0) throw failure('INVALID_ARGUMENT', 'Use folder:ID or page:ID for each entry.');
       return { resourceType: value.slice(0, split), resourceId: value.slice(split + 1) };
     }) : [];
     result(await execute({ ...base('collection.view.update', options, space.spaceId), area: options.area,
@@ -443,13 +444,14 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     result(await execute({ ...base('page.duplicate', options, space.spaceId), pageId,
       expectedRevision: options.revision, expectedHead: options.head }));
   }, true);
-  action(pageOptions(pages.command('from-template <template>').description('Make a new note from a template: a copy with the template\'s title, as an ordinary note in a Notes folder'))
-    .option('--folder <id>', 'The Notes folder for the new note; omit for the top level')
+  action(pageOptions(pages.command('from-template <template>').description('Make a note or template from a template, retaining its title'))
+    .option('--folder <id>', 'The destination folder in Notes or Templates; omit for the top level')
+    .option('--template', 'Make a new template in Templates instead of a note in Notes')
     .requiredOption('--revision <number>', 'The template\'s current metadata revision', Number)
     .requiredOption('--head <hash>', 'The template\'s current content head'), async ([pageId], options) => {
     const space = await target(options.space, options);
     result(await execute({ ...base('page.duplicate', options, space.spaceId), pageId,
-      expectedRevision: options.revision, expectedHead: options.head, fromTemplate: { parentFolderId: options.folder ?? null } }));
+      expectedRevision: options.revision, expectedHead: options.head, fromTemplate: { parentFolderId: options.folder ?? null, ...(options.template ? { role: 'template' } : {}) } }));
   }, true);
   for(const lifecycle of ['trash','restore','delete']) {
     let command=pageOptions(pages.command(lifecycle+' <page>')).requiredOption('--revision <number>','Current metadata revision',Number);
@@ -498,27 +500,29 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
           expectedRevision: options.revision, patch: { favorite } }));
       }, true);
   }
-  action(pageOptions(pages.command('create [title]').description('Create a note; title may be empty'))
+  action(pageOptions(pages.command('create [title]').description('Create a note; ordinary creation uses the folder default template'))
     .option('--folder <id>','Create directly in this folder (a Notes folder, or a Templates folder with --template)')
     .option('--template', 'Create a template note, in Templates (at the top level, or in a Templates folder with --folder)')
     .option('--day <date>', 'Create the Daily Note for this day (YYYY-MM-DD); it has no title or folder')
+    .option('--blank', 'Create a blank note instead of using the folder default template')
     .option('--body <text>', 'Plain text body, one paragraph per line')
     .option('--content-file <path>', 'Structured page content JSON instead of title/body')
     .option('--properties <json>', 'Typed properties as JSON')
     .option('--page-id <id>', 'Explicit stable page ID; otherwise derived from the Space and operation ID'), async ([title], options) => {
     if (options.contentFile !== undefined && (title !== undefined || options.body !== undefined))
       throw failure('INVALID_ARGUMENT', 'Choose --content-file or a plain title/body.');
-    if (options.day !== undefined && (title !== undefined || options.folder !== undefined || options.contentFile !== undefined))
-      throw failure('INVALID_ARGUMENT', 'A Daily Note has no title, folder or content file. Use --day with an optional --body.');
     if (options.template && options.day !== undefined) throw failure('INVALID_ARGUMENT', 'A Daily Note cannot be a template.');
     if (options.day !== undefined && !isCalendarDay(options.day)) throw failure('INVALID_ARGUMENT', 'Use a real day as YYYY-MM-DD.');
-    const content = options.contentFile !== undefined ? jsonFile(options.contentFile, 'Content file') : plainPageContent(title ?? '', options.body);
-    const properties = options.properties === undefined ? {} : jsonInput(options.properties, 'Properties');
+    if (options.blank && (title !== undefined || options.body !== undefined || options.contentFile !== undefined || options.properties !== undefined))
+      throw failure('INVALID_ARGUMENT', '--blank cannot be combined with supplied content or properties.');
+    const explicit = options.blank || options.template || options.day !== undefined || title !== undefined || options.body !== undefined || options.contentFile !== undefined || options.properties !== undefined;
+    const content = explicit ? (options.contentFile !== undefined ? jsonFile(options.contentFile, 'Content file') : plainPageContent(title ?? '', options.body)) : undefined;
+    const properties = options.properties === undefined ? undefined : jsonInput(options.properties, 'Properties');
     const space = await target(options.space, options);
     const command = base('page.create', options, space.spaceId);
     // Stable translation: an uncertain create must retry with exactly the same page identity.
     const pageId = options.pageId ?? 'page-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex');
-    result(await execute({ ...command, pageId, kind:'note',content,properties,...(options.folder?{parentFolderId:options.folder}:{}),...(options.day?{role:'daily-note',day:options.day}:{}),...(options.template?{role:'template'}:{}) }));
+    result(await execute({ ...command, pageId, kind:'note',...(explicit ? {content,properties:properties ?? {}} : {}),...(options.folder?{parentFolderId:options.folder}:{}),...(options.day?{role:'daily-note',day:options.day}:{}),...(options.template?{role:'template'}:{}) }));
   }, true);
   action(pageOptions(pages.command('daily [day]').description('Open the Daily Note for a day (default: today in your time zone), creating it when it does not exist')), async ([day], options) => {
     const now = new Date(), pad = value => String(value).padStart(2, '0');

@@ -33,7 +33,7 @@ function setup(t) {
       expectedHead: head, destinationSpaceId: spaceId, parentFolderId });
   };
   const runIn = (target, input) => client.execute({ apiVersion: 1, spaceId: target, ...input });
-  return { spaceId, other, client, run, runIn, note, folder, meta, move };
+  return { spaceId, other, client, run, runIn, note, folder, meta, move, metadata, principal };
 }
 
 test('a template lives in Templates: the top level or a Templates folder, never a Notes folder', async t => {
@@ -183,6 +183,60 @@ test('a new note from a template is an ordinary copy in a Notes folder, and the 
   assert.equal(ok(await fromTemplate('agenda', notes.folderId)).resourceId, made.resourceId);
 });
 
+test('From template creates another template in Templates root or subfolder, never a Notes note', async t => {
+  const x = setup(t);
+  const notes = ok(await x.folder('Projects', 'notes'));
+  const templates = ok(await x.folder('Meetings', 'templates'));
+  ok(await x.run(x.note('agenda', { role: 'template', content: pageContent('Weekly meeting', 'Agenda body') })));
+  const source = ok(await x.run({ method: 'page.read', pageId: 'agenda' }));
+  const meta = await x.meta('agenda');
+  const request = (parentFolderId, operationId, role = 'template') => ({
+    method: 'page.duplicate', pageId: 'agenda', operationId, expectedHead: source.head,
+    expectedRevision: meta.revision, fromTemplate: { parentFolderId, role },
+  });
+  for (const [parent, operation] of [[null, 'root-template'], [templates.folderId, 'folder-template']]) {
+    const command = request(parent, operation);
+    const made = ok(await x.run(command));
+    const copied = await x.meta(made.resourceId);
+    assert.deepEqual([copied.role, copied.parentFolderId, copied.favorite], ['template', parent, false]);
+    const read = ok(await x.run({ method: 'page.read', pageId: made.resourceId }));
+    assert.equal(read.title, source.title);
+    assert.notEqual(read.head, source.head);
+    assert.deepEqual(ok(await x.run(command)), made);
+    code(await x.run({ ...command, fromTemplate: { parentFolderId: parent, role: 'note' } }), 'OPERATION_ID_REUSED');
+  }
+  code(await x.run(request(notes.folderId, 'wrong-area')), 'FOLDER_PARENT_NOT_FOUND');
+  assert.deepEqual(await x.meta('agenda'), meta);
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: 'agenda' })).head, source.head);
+});
+
+test('a distinct template destination cannot retry the unresolved creation of another note', async () => {
+  const { WindowWorkspace } = await import('../../ui/src/window-workspace.mjs');
+  const target = 'from-template:page:agenda';
+  const input = { method: 'page.duplicate', apiVersion: 1, spaceId: 's', pageId: 'agenda', expectedHead: 'a'.repeat(64),
+    expectedRevision: 2, fromTemplate: { parentFolderId: 'folder-a' } };
+  const entry = { input, command: { ...input, operationId: 'copy-a' }, uncertain: true };
+  const calls = [];
+  const model = {
+    frozen: false, preparing: new Set(), resourceWrites: new Map([[target, entry]]),
+    submitResourceChange: async (...args) => { calls.push(args); return { resourceId: 'created-a' }; },
+    nextId: () => 'copy-b',
+    spaceId: 's',
+    prepareNoteEdit: async () => ({ page: { head: 'b'.repeat(64) }, revision: 3 }),
+    duplicateResource: WindowWorkspace.prototype.duplicateResource,
+  };
+  await assert.rejects(model.duplicateResource('page', 'agenda', undefined, { fromTemplate: { parentFolderId: 'folder-b' } }), /previous template creation/i);
+  await assert.rejects(model.duplicateResource('page', 'agenda', undefined, { fromTemplate: { parentFolderId: 'folder-a', role: 'template' } }), /previous template creation/i);
+  assert.deepEqual(calls, []);
+  assert.equal(model.resourceWrites.get(target), entry);
+  assert.equal((await model.duplicateResource('page', 'agenda', undefined, { fromTemplate: { parentFolderId: 'folder-a' } })).resourceId, 'created-a');
+  assert.deepEqual(calls[0], [target, input, 'copy-a'], 'retry preserves the exact operation and destination');
+  model.resourceWrites.clear();
+  await model.duplicateResource('page', 'agenda', undefined, { fromTemplate: { parentFolderId: 'folder-b' } });
+  assert.equal(calls[1][1].fromTemplate.parentFolderId, 'folder-b');
+  assert.equal(calls[1][2], 'copy-b');
+});
+
 test('the CLI makes a note from a template through the same Core command', async t => {
   const { runHumanCli } = await import('../src/cli.mjs');
   const x = setup(t);
@@ -198,6 +252,15 @@ test('the CLI makes a note from a template through the same Core command', async
   assert.equal(result.ok, true, err + out);
   const made = await x.meta(JSON.parse(out).resourceId);
   assert.deepEqual([made.role, made.parentFolderId], ['note', notes.folderId]);
+  const templates = ok(await x.folder('Meetings', 'templates'));
+  out = ''; err = '';
+  const copied = await runHumanCli(['pages', 'from-template', 'agenda', '--template', '--folder', templates.folderId, '--revision', String(template.revision), '--head', head, '--space', x.spaceId, '--json'], {
+    connect: async () => x.client, input: { isTTY: false },
+    output: { write: value => { out += value; } }, errorOutput: { write: value => { err += value; } },
+  });
+  assert.equal(copied.ok, true, err + out);
+  const madeTemplate = await x.meta(JSON.parse(out).resourceId);
+  assert.deepEqual([madeTemplate.role, madeTemplate.parentFolderId], ['template', templates.folderId]);
 });
 
 test('a Notes folder has a default template: one live template, cleared with null, never on a Templates folder', async t => {
@@ -257,6 +320,69 @@ test('The Inbox keeps its own saved view, apart from the Notes top level, and ha
   code(await update('unsorted', fruit.folderId, 0, 'name', 'unsorted-folder'), 'FOLDER_PARENT_NOT_FOUND');
 });
 
+test('manual order has exactly the active typed siblings of Inbox, Notes and Templates', async t => {
+  const x = setup(t);
+  const group = ok(await x.folder('Group', 'notes'));
+  const first = ok(await x.folder('First', 'templates'));
+  const second = ok(await x.folder('Second', 'templates'));
+  await Promise.all([
+    x.run(x.note('loose')), x.run(x.note('loose-two')),
+    x.run(x.note('template', { role: 'template' })),
+    x.run(x.note('filed', { parentFolderId: group.folderId })),
+    x.run(x.note('inside', { role: 'template', parentFolderId: first.folderId })),
+    x.run(x.note('day', { role: 'daily-note', day: '2030-01-05', content: pageContent() })),
+    x.run(x.note('task', { kind: 'task' })),
+  ].map(async promise => ok(await promise)));
+  const page = resourceId => ({ resourceType: 'page', resourceId });
+  const folder = resourceId => ({ resourceType: 'folder', resourceId });
+  const command = (area, parentFolderId, expectedRevision, manualOrder, operationId) =>
+    ({ method: 'collection.view.update', area, parentFolderId, expectedRevision,
+      sort: { key: 'manual', descending: false }, manualOrder, operationId });
+  const update = (...args) => x.run(command(...args));
+  const read = async area => (ok(await x.run({ method: 'collection.view.list', area })).views).find(view => view.parentFolderId === null);
+  const notesRoot = ok(await update('notes', null, 0, [folder(group.folderId)], 'notes-order'));
+  for (const [i, item] of [page('loose'), page('template'), page('day'), page('task')].entries())
+    code(await update('notes', null, 1, [item], 'bad-notes-' + i), 'INVALID_ORDER');
+  for (const [i, item] of [folder(group.folderId), page('filed'), page('template'), page('day'), page('task')].entries())
+    code(await update('unsorted', null, 0, [item], 'bad-inbox-' + i), 'INVALID_ORDER');
+  const inboxInput = command('unsorted', null, 0, [page('loose-two'), page('loose')], 'inbox-order');
+  const inbox = ok(await x.run(inboxInput));
+  assert.deepEqual(ok(await x.run(inboxInput)), inbox);
+  for (const [i, item] of [page('loose'), page('inside'), folder(group.folderId)].entries())
+    code(await update('templates', null, 0, [item], 'bad-templates-' + i), 'INVALID_ORDER');
+  const templateOrder = ok(await update('templates', null, 0, [folder(first.folderId), page('template'), folder(second.folderId)], 'template-order'));
+  assert.equal(templateOrder.manualOrder[1].resourceId, 'template');
+  // Moving a template folder position at root must not erase root template pages.
+  ok(await x.run({ method: 'folder.move', folderId: second.folderId, expectedRevision: second.revision, destinationSpaceId: x.spaceId,
+    parentFolderId: null, operationId: 'position-template-folder', position: { anchorFolderId: first.folderId, edge: 'before', expectedViewRevision: 1 } }));
+  assert.ok((await read('templates')).manualOrder.some(ref => ref.resourceId === 'template'));
+  // Moving an unfiled note must prune Inbox, not the Notes tree.
+  ok(await x.move('loose', group.folderId));
+  assert.deepEqual((await read('unsorted')).manualOrder.map(item => item.resourceId), ['loose-two']);
+  assert.equal((await read('notes')).revision, notesRoot.revision);
+  assert.deepEqual((await read('notes')).manualOrder, notesRoot.manualOrder);
+  // The original exact receipt is still available despite changed membership.
+  assert.deepEqual(ok(await x.run(inboxInput)), inbox);
+  ok(await x.move('template', first.folderId));
+  assert.ok((await read('templates')).manualOrder.every(ref => ref.resourceId !== 'template'));
+  const remaining = await x.meta('loose-two');
+  ok(await x.run({ method: 'page.trash', pageId: 'loose-two', expectedRevision: remaining.revision, operationId: 'trash-loose' }));
+  code(await update('unsorted', null, 2, [page('loose-two')], 'order-trashed'), 'INVALID_ORDER');
+  const trashed = await x.meta('loose-two');
+  ok(await x.run({ method: 'page.restore', pageId: 'loose-two', expectedRevision: trashed.revision, operationId: 'restore-loose' }));
+  assert.deepEqual((await read('unsorted')).manualOrder.map(item => item.resourceId), ['loose-two'], 'restore retains saved placement');
+  const { runHumanCli } = await import('../src/cli.mjs');
+  let out = '', err = '';
+  const result = await runHumanCli(['folders', 'order', '--area', 'unsorted', '--items', 'page:loose-two', '--revision', '2',
+    '--operation-id', 'inbox-cli-order', '--space', x.spaceId, '--json'], {
+    connect: async () => x.client, input: { isTTY: false },
+    output: { write: value => { out += value; } }, errorOutput: { write: value => { err += value; } },
+  });
+  assert.equal(result.ok, true, err + out);
+  assert.equal(JSON.parse(out).manualOrder[0].resourceId, 'loose-two');
+  assert.equal((await read('unsorted')).revision, 3);
+});
+
 test('schema 28 lets an existing store keep its saved views and add the Inbox one', async t => {
   const { DatabaseSync } = await import('node:sqlite');
   const directory = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-unsorted-upgrade-'));
@@ -285,4 +411,63 @@ test('schema 28 lets an existing store keep its saved views and add the Inbox on
   assert.equal(check.prepare('PRAGMA user_version').get().user_version, 28);
   check.close();
   profile = SqliteProfile.reopen(path);
+});
+
+test('ordinary page.create uses a folder default, explicit content bypasses it, and exact receipts survive default changes', async t => {
+  const x = setup(t);
+  const folder = ok(await x.folder('Defaulted', 'notes'));
+  const template = x.note('meeting', { role: 'template', content: pageContent('Meeting notes', 'Agenda'), properties: { priority: { type: 'text', value: 'high' } } });
+  template.content.value.content.push({ type: 'task_block', attrs: { blockId: 'meeting-task', indent: 0, parentId: null, taskId: 'meeting-owned' } });
+  const created = ok(await x.run(template));
+  const owned = ok(await x.run({ method: 'page.read', pageId: 'meeting-owned' }));
+  ok(await x.run({ method: 'task.update', pageId: 'meeting-owned', expectedHead: owned.head, operationId: 'complete-meeting-task', completed: true }));
+  ok(await x.run({ method: 'page.update', pageId: 'meeting', expectedHead: created.head, operationId: 'cover-meeting', patch: { cover: { provider: 'link', src: 'https://example.com/meeting.png' } } }));
+  const m = await x.meta('meeting');
+  ok(await x.run({ method: 'page.metadata.update', pageId: 'meeting', expectedRevision: m.revision, operationId: 'describe-tmpl', patch: { description: 'Recurring meeting', favorite: true } }));
+  const updated = ok(await x.run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: folder.revision, operationId: 'default-set', patch: { defaultTemplateId: 'meeting' } }));
+  const normal = { method: 'page.create', pageId: 'normal', operationId: 'normal-create', kind: 'note', parentFolderId: folder.folderId };
+  assert.deepEqual(x.metadata.defaultCreationPageIds({ ...normal, apiVersion: 1, spaceId: x.spaceId }, x.principal).sort(), ['meeting', 'meeting-owned']);
+  const saved = ok(await x.run(normal));
+  const read = ok(await x.run({ method: 'page.read', pageId: saved.pageId }));
+  assert.equal(read.title, 'Meeting notes');
+  assert.equal(read.content.value.content[1].content[0].text, 'Agenda');
+  assert.deepEqual(read.properties, template.properties);
+  assert.deepEqual({...read.cover}, { provider: 'link', src: 'https://example.com/meeting.png' });
+  const copiedTaskId = read.content.value.content.find(block => block.type === 'task_block').attrs.taskId;
+  assert.notEqual(copiedTaskId, 'meeting-owned');
+  const copiedTask = ok(await x.run({ method: 'page.read', pageId: copiedTaskId }));
+  assert.equal(copiedTask.task.noteId, 'normal');
+  assert.equal(copiedTask.task.completed, true);
+  assert.equal(Object.keys(saved.changedHeads).length, 2, 'one creation receipt covers the note and owned task');
+  assert.deepEqual(x.metadata.defaultCreationPageIds({ ...normal, apiVersion: 1, spaceId: x.spaceId }, x.principal), []);
+  assert.equal((await x.meta('normal')).description, 'Recurring meeting');
+  assert.equal((await x.meta('normal')).favorite, false);
+  assert.equal((await x.meta('normal')).parentFolderId, folder.folderId);
+  assert.equal((await x.meta('normal')).role, 'note');
+  const explicit = ok(await x.run(x.note('explicit', { parentFolderId: folder.folderId, content: pageContent('Explicit', 'Own body') })));
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: explicit.pageId })).title, 'Explicit');
+  const blank = ok(await x.run({ ...normal, pageId: 'blank', operationId: 'blank-create', content: pageContent() }));
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: blank.pageId })).title, '');
+  const { runHumanCli } = await import('../src/cli.mjs');
+  async function cli(extra) {
+    let out = '', err = '';
+    const result = await runHumanCli(['pages', 'create', '--folder', folder.folderId, '--space', x.spaceId, '--json', ...extra], {
+      connect: async () => x.client, input: { isTTY: false },
+      output: { write: v => { out += v; } }, errorOutput: { write: v => { err += v; } },
+    });
+    assert.equal(result.ok, true, err);
+    return JSON.parse(out);
+  }
+  const cliNormal = await cli(['--operation-id', 'cli-normal']);
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: cliNormal.pageId })).title, 'Meeting notes');
+  const cliBlank = await cli(['--blank', '--operation-id', 'cli-blank']);
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: cliBlank.pageId })).title, '');
+  const current = await x.meta('meeting');
+  ok(await x.run({ method: 'page.trash', pageId: 'meeting', expectedRevision: current.revision, operationId: 'trash-meeting' }));
+  const staleDefault = ok(await x.run({ ...normal, pageId: 'stale', operationId: 'stale-create' }));
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: staleDefault.pageId })).title, '', 'an unavailable default does not copy a trashed template');
+  ok(await x.run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: updated.revision, operationId: 'default-clear', patch: { defaultTemplateId: null } }));
+  assert.deepEqual(ok(await x.run(normal)), saved, 'same intent replays the original receipt, not the new default');
+  const noDefault = ok(await x.run({ ...normal, pageId: 'none', operationId: 'none-create' }));
+  assert.equal(ok(await x.run({ method: 'page.read', pageId: noDefault.pageId })).title, '');
 });

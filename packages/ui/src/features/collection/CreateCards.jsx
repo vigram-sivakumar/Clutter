@@ -79,10 +79,11 @@ const cards = [
 /**
  * What a new tab can become: one card for each kind of page, each drawn as the thing it makes. Names come from the shared
  * action catalog. `handlers` is keyed by catalog action id; a card with no handler is dimmed and cannot be activated.
+ * `unavailable` supplies an explicit reason for an unfinished capability rather than implying it is ready.
  *
- * @param {{ handlers: Partial<Record<import('../resource-actions/resourceActions.ts').CreateActionId, () => void>>, today?: Date }} props
+ * @param {{ handlers: Partial<Record<import('../resource-actions/resourceActions.ts').CreateActionId, () => void>>, unavailable?: Partial<Record<import('../resource-actions/resourceActions.ts').CreateActionId, string>>, today?: Date }} props
  */
-export function CreateCards({ handlers, today }) {
+export function CreateCards({ handlers, unavailable = {}, today }) {
   const day = useCalendarDay();
   const current = today ?? toDate(day);
   return (
@@ -90,10 +91,12 @@ export function CreateCards({ handlers, today }) {
       <ul className="create-cards__list" aria-label="Create">
         {cards.map(({ id, title, description, Art }) => {
           const { label } = menuActions.find(action => action.id === id);
-          const cardDescription = typeof description === 'function' ? description(current) : description;
+          const reason = unavailable[id];
+          const handler = reason ? undefined : handlers[id];
+          const cardDescription = reason ?? (typeof description === 'function' ? description(current) : description);
           return (
-            <li key={id} className="create-cards__item" data-card={id} data-disabled={!handlers[id] || undefined}>
-              <Card className="create-cards__card" title={title ?? label} description={cardDescription} aria-label={label} aspectRatio="4 / 5" onOpen={handlers[id]}>
+            <li key={id} className="create-cards__item" data-card={id} data-disabled={!handler || undefined}>
+              <Card className="create-cards__card" title={title ?? label} description={cardDescription} aria-label={handler ? label : undefined} aspectRatio="4 / 5" onOpen={handler}>
                 <div className="create-cards__art" aria-hidden="true"><Art today={current} /></div>
               </Card>
             </li>

@@ -814,7 +814,7 @@ test('installed CLI and MCP show, hide, reset and report folder properties throu
   assert.deepEqual(listed.find(item => item.parentFolderId === folder.folderId).properties, { visibility: { opened: true } });
   const viaMcp = value(await client.callTool({ name: 'clutter_collection_view_update', arguments: { spaceId: space.spaceId, area: 'notes', parentFolderId: folder.folderId,
     expectedRevision: 2, operationId: 'mcp-properties', properties: { visibility: { description: false }, order: ['cover', 'name'] } } })).value;
-  assert.deepEqual(viaMcp.properties, { visibility: { description: false }, order: ['cover', 'name'] });
+  assert.deepEqual(viaMcp.properties, { visibility: { description: false }, order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] });
   assert.equal(viaMcp.sort.key, 'updated', 'a properties-only change leaves the sort alone');
   const viaCli = await json(f, ['folders', 'properties', ...common]);
   assert.deepEqual(viaCli.available, ['cover', 'name', 'description', 'created', 'updated', 'opened']);

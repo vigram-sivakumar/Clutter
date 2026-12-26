@@ -28,20 +28,20 @@ export class WindowLifecycle {
       }
     };
   }
-  async prepareResources(spaceId,pageIds,token,timeout=30000) {
+  async prepareResources(spaceId,pageIds,token,timeout=30000,creationOperationId) {
     const targets=[...this.windows.values()].filter(window=>window.spaceId===spaceId&&!window.closing);
     const item={spaceId,pageIds,waiters:new Map(),targets};
     this.settlements.set(token,item);
     this.report('settlement.prepare', { spaceId, settlementId: token });
     try {
       const pending=targets.map(window=>new Promise((resolve,reject)=>item.waiters.set(window.windowId,{resolve,reject})));
-      for(const window of targets)window.send({type:'resources-prepare',spaceId,pageIds,token});
+      for(const window of targets)window.send({type:'resources-prepare',spaceId,pageIds,token,...(creationOperationId ? { creationOperationId } : {})});
       let timer;
       try {await Promise.race([Promise.all(pending),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Fault('SAVE_SETTLEMENT_TIMEOUT')),timeout);})]);}
       finally {clearTimeout(timer);}
     } catch(error) {this.report('settlement.failure', { spaceId, settlementId: token }, error);this.finishResources(token,[],false);throw error;}
   }
-  async prepareResourceGroup(spaceId, readPageIds, newToken, timeout) {
+  async prepareResourceGroup(spaceId, readPageIds, newToken, timeout, creationOperationId) {
     const tokens = [];
     let pageIds = readPageIds();
     const finish = (unavailablePageIds = [], accepted = false) => {
@@ -51,7 +51,7 @@ export class WindowLifecycle {
       for (;;) {
         const token = newToken();
         tokens.push(token);
-        await this.prepareResources(spaceId, pageIds, token, timeout);
+        await this.prepareResources(spaceId, pageIds, token, timeout, creationOperationId);
         // Saving can materialise newly inserted records in the projected group.
         // Keep earlier holds until the expanded group has settled too.
         const added = readPageIds().filter(id => !pageIds.includes(id));

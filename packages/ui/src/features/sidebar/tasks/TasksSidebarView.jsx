@@ -109,7 +109,7 @@ function TaskRow({ task, today, onComplete, menu }) {
   );
 }
 
-export function TasksSidebarView({ groups, count, today, state, setState, selectedViewId, onOpenView }) {
+export function TasksSidebarView({ groups, count, today, state, setState, selectedViewId, onOpenView, unavailable = false }) {
   const menu = useSidebarMenus();
   const visibleSections = sections
     .filter(({ id }) => id === 'today' || groups[id].length > 0)
@@ -157,7 +157,7 @@ export function TasksSidebarView({ groups, count, today, state, setState, select
               selected={view !== undefined && selectedViewId === view}
               onClick={view && onOpenView ? () => onOpenView(view) : undefined}
               trailing={
-                title === 'Tasks' && (
+                !unavailable && title === 'Tasks' && (
                   <CountBadge
                     size="small"
                     count={count}
@@ -170,7 +170,7 @@ export function TasksSidebarView({ groups, count, today, state, setState, select
         </SidebarSection>
       }
     >
-      {visibleSections.map(
+      {unavailable ? <SidebarSection><EmptyEntry>Tasks are not available yet</EmptyEntry></SidebarSection> : visibleSections.map(
         ({ id, title, expanded, showAll, rows, hiddenCount, capId }) => (
           <SidebarSection
             key={id}

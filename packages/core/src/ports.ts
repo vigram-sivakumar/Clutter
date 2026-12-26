@@ -34,6 +34,9 @@ import type {
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
 export type FolderPatch = { name?: string; nameKey?: string; description?: string | null; icon?: SpaceAvatar | null; cover?: FolderCover | null; favorite?: boolean; defaultTemplateId?: string | null };
+// A durable replay returns the original folder without an accepted new effect.
+export type FolderUpdateOutcome = { folder: Folder; replayed: true } |
+  { folder: Folder; replayed: false; previousCover: FolderCover | undefined };
 export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvatar | null; favorite?: boolean };
 /** A Core-projected exact set of current roots, including all owned tasks.
  * The storage transaction independently validates note membership and heads. */
@@ -68,7 +71,7 @@ export interface ProfileSpaceStore {
   moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,
     parentFolderId: string | null, operation: SpaceOperation, updatedAt: string, position?: FolderPosition, pages?: readonly PageTransfer[], pageSiblings?: readonly PageSortProjection[]): Folder;
   updateFolder(spaceId: string, folderId: string, expectedRevision: number, patch: FolderPatch,
-    operation: SpaceOperation, updatedAt: string): Folder;
+    operation: SpaceOperation, updatedAt: string): FolderUpdateOutcome;
   listFolders(spaceId: string, area: FolderArea, parentFolderId?: string | null, status?: FolderStatusFilter): Folder[];
   createFolder(input: NewFolder, operation: SpaceOperation, createdAt: string): Folder;
   assertFolderOperationAvailable(spaceId: string, operation: SpaceOperation): void;
@@ -101,6 +104,7 @@ export type Root = {
 export type Stored = Root & { sequence: number };
 /** Engine owns codec/schema interpretation, not persistence. */
 export interface PageEngine {
+  blankContent(): PageContent;
   create(pageId: string, kind: PageKind, content: PageContent): Root;
   update(previous: Root, content: PageContent & { cover?: ExternalPageCover | null }): Root;
   project(root: Root): PageContent & { title: string; task?: TaskPlacement; cover?: PageCover };
@@ -127,6 +131,8 @@ export type ProtectionPlan = {
   pending?: EditorApply;
 };
 export type CommitOptions = {
+  /** An ordinary create using the folder default uses the same copy plan and original page.create receipt. */
+  defaultTemplateCopy?: { folder: Folder; pages: DuplicationPlan['pages'] };
   metadata?: { expectedRevision: number; patch: PageMetadataPatch };
   timestamp?: string;
   creationFolderId?: string|null;
@@ -153,6 +159,8 @@ export type RecoveryRoot = {
 export interface SpaceStore {
   publishAvatarImage?(mime: string, bytes: Uint8Array): Promise<Extract<SpaceAvatar, { hash: string }>>;
   readonly spaceId: string;
+  /** Current accepted destination and candidate template metadata, not a presentation projection. */
+  noteCreationContext(folderId: string): { folder: Folder; template?: PageMetadata };
   /** Guard the effective lifecycle of existing pages; a new page has no
    * persisted membership yet and is separately guarded by expectedHead. */
   assertWritablePages(pageIds: readonly string[]): void;

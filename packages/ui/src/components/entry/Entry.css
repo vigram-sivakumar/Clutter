@@ -29,8 +29,8 @@
   -webkit-user-select: none;
 
   transition:
-    background-color 120ms ease,
-    color 120ms ease;
+    background-color var(--duration-interaction) var(--easing-interaction),
+    color var(--duration-interaction) var(--easing-interaction);
 }
 
 .entry-interactive {
@@ -55,9 +55,6 @@
 [data-active-navigation] .entry-interactive:not(.entry-force-hover):not(.entry-selected):hover {
   background: transparent;
 }
-
-/* .entry-interactive:active:not(.entry-selected):not(:has(button:active)) {
-} */
 
 .entry__leading,
 .entry__trailing {

@@ -206,7 +206,7 @@ async function connectWindowEvents() {
             }
             if(event.type==='resources-prepare'){
               void (async()=>{
-                const current=model,safe=current?.spaceId===event.spaceId ? await current.prepareResourceMutation(event.token,event.pageIds) : false;
+                const current=model,safe=current?.spaceId===event.spaceId ? await current.prepareResourceMutation(event.token,event.pageIds,event.creationOperationId) : false;
                 const ack=await fetch(config.url+'/window-lifecycle',{method:'POST',headers:{authorization:'Bearer '+config.token,'content-type':'application/json'},body:JSON.stringify({windowId:config.windowId,token:event.token,safe})});
                 if(!ack.ok)throw Error('SETTLEMENT_ACK_FAILED');
               })().catch(()=>eventsController?.abort());

@@ -8123,8 +8123,12 @@ test('bundled default template: a folder\'s plus makes its notes from the templa
     assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value;
   };
   const fruit = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: null, name: 'Fruit', operationId: 'fruit' });
+  await accepted({ method: 'folder.update', folderId: fruit.folderId, operationId: 'fav-fruit', expectedRevision: fruit.revision, patch: { favorite: true } });
+  const berries = await accepted({ method: 'folder.create', area: 'notes', parentFolderId: fruit.folderId, name: 'Berries', operationId: 'berries' });
   await accepted({ method: 'page.create', pageId: 'a', operationId: 'create-a', kind: 'note', content: pageContent('Apricot', 'Body'), properties: {} });
   await accepted({ method: 'page.create', pageId: 't1', operationId: 'create-t1', kind: 'note', role: 'template', content: pageContent('Agenda', 'Template body'), properties: {} });
+  await accepted({ method: 'page.create', pageId: 't2', operationId: 'create-t2', kind: 'note', role: 'template', content: pageContent('Alternate', 'Alternate body'), properties: {} });
+  await accepted({ method: 'folder.update', folderId: berries.folderId, operationId: 'default-berries', expectedRevision: berries.revision, patch: { defaultTemplateId: 't1' } });
   await accepted({ method: 'page.metadata.update', pageId: 't1', operationId: 'icon-t1', expectedRevision: 1, patch: { icon: { type: 'emoji', emoji: '🍊' } } });
   const request = async (address, options) => {
     const path = new URL(address).pathname, input = JSON.parse(options.body);
@@ -8149,6 +8153,9 @@ test('bundled default template: a folder\'s plus makes its notes from the templa
   caret().click();
   await ui.wait(() => menuItem('Select template'));
   assert.equal(menuItem('Edit template'), undefined, 'no default yet: no Edit or Remove');
+  const labels = () => [...doc.querySelectorAll('.menu [role="menuitem"]')].map(node => node.textContent.trim());
+  assert.deepEqual(labels().slice(0, 3), ['Empty note', 'New folder', 'From template']);
+  assert.equal(menuItem('Empty note').getAttribute('aria-disabled'), null);
   menuItem('Select template').click();
   await ui.wait(dialog);
   const search = () => dialog().querySelector('input');
@@ -8185,6 +8192,60 @@ test('bundled default template: a folder\'s plus makes its notes from the templa
   pane('Fruit').querySelector('button[aria-label="New note"]').click();
   await settled(async () => (await accepted({ method: 'page.metadata.list' })).metadata.some(item => item.role === 'note' && item.parentFolderId === fruit.folderId), 'a note was made in the folder');
   await ui.wait(() => doc.querySelector('.ProseMirror')?.textContent.includes('Template body'), 5000);
+  // The sidebar plus uses the same ordinary creation path and Core default.
+  const folderRow = doc.querySelector('[data-drag-id="' + fruit.folderId + '"]');
+  folderRow.querySelector('button[aria-label="New note"]').click();
+  await settled(async () => (await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.role === 'note' && item.parentFolderId === fruit.folderId).length === 2, 'sidebar plus made a second note');
+  await ui.wait(() => doc.querySelector('.ProseMirror')?.textContent.includes('Template body'));
+  for (const item of (await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.parentFolderId === fruit.folderId))
+    assert.equal((await accepted({ method: 'page.read', pageId: item.pageId })).title, 'Agenda');
+  // Explicit blank bypasses the current default without clearing it.
+  [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').click();
+  await ui.wait(() => pane('Fruit'));
+  caret().click();
+  await ui.wait(() => menuItem('Empty note'));
+  menuItem('Empty note').click();
+  await settled(async () => (await accepted({ method: 'page.metadata.list' })).metadata.filter(item => item.role === 'note' && item.parentFolderId === fruit.folderId).length === 3, 'blank note was created');
+  await ui.wait(() => doc.querySelector('.ProseMirror') && !doc.querySelector('.ProseMirror').textContent.includes('Template body'));
+  assert.equal((await folderNow()).defaultTemplateId, 't1');
+  // The same two explicit actions work from folder rows, Favorites and subfolder cards.
+  const tree = () => doc.querySelector('[data-drag-id="' + fruit.folderId + '"]');
+  const favorite = () => [...doc.querySelectorAll('.section-header__title')].find(node => node.textContent === 'Favorites')?.closest('.section')?.querySelector('.folder__title')?.closest('.entry');
+  const card = () => pane('Fruit')?.querySelector('ul.card-grid[aria-label^="Subfolders in"] .card');
+  const openFruit = async () => { tree().click(); await ui.wait(() => pane('Fruit') && card()); };
+  const openMenu = async (getNode, context) => {
+    await openFruit(); await ui.wait(getNode);
+    if (context) getNode().dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 25, clientY: 25 }));
+    else getNode().querySelector('button[aria-label="More actions"]').click();
+    await ui.wait(() => menuItem('Empty note'));
+    assert.deepEqual(labels().slice(0, 3), ['Empty note', 'New subfolder', 'From template']);
+    assert.equal(menuItem('Empty note').getAttribute('aria-disabled'), null);
+    assert.equal(menuItem('From template').getAttribute('aria-disabled'), null);
+  };
+  const saved = async () => (await accepted({ method: 'page.metadata.list' })).metadata;
+  const verifyCreation = async (parentFolderId, action, expectedTitle, body) => {
+    const before = new Set((await saved()).map(item => item.pageId));
+    await action();
+    let created;
+    await settled(async () => Boolean(created = (await saved()).find(item => !before.has(item.pageId) && item.role === 'note' && item.parentFolderId === parentFolderId)), 'the selected destination received a note');
+    const read = await accepted({ method: 'page.read', pageId: created.pageId });
+    assert.equal(read.title, expectedTitle);
+    await ui.wait(() => ui.active()?.closest('.editor-pane')?.getAttribute('data-page') === created.pageId && (body ? ui.active().textContent.includes(body) : !ui.active().textContent.includes('Template body')));
+  };
+  for (const [getNode, context, destination] of [[tree, false, fruit.folderId], [favorite, false, fruit.folderId], [card, true, berries.folderId]]) {
+    await openMenu(getNode, context);
+    await verifyCreation(destination, async () => menuItem('Empty note').click(), '');
+    await openMenu(getNode, context);
+    await verifyCreation(destination, async () => {
+      menuItem('From template').click();
+      await ui.wait(() => dialog()?.textContent.includes('Alternate'));
+      // The existing template picker is reused; its template leaf is chosen explicitly.
+      const choice = [...dialog().querySelectorAll('.picker-list *')].filter(node => node.textContent.trim() === 'Alternate' && node.tagName !== 'INPUT').at(-1);
+      assert.ok(choice); choice.click();
+    }, 'Alternate', 'Alternate body');
+  }
+  assert.equal((await folderNow()).defaultTemplateId, 't1');
+  assert.equal((await accepted({ method: 'folder.list', area: 'notes' })).folders.find(folder => folder.folderId === berries.folderId).defaultTemplateId, 't1');
   // Remove clears it.
   [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Fruit').click();
   await ui.wait(() => pane('Fruit'));
@@ -8192,6 +8253,14 @@ test('bundled default template: a folder\'s plus makes its notes from the templa
   await ui.wait(() => menuItem('Remove'));
   menuItem('Remove').click();
   await settled(async () => (await folderNow()).defaultTemplateId === undefined, 'the default was cleared');
+  await openFruit();
+  caret().click();
+  await ui.wait(() => menuItem('Empty note'));
+  assert.deepEqual(labels().slice(0, 3), ['Empty note', 'New folder', 'From template']);
+  await verifyCreation(fruit.folderId, async () => menuItem('Empty note').click(), '');
+  await openFruit();
+  await verifyCreation(fruit.folderId, async () => pane('Fruit').querySelector('button[aria-label="New note"]').click(), '');
+  assert.equal((await folderNow()).defaultTemplateId, undefined);
 });
 
 test('bundled Templates page: the top level and its folders are collection pages; items move within Templates and never into the sidebar tree', async t => {
@@ -8260,7 +8329,7 @@ test('bundled Templates page: the top level and its folders are collection pages
   const favoriteRow = [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Meetings').closest('.entry');
   favoriteRow.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
   await ui.wait(() => menuItem('New subfolder'));
-  for (const label of ['New subfolder', 'Move to…', 'Sort by', 'Duplicate'])
+  for (const label of ['Empty template', 'New subfolder', 'From template', 'Move to…', 'Sort by', 'Duplicate'])
     assert.notEqual(menuItem(label)?.getAttribute('aria-disabled'), 'true', label + ' is available on a template folder in the sidebar');
   doc.querySelector('.menu').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await ui.wait(() => !doc.querySelector('.menu'));
@@ -8273,10 +8342,12 @@ test('bundled Templates page: the top level and its folders are collection pages
   assert.ok(!titles('Templates').includes('Apricot'), 'a regular note is not a template');
   const slot = pane('Templates').querySelector('.page-title-section__actions');
   assert.ok(slot.querySelector('button[aria-label="New template"]'), 'the Create button makes a template');
-  // The caret menu on a Templates page has only New folder: no From template and no default template.
+  // Template creation has three actions, always without a default template group.
   slot.querySelector('button[aria-label="Add options"]').click();
   await ui.wait(() => menuItem('New folder'));
-  assert.equal(menuItem('From template'), undefined, 'a Templates page has no From template');
+  assert.deepEqual([...doc.querySelectorAll('.menu [role="menuitem"]')].map(node => node.textContent.trim()), ['Empty template', 'New folder', 'From template']);
+  assert.equal(menuItem('From template').getAttribute('aria-disabled'), null);
+  assert.equal(menuItem('Empty template').getAttribute('aria-disabled'), null);
   assert.equal(menuItem('Select template'), undefined, 'a Templates page has no default template');
   assert.ok(![...doc.querySelectorAll('.menu__group-title')].some(node => node.textContent === 'Default template'));
   doc.querySelector('.menu').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -8382,4 +8453,62 @@ test('bundled Templates page: the top level and its folders are collection pages
   assert.equal((await listed()).find(folder => folder.name === 'Reviews').parentFolderId, null);
   assert.deepEqual((await accepted({ method: 'folder.list', area: 'notes' })).folders.map(folder => folder.name), ['Fruit'], 'no Notes folder was made');
   assert.ok(!treeTitles().includes('Standups') && !treeTitles().includes('Reviews'), 'still not in the Notes tree');
+  // Templates root and subfolder both create template-role pages, with explicit empty and from-template actions.
+  const all = async () => (await accepted({ method: 'page.metadata.list' })).metadata;
+  const openTemplates = async () => {
+    [...doc.querySelectorAll('.entry')].find(node => node.textContent.trim().startsWith('Templates')).click();
+    await ui.wait(() => pane('Templates'));
+  };
+  const openMeetings = async () => {
+    await openTemplates();
+    cards('Templates').find(card => card.querySelector('.card__title').textContent === 'Meetings').click();
+    await ui.wait(() => pane('Meetings'));
+  };
+  const verifyNewTemplate = async (destination, action, title) => {
+    const before = new Set((await all()).map(item => item.pageId));
+    await action();
+    let made;
+    await settled(async () => Boolean(made = (await all()).find(item => !before.has(item.pageId) && item.role === 'template' && item.parentFolderId === destination)), 'new template in the selected Templates destination');
+    const read = await accepted({ method: 'page.read', pageId: made.pageId });
+    assert.equal(read.title, title);
+    await ui.wait(() => ui.active()?.closest('.editor-pane')?.getAttribute('data-page') === made.pageId);
+  };
+  const chooseExisting = async () => {
+    menuItem('From template').click();
+    await ui.wait(() => doc.querySelector('[role="dialog"]')?.textContent.includes('Retro'));
+    const leaf = [...doc.querySelectorAll('[role="dialog"] .picker-list *')].filter(node => node.textContent.trim() === 'Retro' && node.tagName !== 'INPUT').at(-1);
+    assert.ok(leaf); leaf.click();
+  };
+  for (const [openPane, name, destination] of [[openTemplates, 'Templates', null], [openMeetings, 'Meetings', meetings.folderId]]) {
+    const openCreate = async () => {
+      await openPane();
+      pane(name).querySelector('button[aria-label="Add options"]').click();
+      await ui.wait(() => menuItem('Empty template'));
+      assert.deepEqual([...doc.querySelectorAll('.menu [role="menuitem"]')].map(node => node.textContent.trim()), ['Empty template', 'New folder', 'From template']);
+    };
+    await openCreate();
+    await verifyNewTemplate(destination, async () => menuItem('Empty template').click(), '');
+    await openCreate();
+    await verifyNewTemplate(destination, chooseExisting, 'Retro');
+  }
+  // A favorite template folder and the same subfolder card use the same area-aware actions, without a default group.
+  for (const fromCard of [false, true]) {
+    const openActions = async () => {
+      await openTemplates();
+      const target = fromCard ? cards('Templates').find(card => card.querySelector('.card__title').textContent === 'Meetings')
+        : [...doc.querySelectorAll('.folder__title')].find(node => node.textContent === 'Meetings').closest('.entry');
+      if (fromCard) contextMenu(target);
+      else target.querySelector('button[aria-label="More actions"]').click();
+      await ui.wait(() => menuItem('Empty template'));
+      assert.deepEqual([...doc.querySelectorAll('.menu [role="menuitem"]')].slice(0, 3).map(node => node.textContent.trim()), ['Empty template', 'New subfolder', 'From template']);
+      assert.equal(menuItem('Select template'), undefined);
+    };
+    await openActions();
+    await verifyNewTemplate(meetings.folderId, async () => menuItem('Empty template').click(), '');
+    await openActions();
+    await verifyNewTemplate(meetings.folderId, chooseExisting, 'Retro');
+  }
+  assert.ok((await listed()).every(folder => folder.defaultTemplateId === undefined));
+  assert.equal((await all()).filter(item => item.role === 'note').length, 1, 'none of the Templates creation actions created a Notes note');
+
 });
