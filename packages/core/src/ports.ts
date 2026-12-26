@@ -67,7 +67,8 @@ export interface ProfileSpaceStore {
   listCollectionViews(spaceId: string, area: CollectionViewArea): CollectionView[];
   updateCollectionView(spaceId: string, area: CollectionViewArea, parentFolderId: string | null,
     expectedRevision: number, sort: CollectionSort | undefined, manualOrder: ResourceRef[] | undefined,
-    properties: PropertySettings | null | undefined, layout: CollectionLayout | null | undefined, operation: SpaceOperation): CollectionView;
+    properties: PropertySettings | null | undefined, propertiesPatch: PropertySettings | undefined,
+    layout: CollectionLayout | null | undefined, operation: SpaceOperation): CollectionView;
   moveFolder(spaceId: string, folderId: string, expectedRevision: number, destinationSpaceId: string,
     parentFolderId: string | null, operation: SpaceOperation, updatedAt: string, position?: FolderPosition, pages?: readonly PageTransfer[], pageSiblings?: readonly PageSortProjection[]): Folder;
   updateFolder(spaceId: string, folderId: string, expectedRevision: number, patch: FolderPatch,

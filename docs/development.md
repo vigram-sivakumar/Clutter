@@ -685,7 +685,7 @@ preserves the order.
 Core's property registry and the saved choice. `folders set-properties` shows or
 hides properties, the same for every layout, with `--show`
 and `--hide` (comma-separated IDs: name, description, created, updated, opened,
-cover), puts them in an order with `--order` (a property left out follows; in a list Name divides the leading properties from the trailing ones; `folders properties` reports `order`) or returns the properties to their defaults and default order with `--reset`. `folders layout` reports the layout a folder opens in (`layout`, what is `saved`, the `default` and the `offered` layouts) and `folders set-layout` chooses `table`, `gallery` or `list` with `--layout`, or returns to the default with `--reset`; MCP does the same with `layout` (null returns to the default). It is the same
+cover), puts them in an order with `--order` (a property left out follows; in a list Name divides the leading properties from the trailing ones; `folders properties` reports `order`; `--order ""` restores just the default order) or returns the properties to their defaults and default order with `--reset`. `folders layout` reports the layout a folder opens in (`layout`, what is `saved`, the `default` and the `offered` layouts) and `folders set-layout` chooses `table`, `gallery` or `list` with `--layout`, or returns to the default with `--reset`; MCP does the same with `layout` (null returns to the default). It is the same
 `collection.view.update` the app uses; a saved choice is only what differs from the
 default, and it is kept when the sort or order changes. The app's Properties panel reorders by drag or Alt+Arrow and
 saves through the same operation. Retry every mutation with the original inputs, revision and
@@ -699,8 +699,7 @@ Named MCP tools `clutter_collection_view_list` and
 `parentFolderId`, `sort: {key, descending}`, `expectedRevision`, `operationId`,
 optional `manualOrder: [{resourceType: "folder" | "page", resourceId}]` and optional
 `properties` (`{visibility: {opened: true, cover: false}, order: ["cover", "name"]}`, shared by every layout, true shows and
-false hides; null clears every choice; omitted keeps them). `sort` is optional too,
-and an update must change at least one of sort, manualOrder or properties.
+false hides; null clears every choice; omitted keeps them). Alternatively, `propertiesPatch` uses the same shape to change only the supplied visibility IDs and, if supplied, the order. An empty order restores the default order, preserving visibility. Core applies the patch inside the existing revision-guarded transaction; UI and CLI send the intent without rebuilding a full snapshot, so intervening edits do not change an exact retry. Never combine `properties` and `propertiesPatch`. Existing full-replacement requests retain their receipt identity. An update must supply at least one of sort, manualOrder, properties, propertiesPatch or layout.
 View listing needs only the Space and area. Manual uses descending false.
 `clutter_resource_metadata_list` returns createdAt, lastEditedAt and lastOpenedAt
 for every folder/page in the Space. Unknown historical page dates are null;

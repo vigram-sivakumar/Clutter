@@ -2535,7 +2535,8 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
       assert.equal(tool.annotations.destructiveHint, method === 'page.update');
     }
     assert.equal(tools.find(tool => tool.name === 'clutter_page_delete').annotations.destructiveHint, true);
-    assert.match(tools.find(tool => tool.name === 'clutter_collection_view_update').description, /sort, manualOrder, properties or layout/);
+    assert.match(tools.find(tool => tool.name === 'clutter_collection_view_update').description, /sort, manualOrder, properties, propertiesPatch or layout/);
+    assert.deepEqual(tools.find(tool => tool.name === 'clutter_collection_view_update').inputSchema.properties.propertiesPatch, catalogue['collection.view.update'].json.properties.propertiesPatch);
     assert.match(tools.find(tool => tool.name === 'clutter_folder_delete').description, /Permanently deletes contained notes/);
     const response = rows.find(row => row.id === 3).result, parsed = JSON.parse(response.content[0].text);
     assert.equal(response.isError, !parsed.ok);
@@ -3870,6 +3871,74 @@ test('Core stores only effective property overrides and retains distinct request
   core = new ProfileSpaces(profile, undefined, qualifiedEngine);
   sameJson((await read()).properties, accepted.properties);
   sameJson(ok(await client.execute(real)), accepted);
+});
+
+test('partial collection property choices preserve unrelated settings and exact CLI retries', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-view-patch-'));
+  const profile = SqliteProfile.create(join(fixture, 'profile'));
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const { spaceId } = profile.createSpace('Property patches');
+  const principal = { scopes: ['read', 'write'], peerId: 'partial-properties' };
+  const core = new ProfileSpaces(profile, undefined, qualifiedEngine);
+  const client = new CoreClient(command => core.execute(command, principal));
+  const folder = ok(await client.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'folder.create',
+    parentFolderId: null, name: 'Fruit', operationId: 'create' }));
+  const base = { apiVersion: 1, spaceId, area: 'notes', parentFolderId: folder.folderId, method: 'collection.view.update' };
+  const patch = (changes, revision, operationId) => client.execute({ ...base, expectedRevision: revision, operationId, ...changes });
+  const read = async () => ok(await client.execute({ apiVersion: 1, spaceId, area: 'notes', method: 'collection.view.list' }))
+    .views.find(view => view.parentFolderId === folder.folderId);
+  const { runHumanCli } = await import('../src/cli.mjs');
+  async function human(args) {
+    let out = '', err = '';
+    const reply = await runHumanCli(['folders', 'set-properties', '--space', spaceId, '--parent', folder.folderId, ...args, '--json'], {
+      connect: async () => client, input: { isTTY: false }, output: { write: value => { out += value; } },
+      errorOutput: { write: value => { err += value; } },
+    });
+    assert.equal(reply.ok, true, err + out);
+    return JSON.parse(out);
+  }
+  const original = ['--hide', 'cover', '--revision', '0', '--operation-id', 'first'];
+  const first = await human(original);
+  sameJson(first.properties, { visibility: { cover: false } });
+  const second = ok(await patch({ propertiesPatch: { visibility: { opened: true }, order: ['cover'] } }, 1, 'second'));
+  sameJson(second.properties, { visibility: { opened: true, cover: false },
+    order: ['cover', 'name', 'description', 'created', 'updated', 'opened'] });
+  sameJson(await human(original), first, 'a CLI retry must reproduce the original request, not merge a newer view');
+  sameJson((await read()).properties, second.properties);
+  code(await patch({ propertiesPatch: { visibility: { cover: true } } }, 0, 'first'), 'OPERATION_ID_REUSED');
+  code(await patch({ propertiesPatch: { visibility: { cover: true } } }, 0, 'stale'), 'CONFLICT');
+  code(await patch({ properties: null, propertiesPatch: { order: [] } }, 2, 'combined'), 'INVALID_REQUEST');
+  code(await patch({ propertiesPatch: {} }, 2, 'empty'), 'INVALID_REQUEST');
+  const defaultOrder = await human(['--order', '', '--revision', '2', '--operation-id', 'default-order']);
+  sameJson(defaultOrder.properties, { visibility: { opened: true, cover: false } });
+  const restored = ok(await patch({ propertiesPatch: { visibility: { cover: true, name: false } } }, 3, 'default-visibility'));
+  sameJson(restored.properties, { visibility: { opened: true } });
+  const legacy = ok(await patch({ properties: { visibility: { description: false } } }, 4, 'legacy'));
+  const latest = ok(await patch({ propertiesPatch: { visibility: { opened: true } } }, 5, 'latest'));
+  sameJson(ok(await patch({ properties: { visibility: { description: false } } }, 4, 'legacy')), legacy);
+  sameJson((await read()).properties, latest.properties);
+});
+
+test('retained UI collection intent retries the admitted revision even after a newer projection', async () => {
+  const { WindowWorkspace } = await import('../../ui/src/window-workspace.mjs');
+  const input = { apiVersion: 1, method: 'collection.view.update', spaceId: 'space', area: 'notes',
+    parentFolderId: 'folder', expectedRevision: 1, propertiesPatch: { visibility: { opened: true } } };
+  const command = { ...input, operationId: 'retained' };
+  const target = 'view:folder';
+  const writes = [];
+  const receipt = { parentFolderId: 'folder', revision: 2, properties: { visibility: { opened: true } }, operationId: 'retained' };
+  const model = Object.assign(Object.create(WindowWorkspace.prototype), {
+    spaceId: 'space', frozen: false, folderListVersion: 0,
+    collectionViews: [{ parentFolderId: 'folder', revision: 3, properties: { visibility: { opened: true, cover: false } } }],
+    resourceWrites: new Map([[target, { input, command, uncertain: true }]]),
+    client: { execute: async value => { writes.push(value); return { ok: true, value: receipt }; } },
+    refreshFolders: async () => {}, refreshResourceState: async () => {},
+  });
+  await assert.rejects(model.setCollectionProperty('folder', 'cover', false), /Retry the previous change/);
+  assert.equal(writes.length, 0);
+  await model.setCollectionProperty('folder', 'opened', true);
+  assert.deepEqual(writes, [command]);
+  assert.equal(model.resourceWrites.has(target), false);
 });
 
 test('choices saved per layout before the layouts shared them are read as the folder layout choices', async t => {

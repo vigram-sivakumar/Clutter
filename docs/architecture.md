@@ -922,7 +922,7 @@ Description, Cover image and Last edited; Created and Last opened are offered bu
 choice for a required property. Sort by (`features/resource-actions/sortChoices.mjs`) and the table columns
 (`noteTableData.mjs`) are derived from the registry. The choice is saved through Core, so the app, the CLI and MCP share it:
 `collection.view.update` takes an optional `properties` (`{ visibility, order }`, shared by every layout; omitted keeps the saved
-choices, null clears them, an object replaces them) and `sort` is optional, so either can change on
+choices, null clears them, an object replaces them) or an optional `propertiesPatch` (the same shape, but omitted visibility IDs and order remain unchanged; an empty order restores the default order). The two are mutually exclusive. Core resolves the partial intent within the existing revision-guarded store transaction after exact receipt lookup, using the same canonical property policy as replacement. The CLI and UI send the original partial intent rather than a reconstructed snapshot, preserving retry identity across intervening peer writes. No additional stored fields or operation layer. `sort` is optional, so either can change on
 its own and neither disturbs the other or the manual order (schema 25, a `properties` column on
 `collection_views`; a folder copy carries it). Only known layouts and property ids are accepted. The shared
 client validates the effective canonical settings in a reply against what was requested, so a properties-only request is checked

@@ -13,12 +13,11 @@ Permanent authorities are the architecture, product contracts and scoped evidenc
   feature work, legacy migration project, history rewrite or merge.
 - Task branch: `work/structured-ui-shell`. Architectural comparison baseline
   `b63050546e6931df3bf36b392eba822b4e542a8e` (21 December).
-  Last published and reviewed revision
-  `3bdd43142381a504d20e944f26a4bc3c6f94eb0a` (26 December IST), confirmed by
-  branch lookup again before final verification. First cleanup checkpoint: isolated, SHA-verified source snapshot, authorized
-  for publication to the task branch on 26 December. The commit containing this
-  ledger is the first cleanup checkpoint; record its confirmed SHA at the next
-  handover. No user profile changed.
+  Last published revision and first cleanup checkpoint
+  `c53ef58601587c26850aff6e797a807c7b7575f0` (26 December IST); verified the
+  branch ref and all tree entries on publication. No tests rerun at user's
+  direction; no merge. Current A07 source changes are uncommitted. No user
+  profile changed.
 - The preceding ledger is archived in Git at
   [3bdd43142](https://github.com/vigram-sivakumar/Clutter/blob/3bdd43142381a504d20e944f26a4bc3c6f94eb0a/WORK_IN_PROGRESS.md).
   Old "uncommitted", "planned" and "push next" labels are historical, not live
@@ -58,7 +57,7 @@ exact replay precedes the guard. Named MCP and human CLI tests exercise the same
 result and command help is corrected. Existing invalid favorites can be cleared;
 no data migration or title-history rewrite.
 
-Verified on this uncommitted source, Node 24.24.0/Linux:
+Verified before publication of the first checkpoint, Node 24.24.0/Linux:
 `npm run typecheck` pass, `npm run check:boundaries` pass (465 sources);
 `node --test --test-concurrency=2 packages/desktop-runtime/test/{daily-notes,runtime,editor}.test.mjs`
 **255 passed / 0 failed**, including CLI, named MCP, full-title-node mutation
@@ -246,8 +245,8 @@ CLI partial settings exact retry remains unresolved.
 
 ## Combined checkpoint — 26 December 2026
 
-Uncommitted exact-source snapshot of the branch, not a deployed or installed
-build. Regressions were added to existing owners and tests; the first combined
+Exact-source snapshot subsequently published as the first cleanup checkpoint,
+not a deployed or installed build. Regressions were added to existing owners and tests; the first combined
 run had three fixture failures due to an import of the retired hook. After
 correcting those fixtures, the final combined source run passed.
 
@@ -272,12 +271,34 @@ correcting those fixtures, the final combined source run passed.
   of this verified checkpoint without rerunning tests; no merge authorized. Previous phase transcripts removed from
   active ledger; preserved at the published Git revision above.
 
+## Implemented capability — exact collection settings intent (A07)
+
+Implemented and source-reviewed against the first cleanup checkpoint. The user
+authorised publication of this A07 slice without tests on 26 December;
+verification is pending.
+The former CLI pre-read assembled a complete settings replacement from the
+latest view: retrying identical arguments and operation ID after a peer write
+could generate a different fingerprint. Core now accepts a mutually exclusive
+`propertiesPatch` alongside the existing full-replacement/reset contract.
+The established transactional receipt lookup precedes revision validation and
+patch application. Only supplied visibility IDs and order are changed.
+UI submits the same intent and retains the admitted revision for uncertain
+retries, before checking for a no-op against newer projections. CLI no longer
+pre-reads settings to construct a write; MCP exposes the same catalogue schema.
+No new operation, persisted field, storage layer or separate policy. Existing
+full-replacement fingerprints remain unchanged; an invocation originally
+issued by the old CLI must replay its admitted full request, not be translated
+into a new partial request. Empty CLI order now explicitly resets only order.
+
+Regression cases authored for CLI exact replay, unrelated settings, invalid
+patches, legacy full replay, named MCP schema and retained UI intent. No tests,
+typecheck, build or lint run by user direction. This slice requires verification
+before claiming qualification. No merge authorised.
+
 ## Remaining cleanup (open; not implemented)
 
-1. A07: CLI partial collection settings read/merge/retry after intervening
-   edits; preserve exact-operation identity. A08: inspect actual profile schema
-   equivalence before removing any historical SQL upgrade; no real profile
-   inspected.
+1. A08: inspect actual profile schema equivalence before removing any
+   historical SQL upgrade; no real profile inspected.
 2. B02: reconcile accepted cover/page summary projections and stale head
    ownership. Pending folder-open activity remains.
 3. B05: cross-pane drag origin/scope. B07: verify actual native proximity
@@ -297,6 +318,6 @@ treat the current source results as release or merge qualification. Delete
 this task ledger only at the actual merge gate after transferring lasting
 facts and receiving merge approval.
 
-Next action: record the confirmed publication SHA and tackle A07 partial
-collection-settings exact retry before the remaining open architecture slices.
-The user directed no additional test runs for this handoff.
+Next action: continue A08 schema review after the authorised A07 publication.
+Record the published commit at the next ledger update. Requalify A07 and
+any subsequent changes once tests are authorised.

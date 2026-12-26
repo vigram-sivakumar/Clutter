@@ -99,6 +99,16 @@ export function normalizePropertySettings(settings: PropertySettings | undefined
   return visibility || order ? { ...(visibility ? { visibility } : {}), ...(order ? { order } : {}) } : undefined;
 }
 
+/** Apply explicitly supplied property choices to the accepted settings.
+ * Omitted visibility IDs and order stay unchanged; an empty order returns
+ * to the canonical order. Reuse the same normalizer as full replacement. */
+export function applyPropertyPatch(settings: PropertySettings | undefined, patch: PropertySettings): PropertySettings | undefined {
+  return normalizePropertySettings({
+    visibility: { ...settings?.visibility, ...patch.visibility },
+    order: patch.order ?? settings?.order,
+  });
+}
+
 /**
  * Settings saved before the layouts shared them (`{ table: {...}, list: {...}, order: { table: [...] } }`) as shared
  * settings: the choices of the layout the folder was in (the default layout when none was chosen) are kept and the rest

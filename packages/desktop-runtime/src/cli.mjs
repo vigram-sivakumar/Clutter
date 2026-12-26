@@ -10,7 +10,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { MAX_ASSET_BYTES, MAX_COMMAND_FRAME_BYTES, isCalendarDay } from '../../core/src/contracts.ts';
 import { pageContent, paragraph } from '@clutter/editor/schema';
 import { readAccess, setAccess } from './host/session.mjs';
-import { FOLDER_COLLECTION, isPropertyId, normalizePropertySettings, resolveLayout, resolveProperties, setPropertyOrder, setPropertyVisible } from '../../core/src/collection-properties.ts';
+import { FOLDER_COLLECTION, isPropertyId, resolveLayout, resolveProperties } from '../../core/src/collection-properties.ts';
 
 const clean = value => stripVTControlCharacters(String(value)).replace(/[\x00-\x1f\x7f]/g, ' ');
 const failure = (code, message) => Object.assign(new Error(message), { code });
@@ -390,22 +390,20 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   action(folderOptions(folders.command('set-properties').description('Show, hide or reorder the properties of a folder, for every layout'))
     .option('--parent <id>', 'The folder; omit for top level')
     .option('--show <ids>', 'Comma-separated property IDs to show').option('--hide <ids>', 'Comma-separated property IDs to hide')
-    .option('--order <ids>', 'Comma-separated property IDs in the order to show them; a property left out follows')
+    .option('--order <ids>', 'Comma-separated property IDs in the order to show them; a property left out follows; empty restores default order')
     .option('--reset', 'Return the properties and their order to the default')
     .requiredOption('--revision <number>', 'Expected settings revision; zero before the first saved setting', Number), async (_, options) => {
     const show = propertyIds(options.show, '--show'), hide = propertyIds(options.hide, '--hide'), order = propertyIds(options.order, '--order');
-    if (options.reset && (show.length || hide.length || order.length)) throw failure('INVALID_ARGUMENT', 'Choose --reset or --show/--hide/--order.');
-    if (!options.reset && !show.length && !hide.length && !order.length) throw failure('INPUT_REQUIRED', 'Choose --show, --hide, --order or --reset.');
+    if (options.reset && (show.length || hide.length || options.order !== undefined)) throw failure('INVALID_ARGUMENT', 'Choose --reset or --show/--hide/--order.');
+    if (!options.reset && !show.length && !hide.length && options.order === undefined) throw failure('INPUT_REQUIRED', 'Choose --show, --hide, --order or --reset.');
     if (show.some(id => hide.includes(id))) throw failure('INVALID_ARGUMENT', 'A property cannot be both shown and hidden.');
     const space = await target(options.space, options);
-    const view = await savedView(space, options);
-    let visibility = options.reset ? undefined : view?.properties?.visibility;
-    for (const id of show) visibility = setPropertyVisible(FOLDER_COLLECTION, visibility, id, true);
-    for (const id of hide) visibility = setPropertyVisible(FOLDER_COLLECTION, visibility, id, false);
-    const saved = options.reset ? undefined : order.length ? setPropertyOrder(FOLDER_COLLECTION, order) : view?.properties?.order;
-    const properties = normalizePropertySettings({ visibility, order: saved }) ?? null;
+    // Send the user's partial intent; never rebuild a receipt from a subsequent read.
+    const visibility = Object.fromEntries([...show.map(id => [id, true]), ...hide.map(id => [id, false])]);
+    const propertiesPatch = { ...(show.length || hide.length ? { visibility } : {}), ...(options.order !== undefined ? { order } : {}) };
     result(await execute({ ...base('collection.view.update', options, space.spaceId), area: options.area,
-      parentFolderId: options.parent ?? null, expectedRevision: options.revision, properties }));
+      parentFolderId: options.parent ?? null, expectedRevision: options.revision,
+      ...(options.reset ? { properties: null } : { propertiesPatch }) }));
   }, true);
   action(folderOptions(folders.command('layout').description('Show the layout a folder opens in, and the layouts it offers'))
     .option('--parent <id>', 'The folder; omit for top level'), async (_, options) => {

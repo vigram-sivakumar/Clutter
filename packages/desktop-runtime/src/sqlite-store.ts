@@ -2,7 +2,7 @@ import { resolveFolderStatuses } from '../../core/src/folder-lifecycle.ts';
 import { folderMoveError } from '../../core/src/folder-placement.ts';
 import { activeFolderCopySources } from '../../core/src/resource-duplication.ts';
 import { defaultCollectionSort, placeResource } from '../../core/src/resource-sort.ts';
-import { normalizePropertySettings, upgradePropertySettings } from '../../core/src/collection-properties.ts';
+import { applyPropertyPatch, normalizePropertySettings, upgradePropertySettings } from '../../core/src/collection-properties.ts';
 import type { CollectionLayout, PropertySettings } from '../../core/src/collection-properties.ts';
 import { purgeSpaceFiles } from './purge-space-files.mjs';
 import { hash } from './media-formats.mjs';
@@ -855,11 +855,11 @@ export class SqliteProfile implements ProfileSpaceStore {
 
   updateCollectionView(spaceId: string, area: CollectionViewArea, parentFolderId: string | null, expectedRevision: number,
     sort: CollectionSort | undefined, manualOrder: ResourceRef[] | undefined, properties: PropertySettings | null | undefined,
-    layout: CollectionLayout | null | undefined, operation: SpaceOperation): CollectionView {
+    propertiesPatch: PropertySettings | undefined, layout: CollectionLayout | null | undefined, operation: SpaceOperation): CollectionView {
     // The request keeps its original shape when only the sort or order changes, so earlier receipts still replay exactly.
     return this.resourceOperation(spaceId, { method: 'collection.view.update', area, parentFolderId, expectedRevision,
       ...(sort ? { sort } : {}), manualOrder, ...(properties !== undefined ? { properties } : {}),
-      ...(layout !== undefined ? { layout } : {}) },
+      ...(propertiesPatch !== undefined ? { propertiesPatch } : {}), ...(layout !== undefined ? { layout } : {}) },
       operation, parseCollectionView, () => {
         // Inbox is one page for the notes with no folder: it has no parent folder.
         if (area === 'unsorted' && parentFolderId !== null) throw new Fault('FOLDER_PARENT_NOT_FOUND');
@@ -885,7 +885,8 @@ export class SqliteProfile implements ProfileSpaceStore {
         }
         // Omitted fields keep what was saved; a view that only holds property choices starts from the default sort.
         const nextSort = sort ?? previous?.sort ?? defaultCollectionSort;
-        const nextProperties = properties === undefined ? previous?.properties : normalizePropertySettings(properties ?? undefined);
+        const nextProperties = propertiesPatch ? applyPropertyPatch(previous?.properties, propertiesPatch)
+          : properties === undefined ? previous?.properties : normalizePropertySettings(properties ?? undefined);
         const nextLayout = layout === undefined ? previous?.layout : layout ?? undefined;
         const result = parseCollectionView({ spaceId, area, parentFolderId, sort: nextSort,
           manualOrder: manualOrder ?? previous?.manualOrder ?? [], revision: expectedRevision + 1,

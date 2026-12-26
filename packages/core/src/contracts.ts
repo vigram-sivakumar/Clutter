@@ -591,6 +591,9 @@ export const catalogue = {
     parentFolderId: union(id, literalNull()), sort: optional(collectionSort), manualOrder: optional(arrayOf(resourceRef, 10000)),
     // Omitted keeps the saved choices; null clears them; an object replaces them (`visibility` by property id, and `order`).
     properties: optional(union(collectionProperties, literalNull())),
+    // Partial intent: change only named visibility choices and an explicitly supplied order.
+    // Cannot accompany a full replacement. The existing receipt stores this intent as sent.
+    propertiesPatch: optional(collectionProperties),
     // Omitted keeps the saved layout; null returns to the collection's default.
     layout: optional(union(collectionLayout, literalNull())),
     expectedRevision: nonnegative, operationId: id }),

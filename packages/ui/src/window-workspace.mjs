@@ -1,7 +1,7 @@
 import { changeFeedback } from './features/resource-actions/changeFeedback.mjs';
 import { parseWindowState } from './windowState.mjs';
 import { initialSidebarState, parseSidebarState } from './features/sidebar/sidebarState.mjs';
-import { FOLDER_COLLECTION, defaultCollectionSort, normalizePropertySettings, pickCollectionSort, resolveLayout, setPropertyOrder, setPropertyVisible, toBase64, MAX_ASSET_BYTES, parseCommand, stable, usesFolderDefault } from '@clutter/core';
+import { FOLDER_COLLECTION, applyPropertyPatch, defaultCollectionSort, pickCollectionSort, resolveLayout, toBase64, MAX_ASSET_BYTES, parseCommand, stable, usesFolderDefault } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
 import { formatDailyTitle } from './components/calendar/dates/dateDisplay.mjs';
@@ -711,58 +711,52 @@ export class WindowWorkspace {
     const target = this.viewTarget(parentFolderId, area);
     const pending = this.resourceWrites.get(target);
     if (pending) {
-      if (pending.command.sort?.key !== key) throw Error(changeFeedback.pending);
+      if (pending.command.sort?.key !== key || pending.command.manualOrder !== undefined ||
+          pending.command.properties !== undefined || pending.command.propertiesPatch !== undefined ||
+          pending.command.layout !== undefined) throw Error(changeFeedback.pending);
       return this.submitResourceChange(target, pending.input);
     }
     const view = this.viewsFor(area).find(view => view.parentFolderId === parentFolderId);
     return this.submitResourceChange(target, { apiVersion: 1, method: 'collection.view.update', spaceId: this.spaceId,
       area, parentFolderId, expectedRevision: view?.revision ?? 0, sort: pickCollectionSort(view?.sort, key) });
   }
-  /** One write of a folder's saved view (sort, property choices), through the same `collection.view.update` as Sort by.
-   * `build(view)` returns the fields to change, or nothing when there is nothing to do. A property change that is still
-   * settling is awaited first, so turning several properties on in a row works; an uncertain one must be retried first. */
-  async changeCollectionView(parentFolderId, build, area = 'notes') {
+  /** One stable intent for a saved view. Await an admitted write first; if its outcome is still
+   * uncertain, reuse its revision and compare the entire input in submitResourceChange before any no-op check. */
+  async changeCollectionView(parentFolderId, change, shouldChange, area = 'notes') {
     if (this.frozen) throw Error('Wait until the window is ready.');
     const target = this.viewTarget(parentFolderId, area);
     const pending = this.resourceWrites.get(target);
     if (pending?.promise && !pending.uncertain) await pending.promise.catch(() => {});
+    const retained = this.resourceWrites.get(target);
     const view = this.viewsFor(area).find(view => view.parentFolderId === parentFolderId);
-    const change = build(view);
-    if (!change) return view;
+    if (!retained && !shouldChange(view)) return view;
     return this.submitResourceChange(target, { apiVersion: 1, method: 'collection.view.update', spaceId: this.spaceId,
-      area, parentFolderId, expectedRevision: view?.revision ?? 0, ...change });
+      area, parentFolderId, expectedRevision: retained?.input.expectedRevision ?? view?.revision ?? 0, ...change });
   }
-  /** Show or hide one property for every layout. A choice equal to the default is not stored. */
+  /** Explicit visibility intent is applied by Core; unchanged controls still avoid unnecessary writes. */
   setCollectionProperty(parentFolderId, id, visible, area = 'notes') {
-    return this.changeCollectionView(parentFolderId, view => {
-      const settings = view?.properties ?? {};
-      const visibility = setPropertyVisible(FOLDER_COLLECTION, settings.visibility, id, visible);
-      const properties = normalizePropertySettings({ ...settings, visibility });
-      return stable(properties ?? null) === stable(view?.properties ?? null) ? undefined : { properties: properties ?? null };
-    }, area);
+    const propertiesPatch = { visibility: { [id]: visible } };
+    return this.changeCollectionView(parentFolderId, { propertiesPatch },
+      view => stable(applyPropertyPatch(view?.properties, propertiesPatch) ?? null) !== stable(view?.properties ?? null), area);
   }
-  /** Arrange the properties as `ids` (every property, first to last) for every layout. An arrangement equal to the default
-   * order is not stored, so a changed default reaches everyone who has not chosen. */
+  /** The same partial update owns order; visibility choices remain untouched. */
   setCollectionPropertyOrder(parentFolderId, ids, area = 'notes') {
-    return this.changeCollectionView(parentFolderId, view => {
-      const properties = normalizePropertySettings({ ...(view?.properties ?? {}), order: setPropertyOrder(FOLDER_COLLECTION, ids) });
-      return stable(properties ?? null) === stable(view?.properties ?? null) ? undefined : { properties: properties ?? null };
-    }, area);
+    const propertiesPatch = { order: ids };
+    return this.changeCollectionView(parentFolderId, { propertiesPatch },
+      view => stable(applyPropertyPatch(view?.properties, propertiesPatch) ?? null) !== stable(view?.properties ?? null), area);
   }
   /** Choose a folder's layout. The default layout is stored as no choice, so a changed default reaches everyone who has
    * not chosen. */
   setCollectionLayout(parentFolderId, layout, area = 'notes') {
-    return this.changeCollectionView(parentFolderId, view => {
-      if (!FOLDER_COLLECTION.layouts.includes(layout) || resolveLayout(FOLDER_COLLECTION, view?.layout) === layout) return undefined;
-      return { layout: layout === FOLDER_COLLECTION.defaultLayout ? null : layout };
-    }, area);
+    if (!FOLDER_COLLECTION.layouts.includes(layout)) return Promise.resolve(undefined);
+    return this.changeCollectionView(parentFolderId, { layout: layout === FOLDER_COLLECTION.defaultLayout ? null : layout },
+      view => resolveLayout(FOLDER_COLLECTION, view?.layout) !== layout, area);
   }
   /** Reset view: the default sort and every property (and their order) at its default, in one write. The chosen layout and the
    * manual order are kept: the layout is where the user is looking, not a setting of how it is shown. */
   resetCollectionView(parentFolderId, area = 'notes') {
-    return this.changeCollectionView(parentFolderId, view =>
-      view && (view.properties || stable(view.sort) !== stable(defaultCollectionSort))
-        ? { sort: defaultCollectionSort, properties: null } : undefined, area);
+    return this.changeCollectionView(parentFolderId, { sort: defaultCollectionSort, properties: null },
+      view => Boolean(view && (view.properties || stable(view.sort) !== stable(defaultCollectionSort))), area);
   }
   recordPageOpened(pageId) {
     if (this.spaceName === undefined || this.frozen) return Promise.resolve();

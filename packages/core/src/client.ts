@@ -1,4 +1,4 @@
-import { normalizePropertySettings } from './collection-properties.ts';
+import { applyPropertyPatch, normalizePropertySettings } from './collection-properties.ts';
 import { parsePageMetadata, parsePageDeletion, parsePageIconFile, parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
@@ -143,6 +143,8 @@ export class CoreClient {
               view.operationId !== c.operationId || view.revision !== c.expectedRevision + 1 ||
               (c.sort && stable(view.sort) !== stable(c.sort)) || (c.manualOrder && stable(view.manualOrder) !== stable(c.manualOrder)) ||
               (c.properties !== undefined && stable(normalizePropertySettings(view.properties) ?? null) !== stable(normalizePropertySettings(c.properties ?? undefined) ?? null)) ||
+              // The accepted view must satisfy the explicit patch; applying it again changes nothing.
+              (c.propertiesPatch && stable(applyPropertyPatch(view.properties, c.propertiesPatch) ?? null) !== stable(normalizePropertySettings(view.properties) ?? null)) ||
               (c.layout !== undefined && (view.layout ?? null) !== c.layout))
             throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;

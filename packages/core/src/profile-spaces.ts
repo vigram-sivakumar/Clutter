@@ -210,11 +210,15 @@ export class ProfileSpaces {
       }
       if (command.method === 'collection.view.update') {
         if (command.sort?.key === 'manual' && command.sort.descending) throw new Fault('INVALID_REQUEST');
-        if (!command.sort && command.manualOrder === undefined && command.properties === undefined && command.layout === undefined) throw new Fault('INVALID_REQUEST');
-        // Preserve the established request fingerprint; canonical accepted settings are resolved inside the store transaction.
+        const patch = command.propertiesPatch;
+        if (patch && (command.properties !== undefined || (!Object.keys(patch.visibility ?? {}).length && patch.order === undefined)))
+          throw new Fault('INVALID_REQUEST');
+        if (!command.sort && command.manualOrder === undefined && command.properties === undefined && patch === undefined && command.layout === undefined) throw new Fault('INVALID_REQUEST');
+        // Preserve the established full-replacement fingerprint and the exact partial intent.
+        // Canonical accepted settings are resolved inside the store transaction.
         const properties = command.properties === undefined ? undefined : compactPropertyRequest(command.properties ?? undefined) ?? null;
         const view = this.store.updateCollectionView(command.spaceId, command.area, command.parentFolderId,
-          command.expectedRevision, command.sort, command.manualOrder, properties, command.layout, operation);
+          command.expectedRevision, command.sort, command.manualOrder, properties, patch, command.layout, operation);
         return { ok: true, value: { ...view, operationId: operation.id } };
       }
       if (command.method === 'folder.delete')
