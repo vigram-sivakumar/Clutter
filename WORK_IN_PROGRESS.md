@@ -758,9 +758,26 @@ identified and preserved, not claimed automatically recovered.
 
 Prepared the branch-only workflow using verified upstream checkout/setup-node
 commit pins, read-only contents access and the existing Node lock/test command.
-YAML parses successfully. Hosted runtime execution and its exact candidate
-result remain pending publication. Prior sandbox-listener failures remain
-recorded; no runtime check is skipped to make the suite green.
+YAML parses successfully. Published all seven reviewed paths as
+`508c869c9ab51c82fdc18540e739cc2c9c079b53` on `8e91dc0`. Local/remote blob,
+tree and commit identities match; the expected-head non-forced update and
+clean recovery checkout were verified. No design token/theme or native change.
+
+Hosted result is now complete: [runtime run 51957195633](https://github.com/vigram-sivakumar/Clutter/actions/runs/51957195633)
+and job 160642091742 succeeded on that exact `508c869` SHA. Downloaded job
+logs independently confirm the candidate SHA, pinned Node v24.24.0, clean
+`npm ci --ignore-scripts`, typecheck, boundaries (464 sources), and
+`npm test -- --test-concurrency=3`: **551 tests passed / 0 failed /
+0 cancelled / 0 skipped / 0 todo**, 391.7s, in one uninterrupted Linux run.
+Matched all 60 distinct previously listener-blocked test names to passing
+entries in the hosted log, including the installed CLI wrapper, actual
+CLI/named MCP owner and emitted application/peer integrations. No runtime
+assertion was disabled, weakened or skipped. Two additional tests are the
+new metadata-integrity regressions. Prior Mac sandbox failures stay recorded
+at their actual scope; this is Linux integration evidence, not native Mac
+presentation. Both remaining authorised items are complete at these scopes.
+The following handoff edits are documentation only, with no changed runtime
+source; the lasting record is the existing CLI/MCP research and development docs.
 
 ### Recovery qualification — 26 December 2026 (IST)
 
@@ -838,12 +855,11 @@ with scoped Linux evidence. This is not a release-readiness percentage.
    GitHub API verifies all 22 changed paths and no design-system files.
    Newer user checkpoint `17cd9b6` is the recovery baseline. Publication is
    not a test or native acceptance result.
-2. Fresh locked install passed on Mac. The uninterrupted pinned Node24.24.0
-   suite completed at 487/549 before the two follow-up corrections; it is a
-   failed invocation. Both corrected cases passed targeted checks; 60
-   listener-dependent cases remain blocked in this sandbox. Preserve the
-   older 549-case Linux batch evidence at its original scope. Native installed
-   UI and real-browser cross-window presentation remain open.
+2. Runtime qualification is complete on exact `508c869`: fresh locked install,
+   typecheck, boundaries and uninterrupted pinned Node24.24.0 Linux suite
+   **551/551 passed**, including every one of the prior 60 blocked cases.
+   Earlier Mac sandbox and Linux batch results retain their original scopes;
+   no broader native installed-UI or presentation acceptance is inferred.
 3. Storybook, Chromium geometry/interaction/axe, icon geometry and native
    presentation checks are excluded from this pass by the user's explicit
    direction. Prior failed/unavailable results remain recorded; no pass is
@@ -858,11 +874,13 @@ with scoped Linux evidence. This is not a release-readiness percentage.
 5. Folder-open activity, task/tag/Trash/link discovery and other deferred
    product features remain separate UX-authorised work, not audit findings.
 
-Next action on `work/structured-ui-shell`: publish the metadata-integrity
-follow-up and branch-scoped runtime job; obtain its exact hosted result and
-resolve any real runtime failures. Keep the user's Storybook/browser/icon/
-native exclusions. The former cloud suite's final log is unavailable; do not
-claim it passed. Native/manual acceptance is not established by this pass.
+Next action after this documentation-only result handoff is published on
+`work/structured-ui-shell`: await the user's next instruction. The two requested
+items are complete; no new product work or merge is authorised. Keep the
+user's Storybook/browser/icon/native exclusions. Native/manual acceptance
+is not established by this runtime pass. The former cloud suite's final
+log remains unavailable; the independently completed current CI run is the
+new qualification evidence, not a retroactive pass for that older run.
 Preserve the temporary ledger until the real merge gate,
 transfer lasting decisions/evidence, remove it in an authorised normal commit,
 and verify the exact merge candidate; no merge approval inferred.

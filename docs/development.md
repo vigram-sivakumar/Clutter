@@ -38,6 +38,12 @@ package boundaries. It reads the Node version from the existing runtime lock.
 It excludes Storybook, browser, icon geometry and native presentation checks;
 a hosted runtime pass does not establish native Mac acceptance.
 
+[Runtime run 51957195633](https://github.com/vigram-sivakumar/Clutter/actions/runs/51957195633)
+qualified exact source `508c869c9ab51c82fdc18540e739cc2c9c079b53` on
+26 December 2026: clean install, typecheck, 464-source boundaries and all
+551 runtime tests passed on pinned Node24.24.0/Linux, with no failures or
+skips. The earlier 60 listener-blocked cases all have passing named entries.
+
 For day-to-day frontend work, run `npm run desktop` from a Mac Terminal and keep
 that Terminal open. CSS changes update in the existing window. React/JavaScript
 changes request application quit through the existing all-window save/protection

@@ -16,7 +16,24 @@ The installed connection and command follow-up is implemented in the local
 worktree as described below. Visible-window Space switching still needs a command interface. See
 [development commands](../../development.md) for the active interface.
 
-## Current capabilities
+## Runtime requalification — 26 December 2026
+
+Exact source `508c869c9ab51c82fdc18540e739cc2c9c079b53` passed the
+[branch runtime job](https://github.com/vigram-sivakumar/Clutter/actions/runs/51957195633/job/160642091742)
+on a clean Linux runner with pinned Node24.24.0. Fresh locked installation,
+typecheck and package boundaries passed, followed by one uninterrupted
+`npm test -- --test-concurrency=3`: **551 passed, zero failed/cancelled/skipped**.
+All 60 cases previously blocked by local Mac sandbox listener permissions
+were matched by exact name to passing hosted entries. These include installed
+CLI/named MCP shared ownership, permission/revocation, exact replay, media,
+sorting, placement, lifecycle and emitted-app peer/close integration.
+This establishes those automated client/runtime cases. Storybook, real-browser
+accessibility/geometry and native presentation were excluded by user direction;
+actual target AI-host usability and broader shipping qualification are separate.
+The earlier experiments and capability matrix below remain their historical
+research snapshot; current command details are in development.md and Core.
+
+## Capabilities at the original checkpoint
 
 | Workflow | Available through the current CLI and MCP | Remaining work |
 | --- | --- | --- |
