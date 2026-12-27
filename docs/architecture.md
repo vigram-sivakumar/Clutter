@@ -413,9 +413,19 @@ selects Gregorian SKIP=BACKWARD for the approved monthly last-valid-day rule;
 otherwise invalid dates are omitted. The query has bounded work and refuses a
 failed calculation instead of inventing a date or pretending the schedule ended.
 Only this Core module may import these browser-safe dependencies; Core still
-excludes framework/platform imports. Task repeat fields, completion evidence,
-retry/undo integration and graphical controls are subsequent work under the
-existing task/root writer, not a second scheduler or occurrence body owner.
+excludes framework/platform imports. `calendarDayAt` shares the library-backed
+local-day conversion between classification and repeat completion.
+
+TaskState.repeat retains the original anchor and shared rule in the same task
+root. Existing page.create/task.update accept configuration; task.update completion
+advances due and leaves the same task incomplete, or completes its final finite
+occurrence. The existing root/receipt transaction makes replay safe. Core captures
+its injected/default clock once and uses that same timestamp for advancement and
+commit; local-date completion uses the injected/current local timezone. No new
+SQLite schema, scheduler, completion-log owner or occurrence page. Text/conversion
+history stays with its retained context; repeat completion does not register an
+Undo action, and old ordinary completion actions refuse against a repeating task.
+Graphical picker/sidebar discovery and wiring remain subsequent work.
 
 ## Shared date presentation
 

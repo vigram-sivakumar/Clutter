@@ -1,3 +1,4 @@
+import { configureTaskRepeat, completeRepeatingTask } from './task-repeat.ts';
 import { assertDailyNoteTitle, renamePageContent, projectPageSummary } from './page-fields.ts';
 import { hasSubstantiveBodyContent } from './page-content.ts';
 import { defaultTemplateForCreation, planPageCopies } from './resource-duplication.ts';
@@ -47,6 +48,7 @@ import type {
 import { reportCommandFailure, type CommandFailureObserver } from './command-diagnostics.ts';
 export type ContextOptions = {
   now?: () => string;
+  timeZone?: () => string;
   newGrant: () => string;
   onCoverSelected?: (cover: UnsplashCover) => Promise<void>;
   onCommandFailure?: CommandFailureObserver;
@@ -71,8 +73,11 @@ class PageOperations {
       this.validateLinks(root, links);
     });
   }
+  private timestamp(): string {
+    return parseSpaceCreatedAt(this.options?.now?.() ?? new Date().toISOString())!;
+  }
   private commit(command: Mutation, changes: readonly RootChange[], options: CommitOptions = {}): Promise<Receipt> {
-    const timestamp = parseSpaceCreatedAt(this.options?.now?.() ?? new Date().toISOString())!;
+    const timestamp = options.timestamp ?? this.timestamp();
     const writablePageIds = [...new Set(changes.flatMap(({ root }) => this.writeTargets(root))
       .concat(options.preparation ? this.writeTargets(options.preparation.root) : []))];
     return this.vault.commit(command, changes, { ...options, timestamp, writablePageIds });
@@ -339,7 +344,7 @@ class PageOperations {
     const prior = this.vault.outcome(c, actorId);
     if (prior) return prior;
     if (c.method === 'page.create') {
-      if ((c.inNote || c.due) && c.kind !== 'task') throw new Fault('INVALID_REQUEST');
+      if ((c.inNote || c.due || c.repeat) && c.kind !== 'task') throw new Fault('INVALID_REQUEST');
       this.vault.assertPageCreationAvailable(c.pageId);
       if (this.vault.load(c.pageId)) throw new Fault('ALREADY_EXISTS');
       if (c.kind!=='note' && c.parentFolderId!=null) throw new Fault('INVALID_REQUEST');
@@ -359,7 +364,8 @@ class PageOperations {
       let root = this.engine.create(c.pageId, c.kind, { content: blank, properties: c.properties ?? {} });
       if (c.kind === 'task') {
         if (!this.engine.withTaskState) throw new Fault('TASKS_UNAVAILABLE');
-        root = this.engine.withTaskState(root, { ...initialInboxTaskState(), ...(c.due ? { due: c.due } : {}) });
+        root = this.engine.withTaskState(root, { ...initialInboxTaskState(), ...(c.due ? { due: c.due } : {}),
+          ...(c.repeat ? { repeat: configureTaskRepeat(c.due, c.repeat) } : {}) });
         if (c.inNote) {
           const note = this.page(c.inNote.noteId);
           if (note.kind !== 'note') throw new Fault('NOTE_REQUIRED');
@@ -388,9 +394,9 @@ class PageOperations {
     }
     if (c.method === 'task.update') {
       if (previous.head !== c.expectedHead) throw new Fault('CONFLICT');
-      if (c.completed === undefined && c.convert === undefined && c.restoreFrom === undefined && c.due === undefined)
+      if (c.completed === undefined && c.convert === undefined && c.restoreFrom === undefined && c.due === undefined && c.repeat === undefined)
         throw new Fault('EMPTY_PATCH');
-      if (c.restoreFrom && (c.convert || c.completed !== undefined || c.due !== undefined))
+      if (c.restoreFrom && (c.convert || c.completed !== undefined || c.due !== undefined || c.repeat !== undefined))
         throw new Fault('INVALID_REQUEST');
       const task = this.taskState(previous);
       if (!task || !this.engine.withTaskState)
@@ -414,10 +420,22 @@ class PageOperations {
         ? { ...task, completed: c.completed ?? task.completed }
         : { ...task, completed: c.completed ?? task.completed,
             pageEnabled: !c.restoreFrom && (c.convert === 'page' || task.pageEnabled) };
-      if (c.due === null) delete next.due;
-      else if (c.due !== undefined) next.due = c.due;
+      if (c.due === null) { delete next.due; delete next.repeat; }
+      else if (c.due !== undefined) {
+        next.due = c.due;
+        if (next.repeat) next.repeat = configureTaskRepeat(c.due, next.repeat.rule);
+      }
+      if (c.repeat === null) delete next.repeat;
+      else if (c.repeat !== undefined) next.repeat = configureTaskRepeat(next.repeat?.anchor ?? next.due, c.repeat);
+      let timestamp: string | undefined;
+      if (c.completed === true && next.repeat && !task.completed) {
+        if (c.due !== undefined || c.repeat !== undefined) throw new Fault('INVALID_REQUEST');
+        timestamp = this.timestamp();
+        Object.assign(next, completeRepeatingTask(next, { now: timestamp,
+          timeZone: this.options?.timeZone?.() ?? new Intl.DateTimeFormat().resolvedOptions().timeZone }));
+      }
       const root = this.engine.withTaskState(previous, next);
-      return this.commit(c, [this.change(root, previous.head)]);
+      return this.commit(c, [this.change(root, previous.head)], { timestamp });
     }
     if (
       c.method === 'media.import' ||

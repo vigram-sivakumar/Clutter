@@ -88,20 +88,30 @@ supersedes the earlier separate-occurrence/new-empty-body policy.
 
 Monthly schedule approved 27 December 2026: due on the 12th, completed on the
 15th, next due on the 12th of the following month. The original deadline remains
-the 12th in completion evidence; the next active deadline advances. Do not shift
-the monthly anchor to completion day. For a shorter month, use its last valid
+the 12th in the existing prior revision; the next active deadline advances.
+Do not shift the monthly anchor to completion day. For a shorter month, use its last valid
 day and retain the original anchor: 31 January → 28/29 February → 31 March.
 Missed months are skipped: due 12 January and completed 15 March → next
 12 April, retaining the original anchor. Yearly leap-day cases remain unresolved.
 
-The completion-history representation is not yet agreed; do not infer separate
-editable task pages or silently lose completion evidence. Rule vocabulary,
-other interval/after-completion options, time zones/DST, rule edits/end
-conditions, body checkbox state and undo must be settled before task integration.
-The monthly original-schedule and skip-missed policies are approved; this is not
-proof of task repeat implementation. Repeat advancement and its completion evidence must
-use the existing guarded Core transaction/receipt path so exact retries cannot
-advance twice. Notifications are outside this milestone.
+Simplification approved 27 December 2026: completing a repeating task only
+reschedules that same task to its next due date. No repeat-specific Undo,
+completion log, completed-occurrence pages or body snapshots feature. Preserve
+body content, including its existing checkboxes. Ordinary immutable document
+revisions and exact operation receipts remain the existing infrastructure; do
+not delete or rewrite them. This replaces the earlier completion-entry/undo
+proposal. The old due value remains available in existing historical revisions,
+without introducing another completion-history owner.
+
+Repeat advancement uses the existing guarded Core transaction/receipt path so
+an uncertain retry cannot advance twice. Keep the original schedule anchor,
+use the next slot after both the current due date and completion day/instant,
+and skip missed slots. Rule edits preserve the original anchor; a due-date edit
+sets a new anchor. If a finite rule has no next occurrence, the current task
+is completed with its final due value retained. Clearing due also clears repeat. Rule configuration
+uses the shared recurrence vocabulary; no after-completion schedule mode or
+notification work is included. Remaining picker choices do not authorise a
+second scheduling implementation.
 
 ## Templates — P-29
 

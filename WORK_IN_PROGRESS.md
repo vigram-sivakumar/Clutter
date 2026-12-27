@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  task repeat integration review after the published shared recurrence foundation.
+  simple task repeat integration after the published shared recurrence foundation.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **shared recurrence foundation published; task repeat integration pending**.
+- Current phase: **task repeat integration verified locally; publication pending**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -38,7 +38,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   First Core slice is published at `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`.
   Existing `page.create` now supports guarded note destination through note/task
   root planning, one transaction/receipt and existing resource settlement.
-  Task movement and due Core are published. Repeat, discovery,
+  Task movement and due Core are published. Simple repeat is implemented locally; discovery,
   creation form and sidebar wiring remain later.
 - User authorised audit publication and successive Core slices
   on 27 December 2026 ("Push and proceed", then "Proceed"). No merge, main switch,
@@ -115,16 +115,16 @@ Below navigation:
   Same task/page/link, no fresh empty page or duplicate body each occurrence.
 - Monthly anchor confirmed: due on the 12th, completed on the 15th, next due
   on the 12th of the following month. Completion does not shift the monthly day.
-  Preserve the original deadline in completion evidence. Short-month policy is
+  Existing immutable revisions retain the original deadline. Short-month policy is
   confirmed: use the last valid day, then restore the original anchor (31 January
   → 28/29 February → 31 March). Missed months are skipped: due 12 January,
   completed 15 March → next 12 April, retaining the original anchor.
 - Official reference: https://help.superlist.com/en/articles/78873-repeating-tasks
   says all task details persist and the completed task reopens with a new due
   date. This supports the chosen model, not every recurrence edge case below.
-- Completion history, task rule editing, reset behaviour and time
-  zone rules need explicit designs before their implementation. They are not
-  settled merely by choosing Superlist as the reference.
+- Latest user simplification removes completion-history/Undo work from repeat.
+  Preserve the same body and use the shared engine, with no custom recurrence
+  arithmetic or notification work.
 
 ## Superseded guidance and open decisions
 
@@ -132,7 +132,7 @@ The audit reconciled the latest explicit user decisions into the existing
 durable authorities. These earlier alternatives are superseded:
 
 - The old P-28 distinct-occurrence/fresh-empty-body policy is replaced with
-  same-task/body-preserving repeat; completion history remains unresolved.
+  same-task/body-preserving repeat; the later no-repeat-Undo/log simplification is authoritative.
 - The old P-31 separate scheduled/deadline proposal is replaced by current
   due-only scope and notification deferral.
 - Existing stage3 inline-to-page interaction is implemented. The new global
@@ -145,11 +145,9 @@ Before the affected implementation slice (one question at a time):
 
 | Open decision | Earlier proposal / issue to resolve |
 | --- | --- |
-| Recurrence options | Daily/weekly/monthly/yearly, selected weekdays/custom intervals proposed; “after completion” not approved. Inspect existing library support first. |
+| Recurrence picker | Shared rule vocabulary and Core configuration are implemented; graphical preset/custom controls remain to compose. No after-completion mode. |
 | Missed repeats | Monthly original-day anchor and skip-missed policy confirmed: 12 January completed 15 March → 12 April. Other task-frequency edge cases remain open. |
-| History and undo | Separate completion records versus body snapshots; daily past/completed presentation; undo must restore next-date advancement consistently. No duplicate editable occurrence body. |
-| Body checkboxes | Preserving their state proposed; reset/propagation is not approved. No semantic subtasks implied. |
-| Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed original-instant preservation is approved. Wall-time-to-instant ambiguity handling for future picker, recurrence DST, yearly leap days, end-repeat and rule edits remain open; monthly shorter-month fallback is approved. Reuse date-only/instant distinctions. |
+| Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed original-instant preservation is approved. Wall-time-to-instant input ambiguity and yearly leap-day picker choices remain open. Core uses the shared engine, explicit rule calendar policy and finite end; rule edits retain anchor while due edits re-anchor. Reuse date-only/instant distinctions. |
 | Context/Focus rows | Empty states, completed visibility, duplicate task in both sections, order, click/checkbox actions, active task-page context and long/untitled note headings. |
 | Today page | Exact day browsing, overdue placement and completed history. Same Core date policy as Focus; no UI-only competing classification. |
 | Inbox membership | Outside-note location is agreed; dated tasks remaining in Inbox is the proposed consequence, not a separate “processed” status. |
@@ -225,12 +223,10 @@ Calendar/icon/user changes are retained. Due Core is implemented; repeat,
 discovery and graphical creation/Move/date/sidebar remain to implement. Live unavailable states must remain
 honest; no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** settle task completion-history/undo representation before wiring
-repeat advancement through task.update. The shared recurrence foundation is
-published as `9900e2c76308f9dc4ce5c2138590ab3fb48dc915`.
-The user confirmed skipping missed months and requested simple global rules for
-future presets. Task completion/history integration remains a subsequent slice;
-no notification or picker work is authorised by the screenshot.
+**Next action:** publish verified task repeat integration, then implement task
+queries before graphical wiring. User explicitly removed the repeat Undo and
+completion-log proposal; do not ask that resolved question again. Shared engine
+source `9900e2c7` and handoff `c409783a` remain published.
 
 ## Published task movement checkpoint
 
@@ -398,34 +394,77 @@ fast-forward reached the identical remote commit/tree with a clean worktree.
 This ledger-only handoff records that observed publication; no tested source
 changed and no full-suite/native acceptance is inferred.
 
-**Next slice:** agree completion-history/undo representation before adding a
-repeat field and guarded advancement to task.update. Retain original due evidence,
-same body/identity and one accepted root/receipt transaction. Graphical picker,
-discovery and sidebar wiring remain later. No merge authorised.
+### Simple task repeat integration — 27 December 2026
+
+Baseline `3bfff70a523a9bcd4b51e781ebe61dcb320e3bbf`, clean. User rejected repeat
+Undo and the proposed completion entries: completion just schedules the next due
+date on the same task. Prior pending-question review is archived at that baseline;
+it is superseded. No product-history feature, snapshots, occurrence pages or
+second writer. Existing immutable revisions and receipts remain intact.
+
+| Impact | Existing owner and evidence to establish |
+| --- | --- |
+| Configuration/accepted state | Catalogue adds repeat rule to task create/update; stored TaskState retains original anchor/rule. Due required, monthly last-valid-day policy, clear/re-anchor behaviour; codecs/client share validation. No SQLite schema/table. |
+| Completion | PageOperations.task.update uses shared nextRecurrence, current Core clock and local-zone context; cutoff is later of existing due and completion, preserving original anchor/body. One root/receipt transaction; retry, rollback, reopen, stale/Trash/read-only and finite end checks. |
+| Existing inline interaction | EditorWorkspace skips semantic completion undo for repeat tasks and refuses replaying old ordinary-completion history against a now-repeating task. Conversion and text history remain owned by existing retained contexts. Built app and editor checks. |
+| CLI/MCP | Existing tasks create/complete plus small rule configuration adapter, named/generic task.update/page.create share Core. Actual packaged clients validate date advancement and receipt parity. No adapter date calculations. |
+| Shared dates | Library-backed calendar-day extraction shared by overdue classification and repeat completion, no independent calendar algorithm or stored clock. Pin unchanged; boundary/browser delivery checks. |
+
+Implementation scope: Core repeat rule/anchor, configure/clear and completion
+advancement with no repeat Undo/log feature. If a finite rule has no next slot,
+complete the task and retain its final due value. Ordinary due edits re-anchor;
+clearing due clears repeat. Use existing ContextOptions.now and local timezone
+context (injectable for deterministic tests), never the requester's clock. Keep
+same bodies/checkbox content; no notification, picker or live sidebar work.
+
+Before UI: finish repeat integration and task queries (Inbox, Tasks, per-day,
+current note and Focus). Creation, placement, movement, due and shared recurrence
+foundation are implemented. No new estimate of full-suite/native acceptance.
 
 
-### Repeat integration entry-point review — 27 December 2026
+### Integrated verification and completion review
 
-User requested “Push and proceed”. Confirmed clean local HEAD and connected
-GitHub branch both at `c409783a05dbcd261cc80b984755d47f742c5c3b`; source foundation
-is already pushed as `9900e2c7`. No additional source push was pending.
+32 distinct scoped cases pass on pinned Node24.24.0/Linux:
 
-Traced task.update in Core, withTaskState/root commit, SpaceStore.findRoot and
-SQLite historical roots, plus EditorWorkspace.runTaskHistory and OrderedHistory.
-Existing task undo flips completion or undoes conversion; a repeating task stays
-incomplete while its due date advances, so that boolean-only undo cannot safely
-represent a repeat completion. Keep the existing Core/root/receipt writer and
-context-owned history rather than adding a parallel body or scheduler.
+- 18 Core recurrence/due/repeat cases: shared library behavior, same task/body,
+  monthly anchors/clamping/skipped periods, strict cutoff and local-day/instant,
+  finite end, configure/clear, rollback, lost receipt/retry/reopen, stale scope,
+  inherited Trash/read-only, editor forgery, moves/copies and both codecs.
+  After the final rule-edit anchor preservation change, all 6 repeat cases were
+  rerun and passed, including keeping Jan31 when editing the rule in February.
+- 8 existing task-move and browser/backend boundary cases pass.
+- 2 actual packaged CLI/MCP cases pass: repeat create/configure/complete/clear,
+  raw/named/generic receipt parity and body preservation; ordinary due regression.
+- 1 built application case passes: peer repeat completion advances the due date
+  while a retained body is dirty, then the same body/context saves and clears
+  due/repeat through the normal close guard. No editor remount.
+- 1 isolated real EditorWorkspace/PM task checkbox case passes: completion keeps
+  checkbox incomplete at next due, preserves body, registers no repeat Undo and
+  refuses old ordinary completion history against a repeat task.
+- 2 existing editor cases pass: semantic peer writes/task pages and ordinary
+  inline completion/conversion Undo/Redo.
 
-One product question is pending: retain completion entries with original due date
-and actual completion time, with Undo cancelling that completion and restoring
-its prior due date while retaining current body. Concrete example: due12Jan,
-completed15Mar, next12Apr; Undo restores12Jan. This is a recommendation, not an
-accepted decision. Asked through the asynchronous question tool. The product
-contract still explicitly leaves history/undo unresolved, so no repeat field,
-completion semantics, storage or UI implementation changed while awaiting it.
+Initial concurrent packaged runs hit fixed subprocess timeouts; the isolated
+rerun passed. The first new editor fixture omitted openTask, which is the actual
+workspace option that enables interactive task NodeViews; the test now supplies
+it and owns its browser realm through cleanup. Failed draft cleanup/filter runs
+are not passing evidence. No production clock workaround or existing test-file
+rewrite retained. Existing editor.test.mjs is unchanged. Read task-block-view,
+replica composition, EditorWorkspace attachment and its existing live caller.
+No shared visual component, CSS, token or theme changed.
 
-Next: record the answer in the existing product/UX authorities, then define the
-smallest guarded task.update change and its retry/undo/body-preservation evidence.
-No tests rerun for this ledger-only checkpoint; prior 19-case source evidence
-remains at its recorded scope. Whitespace check is the applicable verification.
+Global calendar-day extraction is now the same library-backed helper for repeat
+completion and overdue classification. Task policy is a thin adapter over the
+one recurrence engine. The clock is captured once in Core and reused for the
+existing root/receipt transaction; date-only local zone is injectable/current.
+No SQLite schema, second writer, completion log, occurrence body, timer or
+notification. Existing editor semantics reject forged repeat updates. Current
+root/history and peer receipt owners remain authoritative.
+
+Strict Core/runtime typecheck and final 469-source package boundaries pass.
+Whitespace/diff review passes. Publication is the remaining action. Scoped
+logs are private `.git/tasks-repeat-*.log`; no full-suite, Storybook, native Mac,
+real browser presentation or graphical picker/sidebar qualification is claimed.
+After publication, **task queries are the one remaining Core step before UI**:
+Inbox, Tasks, per-day/current-note and Focus from accepted task state, excluding
+inherited Trash. No merge authorised.

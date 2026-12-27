@@ -1,12 +1,19 @@
 import { RRuleTemporal } from 'rrule-temporal';
 import { Temporal } from 'temporal-polyfill';
-import { Fault, isCalendarDay, parseDateValue, parseRecurrenceInput, parseUtcTimestamp } from './contracts.ts';
+import { Fault, isCalendarDay, parseDateValue, parseRecurrenceInput, parseUtcTimestamp, parseTimeZone } from './contracts.ts';
 import type { DateValue, RecurrenceInput } from './contracts.ts';
 
 const frequencies = { hourly: 'HOURLY', daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY', yearly: 'YEARLY' } as const;
 const zoned = (value: DateValue) => value.type === 'date'
   ? Temporal.PlainDate.from(value.date).toZonedDateTime('UTC')
   : Temporal.Instant.from(value.at).toZonedDateTimeISO(value.timeZone);
+
+/** Calendar-day extraction shared by task classification and completion. */
+export function calendarDayAt(at: string, timeZone: string): string {
+  const day = Temporal.Instant.from(parseUtcTimestamp(at)).toZonedDateTimeISO(parseTimeZone(timeZone)).toPlainDate().toString();
+  parseDateValue({ type: 'date', date: day });
+  return day;
+}
 
 /** One pure recurrence calculation for every client. Always retain the original
  * anchor; feeding a clamped next date back as the anchor would lose the 31st.

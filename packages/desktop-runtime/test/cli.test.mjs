@@ -819,6 +819,32 @@ test('installed task moves share note and cross-Space Inbox placement with named
   assert.equal(denied.error.code, 'FORBIDDEN');
 });
 
+test('installed task repeat create, configure, completion and clear share Core with named and generic MCP', async t => {
+  const f = fixture(), space = await json(f, ['spaces', 'create', 'Repeating tasks']), flags = ['--space', space.spaceId];
+  const rule = { frequency: 'monthly', interval: 1 };
+  const create = ['tasks', 'create', 'Review', '--body', 'Preserve this body', '--due', '2100-01-31', '--repeat', JSON.stringify(rule), '--operation-id', 'repeat-create', ...flags];
+  const created = await json(f, create); assert.deepEqual(await json(f, create), created);
+  const read = () => json(f, ['pages', 'read', created.pageId, ...flags]);
+  const before = await read(), client = await mcp(t, f), call = async (name, args) => value(await client.callTool({ name, arguments: args }));
+  const request = { spaceId: space.spaceId, pageId: created.pageId, expectedHead: before.head, operationId: 'complete-repeat', completed: true };
+  const result = (await call('clutter_task_update', request)).value;
+  const complete = ['tasks', 'complete', created.pageId, '--head', before.head, '--operation-id', request.operationId, ...flags];
+  assert.deepEqual(await json(f, complete), result);
+  assert.deepEqual((await call('clutter_command', { apiVersion: 1, method: 'task.update', ...request })).value, result);
+  const next = await read(); assert.deepEqual(next.task.due, { type: 'date', date: '2100-02-28' });
+  assert.equal(next.task.completed, false); assert.deepEqual(next.content, before.content);
+  assert.deepEqual(next.task.repeat.anchor, before.task.due);
+  const configured = await json(f, ['tasks', 'repeat', created.pageId, '--head', next.head, '--rule', JSON.stringify({ ...rule, interval: 3 }), '--operation-id', 'quarterly', ...flags]);
+  assert.deepEqual((await call('clutter_task_update', { ...request, completed: undefined, expectedHead: next.head, operationId: 'quarterly', repeat: { ...rule, interval: 3 } })).value, configured);
+  const stopped = await json(f, ['tasks', 'repeat', created.pageId, '--head', configured.head, '--clear', '--operation-id', 'stop-repeat', ...flags]);
+  assert.equal((await read()).task.repeat, undefined);
+  assert.deepEqual((await read()).task.due, next.task.due);
+  assert.deepEqual((await call('clutter_task_update', { spaceId: space.spaceId, pageId: created.pageId, expectedHead: configured.head, operationId: 'stop-repeat', repeat: null })).value, stopped);
+  assert.deepEqual(await json(f, complete), result); assert.equal((await read()).head, stopped.head);
+  const invalid = await json(f, ['tasks', 'repeat', created.pageId, '--head', stopped.head, '--rule', '{}', '--clear', ...flags], 1);
+  assert.equal(invalid.error.code, 'INVALID_ARGUMENT');
+});
+
 test('installed task due dates share guarded create, update and clear with named and generic MCP', async t => {
   const f = fixture(), space = await json(f, ['spaces', 'create', 'Task dates']), flags = ['--space', space.spaceId];
   const createArgs = ['tasks', 'create', 'Review', '--body', 'Preserve this body', '--due', '2026-12-27', '--operation-id', 'date-create', ...flags];

@@ -348,9 +348,9 @@ Overdue classification — approved 27 December 2026:
 
 Repeat schedule clarification — 27 December 2026: for a monthly task due on the
 12th and completed on the 15th, the next deadline is the 12th of the following
-month. Late completion does not shift its monthly day to the 15th. Preserve the
-original deadline in completion evidence; do not confuse it with the next active
-deadline. Short-month policy is also approved: use the last valid day when the
+month. Late completion does not shift its monthly day to the 15th. The
+existing historical revision retains the prior deadline. Short-month policy is
+also approved: use the last valid day when the
 original day is missing, then return to the original day in a later month
 (31 January → 28/29 February → 31 March). Missed months are skipped: due
 12 January, completed 15 March → next 12 April, preserving the anchor.
@@ -358,7 +358,10 @@ original day is missing, then return to the original day in a later month
 Use one optional due date and optional time. Same-task/body-preserving repeat
 supersedes the older empty-body recurrence model; see the current
 [repeat contract](../product-behaviour.md#repeating-tasks--p-28). Recurrence
-options, history, undo and date/time edge rules need agreement before that slice.
+uses the shared engine. Latest simplification: completion just schedules the next
+due date on the same task, preserving its body and checkbox content. No repeat
+completion-history feature or repeat Undo. Existing ordinary task conversion and
+non-repeating completion history remain scoped to their existing behaviour.
 
 ## 10. Existing table contract stays authoritative
 

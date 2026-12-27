@@ -368,13 +368,16 @@ export const parseRecurrenceInput = recurrenceInput.parse;
 const recurrenceResult = object({ next: union(dateValue, literalNull()) });
 export type RecurrenceResult = Infer<typeof recurrenceResult>;
 export const parseRecurrenceResult = recurrenceResult.parse;
-const taskState = union(object({
+const taskRepeat = object({ anchor: dateValue, rule: recurrenceRule });
+export type TaskRepeat = Infer<typeof taskRepeat>;
+const taskStateFields = union(object({
   noteId: id,
   blockId: id,
   active: boolean,
   completed: boolean,
   pageEnabled: boolean,
   due: optional(dateValue),
+  repeat: optional(taskRepeat),
 }), object({
   noteId: literalNull(),
   blockId: literalNull(),
@@ -382,7 +385,16 @@ const taskState = union(object({
   completed: boolean,
   pageEnabled: literal(true),
   due: optional(dateValue),
+  repeat: optional(taskRepeat),
 }));
+const taskState: Schema<Infer<typeof taskStateFields>> = {
+  json: taskStateFields.json,
+  parse(value) {
+    const task = taskStateFields.parse(value);
+    if (task.repeat && (!task.due || task.due.type !== task.repeat.anchor.type)) return bad();
+    return task;
+  },
+};
 export type TaskState = Infer<typeof taskState>;
 export const parseTaskState = taskState.parse;
 /** Inbox is a real task location, not an invented owning note. Older standalone
@@ -687,6 +699,7 @@ export const catalogue = {
     expectedHead: head,
     completed: optional(boolean),
     due: optional(union(dateValue, literalNull())),
+    repeat: optional(union(recurrenceRule, literalNull())),
     convert: optional(literal('page')),
     restoreFrom: optional(head),
   }),
@@ -783,6 +796,7 @@ export const catalogue = {
     pageId: id,
     kind: union(literal('note'), literal('task')),
     due: optional(dateValue),
+    repeat: optional(recurrenceRule),
     inNote: optional(object({ noteId: id, expectedHead: head, blockId: id })),
     parentFolderId: optional(union(id,literalNull())),
     role: optional(pageRole),

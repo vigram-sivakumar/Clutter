@@ -265,8 +265,8 @@ a different build. A foreign endpoint never creates a fallback writer.
 ### Shared recurrence query
 
 `recurrence.next` is a read-only Core calculation, available through raw CLI and
-`clutter_recurrence_next`/`clutter_command` MCP. It does not enable task repeating
-or alter a task. The original `anchor` stays fixed; `after` is a strict cutoff.
+`clutter_recurrence_next`/`clutter_command` MCP. It never alters a task; task repeat configuration and completion use
+the existing page.create/task.update commands below. The original `anchor` stays fixed; `after` is a strict cutoff.
 
 ```sh
 clutter command '{"apiVersion":1,"method":"recurrence.next","anchor":{"type":"date","date":"2027-01-31"},"rule":{"frequency":"monthly","interval":1,"invalidDate":"previous"},"after":"2027-02-28"}' --json
@@ -302,7 +302,7 @@ date/time kind. Omission means no end. Intervals and counts are bounded to
 
 Timed calendar recurrence uses the original zone's wall time; the library
 omits nonexistent local times at a DST gap. This describes the calculation,
-not approval of task DST/End Repeat controls. Failures refuse with
+the same policy used by configured task rules; graphical picker controls remain later. Failures refuse with
 `RECURRENCE_UNAVAILABLE`; `next: null` means the rule has no remaining occurrence.
 No background timer, notification or custom date-arithmetic fallback is added.
 
@@ -322,6 +322,26 @@ clutter pages read TASK_ID --space SPACE_ID --json
 clutter tasks complete TASK_ID --head CURRENT_HEAD --space SPACE_ID --operation-id COMPLETE_ID
 clutter tasks reopen TASK_ID --head COMPLETED_HEAD --space SPACE_ID --operation-id REOPEN_ID
 ```
+
+Recurring tasks reuse the shared rule and original anchor, preserving the same
+body. Complete advances due and leaves the task incomplete. There is no repeat
+completion-log or repeat Undo feature. The existing immutable revisions and exact
+receipts remain intact. Configure a schedule separately from completing it.
+
+```sh
+clutter tasks create "Monthly review" --due 2027-01-31 --repeat '{"frequency":"monthly","interval":1}' --space SPACE_ID --operation-id CREATE_ID
+clutter tasks repeat TASK_ID --head CURRENT_HEAD --rule '{"frequency":"weekly","interval":1,"weekdays":["MO","TH"]}' --space SPACE_ID --operation-id SET_REPEAT_ID
+clutter tasks repeat TASK_ID --head CURRENT_HEAD --clear --space SPACE_ID --operation-id CLEAR_REPEAT_ID
+```
+
+`repeat` in page.create/task.update accepts that rule; null in task.update stops
+repeat while retaining due. A due date is required. Monthly rules use the last
+valid day in a short month, then restore the original anchor. Core skips missed
+slots using the later of completion and current due, so early completion still
+advances past the existing deadline. Date-only completion uses Core's current
+local day; timed rules keep their original zone. Finite rules finish at their
+last due date when no next occurrence remains. Rule edits preserve the original anchor. An explicit due edit re-anchors
+a retained rule; clearing due clears repeat. Omitted fields are preserved.
 
 Read the current `head` before a new change; retain the same head, inputs and
 operation ID for an uncertain retry. CLI creation derives a stable task ID from

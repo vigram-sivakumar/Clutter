@@ -454,6 +454,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   const tasks = program.command('tasks').description('Create, move and complete tasks; use pages read/edit for their content');
   action(taskDueOptions(pageOptions(tasks.command('create [title]').description('Create a page-ready task in Inbox or append it to a note')))
     .option('--body <text>', 'Plain text task body, one paragraph per line')
+    .option('--repeat <json>', 'Shared recurrence rule; requires a due date')
     .option('--note <id>', 'Destination note in this Space; Inbox when omitted')
     .option('--note-head <hash>', 'Destination content head from pages read; required with --note, keep on retry')
     .option('--page-id <id>', 'Explicit stable task ID; otherwise derived from the Space and operation ID'), async ([title], options) => {
@@ -465,6 +466,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     const inNote = options.note ? { noteId: options.note, expectedHead: options.noteHead,
       blockId: 'task-block-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex') } : undefined;
     result(await execute({ ...command, pageId, kind: 'task', ...(inNote ? { inNote } : {}), ...(due ? { due } : {}),
+      ...(options.repeat !== undefined ? { repeat: jsonInput(options.repeat, '--repeat') } : {}),
       content: plainPageContent(title ?? '', options.body), properties: {} }));
   }, true);
   for (const [name, completed] of [['complete', true], ['reopen', false]]) {
@@ -474,6 +476,15 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       result(await execute({ ...base('task.update', options, space.spaceId), pageId, expectedHead: options.head, completed }));
     }, true);
   }
+  action(pageOptions(tasks.command('repeat <task>').description('Set or clear a task recurrence rule; completion schedules its next due date'))
+    .requiredOption('--head <hash>', 'Current task head; retain all inputs on retry')
+    .option('--rule <json>', 'Shared frequency/interval/weekday rule; requires a due date')
+    .option('--clear', 'Stop repeating and retain the current due date'), async ([pageId], options) => {
+      if ((options.rule !== undefined) === !!options.clear) throw failure('INVALID_ARGUMENT', 'Choose --rule or --clear.');
+      const space = await target(options.space, options);
+      result(await execute({ ...base('task.update', options, space.spaceId), pageId, expectedHead: options.head,
+        repeat: options.clear ? null : jsonInput(options.rule, '--rule') }));
+    }, true);
   action(taskDueOptions(pageOptions(tasks.command('due <task>').description('Set or clear the due date/time without changing the task body')))
     .requiredOption('--head <hash>', 'Current task head; retain all inputs on retry')
     .option('--clear', 'Remove the due date and time'), async ([pageId], options) => {

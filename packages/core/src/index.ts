@@ -19,3 +19,5 @@ export { projectPageSummary } from './page-fields.ts';
 export * from './task-dates.ts';
 
 export * from './recurrence.ts';
+
+export * from './task-repeat.ts';

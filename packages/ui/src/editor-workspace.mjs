@@ -313,7 +313,7 @@ export class EditorWorkspace {
       if (!reply.ok) throw Error(reply.error.code);
       const { head, task } = reply.value;
       const undo = direction === 'undo';
-      if (!task?.active || (change.convertedHead
+      if (!task?.active || (!change.convertedHead && task.repeat) || (change.convertedHead
         ? task.pageEnabled !== undo
         : task.completed !== (undo ? change.after : change.before)))
         throw Error('TASK_HISTORY_CONFLICT');
@@ -363,7 +363,7 @@ export class EditorWorkspace {
             if (!receipt || !before) return;
             const change = patch.convert && !before.pageEnabled
               ? { convertedHead: receipt.head }
-              : patch.completed !== undefined && patch.completed !== before.completed
+              : !before.repeat && patch.completed !== undefined && patch.completed !== before.completed
                 ? { before: before.completed, after: patch.completed }
                 : null;
             if (change) this.histories.get(inline.parent).recordAction((direction, finish) => {
