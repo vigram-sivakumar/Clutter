@@ -80,11 +80,15 @@ export class ProfileSpaces {
     });
   }
 
-  /** Host settlement uses the same accepted default resolution as the create command. Exact retries need no source hold. */
-  defaultCreationPageIds(command: PageCreateCommand, principal: Pick<Principal, 'scopes' | 'peerId'>): string[] {
+  /** Sources affected by creation. Exact retries need no source hold. */
+  creationPageIds(command: PageCreateCommand, principal: Pick<Principal, 'scopes' | 'peerId'>): string[] {
     if (!principal.scopes.includes('read') || !principal.scopes.includes('write')) throw new Fault('FORBIDDEN');
     const source = this.store.space(command.spaceId);
     if (source.outcome(command)) return [];
+    if (command.inNote) {
+      if (command.kind !== 'task') throw new Fault('INVALID_REQUEST');
+      return [command.inNote.noteId];
+    }
     const selected = defaultTemplateForCreation(source, command);
     return selected ? this.noteTransferPages(command.spaceId, new Set([selected.template.pageId])).map(page => page.pageId) : [];
   }

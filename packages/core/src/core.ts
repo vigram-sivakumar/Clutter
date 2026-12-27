@@ -146,7 +146,7 @@ class PageOperations {
       Object.keys(fields.properties ?? {}).length > 0 ||
       Object.values(links).some(link => link.role === 'cover');
   }
-  private pageChanges(root: Root, previous?: Stored, objects: Record<string, AssetMeta> = {}): RootChange[] {
+  private pageChanges(root: Root, previous?: Stored, objects: Record<string, AssetMeta> = {}, newTask?: Root): RootChange[] {
     const changes = [this.change(root, previous?.head ?? null, objects)];
     if (root.kind !== 'note') return changes;
     const before = previous
@@ -163,13 +163,16 @@ class PageOperations {
         throw new Fault('TASKS_UNAVAILABLE');
       const task = this.vault.load(taskId);
       if (!task && newSlot) {
-        const created = this.engine.createInlineTask(taskId, {
+        const state = {
           noteId: root.pageId,
           blockId: newSlot,
           active: true,
           completed: false,
-          pageEnabled: false,
-        });
+          pageEnabled: newTask?.pageId === taskId,
+        };
+        const created = newTask?.pageId === taskId
+          ? this.engine.withTaskState(newTask, state)
+          : this.engine.createInlineTask(taskId, state);
         changes.push(this.change(created, null));
         continue;
       }
@@ -348,6 +351,7 @@ class PageOperations {
     const prior = this.vault.outcome(c, actorId);
     if (prior) return prior;
     if (c.method === 'page.create') {
+      if (c.inNote && c.kind !== 'task') throw new Fault('INVALID_REQUEST');
       this.vault.assertPageCreationAvailable(c.pageId);
       if (this.vault.load(c.pageId)) throw new Fault('ALREADY_EXISTS');
       if (c.kind!=='note' && c.parentFolderId!=null) throw new Fault('INVALID_REQUEST');
@@ -368,6 +372,19 @@ class PageOperations {
       if (c.kind === 'task') {
         if (!this.engine.withTaskState) throw new Fault('TASKS_UNAVAILABLE');
         root = this.engine.withTaskState(root, initialInboxTaskState());
+        if (c.inNote) {
+          const note = this.page(c.inNote.noteId);
+          if (note.kind !== 'note') throw new Fault('NOTE_REQUIRED');
+          this.vault.assertWritablePages([note.pageId]);
+          if (note.head !== c.inNote.expectedHead) throw new Fault('CONFLICT');
+          const fields = this.engine.project(note);
+          const value = fields.content.value as { type: string; content: Json[] };
+          const updated = this.engine.update(note, { properties: fields.properties, content: { ...fields.content,
+            value: { ...value, content: [...value.content, { type: 'task_block', attrs: {
+              blockId: c.inNote.blockId, indent: 0, parentId: null, taskId: c.pageId,
+            } }] } } });
+          return this.commit(c, this.pageChanges(updated, note, {}, root));
+        }
       }
       if (role === 'daily-note') assertDailyNoteTitle(this.engine.project(root).content.value);
       return this.commit(c, this.pageChanges(root),{creationFolderId:c.parentFolderId,creationDay:c.day,creationRole:role});

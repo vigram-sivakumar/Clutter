@@ -8,9 +8,9 @@ Permanent authorities remain the existing product, architecture and UX documents
 
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
-  step 1: inspect the existing task architecture across Core, editor, storage,
-  UI, CLI and MCP and record the implementation gaps and first safe slice.
-- Branch: `work/structured-ui-shell`. Starting/reviewed HEAD:
+  step 1 audit and the subsequent authorised Core slices. Current action is
+  atomic selected-note task creation after the published Inbox foundation.
+- Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
 - Active checkout: `/workspace/scratch/848cb15164d7/Clutter-tasks`. Earlier scratch checkout
@@ -28,11 +28,14 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **first Core slice published at 6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5**. Canonical
-  Inbox task state, guarded completion and human/named peer conveniences only;
-  destination-aware placement/move, date/repeat, discovery and UI remain later.
-- User authorised audit publication and the first Core implementation slice
-  on 27 December 2026 ("Push and proceed"). No merge, main switch,
+- Current phase: **selected-note creation implemented and verified locally; publication pending**, starting from clean
+  `9f3003aead090b06c2ea4a62153e083e96629e85` (published first-slice handoff).
+  First Core slice is published at `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`.
+  Extend existing `page.create` with guarded note destination; reuse note/task
+  root planning, one transaction/receipt and existing resource settlement.
+  Move, date/repeat, discovery, creation form and sidebar wiring remain later.
+- User authorised audit publication and successive Core slices
+  on 27 December 2026 ("Push and proceed", then "Proceed"). No merge, main switch,
   history rewrite, notifications or unrelated Notes/Tags/sidebar redesign.
 
 ## Approved task experience
@@ -140,8 +143,8 @@ Before the affected implementation slice (one question at a time):
 | Step / status | Existing owner to inspect/extend | Outcome and required evidence |
 | --- | --- | --- |
 | 0. Plan — published at 2390df20 | Root ledger on authorised branch | Compact obsolete completed transcripts, preserve scoped history links, review exact doc-only diff, commit and push before step 1. |
-| 1. Architecture audit — complete, local docs | Core catalogue/SpaceService and ports; PM/Y engine and EditorSession; SQLite profile; WindowWorkspace; live task/sidebar/new-tab paths; human CLI and named/generic MCP | Trace create/read/update/complete/placement/page conversion/lifecycle/date/repeat/discovery; map existing tests and missing operations. Reconcile approved contracts. Record owner/gap/retirement/acceptance matrix and exact first implementation slice. No task production code in this audit step. |
-| 2. Task creation and placement — Inbox state slice implemented, qualification running | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
+| 1. Architecture audit — published at 4b5d18c9 | Core catalogue/SpaceService and ports; PM/Y engine and EditorSession; SQLite profile; WindowWorkspace; live task/sidebar/new-tab paths; human CLI and named/generic MCP | Trace create/read/update/complete/placement/page conversion/lifecycle/date/repeat/discovery; map existing tests and missing operations. Reconcile approved contracts. Record owner/gap/retirement/acceptance matrix and exact first implementation slice. No task production code in this audit step. |
+| 2. Task creation and placement — Inbox published; selected-note creation verified locally | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
 | 3. Due date/time and repeat — planned | Existing Core/task fields, canonical editor root and SQLite writer; supported library date APIs | Finalise unresolved recurrence/time/history rules first. Add guarded date/repeat/completion through same owners, preserve bodies and receipts; verify retries, history/undo, date edges and reopen. No notifications. |
 | 4. Discovery and projections — planned | Core read catalogue/storage projection and existing window subscriptions | Inbox/Tasks/date/current-note results from accepted state, scoped and revision-aware; active/inherited Trash exclusion, real CLI/MCP parity, peer refresh. No copied UI task database. |
 | 5. UI integration — planned | Existing creation, Calendar, sidebar sections, resource menus, Page/EditorSession/navigation | Wire four entries, contextual note media/tasks, automatic Focus, per-day Today and creation-to-task navigation. Read components/styles/live callers and upstream public APIs first. Verify built app, keyboard/focus/retry/close, shared controls and native presentation at actual scope. |
@@ -191,8 +194,8 @@ and create-to-task-page behaviour. No second audit/specification file created.
   stable identity; inline creation/placement is atomic; completion/conversion
   and context history go through Core and the retained editor/session path.
 - **Baseline gaps:** missing standalone task state/completion is corrected in
-  the current first slice. Existing Inbox-to-note attachment still refuses
-  TASK_PLACEMENT_CONFLICT; atomic placement is the next implementation slice.
+  the current first slice. Existing Inbox-to-note movement still refuses
+  TASK_PLACEMENT_CONFLICT; new selected-note creation is implemented locally.
 - **Remaining gaps:** no canonical due/time/repeat/history/discovery API;
   page.list lacks fields for task navigation. Human and named completion
   conveniences are implemented in this slice. Live sidebar remains explicitly
@@ -201,9 +204,10 @@ and create-to-task-page behaviour. No second audit/specification file created.
   Existing task page body/conversion semantics and newer Calendar/icon changes
   are retained. “Task becomes a page when opened” refers to presentation only:
   it is already a task entity, not a note role or copied page.
-- Current slice: canonical Inbox state/completion through PageOperations, root
-  codecs and task.update plus peer conveniences. Next is atomic destination-aware
-  creation/move. Do not enable the form with unsafe split writes or add notifications.
+- Published Inbox state/completion uses PageOperations, root codecs and task.update
+  plus peer conveniences. Selected-note creation is now implemented locally.
+  Movement remains next; do not enable the
+  form with unsafe split writes or add notifications.
 
 ## Prior audit evidence and next action
 
@@ -214,9 +218,9 @@ then succeeded with no lock changes. Audit publication is `4b5d18c9`; its seven
 baseline test results are not claims about the new task slice. See the existing
 implementation plan and archived ledger at that checkpoint for exact commands.
 
-**Next action:** implement atomic selected-note task creation/placement through
-existing PageOperations/root planning and storage guards, preserving the published
-Inbox foundation. Agree any new destination/body UX before its affected slice.
+**Next action:** finish selected-note creation qualification, review the exact
+diff and publish this slice. Movement is the next capability afterward; the
+creation form remains disabled until its full prerequisites are implemented.
 Recurrence/time/empty-state UX questions remain for their affected slices.
 No merge authorised.
 
@@ -233,66 +237,84 @@ No merge authorised.
 No recurrence/date API, task nesting, notification, task listing or creation UI
 is added by this slice. Shared date and UI library integration work is deferred.
 
-### First Core slice status and evidence
+### Published Inbox foundation evidence
 
-Implemented, source-reviewed and published at `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`:
+Source checkpoint `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`; detailed evidence
+and handoff are archived in [9f3003ae ledger](https://github.com/vigram-sivakumar/Clutter/blob/9f3003aead090b06c2ea4a62153e083e96629e85/WORK_IN_PROGRESS.md).
+Canonical TaskState, root defaults, completion and human/named conveniences are
+implemented. Existing conversion/history, protected edits, old bytes/receipts
+and media ownership remain intact; no schema or dependency changes.
 
-- Core TaskState replaces TaskPlacement and admits paired null Inbox placement;
-  no parallel alias/setter. Creation saves initial state, completion/reopen uses
-  the existing task.update/root transaction, and Inbox conversion undo refuses.
-- Browser/backend codecs use the same initial-state policy for older roots;
-  old bytes, historical heads/receipts and note-owned state remain intact.
-  CoreClient now validates task state on every task read. No SQLite schema,
-  request fingerprint, UI body or dependency lock changes.
-- Human tasks create/complete/reopen, existing pages read/edit, raw CLI,
-  named clutter_task_update and generic MCP share Core. Named discovery grows
-  from 34 to 35 tools; the four existing count assertions were intentionally
-  updated, and help/schema and installed discovery are tested.
-- Three new model/storage regressions failed on baseline (missing state and
-  INLINE_TASK_REQUIRED); the new human peer case failed on missing tasks
-  command. All four focused new runtime cases pass after implementation.
-- `node --test --test-name-pattern='installed CLI help and MCP discovery|installed Inbox task CLI' packages/desktop-runtime/test/cli.test.mjs`:
-  **2/2 passed** against the actual packaged CLI, named MCP and shared local
-  owner (Linux, Node24.24.0). This includes preserved bodies, guarded stale
-  heads and old completion receipt replay after reopening the task.
-- Existing editor task cases passed; the task-page case now also preserves
-  pending body text during peer completion and rejects forged completion in
-  editor.apply. The exact extended case passed after fixing its test read
-  request to omit editor-only contextId.
-- `node --test packages/desktop-runtime/test/editor-boundaries.test.mjs`:
-  **2/2 passed**, actual browser/backend bundles including older standalone,
-  fresh/completed Inbox and note-owned state projection agreement.
-- `npm run typecheck` and `npm run check:boundaries` passed (465 sources).
-  No retired TaskPlacement/parser/setter references remain in packages.
-- Full `npm test -- --test-concurrency=3` on pinned Node24.24.0/Linux
-  completed in 576.1s: **556 tests, 554 passed / 2 failed, zero skipped/cancelled**.
-  All task/peer/editor/storage cases passed. The two failures and follow-ups
-  below remain explicit; this is not a clean one-shot suite pass. An initial
-  early run was interrupted to correct the new fixture read shape; not a pass.
-- Full-run failure 1: existing native refusal helper reported fetch failed /
-  UND_ERR_SOCKET (local socket closed). The exact unchanged helper passed in
-  isolation: **1/1**, 60.0s. No runtime guard, test timeout or assertion was
-  weakened. The socket failure's underlying cause is not established; retain
-  it as an integration flakiness finding, not native acceptance.
-- Full-run failure 2: the static icon parity test found default 1.2 versus token
-  1.25. Test/default/token blobs were identical to parent 4b5d18c9, proving
-  this predates task changes. User commit 8e816c18 explicitly selected default
-  1.2; align only --icon-stroke with that decision and update the architecture
-  value. AppIcon/defaults/CSS and live CalendarHeader caller were read; a
-  complete UI search found no active variable consumer besides the definition.
-  Current SVG appearance stays at its existing 1.2; no token/theme definition
-  removed or consolidated, no theme edit. The exact static case failed before
-  and **7/7 icon source tests passed** afterward, without test changes.
-- Final check scope: all 556 distinct cases now have passing evidence across
-  the full run and these follow-ups, not a one-shot final-tree pass. The only
-  production change after the full run is the approved token alignment above;
-  task/Core/editor/runtime source is unchanged. No further full-suite rerun,
-  browser/axe/icon geometry or macOS presentation pass is claimed.
-- Final typecheck/boundaries passed (465 sources); exact diff, related paths
-  and local documentation links reviewed. 21 changed paths include one token
-  value correction, no native or dependency-lock changes. All 21 remote blobs
-  and tree beefc193a3f04d2c857a46fd8160d5fc36218b57 matched the local staged
-  candidate. Compare was exactly one ahead of audit 4b5d18c9 with those paths;
-  expected-head non-forced update and resulting remote ref verified. Local
-  checkout fast-forwarded to exact 6b17a50b and was clean. This final handover
-  edit is ledger-only and does not change the tested source or claim new tests.
+The pinned Linux full run was **554/556**, not a clean final-tree pass:
+unchanged local-socket refusal helper failed once, then passed in isolation
+(underlying flakiness unproven); a pre-existing 1.2/1.25 icon parity mismatch was
+proved against the parent and aligned to the user's accepted 1.2. Seven icon
+checks then passed. All 556 distinct cases have passing evidence across runs;
+no one-shot final-tree or native claim. Focused runtime/editor/codec and installed
+CLI/MCP checks, typecheck and 465-source boundaries also passed at that scope.
+Raw private logs remain uncommitted in .git; durable scope is in the existing
+implementation plan/development docs. Do not replay unrelated qualification.
+
+## Selected-note creation impact and acceptance
+
+User authorised the next slice with “Proceed”. Existing inline tasks already
+allow note, template and Daily Note bodies; retain this kind-note eligibility
+and forbid task-page destinations. No new destination UI policy is inferred.
+
+| Contract | Owner / change | Evidence required |
+| --- | --- | --- |
+| Single creation intent | Catalogue `page.create.inNote` with note ID, expected head and block ID | Actual Core/SQLite success, exact replay after later edits/reopen, mismatched retry refusal |
+| Atomic placement | Existing PageOperations note/task planner and engine update | Preserve note body/IDs/properties/cover; independent task body; both roots/receipt roll back together |
+| Destination guards | Existing SpaceStore lifecycle/head checks | Missing/other-Space/task/Trash/read-only/stale/duplicate-block refusal; no Inbox fallback |
+| Retained edits | Existing profile creation sources, host resource group, WindowWorkspace settlement | Flush/freeze affected note, refuse unsafe saves, preserve close guard; own correlated create only |
+| Peer parity | Human tasks create destination flags; existing named/generic page.create MCP schema | Installed CLI/MCP same identity/receipt, original head and operation retained on retry |
+
+No stored schema changes, new service, second writer or custom editor insertion
+handler. Core appends structured task_block through the existing engine update;
+PM/Yjs schema validation and canonical block mapping remain the content owner.
+
+### Selected-note final local evidence and review
+
+Implemented and source-reviewed on the worktree based on `9f3003ae`; publication
+is pending. Source owners remain the existing catalogue/PageOperations,
+PM/Yjs engine, SQLite transaction/receipt, profile source projection, host
+resource group and WindowWorkspace. Human/named/raw/generic peers share them.
+No new semantic service, alternate writer/history/body owner or stale helper
+alias remains. Full diff reviewed against mandatory architecture rules.
+
+- Two new Core/storage cases failed on baseline because inNote was unavailable.
+  Both now pass: two-root rollback/lost-response replay, retained note fields and
+  block IDs, task body/properties/page readiness, stale/missing/task/duplicate/
+  read-only refusal, exact retry after edits, mismatched intent and reopen.
+  Canonical PM background:null normalisation is reflected in the test comparison.
+- Existing purge policy retires affected creation operations with PAGE_DELETED;
+  the lifecycle fixture now asserts that tombstone guard instead of expecting
+  replay after deletion. Required delete head/confirm were added to the fixture.
+  No lifecycle implementation was changed to satisfy a contrary expectation.
+- `node --test --test-concurrency=3 packages/desktop-runtime/test/navigation.test.mjs packages/desktop-runtime/test/templates.test.mjs packages/desktop-runtime/test/window-host.test.mjs packages/desktop-runtime/test/editor-boundaries.test.mjs`:
+  **74/74 passed**, Node24.24.0/Linux. Covers correlated creation settlement,
+  unsafe flush/close guards, template defaults, actual role/Space/Trash/purge
+  behaviour, and browser/backend emitted-codec equivalence. Earlier run 73/74
+  exposed the incorrect purge fixture expectation, corrected as above.
+- `node --test --test-concurrency=3 --test-name-pattern='task|Task|default creation|default template|default-template|installed CLI help and MCP discovery' packages/desktop-runtime/test/runtime.test.mjs packages/desktop-runtime/test/editor.test.mjs packages/desktop-runtime/test/cli.test.mjs packages/desktop-runtime/test/foundation-desktop.test.mjs`:
+  **22/22 passed**, same environment. Actual packaged CLI/named MCP retry parity,
+  default-template creation, old inline conversion/history, task/lifecycle peer
+  operations and packaged app/owner/SQLite destination settlement are included.
+  Unsaved destination refuses SAVE_REQUIRED without loss; flush makes old head
+  CONFLICT; reviewed head appends one block and resumes the retained editor DOM.
+- `npm run typecheck`, `npm run check:boundaries` (465 sources) and
+  `git diff --check` passed. Production code did not change between these checks
+  and final review; subsequent changes were fixture correction and docs/ledger.
+- WindowWorkspace plus its live resource-settlement callers were read before
+  editing. No shared component was used or changed. Existing engine setContent
+  uses y-prosemirror public updateYFragment and PM validation; no custom library
+  fallback or gesture/insertion handler was introduced. Tokens/themes/locks and
+  stored schema remain untouched.
+- **96 distinct affected tests pass**, not a full-suite rerun. No native, real
+  browser/Storybook/axe or visual acceptance claim. UI form/navigation/sidebar,
+  movement, due/repeat and discovery remain future capabilities. Notifications
+  remain excluded. Raw logs are private .git files, not delivery artefacts.
+
+Next: publish this reviewed slice with the ledger, verify remote/local identity
+and leave a clean handoff. The next implementation capability is guarded task
+movement between Inbox and notes, retaining the same task/body/history.

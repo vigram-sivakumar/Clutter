@@ -754,6 +754,81 @@ test('Inbox tasks share canonical state, guarded completion, rollback and durabl
   assert.deepEqual(current.content, before.content);
 });
 
+test('selected-note task creation atomically appends one block and retains its own page through retry and reopen', async t => {
+  let fail = false, loseReceipt = false;
+  const x = await seeded(t, {
+    beforeCommit(c) { if (fail && c.operationId === 'create-in-note') throw Error('injected'); },
+    afterCommit(c) { if (loseReceipt && c.operationId === 'create-in-note') throw Error('injected'); },
+  });
+  ok(await x.run(update(x.v.spaceId, x.head, { operationId: 'note-details', patch: {
+    properties: { topic: { type: 'text', value: 'Design' } }, cover: { provider: 'link', src: 'https://example.com/note.png' } } })));
+  const before = ok(await read(x));
+  const command = create(x.v.spaceId, { pageId: 'selected-task', kind: 'task', operationId: 'create-in-note',
+    content: body('Independent task body', 'Review'), properties: { priority: { type: 'text', value: 'high' } },
+    inNote: { noteId: 'p', expectedHead: before.head, blockId: 'new-task-slot' } });
+  const readTask = () => read(x, { pageId: command.pageId });
+  fail = true;
+  code(await x.client.execute(command), 'INTERNAL_ERROR');
+  assert.deepEqual(ok(await read(x)), before);
+  code(await readTask(), 'NOT_FOUND');
+  fail = false; loseReceipt = true;
+  code(await x.client.execute(command), 'OUTCOME_UNKNOWN');
+  loseReceipt = false;
+  const receipt = ok(await x.client.execute(command));
+  assert.equal(receipt.pageId, command.pageId);
+  assert.deepEqual(Object.keys(receipt.changedHeads).sort(), ['p', 'selected-task']);
+  const note = ok(await read(x)), task = ok(await readTask());
+  assert.equal(note.sequence, task.sequence);
+  assert.equal(task.head, receipt.head);
+  assert.deepEqual(note.content.value.content.slice(0, -1), before.content.value.content);
+  assert.equal(stable(note.content.value.content.at(-1)), stable({ type: 'task_block', attrs: {
+    blockId: 'new-task-slot', taskId: 'selected-task', indent: 0, parentId: null } }));
+  assert.deepEqual(note.properties, before.properties);
+  assert.deepEqual(note.cover, before.cover);
+  const expected = qualifiedEngine.project(qualifiedEngine.create('expected', 'task', { content: command.content, properties: command.properties }));
+  assert.deepEqual(task.content, expected.content);
+  assert.deepEqual(task.properties, command.properties);
+  assert.deepEqual({ ...task.task }, { noteId: 'p', blockId: 'new-task-slot', active: true, completed: false, pageEnabled: true });
+  assert.deepEqual(ok(await read(x, { atHead: before.head })), before);
+  const changed = structuredClone(note.content);
+  changed.value.content[0].content = [{ type: 'text', text: 'Later note title' }];
+  const later = ok(await x.run(update(x.v.spaceId, note.head, { operationId: 'later-note', patch: { content: changed } })));
+  assert.deepEqual(ok(await x.client.execute(command)), receipt, 'old destination head does not block exact receipt replay');
+  assert.equal(ok(await read(x)).head, later.head);
+  assert.equal(ok(await read(x)).content.value.content.filter(b => b.type === 'task_block').length, 1);
+  code(await x.client.execute({ ...command, inNote: { ...command.inNote, blockId: 'different' } }), 'OPERATION_ID_REUSED');
+  x.v.close();
+  const reopened = SqliteStore.reopenDisposable(x.v.directory); t.after(() => reopened.close());
+  const service = new SpaceService(reopened, qualifiedEngine);
+  assert.deepEqual(ok(await service.execute(command, x.principal)), receipt);
+  assert.equal(ok(await service.execute({ apiVersion: 1, spaceId: x.v.spaceId, method: 'page.read', pageId: 'p' }, x.principal)).head, later.head);
+});
+
+test('selected-note task creation refuses stale, invalid and duplicate destinations without creating an Inbox fallback', async t => {
+  const x = await seeded(t);
+  const original = ok(await read(x));
+  ok(await x.run(create(x.v.spaceId, { pageId: 'inbox', operationId: 'inbox', kind: 'task' })));
+  const inbox = ok(await read(x, { pageId: 'inbox' }));
+  const command = create(x.v.spaceId, { pageId: 'selected-task', kind: 'task', operationId: 'destination',
+    inNote: { noteId: 'p', expectedHead: original.head, blockId: 'new-slot' } });
+  for (const [patch, expected] of [
+    [{ inNote: { ...command.inNote, noteId: 'missing' } }, 'NOT_FOUND'],
+    [{ inNote: { ...command.inNote, noteId: 'inbox', expectedHead: inbox.head } }, 'NOTE_REQUIRED'],
+    [{ inNote: { ...command.inNote, expectedHead: 'a'.repeat(64) } }, 'CONFLICT'],
+    [{ inNote: { ...command.inNote, blockId: 'b' } }, 'INVALID_CONTENT'],
+    [{ kind: 'note' }, 'INVALID_REQUEST'],
+  ]) {
+    code(await x.client.execute({ ...command, ...patch }), expected);
+    code(await read(x, { pageId: command.pageId }), 'NOT_FOUND');
+    assert.deepEqual(ok(await read(x)), original);
+  }
+  code(await x.s.execute(command, { ...x.principal, scopes: ['read'] }), 'FORBIDDEN');
+  code(await read(x, { pageId: command.pageId }), 'NOT_FOUND');
+  const created = ok(await x.client.execute(command));
+  code(await x.client.execute({ ...command, operationId: 'another-create' }), 'ALREADY_EXISTS');
+  assert.deepEqual(ok(await x.client.execute(command)), created);
+});
+
 test('older standalone task roots gain read-only Inbox defaults without rewriting history', async t => {
   const x = setup(t);
   const creation = create(x.v.spaceId, { pageId: 'older-task', kind: 'task', content: body('Original body', 'Older task') });

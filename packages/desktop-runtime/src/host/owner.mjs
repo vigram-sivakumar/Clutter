@@ -109,13 +109,13 @@ async function execute(input, peerId, initiatingWindowId, scopes) {
         : profileSpaces.execute(command, principal(peerId, undefined, scopes)));
     }
     const spaceId = profile ? command.spaceId : m.spaceId;
-    if (profile && command.method === 'page.create' && usesFolderDefault(command)) {
+    if (profile && command.method === 'page.create' && (usesFolderDefault(command) || command.inNote)) {
       return await admission.mutate([spaceId], async () => {
         const actor = principal(peerId, spaceId, scopes);
         const { service } = await routeProfileSpace(spaceId);
-        const affected = () => profileSpaces.defaultCreationPageIds(command, actor);
+        const affected = () => profileSpaces.creationPageIds(command, actor);
         if (!affected().length) return service.execute(command, actor);
-        // The creating window can settle the template it is copying without waiting for its own result.
+        // A creating window can settle its source without waiting for its own result.
         const group = await windows.prepareResourceGroup(spaceId, affected, randomUUID, undefined, command.operationId);
         try {
           const result = await service.execute(command, actor);

@@ -724,6 +724,38 @@ test('installed Inbox task CLI and named MCP complete and reopen the same task p
   assert.match(stale.error.message, /current head/);
 });
 
+test('installed selected-note task creation shares atomic placement and retry with named MCP', async t => {
+  const f = fixture(), space = await json(f, ['spaces', 'create', 'Task destinations']);
+  const flags = ['--space', space.spaceId];
+  const note = await json(f, ['pages', 'create', 'Brief', '--body', 'Keep this note', ...flags]);
+  const createArgs = ['tasks', 'create', 'Review', '--body', 'Independent task body', '--note', note.pageId,
+    '--note-head', note.head, '--operation-id', 'selected-task-create', ...flags];
+  const created = await json(f, createArgs);
+  const client = await mcp(t, f), call = async (name, args) => value(await client.callTool({ name, arguments: args }));
+  const destination = await json(f, ['pages', 'read', note.pageId, ...flags]);
+  const block = destination.content.value.content.at(-1);
+  assert.equal(block.type, 'task_block'); assert.equal(block.attrs.taskId, created.pageId);
+  assert.equal(destination.content.value.content[1].content[0].text, 'Keep this note');
+  const task = (await call('clutter_page_read', { spaceId: space.spaceId, pageId: created.pageId })).value;
+  assert.equal(task.title, 'Review'); assert.equal(task.task.noteId, note.pageId); assert.equal(task.task.pageEnabled, true);
+  assert.equal(task.content.value.content[1].content[0].text, 'Independent task body');
+  const wire = { spaceId: space.spaceId, pageId: created.pageId, kind: 'task', operationId: 'selected-task-create',
+    content: pageContent('Review', 'Independent task body'), properties: {},
+    inNote: { noteId: note.pageId, expectedHead: note.head, blockId: block.attrs.blockId } };
+  assert.deepEqual((await call('clutter_page_create', wire)).value, created);
+  assert.deepEqual(await json(f, createArgs), created);
+  const stale = await json(f, ['tasks', 'create', 'Stale', '--note', note.pageId, '--note-head', note.head,
+    '--operation-id', 'stale-task-create', ...flags], 1);
+  assert.equal(stale.error.code, 'CONFLICT'); assert.match(stale.error.message, /destination note/);
+  for (const extra of [['--note', note.pageId], ['--note-head', note.head]])
+    assert.equal((await json(f, ['tasks', 'create', 'Invalid', ...extra, ...flags], 1)).error.code, 'INVALID_ARGUMENT');
+  const before = await json(f, ['pages', 'list', ...flags]);
+  const forbidden = await call('clutter_page_create', { ...wire, pageId: 'nested-task', operationId: 'nested-task-create',
+    inNote: { noteId: task.pageId, expectedHead: task.head, blockId: 'nested-slot' } });
+  assert.equal(forbidden.error.code, 'NOTE_REQUIRED');
+  assert.deepEqual(await json(f, ['pages', 'list', ...flags]), before);
+});
+
 test('installed page CLI, named MCP and resource dates use one profile owner', async t => {
   const f = fixture(), space = await json(f, ['spaces', 'create', 'Note peers']), flags = ['--space', space.spaceId];
   const createArgs = ['pages', 'create', 'Draft', '--body', 'Paragraph one\nParagraph two', '--operation-id', 'installed-page-create', ...flags];

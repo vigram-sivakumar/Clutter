@@ -8569,3 +8569,48 @@ test('bundled Templates page: the top level and its folders are collection pages
   assert.equal((await all()).filter(item => item.role === 'note').length, 1, 'none of the Templates creation actions created a Notes note');
 
 });
+
+
+test('bundled selected-note task creation settles retained edits before guarded atomic append', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'selected-task-profile') });
+  sessions.push(dir);
+  const m = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const rpc = async input => {
+    const result = await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }));
+    return JSON.parse(result.out);
+  };
+  const space = (await rpc({ method: 'space.create', name: 'Task destination', operationId: 'task-space' })).value;
+  const spaceId = space.spaceId;
+  const created = (await rpc({ method: 'page.create', spaceId, pageId: 'brief', kind: 'note', operationId: 'task-brief',
+    content: pageContent('Brief', 'Original body'), properties: {} })).value;
+  const ui = renderBundledBrowser({ url: owner.url, spaceId: m.spaceId, initialSpaceId: spaceId,
+    token: m.tokens.ui, windowId: 'task-destination-window', bootNonce: 'selected-task', initialPageId: 'brief' });
+  t.after(() => ui.dom.window.close());
+  await ui.wait(() => ui.active()?.querySelector('p')?.textContent === 'Original body' && ui.events.some(e => e.event === 'ready'));
+  const retained = ui.active();
+  await control(dir, { failSaves: true, failProtection: true });
+  await ui.type('Retained local body');
+  const command = { method: 'page.create', spaceId, pageId: 'selected-task', kind: 'task', operationId: 'selected-task',
+    content: pageContent('Review', 'Task body'), properties: {},
+    inNote: { noteId: 'brief', expectedHead: created.head, blockId: 'task-slot' } };
+  const refused = await rpc(command);
+  assert.equal(refused.ok, false); assert.equal(refused.error.code, 'SAVE_REQUIRED');
+  assert.equal((await rpc({ method: 'page.read', spaceId, pageId: 'selected-task' })).error.code, 'NOT_FOUND');
+  await ui.wait(() => retained.getAttribute('contenteditable') === 'true');
+  assert.equal(retained.querySelector('p').textContent, 'Retained local body');
+  await control(dir, { failSaves: false, failProtection: false });
+  const stale = await rpc(command);
+  assert.equal(stale.ok, false); assert.equal(stale.error.code, 'CONFLICT', 'settlement saved the dirty note, so the captured head is stale');
+  const savedNote = (await rpc({ method: 'page.read', spaceId, pageId: 'brief' })).value;
+  assert.equal(savedNote.content.value.content[1].content[0].text, 'Retained local body');
+  const fresh = { ...command, inNote: { ...command.inNote, expectedHead: savedNote.head } };
+  const accepted = await rpc(fresh); assert.equal(accepted.ok, true, JSON.stringify(accepted));
+  assert.deepEqual(await rpc(fresh), accepted);
+  await ui.wait(() => retained.querySelector('[data-task-id="selected-task"]') && retained.getAttribute('contenteditable') === 'true');
+  assert.equal(ui.active(), retained); assert.equal(retained.querySelector('p').textContent, 'Retained local body');
+  const task = (await rpc({ method: 'page.read', spaceId, pageId: 'selected-task' })).value;
+  assert.equal(task.task.noteId, 'brief'); assert.equal(task.task.pageEnabled, true);
+  assert.equal(task.content.value.content[1].content[0].text, 'Task body');
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.deepEqual(ui.errors, []);
+});

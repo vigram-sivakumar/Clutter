@@ -1173,6 +1173,35 @@ test('default creation settles only its own source group without waiting for its
 });
 
 
+test('selected-note creation settles only its correlated destination and still guards pending results and save failures', async () => {
+  const model = unitWindow({ client: client(), spaceId: 's', windowId: 'w', nextId: ids() });
+  await model.start();
+  model.creating = Promise.resolve();
+  model.pendingCreate = { method: 'page.create', kind: 'task', pageId: 'task', operationId: 'selected-create',
+    inNote: { noteId: 'note', expectedHead: 'a'.repeat(64), blockId: 'slot' } };
+  assert.equal(await model.prepareResourceMutation('unrelated', ['note'], 'other'), false);
+  assert.equal(await model.prepareResourceMutation('wrong', ['another'], 'selected-create'), false);
+  assert.equal(await model.prepareResourceMutation('extra', ['note', 'another'], 'selected-create'), false);
+  assert.equal(await model.prepareResourceMutation('self', ['task'], 'selected-create'), false);
+  const events = [];
+  const editor = { frozen: false, freeze() { this.frozen = true; events.push('freeze'); },
+    async flush() { events.push('flush'); }, resumeAfterRefusedClose() { this.frozen = false; } };
+  model.editors.set('note', editor);
+  assert.equal(await model.prepareResourceMutation('note', ['note'], 'selected-create'), true);
+  assert.deepEqual(events, ['freeze', 'flush']);
+  assert.equal(editor.frozen, true);
+  assert.equal((await model.prepareClose()).safe, false);
+  model.refreshPageMetadata = async () => true;
+  await model.finishResourceMutation('note');
+  assert.equal(editor.frozen, false);
+  editor.flush = async () => { throw Error('save refused'); };
+  assert.equal(await model.prepareResourceMutation('unsafe', ['note'], 'selected-create'), false);
+  await model.finishResourceMutation('unsafe');
+  assert.equal(editor.frozen, false);
+  model.creating = null;
+  assert.equal(await model.prepareResourceMutation('uncertain', ['note'], 'selected-create'), false);
+});
+
 test('accepted summaries keep title, cover and gallery head together despite draft titles and late list reads', async () => {
   let finishList;
   const model = unitWindow({ client: { execute: () => new Promise(resolve => { finishList = resolve; }) },

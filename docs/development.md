@@ -264,14 +264,16 @@ a different build. A foreign endpoint never creates a fallback writer.
 
 ### Task page commands
 
-Inbox tasks are independent task pages with completion state in the same Core
-page/root path. Create them with the human CLI or `clutter_page_create` using
+Tasks are independent pages with completion state in the same Core
+page/root path. Omit the destination for Inbox. Create them with the human CLI
+or `clutter_page_create` using
 `kind: task`. `clutter_task_update` exposes the existing guarded task command;
 human Complete/Reopen calls that same command. These entry points do not open
 or navigate a graphical window.
 
 ```sh
 clutter tasks create "Review designs" --body "Keep the reference notes" --space SPACE_ID --operation-id CREATE_ID
+clutter tasks create "Review brief" --note NOTE_ID --note-head NOTE_HEAD --space SPACE_ID --operation-id NOTE_TASK_CREATE_ID
 clutter pages read TASK_ID --space SPACE_ID --json
 clutter tasks complete TASK_ID --head CURRENT_HEAD --space SPACE_ID --operation-id COMPLETE_ID
 clutter tasks reopen TASK_ID --head COMPLETED_HEAD --space SPACE_ID --operation-id REOPEN_ID
@@ -292,7 +294,23 @@ the profile do not rewrite their accepted bytes, historical heads or exact
 receipts; the first semantic edit persists the field. These defaults do not
 guess due dates, recurrence or historical completion times.
 
-This first slice adds no due/repeat/move options, task discovery or task creation
+Selected-note creation uses `--note` and `--note-head` together, with a stable
+block ID derived from the Space and operation ID. Named/generic MCP and raw CLI
+use `page.create` with `kind: task` and `inNote: { noteId, expectedHead, blockId }`.
+Choose a unique block ID in that note. Core appends the block and creates the
+independent page in one transaction; both heads are in `changedHeads`, and
+`pageId`/`head` refer to the task. A task page cannot be the destination.
+Destination scope, Trash and head guards refuse without falling back to Inbox.
+Existing template/Daily Note body eligibility is preserved; no Daily Note is
+automatically created or selected. The GUI picker eligibility is a later UI slice.
+The host settles retained note edits before admission. If this changes its head,
+read and review the destination before retrying a refused creation with a new
+head; an uncertain result always uses the original complete input. Exact accepted
+replay returns its old receipt after later note edits or Trash. Permanent purge
+retires the affected creation operation with PAGE_DELETED; retry cannot
+resurrect the task. Cross-Space ownership guards also remain authoritative.
+
+These slices add no due/repeat/move options, task discovery or task creation
 UI. The live Tasks sidebar and New-tab task card remain unavailable until those
 operations are wired. Notifications are outside this milestone. Scope/evidence
 is recorded in the [Tasks implementation plan](foundation/rebuild/stage3-implementation-plan.md#first-core-slice--27-december-2026).

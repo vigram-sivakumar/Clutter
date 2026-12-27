@@ -272,6 +272,38 @@ cases across runs, not a clean one-shot final-tree result. Typecheck and
 no native/UI acceptance is inferred. Notifications, task nesting, date/repeat, discovery and note
 placement/movement are not implemented by this slice.
 
+### Selected-note creation — 27 December 2026
+
+Implemented in the existing `page.create` catalogue and PageOperations. Optional
+`inNote { noteId, expectedHead, blockId }` supplies one explicit destination in
+the same Space. The existing note/task root planner receives the new task's
+content and appends one task_block using the canonical engine update. Both roots
+and one receipt commit together; no task service, storage schema, duplicate body
+or custom editor insertion handler. The task starts page-ready and is the receipt's
+primary page. Existing inline insertion still creates inline presentation.
+
+Core refuses stale/missing/task/Trash destinations and duplicate block identity
+without creating a task elsewhere. Note roles retain their existing inline-task
+eligibility; task bodies still reject task blocks. ProfileSpaces.creationPageIds
+replaces the narrower default-template-only source helper, preserving default
+copy settlement and exact replay. The host uses the existing resource group to
+settle retained note edits. The creating window may settle only its correlated
+destination while waiting; unresolved results and close/save guards remain.
+The explicit note head is checked after settlement, so a newly saved dirty note
+can require a reviewed new attempt rather than overwriting its work.
+
+Human `tasks create --note --note-head` and named/generic `page.create` expose
+the same command. The human adapter derives stable task/block IDs; it does not
+implement placement policy or graphical navigation. Global creation UI, movement,
+due/repeat and discovery remain subsequent slices. Scoped verification and
+publication references are maintained in the branch ledger. On Node24.24.0/Linux,
+74 navigation/template/host/codec cases and 22 focused task/editor/installed-peer/
+packaged-app cases passed. This includes refusal without losing retained edits,
+stale-after-flush conflict, atomic append, rollback/reopen and exact replay after
+later edits. Purge retains the existing PAGE_DELETED operation retirement guard.
+Typecheck and 465-source boundaries pass. This is affected automated/emitted-app
+evidence, not a full-suite rerun or native/real-browser presentation acceptance.
+
 ## Integration and acceptance
 
 React owns the surrounding UI. ProseMirror owns the editable document DOM.

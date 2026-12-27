@@ -65,6 +65,7 @@ function avatar(options) {
 }
 const messages = {
   TASK_REQUIRED: 'Choose a task page; this page is a note.',
+  NOTE_REQUIRED: 'Choose a note as the task destination; tasks cannot contain tasks.',
   DAILY_NOTE_EXISTS: 'That day already has a Daily Note. Use clutter pages daily DAY to open it.',
   DAILY_NOTE_TITLE_READ_ONLY: 'A Daily Note has no title of its own: its title is its date and cannot be changed.',
   DAILY_NOTE_NOT_FAVORITABLE: 'A Daily Note cannot be added to Favorites.',
@@ -136,7 +137,9 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     client ??= await connect();
     const reply = await client.execute(command);
     if (!reply.ok) throw Object.assign(failure(reply.error.code,
-      reply.error.code === 'CONFLICT' && (command.method === 'page.update' || command.method === 'task.update')
+      reply.error.code === 'CONFLICT' && command.method === 'page.create' && command.inNote
+        ? 'The destination note has changed. Read it again and review its current head before a new creation attempt.'
+        : reply.error.code === 'CONFLICT' && (command.method === 'page.update' || command.method === 'task.update')
         ? 'The page has changed. Read it again and use its current head with a reviewed patch.'
         : reply.error.code === 'CONFLICT' && command.method === 'page.metadata.update'
           ? 'The note metadata has changed. List pages metadata and use its current revision.'
@@ -436,14 +439,20 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const pages = program.command('pages').description('Create, list, read, edit and duplicate saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
-  const tasks = program.command('tasks').description('Create Inbox tasks and change completion; use pages read/edit for their content');
-  action(pageOptions(tasks.command('create [title]').description('Create a page-ready task in Inbox'))
+  const tasks = program.command('tasks').description('Create tasks and change completion; use pages read/edit for their content');
+  action(pageOptions(tasks.command('create [title]').description('Create a page-ready task in Inbox or append it to a note'))
     .option('--body <text>', 'Plain text task body, one paragraph per line')
+    .option('--note <id>', 'Destination note in this Space; Inbox when omitted')
+    .option('--note-head <hash>', 'Destination content head from pages read; required with --note, keep on retry')
     .option('--page-id <id>', 'Explicit stable task ID; otherwise derived from the Space and operation ID'), async ([title], options) => {
+    if (Boolean(options.note) !== Boolean(options.noteHead)) throw failure('INVALID_ARGUMENT', 'Use --note and --note-head together.');
     const space = await target(options.space, options);
     const command = base('page.create', options, space.spaceId);
     const pageId = options.pageId ?? 'task-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex');
-    result(await execute({ ...command, pageId, kind: 'task', content: plainPageContent(title ?? '', options.body), properties: {} }));
+    const inNote = options.note ? { noteId: options.note, expectedHead: options.noteHead,
+      blockId: 'task-block-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex') } : undefined;
+    result(await execute({ ...command, pageId, kind: 'task', ...(inNote ? { inNote } : {}),
+      content: plainPageContent(title ?? '', options.body), properties: {} }));
   }, true);
   for (const [name, completed] of [['complete', true], ['reopen', false]]) {
     action(pageOptions(tasks.command(name + ' <task>').description(completed ? 'Complete a task without changing its body' : 'Mark a task as incomplete'))

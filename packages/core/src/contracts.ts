@@ -736,6 +736,7 @@ export const catalogue = {
     operationId: id,
     pageId: id,
     kind: union(literal('note'), literal('task')),
+    inNote: optional(object({ noteId: id, expectedHead: head, blockId: id })),
     parentFolderId: optional(union(id,literalNull())),
     role: optional(pageRole),
     day: optional(dailyDay),

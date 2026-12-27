@@ -311,10 +311,12 @@ export class WindowWorkspace {
     return this.metadataFor(ownerId)?.status==='trashed' || [...this.resourceSettlements.values()].some(item=>item.pageIds.includes(pageId)||item.pageIds.includes(ownerId));
   }
   async prepareResourceMutation(token,pageIds,creationOperationId) {
-    const settlingOwnTemplate = Boolean(creationOperationId && this.creating && this.pendingCreate &&
-      this.pendingCreate.operationId === creationOperationId && usesFolderDefault(this.pendingCreate) &&
+    const settlingOwnCreation = Boolean(creationOperationId && this.creating && this.pendingCreate &&
+      this.pendingCreate.operationId === creationOperationId &&
+      (usesFolderDefault(this.pendingCreate) || (this.pendingCreate.kind === 'task' && this.pendingCreate.inNote &&
+        pageIds.length === 1 && pageIds[0] === this.pendingCreate.inNote.noteId)) &&
       !pageIds.includes(this.pendingCreate.pageId));
-    if(!this.ready || this.initialEditorPending || this.frozen || this.closing || ((this.creating || this.pendingCreate) && !settlingOwnTemplate)){
+    if(!this.ready || this.initialEditorPending || this.frozen || this.closing || ((this.creating || this.pendingCreate) && !settlingOwnCreation)){
       this.recordResourceFailure('resource.prepare',pageIds[0],'window.not-ready',Error('WINDOW_NOT_READY'),undefined,token);return false;}
     if(this.resourceSettlements.has(token))return this.resourceSettlements.get(token).safe;
     const item={pageIds:[...new Set(pageIds)],editors:new Map(),safe:false};

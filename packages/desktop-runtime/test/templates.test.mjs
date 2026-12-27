@@ -33,7 +33,7 @@ function setup(t) {
       expectedHead: head, destinationSpaceId: spaceId, parentFolderId });
   };
   const runIn = (target, input) => client.execute({ apiVersion: 1, spaceId: target, ...input });
-  return { spaceId, other, client, run, runIn, note, folder, meta, move, metadata, principal };
+  return { profile, spaceId, other, client, run, runIn, note, folder, meta, move, metadata, principal };
 }
 
 test('a template lives in Templates: the top level or a Templates folder, never a Notes folder', async t => {
@@ -426,7 +426,7 @@ test('ordinary page.create uses a folder default, explicit content bypasses it, 
   ok(await x.run({ method: 'page.metadata.update', pageId: 'meeting', expectedRevision: m.revision, operationId: 'describe-tmpl', patch: { description: 'Recurring meeting', favorite: true } }));
   const updated = ok(await x.run({ method: 'folder.update', folderId: folder.folderId, expectedRevision: folder.revision, operationId: 'default-set', patch: { defaultTemplateId: 'meeting' } }));
   const normal = { method: 'page.create', pageId: 'normal', operationId: 'normal-create', kind: 'note', parentFolderId: folder.folderId };
-  assert.deepEqual(x.metadata.defaultCreationPageIds({ ...normal, apiVersion: 1, spaceId: x.spaceId }, x.principal).sort(), ['meeting', 'meeting-owned']);
+  assert.deepEqual(x.metadata.creationPageIds({ ...normal, apiVersion: 1, spaceId: x.spaceId }, x.principal).sort(), ['meeting', 'meeting-owned']);
   const saved = ok(await x.run(normal));
   const read = ok(await x.run({ method: 'page.read', pageId: saved.pageId }));
   assert.equal(read.title, 'Meeting notes');
@@ -439,7 +439,7 @@ test('ordinary page.create uses a folder default, explicit content bypasses it, 
   assert.equal(copiedTask.task.noteId, 'normal');
   assert.equal(copiedTask.task.completed, true);
   assert.equal(Object.keys(saved.changedHeads).length, 2, 'one creation receipt covers the note and owned task');
-  assert.deepEqual(x.metadata.defaultCreationPageIds({ ...normal, apiVersion: 1, spaceId: x.spaceId }, x.principal), []);
+  assert.deepEqual(x.metadata.creationPageIds({ ...normal, apiVersion: 1, spaceId: x.spaceId }, x.principal), []);
   assert.equal((await x.meta('normal')).description, 'Recurring meeting');
   assert.equal((await x.meta('normal')).favorite, false);
   assert.equal((await x.meta('normal')).parentFolderId, folder.folderId);
@@ -470,4 +470,48 @@ test('ordinary page.create uses a folder default, explicit content bypasses it, 
   assert.deepEqual(ok(await x.run(normal)), saved, 'same intent replays the original receipt, not the new default');
   const noDefault = ok(await x.run({ ...normal, pageId: 'none', operationId: 'none-create' }));
   assert.equal(ok(await x.run({ method: 'page.read', pageId: noDefault.pageId })).title, '');
+});
+
+
+test('selected-note task creation inherits Trash guards and purge retires its creation receipt', async t => {
+  const x = setup(t);
+  const folder = ok(await x.folder('Destination', 'notes'));
+  const destination = ok(await x.run(x.note('destination', { parentFolderId: folder.folderId })));
+  const input = { method: 'page.create', pageId: 'selected-task', kind: 'task', operationId: 'create-selected',
+    inNote: { noteId: 'destination', expectedHead: destination.head, blockId: 'task-slot' } };
+  const wire = { apiVersion: 1, spaceId: x.spaceId, ...input };
+  assert.deepEqual(x.metadata.creationPageIds(wire, x.principal), ['destination']);
+  const trashed = ok(await x.run({ method: 'folder.trash', folderId: folder.folderId,
+    expectedRevision: folder.revision, operationId: 'trash-destination' }));
+  code(await x.run(input), 'PAGE_TRASHED');
+  code(await x.run({ method: 'page.read', pageId: 'selected-task' }), 'NOT_FOUND');
+  ok(await x.run({ method: 'folder.restore', folderId: folder.folderId, expectedRevision: trashed.revision, operationId: 'restore-destination' }));
+  const saved = ok(await x.run(input));
+  assert.deepEqual(x.metadata.creationPageIds(wire, x.principal), []);
+  const meta = await x.meta('destination');
+  const trash = ok(await x.run({ method: 'page.trash', pageId: 'destination', expectedRevision: meta.revision, operationId: 'trash-note' }));
+  assert.deepEqual(ok(await x.run(input)), saved);
+  ok(await x.run({ method: 'page.delete', pageId: 'destination', expectedRevision: trash.revision, expectedHead: saved.changedHeads.destination, confirm: true, operationId: 'purge-note' }));
+  code(await x.run(input), 'PAGE_DELETED');
+  assert.throws(() => x.metadata.creationPageIds(wire, x.principal), { code: 'PAGE_DELETED' });
+  code(await x.run({ ...input, pageId: 'other-task', operationId: 'after-purge' }), 'NOT_FOUND');
+  code(await x.run({ method: 'page.read', pageId: 'other-task' }), 'NOT_FOUND');
+});
+
+
+test('selected-note creation uses the explicit Space and retains existing note-role eligibility', async t => {
+  const x = setup(t);
+  const foreign = new SpaceService(x.profile.space(x.other), qualifiedEngine);
+  ok(await foreign.execute({ apiVersion: 1, spaceId: x.other, ...x.note('foreign-note') }, { ...x.principal, spaceId: x.other }));
+  code(await x.run({ method: 'page.create', kind: 'task', pageId: 'foreign-task', operationId: 'foreign-task',
+    inNote: { noteId: 'foreign-note', expectedHead: 'a'.repeat(64), blockId: 'foreign-slot' } }), 'NOT_FOUND');
+  code(await x.run({ method: 'page.read', pageId: 'foreign-task' }), 'NOT_FOUND');
+  for (const [pageId, extra] of [['template', { role: 'template' }],
+    ['daily', { role: 'daily-note', day: '2026-12-27', content: pageContent('', '') }]]) {
+    const note = ok(await x.run(x.note(pageId, extra)));
+    ok(await x.run({ method: 'page.create', kind: 'task', pageId: pageId + '-task', operationId: pageId + '-task',
+      inNote: { noteId: pageId, expectedHead: note.head, blockId: pageId + '-slot' } }));
+    assert.equal((await x.meta(pageId)).role, extra.role);
+    assert.equal(ok(await x.run({ method: 'page.read', pageId: pageId + '-task' })).task.noteId, pageId);
+  }
 });

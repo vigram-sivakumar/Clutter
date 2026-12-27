@@ -351,7 +351,7 @@ with different note roles. A note's task block references the existing task
 entity. `pageEnabled` controls its current inline/full-page presentation, not
 its existence or conversion into a separate note. `TaskState` now admits either
 the existing noteId/blockId placement or null for both (Inbox); Inbox is always
-active and page-ready. Core `page.create kind:task` saves initial Inbox state,
+active and page-ready. Core `page.create kind:task` defaults to initial Inbox state,
 and `task.update` shares guarded completion/reopen with note-owned tasks.
 Both codecs use Core's initial-state policy when an older standalone root lacks
 the field, without rewriting its bytes/head/history. The first semantic write
@@ -360,8 +360,15 @@ schema or secondary task writer is introduced. `CoreClient` validates task state
 on reads; editor updates cannot independently change it.
 
 Human `tasks create/complete/reopen` and named MCP `clutter_task_update` use that
-same catalogue. Destination-aware creation/move, due/repeat, discovery and the
-task workspace UI remain later slices. Existing task nesting restrictions stay.
+same catalogue. Optional `page.create.inNote { noteId, expectedHead, blockId }`
+creates a page-ready task and appends its block to a note in one guarded commit.
+The existing note/task planner owns both roots; the receipt's primary page is
+the new task. Omission means Inbox. Invalid, stale or trashed destinations refuse
+without fallback. Profile creation sources and the existing host resource group
+settle retained destination edits first; exact receipt replay needs no new hold.
+A head made stale by settlement still refuses. Note role eligibility and task
+nesting restrictions are unchanged. Move, due/repeat, discovery and the task
+workspace UI remain later slices.
 See the [current source audit and proposed slices](foundation/rebuild/stage3-implementation-plan.md#tasks-milestone--27-december-2026-architecture-audit).
 Do not introduce a new task service, note role, copied body, independent
 completion table or UI-only scheduling policy merely to fill those gaps.
