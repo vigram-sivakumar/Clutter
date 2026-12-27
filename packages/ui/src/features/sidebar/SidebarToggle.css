@@ -1,6 +1,4 @@
 .sidebar-toggle {
-  position: absolute;
-  inset-block-start: var(--space-12);
-  inset-inline-start: var(--sidebar-toggle-inline-start);
-  z-index: 3;
+  position: relative;
+  margin-inline-end: auto;
 }

@@ -280,6 +280,27 @@ fn is_cover_download(
         })
 }
 
+#[cfg(target_os = "macos")]
+fn set_traffic_lights_visible(window: &tauri::WebviewWindow, visible: bool) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    if let Ok(ns_window) = window.ns_window() {
+        let ns_window = ns_window as *mut AnyObject;
+        if ns_window.is_null() {
+            return;
+        }
+        let hidden = !visible;
+        for kind in 0usize..3usize {
+            unsafe {
+                let button: *mut AnyObject = msg_send![ns_window, standardWindowButton: kind];
+                if !button.is_null() {
+                    let _: () = msg_send![button, setHidden: hidden];
+                }
+            }
+        }
+    }
+}
+
 fn create_window(
     app: &AppHandle,
     label: String,
@@ -332,8 +353,9 @@ fn create_window(
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        // Fixed across tab states, paired with the 12px sidebar control offset.
-        .traffic_light_position(tauri::LogicalPosition::new(16., 28.));
+        // Fixed across tab states: tao positions the 12px buttons with center at y - 6,
+        // so y = 32 centers them at 26px (12px sidebar top padding + 14px half of 28px controls).
+        .traffic_light_position(tauri::LogicalPosition::new(16., 32.));
     let built = builder
         .on_download(move |webview, event| match event {
             DownloadEvent::Requested { url, destination } => {
@@ -376,6 +398,16 @@ fn create_window(
                                     if let Some(window) = handle.get_webview_window(&nav_label) {
                                         std::thread::spawn(move || {
                                             let _ = window.close();
+                                        });
+                                    }
+                                }
+                                #[cfg(target_os = "macos")]
+                                Some("traffic-lights") => {
+                                    let visible = message["visible"].as_bool().unwrap_or(true);
+                                    if let Some(window) = handle.get_webview_window(&nav_label) {
+                                        let win = window.clone();
+                                        let _ = window.run_on_main_thread(move || {
+                                            set_traffic_lights_visible(&win, visible);
                                         });
                                     }
                                 }

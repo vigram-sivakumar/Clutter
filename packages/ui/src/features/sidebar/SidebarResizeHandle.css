@@ -41,6 +41,20 @@
   inset-inline-end: var(--space-6);
 }
 
+.workspace[data-sidebar-collapsed='true'][data-sidebar-floating]
+  > .sidebar-resize-handle {
+  inset-inline-start: calc(var(--workspace-sidebar-width) + 5px);
+  inline-size: var(--space-12);
+  z-index: 5;
+  cursor: col-resize;
+}
+
+.workspace[data-sidebar-collapsed='true'][data-sidebar-floating]
+  > .sidebar-resize-handle
+  .sidebar-resize-handle__bar {
+  inset-inline: 0;
+}
+
 .workspace[data-sidebar-sliding] > .sidebar-resize-handle {
   visibility: hidden;
 }
