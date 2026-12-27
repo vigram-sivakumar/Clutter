@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  repeat UX/library review after published due date/time Core.
+  shared recurrence foundation after published due date/time Core.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **repeat UX/library review; monthly anchor and short-month policy confirmed**.
+- Current phase: **shared recurrence foundation; monthly anchor, short-month and skip-missed policy confirmed**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -117,11 +117,12 @@ Below navigation:
   on the 12th of the following month. Completion does not shift the monthly day.
   Preserve the original deadline in completion evidence. Short-month policy is
   confirmed: use the last valid day, then restore the original anchor (31 January
-  → 28/29 February → 31 March). Multi-period misses remain open.
+  → 28/29 February → 31 March). Missed months are skipped: due 12 January,
+  completed 15 March → next 12 April, retaining the original anchor.
 - Official reference: https://help.superlist.com/en/articles/78873-repeating-tasks
   says all task details persist and the completed task reopens with a new due
   date. This supports the chosen model, not every recurrence edge case below.
-- Completion history, rule vocabulary, missed slots, reset behaviour and time
+- Completion history, task rule editing, reset behaviour and time
   zone rules need explicit designs before their implementation. They are not
   settled merely by choosing Superlist as the reference.
 
@@ -145,7 +146,7 @@ Before the affected implementation slice (one question at a time):
 | Open decision | Earlier proposal / issue to resolve |
 | --- | --- |
 | Recurrence options | Daily/weekly/monthly/yearly, selected weekdays/custom intervals proposed; “after completion” not approved. Inspect existing library support first. |
-| Missed repeats | Monthly original-day anchor confirmed (12th completed 15th → 12th next month). Multiple-period misses and other frequencies remain open. |
+| Missed repeats | Monthly original-day anchor and skip-missed policy confirmed: 12 January completed 15 March → 12 April. Other task-frequency edge cases remain open. |
 | History and undo | Separate completion records versus body snapshots; daily past/completed presentation; undo must restore next-date advancement consistently. No duplicate editable occurrence body. |
 | Body checkboxes | Preserving their state proposed; reset/propagation is not approved. No semantic subtasks implied. |
 | Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed original-instant preservation is approved. Wall-time-to-instant ambiguity handling for future picker, recurrence DST, yearly leap days, end-repeat and rule edits remain open; monthly shorter-month fallback is approved. Reuse date-only/instant distinctions. |
@@ -161,7 +162,7 @@ Before the affected implementation slice (one question at a time):
 | 0. Plan — published at 2390df20 | Root ledger on authorised branch | Compact obsolete completed transcripts, preserve scoped history links, review exact doc-only diff, commit and push before step 1. |
 | 1. Architecture audit — published at 4b5d18c9 | Core catalogue/SpaceService and ports; PM/Y engine and EditorSession; SQLite profile; WindowWorkspace; live task/sidebar/new-tab paths; human CLI and named/generic MCP | Trace create/read/update/complete/placement/page conversion/lifecycle/date/repeat/discovery; map existing tests and missing operations. Reconcile approved contracts. Record owner/gap/retirement/acceptance matrix and exact first implementation slice. No task production code in this audit step. |
 | 2. Task creation and placement — published at 078aa4da | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
-| 3. Due date/time and repeat — planned | Existing Core/task fields, canonical editor root and SQLite writer; supported library date APIs | Finalise unresolved recurrence/time/history rules first. Add guarded date/repeat/completion through same owners, preserve bodies and receipts; verify retries, history/undo, date edges and reopen. No notifications. |
+| 3. Due date/time — published; shared recurrence foundation — verified locally; task repeat — pending | Existing Core/task fields, canonical editor root and SQLite writer; supported library date APIs | Finalise unresolved recurrence/time/history rules first. Add guarded date/repeat/completion through same owners, preserve bodies and receipts; verify retries, history/undo, date edges and reopen. No notifications. |
 | 4. Discovery and projections — planned | Core read catalogue/storage projection and existing window subscriptions | Inbox/Tasks/date/current-note results from accepted state, scoped and revision-aware; active/inherited Trash exclusion, real CLI/MCP parity, peer refresh. No copied UI task database. |
 | 5. UI integration — planned | Existing creation, Calendar, sidebar sections, resource menus, Page/EditorSession/navigation | Wire four entries, contextual note media/tasks, automatic Focus, per-day Today and creation-to-task navigation. Read components/styles/live callers and upstream public APIs first. Verify built app, keyboard/focus/retry/close, shared controls and native presentation at actual scope. |
 
@@ -224,11 +225,10 @@ Calendar/icon/user changes are retained. Due Core is implemented; repeat,
 discovery and graphical creation/Move/date/sidebar remain to implement. Live unavailable states must remain
 honest; no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** settle multiple missed periods: for a monthly task due on
-12 January but completed on 15 March, should the next deadline be 12 April,
-skipping the missed months? The ordinary monthly anchor and short-month rules
-are confirmed. No recurrence code started. Date Core remains published. Repeat,
-discovery and picker remain separate slices; no merge authorised.
+**Next action:** publish the verified reusable Core recurrence foundation.
+The user confirmed skipping missed months and requested simple global rules for
+future presets. Task completion/history integration remains a subsequent slice;
+no notification or picker work is authorised by the screenshot.
 
 ## Published task movement checkpoint
 
@@ -330,40 +330,67 @@ Source `92f80301ac163d0282f3d7a99f480dd2e18c296e`, parent
 Compare was one commit ahead with the exact paths; expected-head non-forced
 update succeeded. Local checkout fast-forwarded to the same source/tree and was
 clean before this ledger-only handoff. No tested production code changes in it.
-The monthly anchor and short-month rules are confirmed. The next pause is
-multiple missed periods and the remaining recurrence rules, not a failing check. Date
-picker/task discovery/graphical controls and notifications remain outside this
-slice; no merge or unrelated feature started.
+This due-only handoff was followed by the approved monthly decisions and shared
+recurrence foundation below. Date picker/task discovery/graphical controls remain
+outside the due slice; notifications are deferred and no merge is authorised.
 
-### Monthly recurrence clarification and library review — 27 December 2026
+### Recurrence decisions and earlier research
 
-Started from clean published handoff 935f657a. User confirmed “Next month” after
-the explicit 12th/15th/monthly question; record the original monthly-day anchor,
-not a general after-completion interval. No recurrence code, schema or dependency
-changed. Completion-history representation and multiple missed periods remain
-open. The 31st/February boundary was subsequently approved below.
+Monthly original-day decision published as `29bf183a`; short-month policy as
+`f07b86db`. Earlier uninstalled RRule research did not establish a usable pinned
+integration. It is superseded by the public-API selection and executed evidence
+below. The latest explicit user answer also approved skipping missed months.
+Yearly task leap-day, task DST, history/undo and rule editing remain separate.
 
-The lock contains UI-only date-fns 4.4.0 and no installed rrule/Temporal/tz
-recurrence dependency; Core has no runtime dependency. Consulted Context7 primary
-sources for [RRule](https://github.com/jkbrzt/rrule/blob/master/README.md) and
-[JS Temporal polyfill](https://github.com/js-temporal/temporal-polyfill). Public
-RRule.after and tzid documentation was returned. Short-month/Temporal results
-mostly referenced implementation internals; they are not proof of a selected
-public integration. Candidate research only: no package selected/installed and
-no custom fallback. Verify the eventual public API and pinned version after the
-product edge rule is agreed. Doc-only diff check is the relevant verification;
-prior 61-case due qualification remains at its recorded source scope.
+### Shared recurrence foundation — 27 December 2026
 
-### Monthly short-month decision — 27 December 2026
+Baseline `f07b86db1f4a04eb8a0b4544c9f7e4db7f36d93a`, clean. The user confirmed
+skip-missed months, then requested simple global logic for future recurrence
+presets shown in Apple Reminders. Keep one implementation in existing Core:
+frequency + interval + optional weekdays, original anchor, explicit cutoff and
+optional end. Presets are rule data, not separate schedulers. Rename the existing
+date/instant value to generic DateValue without changing its JSON representation.
 
-Started from clean 29bf183a. User answered “Yeah” to using February’s last day
-for a task repeating on the 31st, then restoring the 31st in March. Updated the
-existing product/UX authorities; the monthly anchor remains original, not the
-clamped February day. No inference about yearly leap days or multiple misses.
+| Impact | Owner and planned verification |
+| --- | --- |
+| Global next occurrence | Core `recurrence.ts`, library public constructor/next; anchor retained, strict cutoff skips missed slots, no ambient clock or stored overdue flag. Monthly invalid dates explicitly use library previous-valid-day policy; yearly policy stays explicit for future callers. |
+| Validation and peers | Existing catalogue/ProfileSpaces/CoreClient read path; named/generic MCP and raw CLI use the same query. Validate dates, intervals, filters, ends and reply shape; no Space/body/history mutation. |
+| Dependencies and delivery | Pin rrule-temporal 2.3.2 and temporal-polyfill 1.0.9 in existing Core; MIT public APIs/types inspected. Boundary checker admits only these browser-safe imports in recurrence owner. Built browser and packaged owner/CLI/MCP checks. |
+| Task integration | No repeat field or completion writer in this foundation. Later guarded transaction must preserve body, record original deadline and advance once under retry/undo. Picker, notifications, reset and task history decisions remain outside this slice. |
 
-Read the actual public RRule README via its primary repository: bymonthday,
-bysetpos and after are documented public options/methods. This improves the
-candidate evidence beyond the earlier internal-source extracts, but is not a
-pinned package selection or an executed recurrence proof. No dependency,
-recurrence implementation or custom fallback added. Next product question is
-multiple missed months; diff check is the relevant doc-only verification.
+Primary docs: https://github.com/ggaabe/rrule-temporal and
+https://github.com/fullcalendar/temporal-polyfill (Context7 plus pinned package
+README/public types). Library supplies Gregorian RSCALE/SKIP=BACKWARD, weekdays,
+intervals, count/until, timezone/DST and bounded next(). Executed public-API proof:
+Jan31→Feb28→Mar31; leap February→29; Jan12 with Mar15 cutoff→Apr12. No custom
+calendar arithmetic, dependency patch or fallback. Library defaults omit invalid
+dates; explicit previous-valid-day option implements the approved monthly rule.
+Integrated source verification on pinned Node24.24.0/Linux:
+
+- 7 recurrence cases pass: original anchors/clamping/skipped periods, all pictured
+  frequency/interval/weekday combinations, finite ends and explicit calendar
+  policies, timed/millisecond/DST library behavior, refusals, read-only Core and
+  forged replies, and executed browser Core bundle with no platform imports.
+- 3 actual packaged CLI/MCP cases pass: new raw/named/generic recurrence parity,
+  preserved note head, read-only access and finite end; offline help/discovery;
+  protocol negotiation/injected fields. Named catalogue now has 37 tools.
+- 7 existing due/editor browser/backend boundary cases pass. 2 actual Core
+  human CLI/named MCP Note/Trash regressions pass. **19 distinct scoped cases**,
+  no failures/skips. No full suite/native/UI picker/Storybook claim.
+- Strict Core/runtime typecheck and 468-source package boundaries pass.
+  Logs are local `.git/tasks-recurrence-{model,cli,regression,peer-regression,types,boundaries}.log`.
+
+Review: one generic DateValue replaces TaskDue without an alias or JSON change;
+there is one library adapter and one existing catalogue/admission path. No new
+package/service, stored schedule, TaskState repeat field, history/body writer,
+UI component, platform branch, timer or notification. Tokens/themes untouched.
+Read existing Core catalogue/client/ProfileSpaces, runtime owner/stdio/raw CLI
+routing, date owner, browser/backend and installed peer tests. No shared UI
+component was used or changed. Dependencies locked with integrity, only the
+recurrence module admits their imports; built browser and packaged owner checks
+exercise delivery. Final diff review and whitespace checks pass; publication is the remaining action.
+
+**Next slice:** agree completion-history/undo representation before adding a
+repeat field and guarded advancement to task.update. Retain original due evidence,
+same body/identity and one accepted root/receipt transaction. Graphical picker,
+discovery and sidebar wiring remain later. No merge authorised.

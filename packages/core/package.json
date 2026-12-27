@@ -8,5 +8,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "rrule-temporal": "2.3.2",
+    "temporal-polyfill": "1.0.9"
   }
 }

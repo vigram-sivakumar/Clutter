@@ -352,7 +352,8 @@ month. Late completion does not shift its monthly day to the 15th. Preserve the
 original deadline in completion evidence; do not confuse it with the next active
 deadline. Short-month policy is also approved: use the last valid day when the
 original day is missing, then return to the original day in a later month
-(31 January → 28/29 February → 31 March). Multiple missed periods remain open.
+(31 January → 28/29 February → 31 March). Missed months are skipped: due
+12 January, completed 15 March → next 12 April, preserving the anchor.
 
 Use one optional due date and optional time. Same-task/body-preserving repeat
 supersedes the older empty-body recurrence model; see the current

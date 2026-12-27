@@ -4,6 +4,7 @@ import { plainTitle } from './page-fields.ts';
 import { sha256 } from './root-envelope.ts';
 import {
   parseCommand,
+  parseRecurrenceResult,
   parseResourceDuplication,
   parseTaskMove,
   parsePageList,
@@ -65,6 +66,13 @@ export class CoreClient {
         throw Error('INVALID_REPLY');
       if (r.ok) {
         const v = r.value;
+        if (c.method === 'recurrence.next') {
+          const { next } = parseRecurrenceResult(v);
+          if (next && (next.type !== c.anchor.type ||
+              (next.type === 'date' ? next.date <= c.after : next.at <= c.after ||
+                (c.anchor.type === 'time' && next.timeZone !== c.anchor.timeZone)))) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
         if (c.method === 'task.move') {
           const saved = parseTaskMove(v);
           const same = c.spaceId === c.destinationSpaceId && (c.fromNote?.noteId ?? null) === (c.inNote?.noteId ?? null);

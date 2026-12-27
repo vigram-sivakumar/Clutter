@@ -1,3 +1,4 @@
+import { nextRecurrence } from './recurrence.ts';
 import { Fault, fromBase64, isProfileCommand, parseCommand, parseSpaceCreatedAt, parseResourceOpened, folderNameKey, toBase64, isActiveCollectionPage, isNewUnsplashSelection } from './contracts.ts';
 import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput, FolderCover, UnsplashCover, FolderArea, PageCreateCommand } from './contracts.ts';
 import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore, PageEngine, PageTransfer } from './ports.ts';
@@ -153,6 +154,10 @@ export class ProfileSpaces {
       const write = 'operationId' in command;
       if (!principal.scopes.includes('read') || (write && !principal.scopes.includes('write')))
         throw new Fault('FORBIDDEN');
+      if (command.method === 'recurrence.next') {
+        const { anchor, rule, after } = command;
+        return { ok: true, value: { next: nextRecurrence({ anchor, rule, after }) } };
+      }
       if (command.method === 'space.list')
         return { ok: true, value: { spaces: this.store.listSpaces() } };
       if (command.method === 'task.move') {

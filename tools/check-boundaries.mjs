@@ -41,6 +41,8 @@ for (const [owner, targets] of Object.entries(allowed)) {
       else if (spec.startsWith('@clutter/'))
         target = 'packages/' + spec.slice('@clutter/'.length);
       else {
+        if (repoPath(file) === 'packages/core/src/recurrence.ts' &&
+            ['rrule-temporal', 'temporal-polyfill'].includes(spec)) return;
         if (owner === 'core' || (owner === 'ui' && spec.startsWith('node:')))
           throw Error('Invalid platform dependency: ' + file + ' -> ' + spec);
         return;

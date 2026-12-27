@@ -397,6 +397,26 @@ completion table or UI-only scheduling policy merely to fill those gaps.
 The [latest task UX](foundation/rebuild/stage3-ux.md#task-workspace-and-creation--approved-26-december-2026)
 and product behaviour replace earlier separate-date/empty-repeat-body proposals.
 
+## Shared recurrence calculation
+
+`DateValue` is Core's single calendar-day/fixed-instant-and-zone value; task due
+fields reuse it without a storage-format change. `recurrence.ts` owns the pure
+next-occurrence calculation, exposed through the existing catalogue as
+`recurrence.next`, admitted by ProfileSpaces and validated by CoreClient. No
+Space is required and no page, receipt, history or clock is written. UI, raw CLI
+and named/generic MCP use the same calculation. The original anchor and explicit
+cutoff are independent, so skipped or clamped dates never replace the anchor.
+
+Pinned public rrule-temporal/Temporal APIs own calendar arithmetic, intervals,
+weekday filtering, count/until and zone transitions. `invalidDate: previous`
+selects Gregorian SKIP=BACKWARD for the approved monthly last-valid-day rule;
+otherwise invalid dates are omitted. The query has bounded work and refuses a
+failed calculation instead of inventing a date or pretending the schedule ended.
+Only this Core module may import these browser-safe dependencies; Core still
+excludes framework/platform imports. Task repeat fields, completion evidence,
+retry/undo integration and graphical controls are subsequent work under the
+existing task/root writer, not a second scheduler or occurrence body owner.
+
 ## Shared date presentation
 
 The existing calendar date helpers in `packages/ui/src/components/calendar/dates/`

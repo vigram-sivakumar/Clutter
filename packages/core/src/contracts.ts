@@ -335,26 +335,53 @@ export function isTimeZone(value: unknown): value is string {
 }
 const timeZone = scalar<string>({ type: 'string', maxLength: 128 }, isTimeZone);
 export const parseTimeZone = timeZone.parse;
-const taskDue = union(
+const dateValue = union(
   object({ type: literal('date'), date: scalar<string>({ type: 'string', format: 'date' }, value => typeof value === 'string' && isCalendarDay(value)) }),
   object({ type: literal('time'), at: utcTimestamp, timeZone }),
 );
-export type TaskDue = Infer<typeof taskDue>;
-export const parseTaskDue = taskDue.parse;
+export type DateValue = Infer<typeof dateValue>;
+export const parseDateValue = dateValue.parse;
+const arrayOf = <T>(item: Schema<T>, max = 100000): Schema<T[]> => ({
+  json: { type: 'array', items: item.json, maxItems: max },
+  parse(value) { if (!Array.isArray(value) || value.length > max) return bad(); return value.map(item.parse); },
+});
+/** Shared recurrence data; UI presets compose these fields instead of owning algorithms. */
+const recurrenceNumber = scalar<number>({ type: 'integer', minimum: 1, maximum: 10000 },
+  value => Number.isSafeInteger(value) && (value as number) > 0 && (value as number) <= 10000);
+const weekday = union(literal('MO'), literal('TU'), literal('WE'), literal('TH'), literal('FR'), literal('SA'), literal('SU'));
+const weekdays = arrayOf(weekday, 7);
+const recurrenceRule = object({
+  frequency: union(literal('hourly'), literal('daily'), literal('weekly'), literal('monthly'), literal('yearly')),
+  interval: recurrenceNumber,
+  weekdays: optional(weekdays),
+  invalidDate: optional(union(literal('omit'), literal('previous'))),
+  end: optional(union(object({ type: literal('count'), count: recurrenceNumber }),
+    object({ type: literal('until'), value: dateValue }))),
+});
+export type RecurrenceRule = Infer<typeof recurrenceRule>;
+export const parseRecurrenceRule = recurrenceRule.parse;
+const recurrenceFields = { anchor: dateValue, rule: recurrenceRule,
+  after: union(utcTimestamp, scalar<string>({ type: 'string', format: 'date' }, value => typeof value === 'string' && isCalendarDay(value))) };
+const recurrenceInput = object(recurrenceFields);
+export type RecurrenceInput = Infer<typeof recurrenceInput>;
+export const parseRecurrenceInput = recurrenceInput.parse;
+const recurrenceResult = object({ next: union(dateValue, literalNull()) });
+export type RecurrenceResult = Infer<typeof recurrenceResult>;
+export const parseRecurrenceResult = recurrenceResult.parse;
 const taskState = union(object({
   noteId: id,
   blockId: id,
   active: boolean,
   completed: boolean,
   pageEnabled: boolean,
-  due: optional(taskDue),
+  due: optional(dateValue),
 }), object({
   noteId: literalNull(),
   blockId: literalNull(),
   active: literal(true),
   completed: boolean,
   pageEnabled: literal(true),
-  due: optional(taskDue),
+  due: optional(dateValue),
 }));
 export type TaskState = Infer<typeof taskState>;
 export const parseTaskState = taskState.parse;
@@ -476,10 +503,6 @@ const folderUpdatePatch: Schema<Infer<typeof folderPatchFields>> = {
 const nonnegative = scalar<number>({ type: 'integer', minimum: 0 }, x => Number.isSafeInteger(x) && Number(x) >= 0);
 const resourceType = union(literal('folder'), literal('page'));
 const resourceRef = object({ resourceType, resourceId: id });
-const arrayOf = <T>(item: Schema<T>, max = 100000): Schema<T[]> => ({
-  json: { type: 'array', items: item.json, maxItems: max },
-  parse(value) { if (!Array.isArray(value) || value.length > max) return bad(); return value.map(item.parse); },
-});
 const resourceMetadata = object({
   spaceId: id, resourceType, resourceId: id,
   createdAt: spaceCreatedAt, lastEditedAt: spaceCreatedAt, lastOpenedAt: spaceCreatedAt,
@@ -596,6 +619,7 @@ export const parseFolderPosition = folderPosition.parse;
 export type FolderPosition = ReturnType<typeof parseFolderPosition>;
 
 export const catalogue = {
+  'recurrence.next': object({ apiVersion: literal(1), method: literal('recurrence.next'), ...recurrenceFields }),
   // Apply a template in the chosen destination area (ordinary note by default, or an explicit template role).
   // Null is the top level of that area; retain the template title instead of adding Copy of.
   'page.duplicate': object({ ...base, method: literal('page.duplicate'), operationId: id,
@@ -662,7 +686,7 @@ export const catalogue = {
     pageId: id,
     expectedHead: head,
     completed: optional(boolean),
-    due: optional(union(taskDue, literalNull())),
+    due: optional(union(dateValue, literalNull())),
     convert: optional(literal('page')),
     restoreFrom: optional(head),
   }),
@@ -758,7 +782,7 @@ export const catalogue = {
     operationId: id,
     pageId: id,
     kind: union(literal('note'), literal('task')),
-    due: optional(taskDue),
+    due: optional(dateValue),
     inNote: optional(object({ noteId: id, expectedHead: head, blockId: id })),
     parentFolderId: optional(union(id,literalNull())),
     role: optional(pageRole),
@@ -784,10 +808,10 @@ export const catalogue = {
   }),
 } as const;
 export type Command = Infer<(typeof catalogue)[keyof typeof catalogue]>;
-export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` | `page.metadata.${string}` | 'page.icon.read' | 'page.trash' | 'page.restore' | 'page.move' | 'page.delete' | 'page.duplicate' | 'task.move' }>;
+export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` | `page.metadata.${string}` | 'page.icon.read' | 'page.trash' | 'page.restore' | 'page.move' | 'page.delete' | 'page.duplicate' | 'task.move' | 'recurrence.next' }>;
 export type SpaceCommand = Extract<Exclude<Command, ProfileCommand>, { spaceId: string }>;
 export function isProfileCommand(command: Command): command is ProfileCommand {
-  return ['page.trash','page.restore','page.move','page.delete','page.duplicate','task.move'].includes(command.method) || /^(space|folder|resource|collection|page\.metadata|page\.icon)\./.test(command.method);
+  return ['recurrence.next','page.trash','page.restore','page.move','page.delete','page.duplicate','task.move'].includes(command.method) || /^(space|folder|resource|collection|page\.metadata|page\.icon)\./.test(command.method);
 }
 export type Mutation = Extract<SpaceCommand, { operationId: string }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
@@ -898,7 +922,8 @@ export type TaskMove = ReturnType<typeof parseTaskMove>;
 /** A media read with `payload: false` authorizes the same reference and returns its metadata only. */
 export type ResultFor<C extends Command> = C extends { payload: false }
   ? Omit<FullResultFor<C>, 'payload'> : FullResultFor<C>;
-type FullResultFor<C extends Command> = C extends TaskMoveCommand ? TaskMove
+type FullResultFor<C extends Command> = C extends { method: 'recurrence.next' } ? RecurrenceResult
+  : C extends TaskMoveCommand ? TaskMove
   : C extends { method: 'page.metadata.list' } ? PageMetadataList
   : C extends DuplicateCommand ? ResourceDuplication
   : C extends { method: 'page.metadata.update' | 'page.trash' | 'page.restore' | 'page.move' } ? PageMetadataUpdate

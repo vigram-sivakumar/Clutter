@@ -55,6 +55,30 @@ async function mcp(t, fixture) {
 }
 const value = result => JSON.parse(result.content[0].text);
 
+test('installed recurrence query shares the packaged Core through raw CLI and named and generic MCP', async t => {
+  const f = fixture();
+  const space = await json(f, ['spaces', 'create', 'Recurrence']);
+  const note = await json(f, ['pages', 'create', 'Keep unchanged', '--space', space.spaceId]);
+  const request = { apiVersion: 1, method: 'recurrence.next', anchor: { type: 'date', date: '2027-01-31' },
+    rule: { frequency: 'monthly', interval: 1, invalidDate: 'previous' }, after: '2027-02-28' };
+  const expected = { next: { type: 'date', date: '2027-03-31' } };
+  assert.deepEqual(await json(f, ['command', JSON.stringify(request)]), expected);
+  const client = await mcp(t, f);
+  const { tools } = await client.listTools();
+  assert.equal(tools.find(tool => tool.name === 'clutter_recurrence_next').annotations.readOnlyHint, true);
+  const { apiVersion, method, ...fields } = request;
+  assert.deepEqual(value(await client.callTool({ name: 'clutter_recurrence_next', arguments: fields })).value, expected);
+  assert.deepEqual(value(await client.callTool({ name: 'clutter_command', arguments: request })).value, expected);
+  const bad = value(await client.callTool({ name: 'clutter_recurrence_next', arguments: { ...fields, rule: { ...fields.rule, interval: 0 } } }));
+  assert.equal(bad.error.code, 'INVALID_REQUEST');
+  const ended = { ...fields, rule: { ...fields.rule, end: { type: 'count', count: 2 } } };
+  assert.deepEqual(value(await client.callTool({ name: 'clutter_recurrence_next', arguments: ended })).value, { next: null });
+  assert.equal((await json(f, ['pages', 'read', note.pageId, '--space', space.spaceId])).head, note.head);
+  await json(f, ['access', 'enable', '--read-only']);
+  const reader = await mcp(t, f);
+  assert.deepEqual(value(await reader.callTool({ name: 'clutter_recurrence_next', arguments: fields })).value, expected);
+});
+
 test('installed CLI help and MCP discovery work offline without creating a profile', async t => {
   const f = fixture();
   for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'rename', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['tasks', 'create', '--help'], ['tasks', 'complete', '--help'], ['tasks', 'reopen', '--help'], ['tasks', 'move', '--help'], ['tasks', 'due', '--help'], ['mcp', '--help'], ['--help-json']]) {
@@ -64,7 +88,7 @@ test('installed CLI help and MCP discovery work offline without creating a profi
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 36);
+  assert.equal(tools.length, 37);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
@@ -387,7 +411,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 36);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 37);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });

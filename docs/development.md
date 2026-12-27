@@ -262,6 +262,50 @@ An idle owner from another bundle can hand over after pending work has drained.
 An open window prevents automatic handover. Quit those windows before launching
 a different build. A foreign endpoint never creates a fallback writer.
 
+### Shared recurrence query
+
+`recurrence.next` is a read-only Core calculation, available through raw CLI and
+`clutter_recurrence_next`/`clutter_command` MCP. It does not enable task repeating
+or alter a task. The original `anchor` stays fixed; `after` is a strict cutoff.
+
+```sh
+clutter command '{"apiVersion":1,"method":"recurrence.next","anchor":{"type":"date","date":"2027-01-31"},"rule":{"frequency":"monthly","interval":1,"invalidDate":"previous"},"after":"2027-02-28"}' --json
+```
+
+This returns `{"next":{"type":"date","date":"2027-03-31"}}`. A timed anchor
+uses the same `{type: time, at: canonical UTC, timeZone: original named zone}`
+value as a task due date, with a canonical UTC cutoff. Hourly needs a timed
+anchor. All-day calculations use plain calendar days, independent of host zone.
+Future presets compose data:
+
+| Preset | Frequency | Interval | Weekdays |
+| --- | --- | --- | --- |
+| Hourly | hourly | 1 | — |
+| Daily | daily | 1 | — |
+| Weekdays | weekly | 1 | MO, TU, WE, TH, FR |
+| Weekends | weekly | 1 | SA, SU |
+| Weekly | weekly | 1 | — |
+| Every 2 weeks | weekly | 2 | — |
+| Monthly | monthly | 1 | — |
+| Every 3 months | monthly | 3 | — |
+| Every 6 months | monthly | 6 | — |
+| Yearly | yearly | 1 | — |
+
+Monthly task callers must select `invalidDate: previous` to clamp a short month
+and restore the original day later. The generic calculator also supports
+`invalidDate: omit`; yearly task leap-day UX is not decided by this capability.
+Optional `end: {type: count, count: N}` counts scheduled matching occurrences
+from the anchor, including a matching anchor, rather than task completions.
+`end: {type: until, value: DATE_VALUE}` is inclusive and must match the anchor's
+date/time kind. Omission means no end. Intervals and counts are bounded to
+1–10000; nonempty unique `weekdays` are supported for weekly rules.
+
+Timed calendar recurrence uses the original zone's wall time; the library
+omits nonexistent local times at a DST gap. This describes the calculation,
+not approval of task DST/End Repeat controls. Failures refuse with
+`RECURRENCE_UNAVAILABLE`; `next: null` means the rule has no remaining occurrence.
+No background timer, notification or custom date-arithmetic fallback is added.
+
 ### Task page commands
 
 Tasks are independent pages with completion state in the same Core

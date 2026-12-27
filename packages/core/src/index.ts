@@ -17,3 +17,5 @@ export { resolveFolderStatuses } from './folder-lifecycle.ts';
 export { projectPageSummary } from './page-fields.ts';
 
 export * from './task-dates.ts';
+
+export * from './recurrence.ts';
