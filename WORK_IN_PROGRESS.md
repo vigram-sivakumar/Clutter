@@ -28,14 +28,14 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **task movement implemented and verified locally; publication pending**, starting from clean
+- Current phase: **task movement published at 078aa4da093258420566fb0037739d84788d6260**, starting from clean
   `af2a5da810792e443b313916d73ebe5040f1509b`. Selected-note creation is published
   at `67e8f2e3a25ffaa049407d00533cd96cfdaaac4f`, based on
   `9f3003aead090b06c2ea4a62153e083e96629e85` (published first-slice handoff).
   First Core slice is published at `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`.
   Existing `page.create` now supports guarded note destination through note/task
   root planning, one transaction/receipt and existing resource settlement.
-  Task movement is implemented and verified locally; date/repeat, discovery,
+  Task movement is published; date/repeat, discovery,
   creation form and sidebar wiring remain later.
 - User authorised audit publication and successive Core slices
   on 27 December 2026 ("Push and proceed", then "Proceed"). No merge, main switch,
@@ -147,7 +147,7 @@ Before the affected implementation slice (one question at a time):
 | --- | --- | --- |
 | 0. Plan — published at 2390df20 | Root ledger on authorised branch | Compact obsolete completed transcripts, preserve scoped history links, review exact doc-only diff, commit and push before step 1. |
 | 1. Architecture audit — published at 4b5d18c9 | Core catalogue/SpaceService and ports; PM/Y engine and EditorSession; SQLite profile; WindowWorkspace; live task/sidebar/new-tab paths; human CLI and named/generic MCP | Trace create/read/update/complete/placement/page conversion/lifecycle/date/repeat/discovery; map existing tests and missing operations. Reconcile approved contracts. Record owner/gap/retirement/acceptance matrix and exact first implementation slice. No task production code in this audit step. |
-| 2. Task creation and placement — creation published; movement verified locally | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
+| 2. Task creation and placement — published at 078aa4da | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
 | 3. Due date/time and repeat — planned | Existing Core/task fields, canonical editor root and SQLite writer; supported library date APIs | Finalise unresolved recurrence/time/history rules first. Add guarded date/repeat/completion through same owners, preserve bodies and receipts; verify retries, history/undo, date edges and reopen. No notifications. |
 | 4. Discovery and projections — planned | Core read catalogue/storage projection and existing window subscriptions | Inbox/Tasks/date/current-note results from accepted state, scoped and revision-aware; active/inherited Trash exclusion, real CLI/MCP parity, peer refresh. No copied UI task database. |
 | 5. UI integration — planned | Existing creation, Calendar, sidebar sections, resource menus, Page/EditorSession/navigation | Wire four entries, contextual note media/tasks, automatic Focus, per-day Today and creation-to-task navigation. Read components/styles/live callers and upstream public APIs first. Verify built app, keyboard/focus/retry/close, shared controls and native presentation at actual scope. |
@@ -211,10 +211,11 @@ Calendar/icon/user changes are retained. Dates/repeat/discovery and graphical
 creation/Move/sidebar remain to implement. Live unavailable states must remain
 honest; no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** publish the reviewed task-movement slice, verify remote/local
-identity and leave a clean handoff. Next milestone is due date/time/repeat; the
-date-only overdue policy has been asked and is awaiting the user’s answer. No
-dependent date code or merge is authorised by silence.
+**Next action:** settle the date-only overdue rule before the due date/time
+implementation slice. Asked: overdue from the following day in the current local
+time zone, or keep date-only tasks due without marking overdue? Answer is pending;
+no dependent date code started. Recurrence/time/history UX remains to settle at
+its affected boundary. No merge authorised.
 
 ## Task movement — authorised 27 December 2026
 
@@ -239,7 +240,7 @@ writer inside the same outer profile transaction; public task.move has one durab
 result with Space-qualified changes. Inspect PM deletion and live callers before
 using it. Keep same-note moves stable rather than reordering the block.
 
-### Movement final verification and architecture review (publication pending)
+### Movement final verification and architecture review — published 078aa4da
 
 - Existing command baseline rejected task.move with INVALID_REQUEST. New actual
   Core/SQLite tests now pass for Inbox/note/cross-Space movement, history/media
@@ -292,3 +293,18 @@ using it. Keep same-note moves stable rather than reordering the block.
   CoreClient uncertainty policy; its test expectation was corrected accordingly.
 - No shared component, CSS/token/theme, dependency lock, stored schema, native or
   notification changes. No real-browser/Storybook/axe or native acceptance claim.
+
+### Movement publication and current handoff
+
+Published source `078aa4da093258420566fb0037739d84788d6260` on the authorised
+branch, parent `af2a5da810792e443b313916d73ebe5040f1509b`. All 26 remote blobs and
+tree `7d9641cb22525ad6e843d9ff64a68c6ee6fe23e5` matched the reviewed staged
+candidate. Compare was exactly one commit ahead with the expected paths;
+expected-head, non-forced update succeeded. Local checkout fast-forwarded to the
+same source/tree and was clean before this ledger-only handoff update. No tested
+production code changed in this handoff; no merge or unrelated feature started.
+
+Current pause is the next date-only UX decision, not a failed movement check.
+The graphical creation/Move picker and initiating cross-Space navigation remain
+future UI work; the implemented command/transfer foundation must not be described
+as a shipped task-page menu. Notifications remain outside scope.
