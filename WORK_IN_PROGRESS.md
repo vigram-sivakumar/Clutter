@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **global template-task discovery exclusion implemented; publication pending**.
+- Current phase: **global template-task discovery exclusion published; source-reviewed, untested**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -222,9 +222,9 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** publish the reviewed global template-task exclusion with no
-test execution, then record the exact publication handoff. Creation form and
-view-page designs remain deferred. Task query source
+**Next action:** await the next authorised task UI/design slice. Template
+exclusion is published; no test or rebuild was run. Creation form and view-page
+designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
 completion-log proposal; do not ask that resolved question again. Shared engine
@@ -866,3 +866,23 @@ workflow dispatch under the standing user instruction. No schema/port/writer,
 body/history, task.active, timer or dependency change. Core changed: the desktop
 requires its normal full rebuild before using this backend change; none was run.
 Publish with [skip ci]; earlier qualification limits remain recorded.
+
+
+### Global template exclusion publication handoff
+
+Source `fc589178b84cae9a627abb3ccf1c0124f042498c`, tree
+`e3a1a0061e64dc03567f44b987715fc050da6704`, published from `9082c3f0`.
+All10 staged blobs and the full tree matched the GitHub objects. Compare was
+exactly one commit ahead, zero behind, with the ten intended paths. Expected-head
+non-forced publication and local fetch/fast-forward succeeded; local and remote
+matched and the worktree was clean. No merge or history rewrite.
+
+No tests, builds, typecheck, boundaries, lint, browser or native execution were
+run for this slice. The [skip ci] source commit had zero Actions runs in the
+publication read. Regression contracts were updated but remain unexecuted;
+earlier passing results do not qualify these changes. Core changed, so the
+normal full desktop rebuild is required before observing the backend rule.
+Template authoring remains available; every task discovery list shares the
+Core exclusion and ordinary/Daily Note copies remain eligible. This ledger-only
+handoff leaves production source unchanged. Creation form/view-page designs
+and earlier qualification limitations remain deferred at their recorded scope.
