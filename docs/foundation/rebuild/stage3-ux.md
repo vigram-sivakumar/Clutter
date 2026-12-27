@@ -340,8 +340,11 @@ Overdue classification — approved 27 December 2026:
 - A task without a due date never becomes overdue.
 - A task with a due date and no time is due throughout that calendar day in the
   current local time zone; it becomes overdue from the start of the following day.
-- Timed due-date time-zone/travel behaviour remains to settle before implementing
-  that part of scheduling. No notification behaviour is implied.
+- Timed deadlines preserve the original instant when travelling. Store UTC plus
+  the original time zone, and display the equivalent local time. For example,
+  9 am India is 03:30 UTC and displays as 7:30 am Dubai. Travelling does not
+  reschedule the task. An incomplete task is overdue once its deadline has passed.
+  No notification behaviour is implied.
 
 Use one optional due date and optional time. Same-task/body-preserving repeat
 supersedes the older empty-body recurrence model; see the current

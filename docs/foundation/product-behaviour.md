@@ -132,8 +132,11 @@ not expose reminder controls or implement a scheduler as part of task dates.
 Approved 27 December 2026: a task with no due date never becomes overdue. A
 calendar-date-only task becomes overdue from the beginning of the following day,
 using the current local time zone. This is classification for active task views,
-not a notification or a persisted overdue flag. Timed deadline/travel semantics
-remain to agree before their implementation.
+not a notification or a persisted overdue flag. Timed deadlines preserve their
+original instant: retain UTC and the original time zone, converting only their
+local display during travel. Incomplete tasks become overdue after that instant;
+completed tasks are excluded from active overdue classification. This does not
+choose recurrence advancement or notification behaviour.
 
 Archive suppresses reminders for the note and its owned content. Restoration does
 not emit missed reminders; future reminders resume. Specify date-only versus timed

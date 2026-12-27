@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  guarded task movement, including cross-Space Inbox/note destinations.
+  the approved due date/time Core slice after published task movement.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,9 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **task movement published at 078aa4da093258420566fb0037739d84788d6260**, starting from clean
+- Current phase: **due date/time Core planning and implementation**, starting
+  from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
+  at `078aa4da093258420566fb0037739d84788d6260`, based on
   `af2a5da810792e443b313916d73ebe5040f1509b`. Selected-note creation is published
   at `67e8f2e3a25ffaa049407d00533cd96cfdaaac4f`, based on
   `9f3003aead090b06c2ea4a62153e083e96629e85` (published first-slice handoff).
@@ -101,8 +103,9 @@ Below navigation:
 
 - Approved 27 December 2026: **no due date means never overdue**. A date-only task
   becomes overdue from the start of the following day in the current local time
-  zone. This resolves the pending question; do not ask it again. Timed deadline
-  time-zone/travel behaviour is the next unresolved date decision.
+  zone. This resolves the pending question; do not ask it again. Timed deadlines now preserve their original UTC instant plus original zone;
+  local display converts on travel. User authorised this with “Ok push the works
+  and proceed” after the India/UTC explanation.
 - Current scope has **one due date and optional time**. Separate scheduled/start
   date and deadline are deferred. No notification delivery, reminder controls,
   scheduler, alarm, permission prompt or background notification work.
@@ -139,7 +142,7 @@ Before the affected implementation slice (one question at a time):
 | Missed repeats | Original-schedule next future slot, skipping missed dates, is an older contract; confirm alignment with chosen repeat model and existing fields. |
 | History and undo | Separate completion records versus body snapshots; daily past/completed presentation; undo must restore next-date advancement consistently. No duplicate editable occurrence body. |
 | Body checkboxes | Preserving their state proposed; reset/propagation is not approved. No semantic subtasks implied. |
-| Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed overdue/time zone/travel/DST, monthly 29/30/31, end-repeat and rule edits remain open. Reuse date-only/instant distinctions. |
+| Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed original-instant preservation is approved. Wall-time-to-instant ambiguity handling for future picker, recurrence DST/monthly 29/30/31, end-repeat and rule edits remain open. Reuse date-only/instant distinctions. |
 | Context/Focus rows | Empty states, completed visibility, duplicate task in both sections, order, click/checkbox actions, active task-page context and long/untitled note headings. |
 | Today page | Exact day browsing, overdue placement and completed history. Same Core date policy as Focus; no UI-only competing classification. |
 | Inbox membership | Outside-note location is agreed; dated tasks remaining in Inbox is the proposed consequence, not a separate “processed” status. |
@@ -215,10 +218,10 @@ Calendar/icon/user changes are retained. Dates/repeat/discovery and graphical
 creation/Move/sidebar remain to implement. Live unavailable states must remain
 honest; no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** settle timed deadline behaviour on travel: retain the original
-instant (display adjusts to local time) or keep the same wall-clock time in the
-current time zone. Date-only/undated classification is approved; no timed-date
-or recurrence semantics inferred. No merge authorised.
+**Next action:** publish the accepted timed-deadline decision, then implement
+canonical due state, guarded create/update/clear and Core classification through
+the existing roots/catalogue and peers. Repeat, discovery and picker remain
+separate slices; do not infer their unresolved choices. No merge authorised.
 
 ## Task movement — authorised 27 December 2026
 
@@ -307,8 +310,8 @@ expected-head, non-forced update succeeded. Local checkout fast-forwarded to the
 same source/tree and was clean before this ledger-only handoff update. No tested
 production code changed in this handoff; no merge or unrelated feature started.
 
-The date-only question is now resolved. The remaining date pause is timed
-deadline time-zone/travel behaviour, not a failed movement check.
+Date-only and timed travel questions are now resolved. The current next slice
+is due date/time Core implementation, not a failed movement check.
 The graphical creation/Move picker and initiating cross-Space navigation remain
 future UI work; the implemented command/transfer foundation must not be described
 as a shipped task-page menu. Notifications remain outside scope.
@@ -322,3 +325,26 @@ implemented. Inspected current Core task state (no due field) and date dependenc
 placement (date-fns remains UI-only). No runtime, schema, dependency, UI component
 or notification changes. Doc-only diff reviewed; diff check is the relevant
 verification. The next timed-date question is how deadlines behave when travelling.
+
+### Due date/time implementation boundary — 27 December 2026
+
+Approved fixed timed instant after the UTC explanation; user authorised push and
+proceed. Existing utcTimestamp/isCalendarDay validation and native Date/Intl
+public APIs cover this slice: persist already-resolved UTC instants with their
+original zone, derive Gregorian local days with Intl.formatToParts, compare
+instants. Native API probe confirms 03:30 UTC = 9 am India = 7:30 am Dubai.
+No custom wall-time conversion, DST disambiguation UI or new date library needed;
+Core remains independent of UI-only date-fns. No recurrence implementation yet.
+
+| Boundary | Existing owner / change | Required evidence |
+| --- | --- | --- |
+| Canonical due | Optional strict task state due: calendar date or UTC instant/original zone; absence means no date | Browser/backend agreement, old roots/history unchanged on read, invalid dates/instants/zones refused |
+| Writes | Existing page.create and task.update (null clears) with expected heads/receipts | Inbox/note/inline creation, exact retry, stale/read-only/Trash, rollback/reopen, retained body/history/media |
+| Classification | Pure Core task date helper using explicit now/current zone, no persisted flag/timer | No date never overdue, date-only next local day, timed after instant, completed/inactive excluded from overdue, travel/year/DST edges |
+| Retention | Existing task placement/copy/conversion and PM/Y semantic scope guard | Due survives note placement, moves/copies/completion/conversion; editor body writes cannot forge due |
+| Peers | Human CLI due flags/update convenience; existing named/generic MCP schemas | Actual installed clients share values/receipts and body; no adapter scheduling rule |
+
+Not in this slice: recurrence rules/history, local picker input resolution, task
+views/discovery, graphical date picker, notification/reminder work or UI clock
+changes. Read-only inspection confirmed the existing UI minute clock remains
+its owner; this Core helper takes time explicitly instead of creating a clock.
