@@ -327,7 +327,11 @@ navigation. Each row shows its own title/icon/emoji/image; clicking its title op
 the note, while its separate caret expands/collapses the tasks. Notes start
 collapsed, ordered by the shared name sort. A last open task completing removes
 its note from the section; repeating tasks stay while incomplete. Inbox tasks are
-excluded from Notes and may still appear in Focus.
+excluded from Notes and may still appear in Focus. Tasks owned by template notes
+are predefined content and appear in no task view, list or generic task discovery.
+This is one global Core rule, including Focus/Today/Week/Tasks/Notes and CLI/MCP,
+not a Notes-only filter. Templates stay editable; copies in regular/Daily Notes
+become live tasks under the normal rules.
 
 Both sections are collapsible; expanded note tasks reuse the shared capped list.
 Task titles open the same task page and checkboxes complete that task through Core.

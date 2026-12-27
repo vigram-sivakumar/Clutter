@@ -1265,3 +1265,21 @@ test('accepted task ownership does not latch a temporary resource hold into page
   model.resourceSettlements.clear();
   assert.equal(model.isPageReadOnly('task'), false);
 });
+
+test('accepted task editing cannot bypass Core discovery membership', async () => {
+  const reads = [];
+  const model = unitWindow({ client: { execute: command => new Promise(resolve => {
+    assert.equal(command.method, 'page.list'); reads.push(resolve);
+  }) }, spaceId: 'space', windowId: 'window', nextId: ids() });
+  const blueprint = { pageId: 'blueprint', kind: 'task', title: 'Predefined task', head: 'a'.repeat(64), sequence: 1 };
+  model.acceptPageSummary(blueprint);
+  assert.deepEqual(model.pages, [], 'an editor checkout does not admit a task into discovery');
+  reads.shift()({ ok: true, value: { pages: [] } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(model.pages, [], 'Core excludes the template task');
+  const live = { ...blueprint, pageId: 'live-task', title: 'Live task' };
+  model.acceptPageSummary(live);
+  reads.shift()({ ok: true, value: { pages: [live] } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(model.pages, [live], 'ordinary tasks are admitted by the canonical list');
+});

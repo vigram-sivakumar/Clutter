@@ -164,20 +164,40 @@ test('task query validation and read admission reject malformed input, wrong not
   await forged(() => {}, { ...request, filter: { type: 'inbox' } });
 });
 
-test('task queries retain template and Daily Note ownership and read older Inbox roots without rewriting them', async t => {
+test('template tasks stay out of every discovery query while Daily Notes, live copies and older Inbox roots remain eligible', async t => {
   const x = setup(t);
   ok(await x.run({ method: 'page.create', pageId: 'template', kind: 'note', role: 'template', operationId: 'template' }));
   ok(await x.run({ method: 'page.create', pageId: 'daily', kind: 'note', role: 'daily-note', day: '2027-03-12', operationId: 'daily' }));
-  ok(await x.create('template-task', { noteId: 'template' })); ok(await x.create('daily-task', { noteId: 'daily' }));
+  ok(await x.create('template-task', { noteId: 'template', due: date('2027-03-12') })); ok(await x.create('daily-task', { noteId: 'daily' }));
   const root = qualifiedEngine.create('legacy', 'task', { content: pageContent('Legacy', 'Unchanged'), properties: {} });
   const command = { apiVersion: 1, method: 'page.create', kind: 'task', pageId: 'legacy', operationId: 'legacy', spaceId: x.spaceId };
   await x.profile.space(x.spaceId).commit(command, [{ root, expectedHead: null }], { timestamp: now });
   const prior = x.profile.space(x.spaceId).load('legacy');
-  assert.deepEqual(ids(ok(await x.query())), ['daily-task', 'legacy', 'template-task']);
+  assert.deepEqual(ids(ok(await x.query())), ['daily-task', 'legacy']);
   assert.deepEqual(ids(ok(await x.query({ filter: { type: 'note', noteId: 'daily' } }))), ['daily-task']);
   assert.deepEqual(ids(ok(await x.query({ filter: { type: 'inbox' } }))), ['legacy']);
   assert.deepEqual(x.profile.space(x.spaceId).load('legacy'), prior);
-  x.reopen(); assert.deepEqual(ids(ok(await x.query())), ['daily-task', 'legacy', 'template-task']);
+  for (const filter of [{ type: 'all' }, { type: 'note', noteId: 'template' }, { type: 'day', day: '2027-03-12' }, { type: 'focus' }, { type: 'inbox' }]) {
+    assert.equal(ids(ok(await x.query({ filter }))).includes('template-task'), false);
+  }
+  const pageList = () => x.run({ method: 'page.list', limit: 100 });
+  assert.equal(ok(await pageList()).pages.some(page => page.pageId === 'template-task'), false, 'generic page discovery uses the same rule');
+  const blueprint = ok(await x.read('template-task'));
+  assert.equal(blueprint.task.active, true, 'template content keeps its placement and remains editable');
+  const template = ok(await x.read('template'));
+  const metadata = ok(await x.run({ method: 'page.metadata.list' })).metadata.find(note => note.pageId === 'template');
+  const copy = ok(await x.run({ method: 'page.duplicate', pageId: 'template', expectedHead: template.head,
+    expectedRevision: metadata.revision, operationId: 'use-template', fromTemplate: { parentFolderId: null } }));
+  const copiedTask = copy.pages.find(page => page.sourceId === 'template-task').resourceId;
+  assert.equal(ids(ok(await x.query())).includes(copiedTask), true, 'copies in ordinary notes become live tasks');
+  assert.equal(ok(await pageList()).pages.some(page => page.pageId === copiedTask), true);
+  ok(await x.update('template-task', { completed: true }));
+  assert.deepEqual(ids(ok(await x.query({ completed: true }))), [], 'completed template tasks are excluded too');
+  assert.equal(ok(await x.read('template-task')).task.completed, true, 'authoring is not blocked by discovery rules');
+  x.reopen();
+  assert.equal(ids(ok(await x.query())).includes('template-task'), false);
+  assert.equal(ids(ok(await x.query())).includes(copiedTask), true);
+  assert.equal(ok(await pageList()).pages.some(page => page.pageId === 'template-task'), false);
 });
 
 test('built browser Core task client consumes the accepted query without platform dependencies', async t => {

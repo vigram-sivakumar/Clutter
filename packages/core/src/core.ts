@@ -1,4 +1,5 @@
 import { queryTasks } from './task-query.ts';
+import { taskOwnerAllowsDiscovery } from './task-visibility.ts';
 import { configureTaskRepeat, completeRepeatingTask } from './task-repeat.ts';
 import { assertDailyNoteTitle, renamePageContent, projectPageSummary } from './page-fields.ts';
 import { hasSubstantiveBodyContent } from './page-content.ts';
@@ -240,7 +241,7 @@ class PageOperations {
         for (const p of roots) {
           afterId = p.pageId;
           const fields = this.engine.project(p);
-          if (fields.task?.active === false) continue;
+          if (fields.task && (!fields.task.active || !taskOwnerAllowsDiscovery(fields.task.noteId, this.vault))) continue;
           pages.push(projectPageSummary(p, fields));
           if (pages.length > limit)
             return {

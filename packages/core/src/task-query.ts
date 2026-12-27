@@ -2,6 +2,7 @@ import { Fault, parseTimeZone, parseUtcTimestamp } from './contracts.ts';
 import type { TaskList, TaskListCommand, TaskState, TaskSummary } from './contracts.ts';
 import type { PageEngine, SpaceStore } from './ports.ts';
 import { taskDueDay, taskDueStatus } from './task-dates.ts';
+import { taskOwnerAllowsDiscovery } from './task-visibility.ts';
 
 /** One membership policy for Core projection and peer reply validation. */
 export function taskMatchesQuery(task: TaskState, query: Pick<TaskListCommand, 'filter' | 'completed'>, context: TaskList['context']): boolean {
@@ -23,7 +24,7 @@ export function queryTasks(store: SpaceStore, engine: PageEngine, query: TaskLis
   if (query.filter?.type === 'focus' && query.completed === true) throw new Fault('INVALID_REQUEST');
   const notes = new Map<string, boolean>();
   const visibleNote = (noteId: string) => {
-    if (!notes.has(noteId)) notes.set(noteId, store.noteStatus(noteId) === 'active');
+    if (!notes.has(noteId)) notes.set(noteId, store.noteStatus(noteId) === 'active' && taskOwnerAllowsDiscovery(noteId, store));
     return notes.get(noteId)!;
   };
   if (query.filter?.type === 'note') {

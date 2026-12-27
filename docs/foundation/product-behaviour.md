@@ -40,6 +40,15 @@ Body text is not a separate note copy. A task has exactly one owning location:
 one note, or the independent Inbox. The global Tasks list is a projection,
 not an additional owning location. Tasks are not referenceable from multiple notes.
 
+Global discovery rule (27 December 2026): a task owned by a template note is
+blueprint content and is excluded from every task view/list, regardless of its
+completion or due state. Core task.list and generic page.list share one role-based
+predicate, inherited by UI, CLI and MCP. The template and its canonical task
+content remain editable/readable for authoring and copying. Copies owned by a
+regular note or Daily Note, or tasks explicitly moved into Inbox, are eligible
+under the ordinary task rules. Do not add per-view template exclusions or persist
+another task visibility flag.
+
 The global New task flow defaults to Inbox and can instead target a note in
 the current Space. Creation accepts the task and placement together and opens
 the created task page, never Inbox or the destination note. Inbox tasks are

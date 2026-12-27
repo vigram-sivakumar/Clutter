@@ -413,8 +413,14 @@ Inactive tasks are excluded. SpaceStore.noteStatus reads the owning note through
 the existing SqliteProfile metadata/inherited folder lifecycle resolver, so a
 trashed note or ancestor hides its tasks. Inbox is the task's null note placement,
 including tasks with dates. Missing referenced ownership refuses instead of
-returning a fabricated empty result. Daily Note and template ownership remain
-eligible under their existing task-placement contracts.
+returning a fabricated empty result. Daily Note ownership remains eligible. The single Core taskOwnerAllowsDiscovery
+predicate excludes template-owned tasks using the existing pageRole port, for
+all task.list filters and generic page.list task roots. Template content remains
+editable through explicit reads and commands; new copies owned by ordinary/Daily
+Notes are discoverable. No role checks belong in individual views, and no
+visibility flag or task.active semantic change is stored. WindowWorkspace refreshes
+task summaries through Core page.list rather than admitting editor checkouts
+straight into the shared discovery index (including Recently opened).
 
 Day selects the current due calendar day in the supplied/current local zone.
 Focus selects only incomplete due-today/overdue tasks. It does not synthesise

@@ -212,6 +212,13 @@ export class WindowWorkspace {
     const previous = this.pages.find(page => page.pageId === summary.pageId);
     if (previous && (previous.sequence > summary.sequence ||
         (previous.sequence === summary.sequence && previous.head !== summary.head))) return;
+    // Task discovery membership belongs to Core, including template ownership.
+    // Retained editing can still read a blueprint task, but cannot publish it
+    // straight into the index consumed by other views.
+    if (summary.kind === 'task' && active) {
+      void this.list().catch(() => this.notify('Could not refresh tasks. Try again.'));
+      return;
+    }
     if (!active) {
       if (!previous) return;
       this.setAcceptedPages(this.pages.filter(page => page.pageId !== summary.pageId));

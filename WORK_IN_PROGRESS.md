@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  the approved Notes-with-open-tasks section below Focus.
+  the global exclusion of template-owned tasks from discovery.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **task Notes section published; earlier qualification blockers retained**.
+- Current phase: **global template-task discovery exclusion implemented; publication pending**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -39,7 +39,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Existing `page.create` now supports guarded note destination through note/task
   root planning, one transaction/receipt and existing resource settlement.
   Task movement and due Core are published. Simple repeat is published at `c4dcccec`; task queries are published at `e7e0f185`.
-  Creation form and view-page layouts remain later; sidebar wiring is the current slice.
+  Sidebar wiring is published; creation form and view-page layouts remain deferred.
 - User authorised audit publication and successive Core slices
   on 27 December 2026 ("Push and proceed", then "Proceed"). No merge, main switch,
   history rewrite, notifications or unrelated Notes/Tags/sidebar redesign.
@@ -217,12 +217,14 @@ library behaviour under the existing working rule.
 
 Task remains its own page kind, not a note role; task pages still reject task
 blocks. No semantic subtask expansion. Body/history/inline editing contracts and
-Calendar/icon/user changes are retained. Due Core is implemented; repeat,
-discovery and graphical creation/Move/date/sidebar remain to implement. Live unavailable states must remain
-honest; no sample data treated as real tasks. Notifications remain excluded.
+Calendar/icon/user changes are retained. Due, repeat, discovery, movement and
+sidebar wiring are published. Graphical creation/date/repeat controls and task
+view-page layouts remain deferred. Live unavailable states must remain honest;
+no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** begin graphical wiring through existing creation, Calendar,
-sidebar and navigation owners. Task query source
+**Next action:** publish the reviewed global template-task exclusion with no
+test execution, then record the exact publication handoff. Creation form and
+view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
 completion-log proposal; do not ask that resolved question again. Shared engine
@@ -818,3 +820,49 @@ ledger-only handoff leaves production unchanged. Notes now replaces current-note
 context below Focus; only notes with open tasks in this Space are shown, with
 independent open/expand controls. Creation form and task-view page layouts remain
 deferred; earlier qualification limits stay recorded at their original scope.
+
+
+### Global template-task exclusion — approved 27 December 2026
+
+User paused the earlier note-section-only proposal, then explicitly required
+**one global rule: tasks owned by template notes appear in no task view**.
+Template checkboxes remain editable canonical template content, and copies in
+regular/Daily Notes are live tasks. Baseline `9082c3f0`; no changes were made
+during the pause. Standing push/no-tests instruction retained.
+
+| Impact | Existing owner / implementation |
+| --- | --- |
+| Single rule | Core task-visibility helper consults existing SpaceStore.pageRole for the owning note. No persisted visibility flag or schema/port change. |
+| Every task view | Core task.list owner admission applies the rule to all/note/day/Focus/Inbox reads, completion filters and paging. UI, CLI and named/generic MCP inherit it without per-view role checks. Daily/ordinary notes stay eligible. |
+| Other discovery | Core page.list applies the same helper to task roots so Recently opened and other generic page-index consumers cannot surface template tasks. Templates themselves remain normal discoverable note resources. |
+| Accepted editor projection | WindowWorkspace must not append an editor's task summary directly into its discovery index; refresh through Core page.list. Template authoring, raw page.read, retained contexts, copy/move and task identity remain intact. |
+| Evidence | Update existing Core/query and retained-index regression contracts and durable product/architecture/UX docs. Source review only: no test/build/typecheck/lint/boundary/browser execution; push with [skip ci]. |
+
+No UI-only exclusion in Notes/Focus/Today; no task.active semantics change, task
+body deletion, scheduler, new service/index, writer or notification work.
+
+
+### Global template exclusion/source review
+
+Implemented one Core predicate in task-visibility.ts using the existing pageRole
+port. task.list owner admission and page.list task-root discovery both call it.
+Every task filter/completion state inherits the exclusion without UI/CLI/MCP
+filters. Existing identity paging scans past hidden tasks. Templates themselves
+remain visible note resources; canonical checkboxes/task bodies and direct reads/
+commands remain available for template authoring, copying and movement. Copies
+owned by ordinary/Daily Notes are eligible without stored flags.
+
+WindowWorkspace now refreshes accepted active task summaries through canonical
+page.list instead of injecting them directly into its shared index. This closes
+the editor-to-Recently-opened bypass; note/cover summary admission and explicit
+page editing retain their existing owners. No per-view role checks were added.
+
+Updated the existing task-query contract for all/day/note/Focus/Inbox, completed
+blueprints, generic discovery, live template copies, authoring and reopen, plus
+a retained-index regression contract. These were not executed. Product, UX and
+architecture authorities record the global rule. Source/diff/reference review
+only; no tests, builds, typecheck, boundaries, lint, browser/native checks or
+workflow dispatch under the standing user instruction. No schema/port/writer,
+body/history, task.active, timer or dependency change. Core changed: the desktop
+requires its normal full rebuild before using this backend change; none was run.
+Publish with [skip ci]; earlier qualification limits remain recorded.
