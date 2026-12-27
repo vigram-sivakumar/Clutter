@@ -168,6 +168,71 @@ native observation distinct from automated and build evidence. The earlier
 folder lifecycle and date verification remains at its recorded scope; no Note
 implementation or new test pass is established by this plan.
 
+## Tasks milestone — 27 December 2026 architecture audit
+
+The [approved task UX](stage3-ux.md#task-workspace-and-creation--approved-26-december-2026)
+and [task/repeat contracts](../product-behaviour.md#tasks-pages-and-location--p-26-p-27)
+govern this milestone. This is an audit and implementation plan, not implemented
+task discovery, recurrence or UI. Notifications and unrelated sidebar work are
+excluded. Source reviewed at `2390df202bdf88510796713f71bffbec1b93fa85`, whose
+only change from `8e816c18` is the plan ledger.
+
+### Existing owner and gap matrix
+
+| Boundary | Current implementation | Required extension / preservation |
+| --- | --- | --- |
+| Identity and page types | Core `contracts.ts` distinguishes `kind: note/task`; note roles are note/daily-note/template. Both kinds use the same roots/heads/revisions, PageOperations and EditorSession. | Keep task as its existing page kind, not a new note role/service. Full-page opening is presentation, not entity creation. |
+| Task state | Core `TaskPlacement` requires noteId/blockId plus active/completed/pageEnabled. `PageOperations.pageChanges` creates this state when accepting a new note task block. | Completion and page readiness must exist for Inbox tasks too; location must represent Inbox or one note. Do not manufacture an owning note to obtain completion state. |
+| Inbox creation | `page.create kind:task` and `WindowWorkspace.create(...,{kind:'task'})` already create/edit/open task content but create no task state. | Extend existing task-kind creation and its canonical root state. A disposable probe confirms subsequent task.update currently refuses INLINE_TASK_REQUIRED. No second stored body or generic property named “completed”. |
+| Placement and move | `pageChanges` atomically accepts note block plus new task, or makes a removed inline task inactive; rejects duplicate placements. An existing standalone task cannot be attached this way. | Accept guarded Inbox/note destination and task plus block in one existing commit; later move affects source/destination/task together. Do not compose two client writes or repurpose folder parentFolderId as a note ID. |
+| Editor and history | `engine.mjs`, both codecs, task NodeView and `EditorWorkspace` share task identity and context-ordered actions. Backend rejects direct editor changes to semantic task state. pageEnabled controls inline/title-link presentation. | Preserve title/body IDs, independent dirty contexts, conversion refusal after foreign body edits, exact uncertain task commands and close protection. New global task creation starts page-ready; ordinary inline insertion retains approved editing behaviour. |
+| Task body schema | `taskSchema` deliberately excludes task_block; rich ordinary content/images/tables are supported. | Do not silently add nested tasks or semantic subtasks. The page-body decision must precede any schema expansion. |
+| Due/repeat | Task state has no canonical due/time/repeat fields. Generic custom date properties are not standard task scheduling. No recurrence operation/history exists. | Define typed Core-owned fields and rules once; update browser/backend codecs, reply validators and exact retry/history together. Agree recurrence/time semantics and inspect pinned library support first. |
+| Discovery | page.list provides identity/title/head/sequence/cover and optional pageEnabled, not task completion/location/date. Current task sidebar uses preview-only data; live mode explicitly reports unavailable. | Add accepted-state task projections for Inbox, Tasks, current note and daily/Focus views through Core; exclude inherited Trash. Retire preview grouping as a live policy, never turn samples into a second store. |
+| Lifecycle/storage | `SqliteStore.commitRoots` guards all supplied heads and lifecycle targets in one root/receipt transaction. ProfileSpaces/host settlement includes note-owned tasks in transfer, Trash and purge. | Reuse transaction and multiwindow settlement. Audit standalone lifecycle/access and task transfer before exposing move; current note-only lifecycle commands cannot be assumed to cover Inbox tasks. Preserve receipts, protected work and media references. |
+| Clients | Raw CLI JSON and generic MCP expose the catalogue. Named page MCP supports kind task via page.create; named task.update and human task commands are absent. | Add human/named conveniences over the same catalogue, not adapter-specific task logic. Preserve raw path and scoped read/write access. |
+| UI composition | Shared Calendar supports controlled day selection, week/month browsing, keyboard movement and Today. DailyNotesView is a live caller. SidebarSection/Header accept Entry props for leading media. | Reuse these with Overlay/menu/focus owners, existing resource icons/media resolver and retained page host. Time/repeat footer is not currently a ready-made date-picker API. Read component/styles and live callers before wiring. |
+
+### Proposed first implementation slice
+
+1. Complete **canonical Inbox task state and completion parity** in the existing
+   Core catalogue/PageOperations and editor codec root. Preserve note-owned task
+   state and keep existing accepted/historical roots readable; determine the
+   smallest safe evolution after reviewing the strict root parser and receipts.
+   No parallel task table or independent completion writer is implied.
+2. Expose that behaviour through existing raw/generic clients and human/named
+   task conveniences. Keep expectedHead, scoped access and exact operation replay.
+   Verify body/media preservation, read-only/conflict refusal, reopen and existing
+   inline conversion/history before exposing the creation UI.
+3. Then implement atomic destination-aware creation/placement and move using
+   existing root planning, storage guards and settlement. The creation form can
+   only be enabled once the selected note path is safe, not with a two-write
+   temporary implementation. Due/repeat, discovery and UI follow as ledgered
+   slices after their open UX decisions are settled.
+
+The target is one task entity with canonical semantic state and one location;
+the block stores its task reference and visual placement. Opening its page
+does not create the task. The task page uses the same PM/Y body and session as
+other pages. Inbox has no invented note/container page. Views never own task
+copies, and runtime/native adapters never advance repeat rules themselves.
+
+### Audit verification and limits
+
+On Node24.24.0/Linux with a fresh locked `npm ci --ignore-scripts` installation:
+three existing editor task cases and four runtime task cases passed. They cover
+task-page content, placement/identity, inline history/conversion, raw CLI/generic
+MCP integration, inherited Trash refusal and cross-Space history/media retention.
+These are selected baseline checks, not a full-suite or new-feature pass.
+
+A disposable actual Core/SQLite probe confirmed task creation and exact replay,
+then reproduced missing Inbox completion (INLINE_TASK_REQUIRED), attachment of
+an existing Inbox task refusal (TASK_PLACEMENT_CONFLICT with no owner note
+written), due-field rejection and task-body nested task rejection. Body/head
+remained unchanged. No private profile was opened. Mechanical boundaries passed
+for 465 shared sources. No production code, schema, lock or shared UI changed;
+browser/native and future task acceptance remain unverified. Exact commands,
+publication status and next action are in the branch ledger.
+
 ## Integration and acceptance
 
 React owns the surrounding UI. ProseMirror owns the editable document DOM.

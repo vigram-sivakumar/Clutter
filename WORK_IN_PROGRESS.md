@@ -13,14 +13,24 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Branch: `work/structured-ui-shell`. Starting/reviewed HEAD:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
-- Checkout: `/workspace/scratch/848cb15164d7/Clutter`. Earlier scratch checkout
+- Active checkout: `/workspace/scratch/848cb15164d7/Clutter-tasks`. Earlier scratch checkout
   was removed by workspace maintenance; recovery is from published Git. No
   claim that unsaved work or private development profile state was recovered.
 - Preserve newer user commits `bda1e2d9` (Calendar Today control) and `8e816c18`
   (default icon stroke). Do not revert approved geometry, tokens or themes.
-- Current phase: plan captured, not yet published. Only this ledger is changed.
-  No new task implementation or verification is claimed.
-- Authorisation includes the plan commit/push and step 1. No merge, main switch,
+- Plan published as `2390df202bdf88510796713f71bffbec1b93fa85` after exact
+  one-parent/one-path compare and expected-head non-forced remote update. Git
+  push lacked shell credentials; the connected GitHub writer published the
+  identical reviewed tree. The earlier local-only commit `6981e2a9` remains
+  untouched in the recovery clone; the active checkout is a fresh clean clone
+  of the actual published branch, without reset or history rewrite.
+- Current phase: **step 1 architecture audit complete**. Six documentation files
+  are modified locally (this ledger, architecture, product behaviour/contracts,
+  Stage3 UX and its implementation plan). No production code/schema/lock changed.
+  The audit documentation is reviewed and ready for the authorised publication;
+  canonical Inbox task state/completion is the next implementation slice.
+- User authorised audit publication and the first Core implementation slice
+  on 27 December 2026 ("Push and proceed"). No merge, main switch,
   history rewrite, notifications or unrelated Notes/Tags/sidebar redesign.
 
 ## Approved task experience
@@ -129,8 +139,8 @@ Before the affected implementation slice (one question at a time):
 
 | Step / status | Existing owner to inspect/extend | Outcome and required evidence |
 | --- | --- | --- |
-| 0. Plan — in progress | Root ledger on authorised branch | Compact obsolete completed transcripts, preserve scoped history links, review exact doc-only diff, commit and push before step 1. |
-| 1. Architecture audit — next | Core catalogue/SpaceService and ports; PM/Y engine and EditorSession; SQLite profile; WindowWorkspace; live task/sidebar/new-tab paths; human CLI and named/generic MCP | Trace create/read/update/complete/placement/page conversion/lifecycle/date/repeat/discovery; map existing tests and missing operations. Reconcile approved contracts. Record owner/gap/retirement/acceptance matrix and exact first implementation slice. No task production code in this audit step. |
+| 0. Plan — published at 2390df20 | Root ledger on authorised branch | Compact obsolete completed transcripts, preserve scoped history links, review exact doc-only diff, commit and push before step 1. |
+| 1. Architecture audit — complete, local docs | Core catalogue/SpaceService and ports; PM/Y engine and EditorSession; SQLite profile; WindowWorkspace; live task/sidebar/new-tab paths; human CLI and named/generic MCP | Trace create/read/update/complete/placement/page conversion/lifecycle/date/repeat/discovery; map existing tests and missing operations. Reconcile approved contracts. Record owner/gap/retirement/acceptance matrix and exact first implementation slice. No task production code in this audit step. |
 | 2. Task creation and placement — planned | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
 | 3. Due date/time and repeat — planned | Existing Core/task fields, canonical editor root and SQLite writer; supported library date APIs | Finalise unresolved recurrence/time/history rules first. Add guarded date/repeat/completion through same owners, preserve bodies and receipts; verify retries, history/undo, date edges and reopen. No notifications. |
 | 4. Discovery and projections — planned | Core read catalogue/storage projection and existing window subscriptions | Inbox/Tasks/date/current-note results from accepted state, scoped and revision-aware; active/inherited Trash exclusion, real CLI/MCP parity, peer refresh. No copied UI task database. |
@@ -169,13 +179,57 @@ library behaviour under the existing working rule.
   version UX, sync/interchange and release/security/durability/scale/platform
   qualification remain separate work. Notes sidebar naming is not changed here.
 
+## Step 1 findings and first implementation boundary
+
+Full owner/gap matrix and baseline evidence are now in the existing
+[implementation plan](docs/foundation/rebuild/stage3-implementation-plan.md#tasks-milestone--27-december-2026-architecture-audit).
+The existing product/Stage3 documents now capture the agreed due-only,
+same-task/body-preserving repeat, four navigation items, creation destination
+and create-to-task-page behaviour. No second audit/specification file created.
+
+- **Already implemented:** task is its own page kind; task blocks reference its
+  stable identity; inline creation/placement is atomic; completion/conversion
+  and context history go through Core and the retained editor/session path.
+- **Reproduced gaps:** standalone page.create kind task has no task state;
+  task.update refuses it with INLINE_TASK_REQUIRED. Placing an already-created
+  Inbox task into a note refuses TASK_PLACEMENT_CONFLICT and rolls back the note.
+- **Source-confirmed gaps:** no canonical due/time/repeat/history/discovery API;
+  page.list lacks fields for task navigation. Human task commands and named
+  task.update MCP are absent, while raw/generic commands share Core. Live
+  sidebar remains explicitly unavailable, preview state is not real data.
+- Task pages currently reject task blocks; preserve no-semantic-subtask policy.
+  Existing task page body/conversion semantics and newer Calendar/icon changes
+  are retained. “Task becomes a page when opened” refers to presentation only:
+  it is already a task entity, not a note role or copied page.
+- First implementation slice proposed: canonical state and completion for Inbox
+  tasks through existing PageOperations/root codecs and task.update, plus peer
+  conveniences. Then atomic destination-aware creation/move. Do not enable the
+  form with unsafe split writes or start recurrence/notifications in that slice.
+
 ## Verification and exact next action
 
-- This phase: Git branch/HEAD/clean state and connected remote inspected;
-  root AGENTS, foundation rulebook, architecture rules, relevant product and UX
-  contracts read. Plan-only diff must pass `git diff --check` before publication.
-- No production source changed; no new automated/native pass claimed. Existing
-  tests are not rerun for a reversible documentation-only plan change.
-- **Next action:** review and publish this ledger-only plan on the verified
-  branch with an ordinary fast-forward push; verify remote commit, then begin
-  step 1 and replace this status with source-reviewed audit findings.
+Executed on exact plan source `2390df20`, Node24.24.0/Linux; later edits are
+only the six documentation files named above:
+
+- `npm ci --ignore-scripts --offline` initially failed ENOTCACHED for lru-cache;
+  ordinary locked `npm ci --ignore-scripts --fetch-retries=0 --fetch-timeout=15000`
+  succeeded (340 packages), with no tracked lock changes.
+- `node --test --test-name-pattern='semantic CLI-style writes and task pages|editor Undo and Redo archive and restore the same accepted task placement|inline task editor creates and edits tasks' packages/desktop-runtime/test/editor.test.mjs`:
+  **3 passed / 0 failed / 0 skipped**.
+- `node --test --test-name-pattern='real Y root persists once|inline task placement is atomic|inherited folder Trash guards note and owned-task|populated folder transfer retains original history' packages/desktop-runtime/test/runtime.test.mjs`:
+  **4 passed / 0 failed / 0 skipped**; includes actual raw CLI/generic MCP
+  adapters, not installed-owner/native evidence.
+- Disposable inline Node Core/SQLite probe: task creation/exact replay pass;
+  absent standalone completion state and placement refusal reproduced; date
+  field rejected, nested task block rejected, failed writes preserve task body
+  and head and create no owner note. No new test files or private data.
+- `npm run check:boundaries`: **passed, 465 shared source files**.
+- Documentation final gate: `git diff --check` **passed**; local relative-link
+  check **passed, 59 links across six changed Markdown files**; exact diff and
+  changed-path review confirms documentation only. No full
+  runtime, typecheck, UI build/browser/native rerun for documentation-only work;
+  prior 551-case qualification remains at its recorded historical scope.
+- **Next action:** publish the six-path audit checkpoint, then implement
+  canonical Inbox task state and completion parity using the existing
+  Core/root/session owners. Recurrence/time/empty-state UX
+  questions remain deferred to the affected slices. No merge authorised.

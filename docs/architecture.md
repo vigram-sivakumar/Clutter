@@ -343,6 +343,21 @@ duplicate draft-only DesktopSession, proof-only native host, research executable
 obsolete app architecture/governance documentation. Selected mechanisms moved once;
 useful media/stdio test fixtures moved into runtime tests. Git history is the archive.
 
+## Tasks milestone boundary
+
+Tasks already use their own `kind: task` in the same page/root, Core and
+EditorSession path; ordinary notes, Daily Notes and templates use `kind: note`
+with different note roles. A note's task block references the existing task
+entity. `pageEnabled` controls its current inline/full-page presentation, not
+its existence or conversion into a separate note. Standalone task pages can
+currently hold content, but their missing canonical completion/location state
+and the new task creation/discovery/date/repeat scope remain to implement.
+See the [current source audit and proposed slices](foundation/rebuild/stage3-implementation-plan.md#tasks-milestone--27-december-2026-architecture-audit).
+Do not introduce a new task service, note role, copied body, independent
+completion table or UI-only scheduling policy merely to fill those gaps.
+The [latest task UX](foundation/rebuild/stage3-ux.md#task-workspace-and-creation--approved-26-december-2026)
+and product behaviour replace earlier separate-date/empty-repeat-body proposals.
+
 ## Shared date presentation
 
 The existing calendar date helpers in `packages/ui/src/components/calendar/dates/`

@@ -296,6 +296,39 @@ completion, properties and ownership during page conversion. This refines the ea
 always-open-as-page UX assumption; it does not authorize a second task data owner.
 Unconverted-task routing in the global Tasks view belongs to that view's later UX stage.
 
+### Task workspace and creation — approved 26 December 2026
+
+The Tasks sidebar has exactly four navigation entries: **+ New task**, **Inbox**,
+**Today**, **Tasks**. Today opens a day-based task page with day navigation;
+Superlist's Today page is a reference. Tasks displays all tasks in the current
+Space. Separate Upcoming and a manually curated Focus list are not included.
+
+Below navigation, reuse the sidebar section with the current note's title and
+its actual icon/emoji/image as the heading, without an extra “Current note”
+label. Its rows show the note's tasks. The following **Focus** section shows
+incomplete tasks due today and overdue. Empty states, row ordering, duplicate
+rows, task-page context and the detailed day-page interactions remain to settle.
+
+New task defaults to Inbox and offers a note destination in the current Space,
+a title and optional due date. The shared calendar picker offers optional time
+at the bottom; Superlist/Notion are references for composition. Notification
+controls and delivery are outside this work. Creation accepts the task plus
+placement together and opens **the created task page**, irrespective of its
+location; it never opens Inbox or the destination note instead. Existing window
+navigation intent and uncertain-operation guards remain authoritative.
+
+Tasks have one independent page identity/body. A task block is its sole note
+placement, not a separate editable copy of its title/body/completion. Inbox tasks
+start page-ready. Enabling/opening a block's page preserves task identity; the
+existing inline insertion and keyboard rules above remain until explicitly
+changed. Moving between Inbox and a note retains the same task, details and link.
+There is no new semantic subtask hierarchy or task-kind-to-note conversion.
+
+Use one optional due date and optional time. Same-task/body-preserving repeat
+supersedes the older empty-body recurrence model; see the current
+[repeat contract](../product-behaviour.md#repeating-tasks--p-28). Recurrence
+options, history, undo and date/time edge rules need agreement before that slice.
+
 ## 10. Existing table contract stays authoritative
 
 User correction 2026-12-16: Delete and Backspace in selected-cell/no-caret mode
