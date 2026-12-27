@@ -28,10 +28,10 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **selected-note creation implemented and verified locally; publication pending**, starting from clean
+- Current phase: **selected-note creation published at 67e8f2e3a25ffaa049407d00533cd96cfdaaac4f**, starting from clean
   `9f3003aead090b06c2ea4a62153e083e96629e85` (published first-slice handoff).
   First Core slice is published at `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`.
-  Extend existing `page.create` with guarded note destination; reuse note/task
+  Existing `page.create` now supports guarded note destination through note/task
   root planning, one transaction/receipt and existing resource settlement.
   Move, date/repeat, discovery, creation form and sidebar wiring remain later.
 - User authorised audit publication and successive Core slices
@@ -144,7 +144,7 @@ Before the affected implementation slice (one question at a time):
 | --- | --- | --- |
 | 0. Plan — published at 2390df20 | Root ledger on authorised branch | Compact obsolete completed transcripts, preserve scoped history links, review exact doc-only diff, commit and push before step 1. |
 | 1. Architecture audit — published at 4b5d18c9 | Core catalogue/SpaceService and ports; PM/Y engine and EditorSession; SQLite profile; WindowWorkspace; live task/sidebar/new-tab paths; human CLI and named/generic MCP | Trace create/read/update/complete/placement/page conversion/lifecycle/date/repeat/discovery; map existing tests and missing operations. Reconcile approved contracts. Record owner/gap/retirement/acceptance matrix and exact first implementation slice. No task production code in this audit step. |
-| 2. Task creation and placement — Inbox published; selected-note creation verified locally | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
+| 2. Task creation and placement — Inbox published; selected-note creation published at 67e8f2e3 | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
 | 3. Due date/time and repeat — planned | Existing Core/task fields, canonical editor root and SQLite writer; supported library date APIs | Finalise unresolved recurrence/time/history rules first. Add guarded date/repeat/completion through same owners, preserve bodies and receipts; verify retries, history/undo, date edges and reopen. No notifications. |
 | 4. Discovery and projections — planned | Core read catalogue/storage projection and existing window subscriptions | Inbox/Tasks/date/current-note results from accepted state, scoped and revision-aware; active/inherited Trash exclusion, real CLI/MCP parity, peer refresh. No copied UI task database. |
 | 5. UI integration — planned | Existing creation, Calendar, sidebar sections, resource menus, Page/EditorSession/navigation | Wire four entries, contextual note media/tasks, automatic Focus, per-day Today and creation-to-task navigation. Read components/styles/live callers and upstream public APIs first. Verify built app, keyboard/focus/retry/close, shared controls and native presentation at actual scope. |
@@ -218,9 +218,10 @@ then succeeded with no lock changes. Audit publication is `4b5d18c9`; its seven
 baseline test results are not claims about the new task slice. See the existing
 implementation plan and archived ledger at that checkpoint for exact commands.
 
-**Next action:** finish selected-note creation qualification, review the exact
-diff and publish this slice. Movement is the next capability afterward; the
-creation form remains disabled until its full prerequisites are implemented.
+**Next action:** implement guarded task movement between Inbox and notes through
+the existing task operation/root planner and resource settlement. Preserve task
+identity, body/history, source/destination heads and exact retry. The creation
+form remains disabled until its full prerequisites are implemented.
 Recurrence/time/empty-state UX questions remain for their affected slices.
 No merge authorised.
 
@@ -275,8 +276,8 @@ PM/Yjs schema validation and canonical block mapping remain the content owner.
 
 ### Selected-note final local evidence and review
 
-Implemented and source-reviewed on the worktree based on `9f3003ae`; publication
-is pending. Source owners remain the existing catalogue/PageOperations,
+Implemented, source-reviewed and published at
+`67e8f2e3a25ffaa049407d00533cd96cfdaaac4f`, based on `9f3003ae`. Source owners remain the existing catalogue/PageOperations,
 PM/Yjs engine, SQLite transaction/receipt, profile source projection, host
 resource group and WindowWorkspace. Human/named/raw/generic peers share them.
 No new semantic service, alternate writer/history/body owner or stale helper
@@ -315,6 +316,11 @@ alias remains. Full diff reviewed against mandatory architecture rules.
   movement, due/repeat and discovery remain future capabilities. Notifications
   remain excluded. Raw logs are private .git files, not delivery artefacts.
 
-Next: publish this reviewed slice with the ledger, verify remote/local identity
-and leave a clean handoff. The next implementation capability is guarded task
-movement between Inbox and notes, retaining the same task/body/history.
+Publication: all 16 remote blobs and tree `dc179350540990c9b0e5dd479d867b82bde29a93`
+matched the staged candidate. Compare was one commit ahead on the intended
+branch; expected-head non-forced update succeeded. Local checkout fast-forwarded
+to `67e8f2e3`, with matching tree and a clean worktree before this ledger-only
+handoff update. This update changes no tested production code.
+
+Next implementation capability: guarded task movement between Inbox and notes,
+retaining the same task/body/history. No merge or unrelated capability begun.
