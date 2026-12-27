@@ -1,4 +1,4 @@
-# Work in progress — Tasks architecture and Core
+# Work in progress — Tasks architecture, Core and sidebar
 
 Temporary branch-local handover under [AGENTS.md](AGENTS.md) and the
 [ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover).
@@ -646,3 +646,29 @@ existing component browser gate, then diagnose the packaged peer child timeouts.
 The user authorised push; this is source preservation, not qualification or merge.
 Page layouts and creation form remain separate UX work, not implicit permission
 to design them now.
+
+
+### Sidebar publication handoff
+
+Source checkpoint `a5e91f887044cc7505822ee1e978127f35c3ac1e`, tree
+`6a4bd00fed076327e807f3adddbe36e51d921e8c`, published from `5fb93a50`.
+All21 staged blobs and the complete tree matched GitHub objects. Compare was
+exactly one commit ahead, zero behind, with exactly the 21 reviewed paths.
+Expected-head non-forced update succeeded; local fetch/fast-forward reached
+the identical remote commit/tree and clean worktree. No merge or force update.
+
+Final source checks: 24 distinct scoped Node cases passed (6 sidebar, 9 date/table,
+8 collection/navigation, 1 packaged app); the placeholder wording's navigation
+case was repeated and passed, without counting it twice. Final Storybook build,
+strict typecheck, 471-source boundaries and warning-free hook lint passed.
+Two packaged CLI/MCP peer cases still time out on child SIGKILL, including the
+isolated rerun. Browser pointer/keyboard/layout/axe gates remain blocked by the
+missing binary, HTTP403 download and unavailable browser fallback. These are
+unresolved qualification blockers. Earlier peer evidence is not a pass for this
+recheck. No native Mac or full-suite claim.
+
+This handoff only records publication/results; tested production source is
+unchanged. Resume browser/peer qualification first. The New task form and all
+view-page layouts (Inbox, Today, Week, Tasks) remain deferred; do not start their
+page designs without the separate UX discussion requested by the user. Continue
+using existing dateDisplay/dateClock and Core date facts, not another date owner.
