@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  shared recurrence foundation after published due date/time Core.
+  task repeat integration review after the published shared recurrence foundation.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -402,3 +402,30 @@ changed and no full-suite/native acceptance is inferred.
 repeat field and guarded advancement to task.update. Retain original due evidence,
 same body/identity and one accepted root/receipt transaction. Graphical picker,
 discovery and sidebar wiring remain later. No merge authorised.
+
+
+### Repeat integration entry-point review — 27 December 2026
+
+User requested “Push and proceed”. Confirmed clean local HEAD and connected
+GitHub branch both at `c409783a05dbcd261cc80b984755d47f742c5c3b`; source foundation
+is already pushed as `9900e2c7`. No additional source push was pending.
+
+Traced task.update in Core, withTaskState/root commit, SpaceStore.findRoot and
+SQLite historical roots, plus EditorWorkspace.runTaskHistory and OrderedHistory.
+Existing task undo flips completion or undoes conversion; a repeating task stays
+incomplete while its due date advances, so that boolean-only undo cannot safely
+represent a repeat completion. Keep the existing Core/root/receipt writer and
+context-owned history rather than adding a parallel body or scheduler.
+
+One product question is pending: retain completion entries with original due date
+and actual completion time, with Undo cancelling that completion and restoring
+its prior due date while retaining current body. Concrete example: due12Jan,
+completed15Mar, next12Apr; Undo restores12Jan. This is a recommendation, not an
+accepted decision. Asked through the asynchronous question tool. The product
+contract still explicitly leaves history/undo unresolved, so no repeat field,
+completion semantics, storage or UI implementation changed while awaiting it.
+
+Next: record the answer in the existing product/UX authorities, then define the
+smallest guarded task.update change and its retry/undo/body-preservation evidence.
+No tests rerun for this ledger-only checkpoint; prior 19-case source evidence
+remains at its recorded scope. Whitespace check is the applicable verification.
