@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **due date/time Core implemented and verified locally; publication pending**, starting
+- Current phase: **due date/time Core published at 92f80301ac163d0282f3d7a99f480dd2e18c296e**, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
   `af2a5da810792e443b313916d73ebe5040f1509b`. Selected-note creation is published
@@ -37,7 +37,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   First Core slice is published at `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`.
   Existing `page.create` now supports guarded note destination through note/task
   root planning, one transaction/receipt and existing resource settlement.
-  Task movement is published; due Core is implemented locally. Repeat, discovery,
+  Task movement and due Core are published. Repeat, discovery,
   creation form and sidebar wiring remain later.
 - User authorised audit publication and successive Core slices
   on 27 December 2026 ("Push and proceed", then "Proceed"). No merge, main switch,
@@ -218,9 +218,9 @@ Calendar/icon/user changes are retained. Dates/repeat/discovery and graphical
 creation/Move/sidebar remain to implement. Live unavailable states must remain
 honest; no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** publish the reviewed due-date implementation and leave a clean
-handoff. Repeat missed-date advancement has been asked and awaits the user’s
-answer (original schedule/skip missed dates or interval from completion). Timed-deadline decision/plan already published
+**Next action:** resolve repeat missed-date advancement before its implementation.
+Asked and awaiting answer: keep the original schedule/skip missed dates, or count
+the interval from completion. No repeat code started. Date Core is published. Timed-deadline decision/plan already published
 at `13b55539af433e7c07bdc46129a0d2345bb7bf93`. Repeat, discovery and picker remain
 separate slices; do not infer their unresolved choices. No merge authorised.
 
@@ -315,3 +315,15 @@ its owner; this Core helper takes time explicitly instead of creating a clock.
   component was added. UTC validation is reused unchanged; CLI only maps flags.
   Actual packaged app/CLI/MCP paths and both emitted codecs are checked. Date
   classification is exported Core policy for future discovery, not live views.
+
+### Due Core publication and current handoff
+
+Source `92f80301ac163d0282f3d7a99f480dd2e18c296e`, parent
+`13b55539af433e7c07bdc46129a0d2345bb7bf93`. All 17 published blobs and tree
+`2226ec2360651cdd5adb6caabba8c252253127ca` matched the reviewed staged candidate.
+Compare was one commit ahead with the exact paths; expected-head non-forced
+update succeeded. Local checkout fast-forwarded to the same source/tree and was
+clean before this ledger-only handoff. No tested production code changes in it.
+The next pause is the repeat advancement decision, not a failing check. Date
+picker/task discovery/graphical controls and notifications remain outside this
+slice; no merge or unrelated feature started.
