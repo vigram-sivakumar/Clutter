@@ -86,9 +86,15 @@ a repeating task advances its due date and leaves/reopens the same task as
 incomplete. Preserve the task/page identity, body, details and link. This
 supersedes the earlier separate-occurrence/new-empty-body policy.
 
+Monthly schedule approved 27 December 2026: due on the 12th, completed on the
+15th, next due on the 12th of the following month. The original deadline remains
+the 12th in completion evidence; the next active deadline advances. Do not shift
+the monthly anchor to completion day. Multiple missed periods, shorter months
+and yearly leap-day cases remain unresolved by this example.
+
 The completion-history representation is not yet agreed; do not infer separate
 editable task pages or silently lose completion evidence. Rule vocabulary,
-fixed schedule versus after-completion intervals, missed slots, monthly date
+other interval/after-completion options, multiple missed slots, monthly date
 edges, time zones/DST, rule edits/end conditions, body checkbox state and undo
 must be settled before the repeat implementation. The earlier original-schedule,
 skip-missed policy is a candidate to reconcile, not proof of implemented or

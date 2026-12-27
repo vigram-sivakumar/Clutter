@@ -346,6 +346,12 @@ Overdue classification — approved 27 December 2026:
   reschedule the task. An incomplete task is overdue once its deadline has passed.
   No notification behaviour is implied.
 
+Repeat schedule clarification — 27 December 2026: for a monthly task due on the
+12th and completed on the 15th, the next deadline is the 12th of the following
+month. Late completion does not shift its monthly day to the 15th. Preserve the
+original deadline in completion evidence; do not confuse it with the next active
+deadline. This example does not resolve multi-period misses or short-month days.
+
 Use one optional due date and optional time. Same-task/body-preserving repeat
 supersedes the older empty-body recurrence model; see the current
 [repeat contract](../product-behaviour.md#repeating-tasks--p-28). Recurrence
