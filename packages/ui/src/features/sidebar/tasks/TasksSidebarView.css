@@ -3,6 +3,7 @@
   align-items: center;
   min-width: 0;
   gap: var(--space-0);
+  padding-inline-start: calc(var(--task-level, 0) * var(--space-24));
 }
 
 .task-row > .checkbox {
@@ -29,4 +30,20 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.task-note-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.task-note-row > .entry {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-note-row > .button {
+  margin-inline-end: var(--space-6);
+  flex-shrink: 0;
 }

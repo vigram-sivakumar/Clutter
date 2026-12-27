@@ -7,19 +7,20 @@ export default { title: 'Features/Tasks sidebar' };
 const now = new Date('2026-03-14T12:00:00.000Z');
 function Example({ status = 'ready', empty = false }) {
   const [data, setData] = useState(() => createSampleTaskSidebar('2026-03-14'));
-  const [state, setState] = useState({ collapsed: {}, showAll: {} });
+  const [state, setState] = useState({ collapsed: {}, showAll: {}, expanded: {} });
   const [opened, setOpened] = useState('');
   const [selectedViewId, setView] = useState('task-today');
   const read = key => ({ ...data[key], status, error: status === 'error' ? 'Could not load tasks.' : undefined,
     rows: empty || status !== 'ready' ? [] : data[key].rows });
   return <div className="sidebar" style={{ width: 280, height: 580 }}>
-    <TasksSidebarView note={data.note} noteTasks={read('noteTasks')} focusTasks={read('focusTasks')}
+    <TasksSidebarView notes={read('notes')} focusTasks={read('focusTasks')}
       now={now} state={state} setState={setState} selectedViewId={selectedViewId} onOpenView={setView}
-      onOpen={task => setOpened(task.pageId)} onRefresh={() => {}}
+      onOpenNote={note => setOpened(`Opened note: ${note.pageId}`)}
+      onOpen={task => setOpened(`Opened task: ${task.pageId}`)} onRefresh={() => {}}
       onComplete={task => setData(value => ({ ...value,
-        noteTasks: { ...value.noteTasks, rows: value.noteTasks.rows.filter(row => row.pageId !== task.pageId) },
+        notes: { ...value.notes, rows: value.notes.rows.map(note => ({ ...note, tasks: note.tasks.filter(row => row.pageId !== task.pageId) })).filter(note => note.tasks.length) },
         focusTasks: { ...value.focusTasks, rows: value.focusTasks.rows.filter(row => row.pageId !== task.pageId) } }))} />
-    <span role="status">{opened ? `Opened task: ${opened}` : 'No task opened'}</span>
+    <span role="status">{opened || 'No task opened'}</span>
   </div>;
 }
 export const Ready = {
@@ -37,6 +38,11 @@ export const Ready = {
     expect(focus).toHaveAttribute('aria-expanded', 'false');
     await userEvent.keyboard(' ');
     expect(focus).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: 'Product review' }));
+    expect(canvas.getByText('Opened note: sample-note')).toBeVisible();
+    expect(canvasElement.querySelector('[data-note-tasks]')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Expand Product review' }));
+    expect(canvas.getAllByRole('checkbox', { name: 'Complete task: Review navigation' })).toHaveLength(2);
     const title = canvas.getAllByRole('button', { name: 'Review navigation' })[0];
     title.focus(); await userEvent.keyboard('{Enter}');
     expect(canvas.getByText('Opened task: sample-review')).toBeVisible();

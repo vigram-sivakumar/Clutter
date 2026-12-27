@@ -142,8 +142,9 @@ export function createSampleTaskSidebar(today) {
     task: { active: true, completed: false, pageEnabled: true, noteId: 'sample-note', blockId: pageId, ...(due ? { due } : {}) },
     dueToday: due?.date === today, overdue });
   const review = row('sample-review', 'Review navigation', { type: 'date', date: today });
-  return { note: { pageId: 'sample-note', title: 'Product review', icon: { type: 'emoji', emoji: '🍊' } },
-    noteTasks: { status: 'ready', rows: [review, row('sample-empty', 'Update empty states'),
-      row('sample-spacing', 'Check spacing', { type: 'date', date: addDays(today, 1) })] },
-    focusTasks: { status: 'ready', rows: [row('sample-proposal', 'Send proposal', { type: 'date', date: addDays(today, -1) }, true), review] } };
+  const proposal = row('sample-proposal', 'Send proposal', { type: 'date', date: addDays(today, -1) }, true);
+  proposal.task = { ...proposal.task, noteId: null, blockId: null };
+  return { notes: { status: 'ready', rows: [{ pageId: 'sample-note', title: 'Product review', icon: { type: 'emoji', emoji: '🍊' },
+      tasks: [review, row('sample-empty', 'Update empty states'), row('sample-spacing', 'Check spacing', { type: 'date', date: addDays(today, 1) })] }] },
+    focusTasks: { status: 'ready', rows: [proposal, review] } };
 }

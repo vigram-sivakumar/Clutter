@@ -1,7 +1,9 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { useRovingNavigation } from '../../../interaction/useRovingNavigation';
+import { navigateTreeRow } from '../../../interaction/navigateTreeRow';
+import { Caret } from '../../../components/caret/Caret.jsx';
 import { useDateClock } from '../../../components/calendar/dates/dateClock.mjs';
-import { formatDailyTitle, formatTaskDue } from '../../../components/calendar/dates/dateDisplay.mjs';
+import { formatTaskDue } from '../../../components/calendar/dates/dateDisplay.mjs';
 import { Checkbox } from '../../../components/checkbox/Checkbox.jsx';
 import { EmptyEntry } from '../../../components/entry/EmptyEntry.jsx';
 import { Entry } from '../../../components/entry/Entry.jsx';
@@ -14,6 +16,7 @@ import { SidebarNavigation } from '../SidebarNavigation';
 import { SidebarSection } from '../SidebarSection';
 import { SidebarView } from '../SidebarView';
 import { useSidebarTasks } from './useSidebarTasks.mjs';
+import { taskNoteGroups } from './taskNoteGroups.mjs';
 
 const shortcuts = [
   { title: 'New task', icon: 'plus' },
@@ -34,10 +37,10 @@ function NoteLeading({ note }) {
 }
 
 /** Checkbox and page opener are siblings: each has its own native/Entry activation and focus. */
-function TaskRow({ task, sectionId, now, selectedPageId, onOpen, onComplete, isBusy = false, disabled }) {
+function TaskRow({ task, sectionId, now, selectedPageId, onOpen, onComplete, isBusy = false, disabled, level = 0 }) {
   const title = task.title || 'New task';
   const due = formatTaskDue(task.task.due, now);
-  return <div className="task-row" data-task-id={task.pageId} aria-busy={isBusy || undefined}>
+  return <div className="task-row" style={{ '--task-level': level }} data-task-id={task.pageId} aria-busy={isBusy || undefined}>
     <Checkbox navigationId={`${sectionId}:complete:${task.pageId}`} ariaLabel={`Complete task: ${title}`} disabled={disabled || isBusy || !onComplete}
       onCheckedChange={() => onComplete(task)} />
     <Entry navigationId={`${sectionId}:${task.pageId}`} disabled={disabled || isBusy || !onOpen}
@@ -49,24 +52,47 @@ function TaskRow({ task, sectionId, now, selectedPageId, onOpen, onComplete, isB
   </div>;
 }
 
-export function TasksSidebarView({ note, noteTasks, focusTasks, now, state, setState,
-  selectedPageId, selectedViewId, onOpenView, onOpen, onComplete, onRefresh, isBusy = () => false,
+export function TasksSidebarView({ notes, focusTasks, now, state, setState,
+  selectedPageId, selectedViewId, onOpenView, onOpenNote, onOpen, onComplete, onRefresh, isBusy = () => false,
   disabled = false, unavailable = false, actionError }) {
+  const capRows = (rows, id) => ({ rows: state.showAll[id] ? rows : rows.slice(0, groupLimit),
+    hiddenCount: Math.max(0, rows.length - groupLimit), showAll: state.showAll[id] === true, capId: `cap:${id}` });
+  const toggleLimit = id => setState(value => ({ ...value, showAll: { ...value.showAll, [id]: !value.showAll[id] } }));
+  const toggleNote = id => setState(value => ({ ...value, expanded: { ...value.expanded, [id]: !value.expanded?.[id] } }));
+  const taskIds = (rows, id) => rows.flatMap(task => [`${id}:complete:${task.pageId}`, `${id}:${task.pageId}`]);
   const sections = [
-    ...(note ? [{ id: 'note', title: note.title || 'New note', leading: <NoteLeading note={note} />, read: noteTasks }] : []),
-    { id: 'focus', title: 'Focus', read: focusTasks },
-  ].map(section => {
-    const rows = section.id === 'focus'
-      ? [...(section.read?.rows ?? [])].sort((a, b) => Number(b.overdue) - Number(a.overdue))
-      : section.read?.rows ?? [];
-    const expanded = !state.collapsed[section.id];
-    const showAll = state.showAll[section.id] === true;
-    return { ...section, expanded, showAll, rows: showAll ? rows : rows.slice(0, groupLimit),
-      hiddenCount: Math.max(0, rows.length - groupLimit), capId: `cap:${section.id}` };
+    { id: 'focus', title: 'Focus', read: focusTasks,
+      ...capRows([...(focusTasks?.rows ?? [])].sort((a, b) => Number(b.overdue) - Number(a.overdue)), 'focus') },
+    { id: 'notes', title: 'Notes', read: notes, ...capRows(notes?.rows ?? [], 'notes') },
+  ].map(section => ({ ...section, expanded: !state.collapsed[section.id] }));
+  const ids = [], hierarchy = new Map();
+  for (const section of sections) {
+    if (!section.expanded) continue;
+    if (section.id === 'focus') ids.push(...taskIds(section.rows, 'focus'));
+    else for (const note of section.rows) {
+      const rowId = `note:${note.pageId}`, caretId = `caret:${rowId}`;
+      const expanded = state.expanded?.[note.pageId] === true;
+      const children = capRows(note.tasks, rowId);
+      const childIds = [...taskIds(children.rows, rowId), ...(children.hiddenCount ? [children.capId] : [])];
+      ids.push(rowId, caretId, ...(expanded ? childIds : []));
+      const branch = { parentId: null, childIds, expanded, toggle: () => toggleNote(note.pageId) };
+      hierarchy.set(rowId, branch); hierarchy.set(caretId, branch);
+      for (const id of childIds) hierarchy.set(id, { parentId: rowId, childIds: [], expanded: false, toggle: () => {} });
+    }
+    if (section.hiddenCount) ids.push(section.capId);
+  }
+  const rowNavigation = useRovingNavigation(ids, '', 'vertical', {
+    rowControls: true, recoverFocus: { enabled: () => true },
+    onHierarchyKey(id, key, focus) {
+      const row = hierarchy.get(id);
+      if (row) navigateTreeRow({ ...row, key, focus });
+    },
   });
-  const rowNavigation = useRovingNavigation(sections.flatMap(({ id, rows, expanded, hiddenCount, capId }) =>
-    expanded ? [...rows.flatMap(task => [`${id}:complete:${task.pageId}`, `${id}:${task.pageId}`]), ...(hiddenCount ? [capId] : [])] : []),
-  '', 'vertical', { rowControls: true, recoverFocus: { enabled: () => true } });
+  const renderTask = (task, sectionId, level = 0) => <TaskRow key={task.pageId} task={task} sectionId={sectionId}
+    level={level} now={now} selectedPageId={selectedPageId} onOpen={onOpen} onComplete={onComplete}
+    isBusy={isBusy(task.pageId)} disabled={disabled} />;
+  const renderMore = (id, cap, level) => cap.hiddenCount > 0 && <ShowMoreEntry navigationId={cap.capId}
+    hiddenCount={cap.hiddenCount} isExpanded={cap.showAll} level={level} onToggle={() => toggleLimit(id)} />;
   return <SidebarView rowNavigation={rowNavigation} navigation={<SidebarSection>
     {shortcuts.map(({ title, icon, view }) => <SidebarNavigation key={title} title={title}
       leading={<AppIcon icon={icon} />} selected={view !== undefined && selectedViewId === view}
@@ -76,22 +102,34 @@ export function TasksSidebarView({ note, noteTasks, focusTasks, now, state, setS
     {unavailable ? <SidebarSection><EmptyEntry>Tasks are not available yet</EmptyEntry></SidebarSection> : <>
       {actionError && <SidebarSection><InlineMessage>{actionError.message}</InlineMessage>
         <Entry onClick={actionError.retry ?? onRefresh}>{actionError.retry ? 'Retry task change' : 'Refresh tasks'}</Entry></SidebarSection>}
-      {sections.map(({ id, title, leading, read, expanded, showAll, rows, hiddenCount, capId }) =>
-        <SidebarSection key={id === 'note' ? note.pageId : id} hasHeader title={title} leading={leading}
-          isCollapsible isTitleToggle isExpanded={expanded}
-          contentProps={{ 'data-task-section': id }}
-          onExpandedChange={open => setState(value => ({ ...value, collapsed: { ...value.collapsed, [id]: !open } }))}>
-          {read?.status === 'error' ? <><InlineMessage>{read.error}</InlineMessage>
-            <Entry onClick={onRefresh}>Retry loading tasks</Entry></> : <>
-            {rows.length === 0 && <EmptyEntry>{read?.status !== 'ready' ? 'Loading tasks…'
-              : id === 'note' ? 'No open tasks' : 'You’re all clear for today'}</EmptyEntry>}
-            {rows.map(task => <TaskRow key={task.pageId} task={task} sectionId={id} now={now}
-              selectedPageId={selectedPageId} onOpen={onOpen} onComplete={onComplete}
-              isBusy={isBusy(task.pageId)} disabled={disabled} />)}
-            {hiddenCount > 0 && <ShowMoreEntry navigationId={capId} hiddenCount={hiddenCount} isExpanded={showAll}
-              onToggle={() => setState(value => ({ ...value, showAll: { ...value.showAll, [id]: !value.showAll[id] } }))} />}
-          </>}
-        </SidebarSection>)}
+      {sections.map(section => <SidebarSection key={section.id} hasHeader title={section.title}
+        isCollapsible isTitleToggle isExpanded={section.expanded} contentProps={{ 'data-task-section': section.id }}
+        onExpandedChange={open => setState(value => ({ ...value, collapsed: { ...value.collapsed, [section.id]: !open } }))}>
+        {section.read?.status === 'error' ? <><InlineMessage>{section.read.error}</InlineMessage>
+          <Entry onClick={onRefresh}>Retry loading tasks</Entry></> : <>
+          {section.rows.length === 0 && <EmptyEntry>{section.read?.status !== 'ready' ? 'Loading tasks…'
+            : section.id === 'notes' ? 'No notes with open tasks' : 'You’re all clear for today'}</EmptyEntry>}
+          {section.id === 'focus' ? section.rows.map(task => renderTask(task, 'focus')) : section.rows.map(note => {
+            const rowId = `note:${note.pageId}`, expanded = state.expanded?.[note.pageId] === true;
+            const children = capRows(note.tasks, rowId);
+            return <React.Fragment key={note.pageId}>
+              <div className="task-note-row" data-note-id={note.pageId}>
+                <Entry navigationId={rowId} leading={<NoteLeading note={note} />} selected={selectedPageId === note.pageId}
+                  disabled={disabled || !onOpenNote} onClick={onOpenNote ? () => onOpenNote(note) : undefined}>
+                  <span className="sidebar__note-title" title={note.title}>{note.title}</span>
+                </Entry>
+                <Caret navigationId={`caret:${rowId}`} disabled={disabled} isExpanded={expanded} aria-expanded={expanded}
+                  aria-label={`${expanded ? 'Collapse' : 'Expand'} ${note.title}`} onClick={() => toggleNote(note.pageId)} />
+              </div>
+              {expanded && <div data-note-tasks={note.pageId}>
+                {children.rows.map(task => renderTask(task, rowId, 1))}
+                {renderMore(rowId, children, 1)}
+              </div>}
+            </React.Fragment>;
+          })}
+          {renderMore(section.id, section)}
+        </>}
+      </SidebarSection>)}
     </>}
   </SidebarView>;
 }
@@ -100,14 +138,9 @@ export function LiveTasksSidebarView({ workspace, pages, pageMetadata, selectedP
   useSyncExternalStore(workspace.subscribe, workspace.snapshot, workspace.snapshot);
   const time = useDateClock();
   const now = new Date(time);
-  const selected = pages.find(page => page.pageId === selectedPageId);
-  const noteId = selected?.kind === 'note' ? selected.pageId : workspace.ownerNoteId(selectedPageId);
-  const metadata = pageMetadata.find(item => item.pageId === noteId);
-  const page = pages.find(item => item.pageId === noteId);
-  const note = page && metadata?.status !== 'trashed' ? { ...metadata, ...page,
-    title: metadata?.role === 'daily-note' ? formatDailyTitle(metadata.day, now) : page.title } : undefined;
-  const reads = useSidebarTasks({ workspace, noteId: note?.pageId, pages: workspace.pages, pageMetadata,
+  const reads = useSidebarTasks({ workspace, pages: workspace.pages, pageMetadata,
     now: time, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const notes = { ...reads.notes, rows: taskNoteGroups(reads.notes.rows, pages, pageMetadata, now) };
   const [actionError, setActionError] = useState(null);
   function run(task, change) {
     setActionError(null);
@@ -116,8 +149,9 @@ export function LiveTasksSidebarView({ workspace, pages, pageMetadata, selectedP
       setActionError({ message: error.message, retry: error.retryChange ? () => run(task, error.retryChange) : error.uncertain ? () => run(task, change) : undefined });
     });
   }
-  return <TasksSidebarView {...props} note={note} noteTasks={reads.note} focusTasks={reads.focus} now={now}
+  return <TasksSidebarView {...props} notes={notes} focusTasks={reads.focus} now={now}
     selectedPageId={selectedPageId} disabled={!workspace.canNavigate}
+    onOpenNote={note => run(note, () => workspace.open(note.pageId))}
     onOpen={task => run(task, () => workspace.openSidebarTask(task))}
     onComplete={task => run(task, () => workspace.changeSidebarTask(task, { completed: true }))}
     onRefresh={() => { setActionError(null); reads.refresh(); }} isBusy={id => workspace.sidebarTaskActions?.has(id) === true} actionError={actionError} />;

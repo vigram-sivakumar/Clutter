@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppIcon } from '../icon/AppIcon.jsx';
 import { Button } from '../button/Button.jsx';
+import { useNavigationRow } from '../../interaction/rowNavigation.jsx';
 export function Caret({
   variant = 'tree',
   isPlaceholder = false,
@@ -9,10 +10,12 @@ export function Caret({
   disabled = false,
   className,
   tabIndex,
+  navigationId,
   'aria-label': ariaLabel,
   'aria-expanded': ariaExpanded,
   onClick,
 }) {
+  const navigation = useNavigationRow(navigationId);
   if (isPlaceholder) {
     return <span className={`caret-slot ${className ?? ''}`} aria-hidden />;
   }
@@ -37,7 +40,8 @@ export function Caret({
       isIconOnly
       className={className}
       disabled={disabled}
-      tabIndex={tabIndex}
+      data-roving-navigation-item={navigation?.id}
+      tabIndex={tabIndex ?? navigation?.tabIndex}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
       onClick={onClick}

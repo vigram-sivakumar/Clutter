@@ -87,7 +87,7 @@ test('a failed presentation refresh after accepted completion cannot turn it int
 });
 
 
-test('live sidebar cancels old-note reads, distinguishes failure, pages rows and refreshes from accepted hints', async () => {
+test('live sidebar groups open tasks across the Space, distinguishes failure and retains notes across navigation', async () => {
   const output = await build({ stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
     import React from 'react';
     import {createRoot} from 'react-dom/client';
@@ -95,22 +95,23 @@ test('live sidebar cancels old-note reads, distinguishes failure, pages rows and
     import './App.css';
     const rows = Array.from({length:13}, (_, i) => ({pageId:'b-task-' + i,title:'Task ' + i,kind:'task',head:'h',sequence:1,
       task:{active:true,completed:false,pageEnabled:true,noteId:'b',blockId:'slot-'+i},dueToday:true,overdue:false}));
-    window.failB = true; window.focusRows = [];
+    window.failNotes = true; window.focusRows = []; window.requests = []; window.openedNotes = [];
+    const inbox = {...rows[0], pageId:'inbox-task', title:'Inbox task', task:{...rows[0].task,noteId:null,blockId:null}};
     const client = { subscribe(callback) { window.hint = callback; return () => {}; }, async execute(c) {
-      if(c.filter.type === 'note' && c.filter.noteId === 'a') return new Promise(resolve => { window.releaseA = () => resolve({ok:true,value:{tasks:[{...rows[0],title:'Old note task'}],context:{now:c.now,timeZone:c.timeZone}}}); });
-      if(c.filter.type === 'note' && window.failB) return {ok:false,error:{code:'READ_FAILED'}};
-      return {ok:true,value:{tasks:c.filter.type === 'focus' ? window.focusRows : rows,context:{now:c.now,timeZone:c.timeZone}}};
+      window.requests.push(c);
+      if(c.filter.type === 'all' && window.failNotes) return {ok:false,error:{code:'READ_FAILED'}};
+      return {ok:true,value:{tasks:c.filter.type === 'focus' ? window.focusRows : [...rows,inbox],context:{now:c.now,timeZone:c.timeZone}}};
     }};
     const pages = [{pageId:'a',kind:'note',title:'Apple'},{pageId:'b',kind:'note',title:'Banana'}, {pageId:'b-task-0',kind:'task',title:'Task 0'}, {pageId:'inbox',kind:'task',title:'Inbox task'}];
     const metadata = [{pageId:'a',status:'active'}, {pageId:'b',status:'active',icon:{type:'emoji',emoji:'🍌'}}];
-    const workspace = {client,spaceId:'s',pages,subscribe:()=>()=>{},snapshot:()=>0,canNavigate:true,ownerNoteId:id=>id==='b-task-0'?'b':undefined};
-    let state = {collapsed:{},showAll:{}};
+    const workspace = {client,spaceId:'s',pages,subscribe:()=>()=>{},snapshot:()=>0,canNavigate:true,open:async id=>window.openedNotes.push(id)};
     const root = createRoot(document.querySelector('#root'));
-    function Host({id}) { const [local, setLocal] = React.useState(state); return <LiveTasksSidebarView workspace={workspace} pages={pages} pageMetadata={metadata} selectedPageId={id}
+    function Host({id}) { const [local, setLocal] = React.useState({collapsed:{},showAll:{},expanded:{}}); return <LiveTasksSidebarView workspace={workspace} pages={pages} pageMetadata={metadata} selectedPageId={id}
       state={local} setState={setLocal} onOpenView={()=>{}} />; }
     window.render = id => root.render(<Host id={id}/>);
     window.dispose = () => root.unmount();
     window.enableFocus = () => { window.focusRows = [rows[0]]; window.hint({pageIds:['b-task-0'],sequence:2}); };
+    window.clearNotes = () => { rows.length = 0; window.focusRows = []; window.hint({pageIds:['b-task-0'],sequence:3}); };
     window.render('a');
   ` }, bundle: true, write: false, outdir: '/sidebar-test', format: 'iife', platform: 'browser' });
   const errors = [], console = new VirtualConsole(); console.on('jsdomError', error => errors.push(error.message));
@@ -120,30 +121,36 @@ test('live sidebar cancels old-note reads, distinguishes failure, pages rows and
   const wait = async check => { for(let i=0;i<180;i++){if(check())return;await new Promise(resolve=>setTimeout(resolve,10));}assert.ok(check(),JSON.stringify({text:doc.body.textContent,errors})); };
   try {
     dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
-    await wait(() => dom.window.releaseA);
-    assert.match(doc.querySelector('[data-task-section="note"]').textContent, /Loading tasks/);
-    dom.window.render('b');
-    await wait(() => doc.querySelector('[data-task-section="note"] [role="alert"]'));
-    dom.window.releaseA();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    assert.doesNotMatch(doc.body.textContent, /Old note task/);
+    await wait(() => doc.querySelector('[data-task-section="notes"] [role="alert"]'));
     assert.match(doc.body.textContent, /Could not load tasks/);
-    dom.window.failB = false;
-    [...doc.querySelectorAll('.entry')].find(node => node.textContent === 'Retry loading tasks').click();
-    await wait(() => doc.querySelectorAll('[data-task-section="note"] .task-row').length === 10);
-    assert.match(doc.querySelector('[data-task-section="note"]').textContent, /3 more/);
-    doc.querySelector('[data-task-section="note"] .show-more-entry').click();
-    await wait(() => doc.querySelectorAll('[data-task-section="note"] .task-row').length === 13);
+    dom.window.failNotes = false;
+    doc.querySelector('[data-task-section="notes"] .entry-interactive').click();
+    await wait(() => doc.querySelector('[data-note-id="b"]'));
+    assert.equal(doc.querySelector('[data-note-id="a"]'), null, 'a note with no open tasks is absent');
+    assert.equal(doc.querySelector('[data-note-id="inbox"]'), null, 'Inbox tasks do not become a note group');
+    assert.equal(doc.querySelector('[data-note-tasks="b"]'), null, 'notes start collapsed');
+    doc.querySelector('[data-note-id="b"] .entry').click();
+    await wait(() => dom.window.openedNotes[0] === 'b');
+    assert.equal(doc.querySelector('[data-note-tasks="b"]'), null, 'opening a note does not expand it');
+    doc.querySelector('[aria-label="Expand Banana"]').click();
+    await wait(() => doc.querySelectorAll('[data-note-tasks="b"] .task-row').length === 10);
+    assert.match(doc.querySelector('[data-note-tasks="b"]').textContent, /3 more/);
+    doc.querySelector('[data-note-tasks="b"] .show-more-entry').click();
+    await wait(() => doc.querySelectorAll('[data-note-tasks="b"] .task-row').length === 13);
     dom.window.enableFocus();
     await wait(() => doc.querySelectorAll('[data-task-section="focus"] .task-row').length === 1);
-    assert.equal(doc.querySelectorAll('[data-roving-navigation-item="note:b-task-0"]').length, 1);
+    assert.equal(doc.querySelectorAll('[data-roving-navigation-item="note:b:b-task-0"]').length, 1);
     assert.equal(doc.querySelectorAll('[data-roving-navigation-item="focus:b-task-0"]').length, 1);
-    dom.window.render('b-task-0');
-    await wait(() => doc.querySelector('[data-task-section="note"]')?.closest('.section').querySelector('.section-header__title').textContent === 'Banana');
-    assert.match(doc.querySelector('[data-task-section="note"]').closest('.section').textContent, /🍌/);
-    dom.window.render('inbox');
-    await wait(() => !doc.querySelector('[data-task-section="note"]'));
-    assert.equal(doc.querySelectorAll('[data-task-section="focus"] .task-row').length, 1);
+    for(const pageId of ['b-task-0','inbox',null]) {
+      dom.window.render(pageId);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      assert.ok(doc.querySelector('[data-note-id="b"]'), 'note groups persist across active page changes');
+    }
+    assert.match(doc.querySelector('[data-note-id="b"]').textContent, /🍌/);
+    assert.ok(dom.window.requests.every(request => request.completed === false));
+    dom.window.clearNotes();
+    await wait(() => !doc.querySelector('[data-note-id="b"]'));
+    assert.match(doc.querySelector('[data-task-section="notes"]').textContent, /No notes with open tasks/);
     assert.deepEqual(errors, []);
   } finally { dom.window.dispose?.(); dom.window.close(); }
 });

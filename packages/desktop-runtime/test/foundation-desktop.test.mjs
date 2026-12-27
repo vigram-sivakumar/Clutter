@@ -8732,10 +8732,12 @@ test('bundled task sidebar reads Core, opens the same page and advances repeat w
   await ui.wait(() => ui.active()?.querySelector('p')?.textContent === 'Note body' && ui.events.some(e => e.event === 'ready'));
   ui.doc.querySelector('[role="tab"][aria-label="Tasks"]').click();
   const rows = () => ui.doc.querySelectorAll('.sidebar [data-task-id="task"]');
+  await ui.wait(() => ui.doc.querySelector('[data-note-id="note"]'));
+  ui.doc.querySelector('[data-note-id="note"] button[aria-label="Expand Product review"]').click();
   await ui.wait(() => rows().length === 2);
   assert.equal(ui.doc.querySelector('[data-task-section="focus"] [data-task-id="undated"]'), null);
   assert.equal([...ui.doc.querySelectorAll('.sidebar__navigation .entry__content')].map(node => node.textContent).join('|'), 'New task|Inbox|Today|Week|Tasks');
-  const noteRow = () => ui.doc.querySelector('[data-task-section="note"] [data-task-id="task"]');
+  const noteRow = () => ui.doc.querySelector('[data-note-tasks="note"] [data-task-id="task"]');
   noteRow().querySelector('.entry').click();
   await ui.wait(() => ui.active()?.querySelector('p')?.textContent === 'Task body');
   const retained = ui.active();
@@ -8753,7 +8755,7 @@ test('bundled task sidebar reads Core, opens the same page and advances repeat w
   assert.equal(saved.task.completed, false); assert.notEqual(saved.task.due.date, '2000-01-12');
   assert.equal(saved.task.noteId, note.pageId); assert.equal(saved.content.value.content[1].content[0].text, 'Pending task body');
   assert.equal(ui.active(), retained); assert.equal(rows().length, 1);
-  assert.equal(ui.doc.querySelector('[data-task-section="note"]')?.closest('.section').querySelector('.section-header__title').textContent, 'Product review');
+  assert.equal(ui.doc.querySelector('[data-note-id="note"] .sidebar__note-title')?.textContent, 'Product review');
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
   assert.deepEqual(ui.errors, []);
 });

@@ -319,15 +319,21 @@ page. This adds Week to the earlier four-item navigation. All view-page layouts
 are deferred; the user authorised live sidebar wiring after the example. Separate Upcoming and a
 manually curated Focus list are not included.
 
-Below navigation, reuse the sidebar section with the current note's title and
-its actual icon/emoji/image as the heading, without an extra “Current note”
-label. Its rows show the note's tasks. The following **Focus** section shows
-incomplete tasks due today and overdue. The sections are collapsible and show incomplete tasks; Focus puts overdue
-first using Core facts. A task may appear in both sections and completing either
-updates that identity. A task page retains its owning note as context; collection
-views and Inbox task pages hide the note section. Empty note: “No open tasks”;
-empty Focus: “You’re all clear for today”. Loading/failure are distinct. Detailed
-day/week page interactions remain deferred.
+Below navigation, **Focus** shows incomplete tasks due today and overdue, with
+Core's overdue facts putting overdue first. The following **Notes** section lists
+only notes in the current Space containing open tasks. This replaces the earlier
+active-note section (confirmed 27 December 2026). Notes remain listed across page
+navigation. Each row shows its own title/icon/emoji/image; clicking its title opens
+the note, while its separate caret expands/collapses the tasks. Notes start
+collapsed, ordered by the shared name sort. A last open task completing removes
+its note from the section; repeating tasks stay while incomplete. Inbox tasks are
+excluded from Notes and may still appear in Focus.
+
+Both sections are collapsible; expanded note tasks reuse the shared capped list.
+Task titles open the same task page and checkboxes complete that task through Core.
+A task may appear in Focus and under its note, with both reflecting accepted state.
+Empty Notes says “No notes with open tasks”; empty Focus says “You’re all clear
+for today”. Loading/failure stay distinct. Day/week page layouts remain deferred.
 
 New task defaults to Inbox and offers a note destination in the current Space,
 a title and optional due date. The shared calendar picker offers optional time

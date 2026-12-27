@@ -17,7 +17,7 @@ export async function readSidebarTasks(client, spaceId, filter, context, isCurre
 }
 
 /** Transient read projections; accepted hints/index changes and the shared clock invalidate them. */
-export function useSidebarTasks({ workspace, noteId, pages, pageMetadata, now, timeZone }) {
+export function useSidebarTasks({ workspace, pages, pageMetadata, now, timeZone }) {
   const { client, spaceId } = workspace;
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
@@ -26,8 +26,8 @@ export function useSidebarTasks({ workspace, noteId, pages, pageMetadata, now, t
   useEffect(() => {
     let current = true;
     const context = { now: new Date(now).toISOString(), timeZone };
-    for (const [section, filter] of [['focus', { type: 'focus' }], ...(noteId ? [['note', { type: 'note', noteId }]] : [])]) {
-      const key = section === 'note' ? noteId : spaceId;
+    for (const [section, filter] of [['focus', { type: 'focus' }], ['notes', { type: 'all' }]]) {
+      const key = spaceId;
       setState(previous => ({ ...previous, [section]: { key, status: 'loading', rows: previous[section]?.key === key ? previous[section].rows : [] } }));
       readSidebarTasks(client, spaceId, filter, context, () => current).then(rows => {
         if (current) setState(previous => ({ ...previous, [section]: { key, status: 'ready', rows } }));
@@ -36,8 +36,8 @@ export function useSidebarTasks({ workspace, noteId, pages, pageMetadata, now, t
       });
     }
     return () => { current = false; };
-  }, [client, spaceId, noteId, pages, pageMetadata, now, timeZone, revision]);
+  }, [client, spaceId, pages, pageMetadata, now, timeZone, revision]);
   const pending = { status: 'loading', rows: [] };
-  return { note: state.note?.key === noteId ? state.note : pending,
+  return { notes: state.notes?.key === spaceId ? state.notes : pending,
     focus: state.focus?.key === spaceId ? state.focus : pending, refresh };
 }

@@ -186,6 +186,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
   const [tasksState, setTasksState] = useState(() => ({
     collapsed: {},
     showAll: {},
+    expanded: {},
   }));
   const [tagsState, setTagsState] = useState({
     collapsed: {},

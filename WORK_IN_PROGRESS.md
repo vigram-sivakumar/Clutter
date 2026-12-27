@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  the user-authorised breadcrumb/sidebar chrome relocation and gutter hover change.
+  the approved Notes-with-open-tasks section below Focus.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **chrome changes published; earlier task qualification blockers retained**.
+- Current phase: **task Notes section implemented; publication pending; earlier qualification blockers retained**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -59,15 +59,14 @@ Five navigation entries, in order (Week added by the user during sidebar design)
 
 Below navigation:
 
-- Reuse the existing sidebar section with the active note's **own title and
-  icon/emoji/icon image** as its heading. Do not add “Current note” above it.
-  Its rows show that note's tasks. Update when the active note changes.
-- **Focus** shows incomplete tasks due today and overdue. It is automatic,
-  not the earlier proposal of a manually curated/pinned list.
-- No separate Upcoming entry, saved views, task lists/projects, manual Focus
-  feature or additional navigation is implied by the competitor research.
-- Proposed empty-state/order/duplicate-row details remain in the questions
-  below; the conversation did not explicitly accept every earlier suggestion.
+- **Focus** comes first and shows incomplete tasks due today and overdue, using
+  Core facts and overdue-first presentation.
+- **Notes** follows Focus and lists only notes with open tasks in the current
+  Space, independent of the active page. Each note has its own title/icon and
+  starts collapsed; title opens the note, a separate caret expands tasks.
+- Completing the last open task removes its note from this section. Inbox tasks
+  remain outside Notes. Both presentations act on the same task identity.
+- No separate Upcoming, saved views, projects or manual Focus feature is implied.
 
 ### Task identity, placement and page content
 
@@ -753,3 +752,51 @@ availability was preserved, rather than implementing their deferred features.
 The separate task creation/view-page design deferral and earlier task/browser/
 peer blockers remain. This handoff records publication only; production source
 is unchanged. No merge or force update.
+
+
+### Task Notes section — approved 27 December 2026
+
+User replaces the current-note context with a persistent **Notes** section below
+Focus and confirms **only notes with open tasks in the current Space**. Clicking
+a note opens it; a separate caret expands its tasks. Task title/checkbox retain
+the existing task-page/completion path. Navigation between pages must not hide
+the list. Standing instruction remains push the work and do not run tests.
+Baseline `0cc6d8ea`, clean and identical to connected Git.
+
+| Impact | Existing owner / change |
+| --- | --- |
+| Reads | Core task.list all+completed:false supplies task membership/ownership; Focus keeps its Core filter/date facts. Existing paginated, cancellable feature read hook now reads Space notes' open tasks rather than the active-note filter. Inbox tasks stay out of Notes. No per-note request fan-out, body copy or Core/schema change. |
+| Groups | Transient taskNoteGroups joins task.noteId with existing accepted page/metadata projections and shared date titles; shared sortResources names order notes. A last open task completing removes its group on accepted refresh. |
+| Controls | Existing Entry opens the note, a sibling Caret expands it, avoiding nested interactive controls. Shared roving navigation/navigateTreeRow own focus and hierarchy keys; Caret gains the same optional navigationId integration already used by Checkbox. Existing task commands and retained contexts are unchanged. |
+| Composition | Focus first, Notes second. Note rows start collapsed and reuse actual icons/media. Existing show-more control caps notes, Focus and each expanded note's tasks. Update samples, stories, affected fixtures and durable UX docs without executing tests or builds. |
+
+Read shared Entry/Checkbox/Caret/Button/AppIcon/media, section/view, empty/error
+and show-more owners and their live Tasks/Notes/Folder callers, existing roving
+and hierarchy helpers, date owner and shared resource sorter usage before wiring.
+No notifications, creation form or view-page layout work; no token/theme changes.
+
+
+### Task Notes implementation/source review
+
+Implemented the approved Notes section below Focus. It reads all open tasks
+through the existing Core filter, groups by note ownership and joins existing
+page metadata for actual titles/media. The shared sorter gets typed page IDs
+for stable equal-title ordering. Removed the active-page/owner-note read dependency,
+so notes stay listed on note, task, Inbox and collection navigation. Completion
+of a last open task removes the accepted group; no local completion state.
+
+The note opener and trailing caret are sibling controls, as with task checkboxes,
+so there is no interactive button inside another interactive button. Expansion
+is window-local UI state; arrow hierarchy policy and focus remain with existing
+navigateTreeRow/useRovingNavigation. Caret's optional navigationId follows the
+existing Checkbox pattern; its default callers keep their behaviour. Task commands
+and WindowWorkspace navigation remain unchanged. Note, Focus and child task
+lists use the existing cap/show-more entry and existing date/media owners.
+
+Updated durable UX/architecture, samples and existing Storybook/bundled component
+fixture expectations for expansion, note opening, Space-wide membership, Inbox
+exclusion and persistence across navigation. These checks were **not run**. No
+tests, builds, typecheck, boundaries, hook lint, browser or native execution, as
+requested. Source/diff/reference review only; no new Core/schema/store/history,
+dependency, timer, notification or theme/token change. Prior test results do not
+qualify this slice. Publish with [skip ci], no workflow dispatch or merge.

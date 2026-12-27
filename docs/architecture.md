@@ -424,6 +424,14 @@ paging reads without rescheduling anything. Identity-keyset pagination defaults
 to50 and caps at100, with per-row revisions rather than a historical snapshot
 across requests. Sidebar display order and Today section layout remain UI work.
 
+The Tasks sidebar reads open tasks through this same all/Focus catalogue. Its
+transient Notes groups join task.noteId to the existing page/metadata projections,
+exclude Inbox placement and use the shared name sorter/date presentation. They
+do not depend on the active page. Note opening stays with WindowWorkspace; task
+completion/conversion stays with the retained EditorWorkspace command queue.
+Sibling note opener/caret controls delegate hierarchy keys and focus to existing
+shared navigation; no new body, membership index or semantic history owner.
+
 ## Shared recurrence calculation
 
 `DateValue` is Core's single calendar-day/fixed-instant-and-zone value; task due
