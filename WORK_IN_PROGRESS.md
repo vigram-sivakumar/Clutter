@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **task Notes section implemented; publication pending; earlier qualification blockers retained**.
+- Current phase: **task Notes section published; earlier qualification blockers retained**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -800,3 +800,21 @@ tests, builds, typecheck, boundaries, hook lint, browser or native execution, as
 requested. Source/diff/reference review only; no new Core/schema/store/history,
 dependency, timer, notification or theme/token change. Prior test results do not
 qualify this slice. Publish with [skip ci], no workflow dispatch or merge.
+
+
+### Task Notes publication handoff
+
+Source `b4d3eb5064693a5e2fc65450c643e8357fbd88f7`, tree
+`c9c814079acfe747b2bde993dd55aa1c2bcdb2ec`, published from `0cc6d8ea`.
+All13 staged blobs and the complete tree matched the reviewed candidate. Compare
+was one commit ahead, zero behind, with exactly those paths; expected-head
+non-forced update and local fetch/fast-forward succeeded. Local/remote matched
+and the worktree was clean. No merge or history rewrite.
+
+No tests/builds/check suites were run, under the standing user instruction. The
+[skip ci] source commit had zero Actions runs in the publication read. Existing
+stories/fixtures express the new contract but have not been executed. This
+ledger-only handoff leaves production unchanged. Notes now replaces current-note
+context below Focus; only notes with open tasks in this Space are shown, with
+independent open/expand controls. Creation form and task-view page layouts remain
+deferred; earlier qualification limits stay recorded at their original scope.
