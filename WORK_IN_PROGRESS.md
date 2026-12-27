@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **chrome changes implemented; publication pending; earlier task qualification blockers retained**.
+- Current phase: **chrome changes published; earlier task qualification blockers retained**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -733,3 +733,23 @@ retain the existing task creation/view-page deferral and earlier blockers.
 The source commit uses `[skip ci]` to honour the no-tests instruction for the
 existing push-triggered runtime workflow as well. Workflow configuration is
 unchanged. No Actions workflow is manually dispatched.
+
+
+### Chrome publication handoff
+
+Source `c9c71d62a4f6034350038ef8a7eed30a4f472fd9`, tree
+`ddee1502a9532ed1e8d014b15a0fbd1ec3b20766`, published from `002e56bb`.
+All22 staged blobs, the retired Help file deletion and full tree matched the
+reviewed candidate. Compare was exactly one commit ahead/zero behind across
+23 intended paths. Expected-head, non-forced publication succeeded. Local
+fetch/fast-forward reached the same remote commit/tree with clean worktree.
+The commit includes [skip ci]; a subsequent Actions read returned zero runs
+for that source SHA. No test, build, typecheck, lint, boundary or browser
+execution was performed for this slice, as explicitly instructed.
+
+All requested layout changes are implemented and source-reviewed; runtime and
+native presentation have not been verified. Trash and Help destination
+availability was preserved, rather than implementing their deferred features.
+The separate task creation/view-page design deferral and earlier task/browser/
+peer blockers remain. This handoff records publication only; production source
+is unchanged. No merge or force update.
