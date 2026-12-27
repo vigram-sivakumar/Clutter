@@ -89,8 +89,9 @@ supersedes the earlier separate-occurrence/new-empty-body policy.
 Monthly schedule approved 27 December 2026: due on the 12th, completed on the
 15th, next due on the 12th of the following month. The original deadline remains
 the 12th in completion evidence; the next active deadline advances. Do not shift
-the monthly anchor to completion day. Multiple missed periods, shorter months
-and yearly leap-day cases remain unresolved by this example.
+the monthly anchor to completion day. For a shorter month, use its last valid
+day and retain the original anchor: 31 January → 28/29 February → 31 March.
+Multiple missed periods and yearly leap-day cases remain unresolved.
 
 The completion-history representation is not yet agreed; do not infer separate
 editable task pages or silently lose completion evidence. Rule vocabulary,

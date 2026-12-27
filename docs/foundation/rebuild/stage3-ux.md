@@ -350,7 +350,9 @@ Repeat schedule clarification — 27 December 2026: for a monthly task due on th
 12th and completed on the 15th, the next deadline is the 12th of the following
 month. Late completion does not shift its monthly day to the 15th. Preserve the
 original deadline in completion evidence; do not confuse it with the next active
-deadline. This example does not resolve multi-period misses or short-month days.
+deadline. Short-month policy is also approved: use the last valid day when the
+original day is missing, then return to the original day in a later month
+(31 January → 28/29 February → 31 March). Multiple missed periods remain open.
 
 Use one optional due date and optional time. Same-task/body-preserving repeat
 supersedes the older empty-body recurrence model; see the current

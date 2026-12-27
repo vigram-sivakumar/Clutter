@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **repeat UX/library review; monthly day anchor confirmed**.
+- Current phase: **repeat UX/library review; monthly anchor and short-month policy confirmed**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -115,8 +115,9 @@ Below navigation:
   Same task/page/link, no fresh empty page or duplicate body each occurrence.
 - Monthly anchor confirmed: due on the 12th, completed on the 15th, next due
   on the 12th of the following month. Completion does not shift the monthly day.
-  Preserve the original deadline in completion evidence. Do not infer shorter
-  month or multi-period-miss handling from this example.
+  Preserve the original deadline in completion evidence. Short-month policy is
+  confirmed: use the last valid day, then restore the original anchor (31 January
+  → 28/29 February → 31 March). Multi-period misses remain open.
 - Official reference: https://help.superlist.com/en/articles/78873-repeating-tasks
   says all task details persist and the completed task reopens with a new due
   date. This supports the chosen model, not every recurrence edge case below.
@@ -147,7 +148,7 @@ Before the affected implementation slice (one question at a time):
 | Missed repeats | Monthly original-day anchor confirmed (12th completed 15th → 12th next month). Multiple-period misses and other frequencies remain open. |
 | History and undo | Separate completion records versus body snapshots; daily past/completed presentation; undo must restore next-date advancement consistently. No duplicate editable occurrence body. |
 | Body checkboxes | Preserving their state proposed; reset/propagation is not approved. No semantic subtasks implied. |
-| Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed original-instant preservation is approved. Wall-time-to-instant ambiguity handling for future picker, recurrence DST/monthly 29/30/31, end-repeat and rule edits remain open. Reuse date-only/instant distinctions. |
+| Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed original-instant preservation is approved. Wall-time-to-instant ambiguity handling for future picker, recurrence DST, yearly leap days, end-repeat and rule edits remain open; monthly shorter-month fallback is approved. Reuse date-only/instant distinctions. |
 | Context/Focus rows | Empty states, completed visibility, duplicate task in both sections, order, click/checkbox actions, active task-page context and long/untitled note headings. |
 | Today page | Exact day browsing, overdue placement and completed history. Same Core date policy as Focus; no UI-only competing classification. |
 | Inbox membership | Outside-note location is agreed; dated tasks remaining in Inbox is the proposed consequence, not a separate “processed” status. |
@@ -223,11 +224,11 @@ Calendar/icon/user changes are retained. Due Core is implemented; repeat,
 discovery and graphical creation/Move/date/sidebar remain to implement. Live unavailable states must remain
 honest; no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** settle monthly short-month behaviour before recurrence code:
-for a 31st-of-month task, use February’s last day and return to 31st in March,
-or skip the shorter month? The monthly 12th/15th example is now confirmed. No repeat code started. Date Core is published. Timed-deadline decision/plan already published
-at `13b55539af433e7c07bdc46129a0d2345bb7bf93`. Repeat, discovery and picker remain
-separate slices; do not infer their unresolved choices. No merge authorised.
+**Next action:** settle multiple missed periods: for a monthly task due on
+12 January but completed on 15 March, should the next deadline be 12 April,
+skipping the missed months? The ordinary monthly anchor and short-month rules
+are confirmed. No recurrence code started. Date Core remains published. Repeat,
+discovery and picker remain separate slices; no merge authorised.
 
 ## Published task movement checkpoint
 
@@ -329,8 +330,8 @@ Source `92f80301ac163d0282f3d7a99f480dd2e18c296e`, parent
 Compare was one commit ahead with the exact paths; expected-head non-forced
 update succeeded. Local checkout fast-forwarded to the same source/tree and was
 clean before this ledger-only handoff. No tested production code changes in it.
-The monthly advancement example is confirmed. The next pause is short-month
-behaviour and the remaining recurrence rules, not a failing check. Date
+The monthly anchor and short-month rules are confirmed. The next pause is
+multiple missed periods and the remaining recurrence rules, not a failing check. Date
 picker/task discovery/graphical controls and notifications remain outside this
 slice; no merge or unrelated feature started.
 
@@ -340,7 +341,7 @@ Started from clean published handoff 935f657a. User confirmed “Next month” a
 the explicit 12th/15th/monthly question; record the original monthly-day anchor,
 not a general after-completion interval. No recurrence code, schema or dependency
 changed. Completion-history representation and multiple missed periods remain
-open. Next product question is the 31st/February boundary.
+open. The 31st/February boundary was subsequently approved below.
 
 The lock contains UI-only date-fns 4.4.0 and no installed rrule/Temporal/tz
 recurrence dependency; Core has no runtime dependency. Consulted Context7 primary
@@ -352,3 +353,17 @@ public integration. Candidate research only: no package selected/installed and
 no custom fallback. Verify the eventual public API and pinned version after the
 product edge rule is agreed. Doc-only diff check is the relevant verification;
 prior 61-case due qualification remains at its recorded source scope.
+
+### Monthly short-month decision — 27 December 2026
+
+Started from clean 29bf183a. User answered “Yeah” to using February’s last day
+for a task repeating on the 31st, then restoring the 31st in March. Updated the
+existing product/UX authorities; the monthly anchor remains original, not the
+clamped February day. No inference about yearly leap days or multiple misses.
+
+Read the actual public RRule README via its primary repository: bymonthday,
+bysetpos and after are documented public options/methods. This improves the
+candidate evidence beyond the earlier internal-source extracts, but is not a
+pinned package selection or an executed recurrence proof. No dependency,
+recurrence implementation or custom fallback added. Next product question is
+multiple missed months; diff check is the relevant doc-only verification.
