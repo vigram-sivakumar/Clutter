@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **first Core slice implemented and source-reviewed; publication next**. Canonical
+- Current phase: **first Core slice published at 6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5**. Canonical
   Inbox task state, guarded completion and human/named peer conveniences only;
   destination-aware placement/move, date/repeat, discovery and UI remain later.
 - User authorised audit publication and the first Core implementation slice
@@ -214,8 +214,9 @@ then succeeded with no lock changes. Audit publication is `4b5d18c9`; its seven
 baseline test results are not claims about the new task slice. See the existing
 implementation plan and archived ledger at that checkpoint for exact commands.
 
-**Next action:** publish this reviewed first Core slice with its scoped results,
-then take up atomic selected-note creation/placement.
+**Next action:** implement atomic selected-note task creation/placement through
+existing PageOperations/root planning and storage guards, preserving the published
+Inbox foundation. Agree any new destination/body UX before its affected slice.
 Recurrence/time/empty-state UX questions remain for their affected slices.
 No merge authorised.
 
@@ -234,7 +235,7 @@ is added by this slice. Shared date and UI library integration work is deferred.
 
 ### First Core slice status and evidence
 
-Implemented and source-reviewed, ready for the authorised publication:
+Implemented, source-reviewed and published at `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`:
 
 - Core TaskState replaces TaskPlacement and admits paired null Inbox placement;
   no parallel alias/setter. Creation saves initial state, completion/reopen uses
@@ -289,6 +290,9 @@ Implemented and source-reviewed, ready for the authorised publication:
   browser/axe/icon geometry or macOS presentation pass is claimed.
 - Final typecheck/boundaries passed (465 sources); exact diff, related paths
   and local documentation links reviewed. 21 changed paths include one token
-  value correction, no native or dependency-lock changes. Publication must
-  compare all blobs/tree and use an expected-head non-forced branch update;
-  capture its resulting SHA at the next ledger update, not by self-reference.
+  value correction, no native or dependency-lock changes. All 21 remote blobs
+  and tree beefc193a3f04d2c857a46fd8160d5fc36218b57 matched the local staged
+  candidate. Compare was exactly one ahead of audit 4b5d18c9 with those paths;
+  expected-head non-forced update and resulting remote ref verified. Local
+  checkout fast-forwarded to exact 6b17a50b and was clean. This final handover
+  edit is ledger-only and does not change the tested source or claim new tests.
