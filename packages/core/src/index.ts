@@ -15,3 +15,5 @@ export * from './media-reference.ts';
 export { resolveFolderStatuses } from './folder-lifecycle.ts';
 
 export { projectPageSummary } from './page-fields.ts';
+
+export * from './task-dates.ts';

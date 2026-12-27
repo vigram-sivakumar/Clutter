@@ -85,13 +85,17 @@ test('backend builds independently of docs and its accepted root matches browser
       );
     const command = `
       import { qualifiedEngine } from ${JSON.stringify(pathToFileURL(outfile).href)};
-      const rows = ['note','task','inbox','completed-inbox','inline'].map(variant => {
+      const rows = ['note','task','inbox','completed-inbox','inline','date-inbox','time-inline'].map(variant => {
         const kind=variant === 'note' ? 'note' : 'task';
         let accepted=qualifiedEngine.create('page',kind,${JSON.stringify(content)});
         if (variant === 'inbox' || variant === 'completed-inbox')
           accepted=qualifiedEngine.withTaskState(accepted,{noteId:null,blockId:null,active:true,completed:variant === 'completed-inbox',pageEnabled:true});
         if (variant === 'inline')
           accepted=qualifiedEngine.withTaskState(accepted,{noteId:'owner',blockId:'slot',active:true,completed:false,pageEnabled:false});
+        if (variant === 'date-inbox')
+          accepted=qualifiedEngine.withTaskState(accepted,{noteId:null,blockId:null,active:true,completed:false,pageEnabled:true,due:{type:'date',date:'2026-12-27'}});
+        if (variant === 'time-inline')
+          accepted=qualifiedEngine.withTaskState(accepted,{noteId:'owner',blockId:'slot',active:true,completed:false,pageEnabled:false,due:{type:'time',at:'2026-12-27T03:30:00.000Z',timeZone:'Asia/Kolkata'}});
         const corrupt={...accepted,bytes:Buffer.from(accepted.bytes)};
         corrupt.bytes[corrupt.bytes.length-1]^=1;
         let rejected=false;

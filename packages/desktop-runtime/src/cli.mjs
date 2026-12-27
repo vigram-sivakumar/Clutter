@@ -442,19 +442,29 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const pages = program.command('pages').description('Create, list, read, edit and duplicate saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
+  const taskDueOptions = command => command.option('--due <day>', 'Due calendar day (YYYY-MM-DD), without a time')
+    .option('--due-at <utc>', 'Fixed UTC deadline (YYYY-MM-DDTHH:mm:ss.sssZ)')
+    .option('--time-zone <zone>', 'Original named time zone, required with --due-at');
+  const taskDueInput = options => {
+    if (options.due !== undefined && options.dueAt !== undefined) throw failure('INVALID_ARGUMENT', 'Choose --due or --due-at.');
+    if ((options.dueAt !== undefined) !== (options.timeZone !== undefined)) throw failure('INVALID_ARGUMENT', 'Use --due-at and --time-zone together.');
+    return options.due !== undefined ? { type: 'date', date: options.due }
+      : options.dueAt !== undefined ? { type: 'time', at: options.dueAt, timeZone: options.timeZone } : undefined;
+  };
   const tasks = program.command('tasks').description('Create, move and complete tasks; use pages read/edit for their content');
-  action(pageOptions(tasks.command('create [title]').description('Create a page-ready task in Inbox or append it to a note'))
+  action(taskDueOptions(pageOptions(tasks.command('create [title]').description('Create a page-ready task in Inbox or append it to a note')))
     .option('--body <text>', 'Plain text task body, one paragraph per line')
     .option('--note <id>', 'Destination note in this Space; Inbox when omitted')
     .option('--note-head <hash>', 'Destination content head from pages read; required with --note, keep on retry')
     .option('--page-id <id>', 'Explicit stable task ID; otherwise derived from the Space and operation ID'), async ([title], options) => {
     if (Boolean(options.note) !== Boolean(options.noteHead)) throw failure('INVALID_ARGUMENT', 'Use --note and --note-head together.');
+    const due = taskDueInput(options);
     const space = await target(options.space, options);
     const command = base('page.create', options, space.spaceId);
     const pageId = options.pageId ?? 'task-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex');
     const inNote = options.note ? { noteId: options.note, expectedHead: options.noteHead,
       blockId: 'task-block-' + createHash('sha256').update(space.spaceId + '\0' + command.operationId).digest('hex') } : undefined;
-    result(await execute({ ...command, pageId, kind: 'task', ...(inNote ? { inNote } : {}),
+    result(await execute({ ...command, pageId, kind: 'task', ...(inNote ? { inNote } : {}), ...(due ? { due } : {}),
       content: plainPageContent(title ?? '', options.body), properties: {} }));
   }, true);
   for (const [name, completed] of [['complete', true], ['reopen', false]]) {
@@ -464,6 +474,14 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       result(await execute({ ...base('task.update', options, space.spaceId), pageId, expectedHead: options.head, completed }));
     }, true);
   }
+  action(taskDueOptions(pageOptions(tasks.command('due <task>').description('Set or clear the due date/time without changing the task body')))
+    .requiredOption('--head <hash>', 'Current task head; retain all inputs on retry')
+    .option('--clear', 'Remove the due date and time'), async ([pageId], options) => {
+      if ([options.due !== undefined, options.dueAt !== undefined, !!options.clear].filter(Boolean).length !== 1)
+        throw failure('INVALID_ARGUMENT', 'Choose exactly one of --due, --due-at or --clear.');
+      const due = taskDueInput(options), space = await target(options.space, options);
+      result(await execute({ ...base('task.update', options, space.spaceId), pageId, expectedHead: options.head, due: options.clear ? null : due }));
+    }, true);
   action(pageOptions(tasks.command('move <task>').description('Move the same task to Inbox or a note, in this Space or another'))
     .requiredOption('--head <hash>', 'Current task head; retain all inputs on uncertain retry')
     .option('--from-note <id>', 'Current owning note; omit when the task is in Inbox')

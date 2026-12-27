@@ -345,6 +345,37 @@ presentation acceptance. Publication status is in the active ledger. Existing
 inline conversion/history and broader lifecycle qualification retain their own
 recorded scope. No notifications, due/repeat or nesting expansion is included.
 
+### Due date/time Core — 27 December 2026
+
+Approved date-only next-local-day overdue, undated never-overdue and fixed UTC
+instant/original-zone preservation during travel. This slice adds optional
+TaskState.due with strict date or time variants and extends existing page.create
+(task-only) and task.update (null clears). No schema/table or new writer. Existing
+accepted roots omit due without rewriting; codecs/client validate the same field.
+Selected-note creation now retains the provided task state when assigning its
+placement, preserving due. Completion/conversion/move/copy retain it through
+existing owners. Body editor updates cannot forge semantic due state.
+
+Native Date/Intl public APIs cover UTC validation, named-zone validation and
+Gregorian local-day extraction. taskDueStatus is pure Core classification with
+explicit now/current zone, no timer, stored flag, UI dependency or label policy.
+It excludes completed/inactive tasks from active overdue facts. UI clock, calendar
+formatting and date-fns placement remain unchanged. Wall-time-to-instant input
+resolution and recurrence DST/missed-date/monthly/history decisions remain later.
+
+Human tasks create/due uses --due or --due-at plus --time-zone, with --clear only
+for updates. Existing named/generic tools expose the same catalogue; no new tool
+count. Set/clear retain opaque operation identity, heads, body and history. Repeat,
+discovery and graphical date/creation/Move controls are not implemented here.
+On Node24.24.0/Linux, 32 model/codec/move/template, 22 focused runtime/MCP, 4
+editor, 2 installed CLI/MCP and 1 emitted-app cases passed (61 distinct affected
+cases). This covers local midnight/DST/year/travel classification, guarded
+persistence/replay/reopen, placement/copy/conversion, invalid inputs and semantic
+scope refusal, plus a retained dirty body during a peer due update. Typecheck
+and 467-source boundaries pass. No full-suite rerun, native/real-browser, picker,
+repeat or live-task-view acceptance is inferred. Publication checkpoint is in
+the branch ledger.
+
 ## Integration and acceptance
 
 React owns the surrounding UI. ProseMirror owns the editable document DOM.

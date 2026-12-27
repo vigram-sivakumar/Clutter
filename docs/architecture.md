@@ -382,8 +382,14 @@ task/source/destination notes in both Spaces. Only the transferred task becomes
 unavailable in source windows. Accepted task-owner changes notify retained page
 breadcrumbs/read-only state even if the list has already published the same head.
 Human tasks move, raw/generic peers and named clutter_task_move share the command.
-Due/repeat, discovery and graphical creation/Move/sidebar wiring remain later
-slices. Future initiating-page navigation must use existing guarded Space/window
+TaskState now carries optional due: a date-only calendar day or fixed UTC
+instant/original named zone. Existing page.create/task.update owns set/clear,
+including selected-note creation, without extra tables or writers. Both codecs
+validate the shared state; old roots omit due unchanged. Core taskDueStatus takes
+explicit now/current zone and derives dueToday/overdue using native Date/Intl;
+no timer or overdue flag is stored. UI date-fns/formatting/clock ownership is
+unchanged. Repeat, discovery and graphical creation/Move/date/sidebar wiring
+remain later slices. Future initiating-page navigation must use existing guarded Space/window
 switching; an external transfer never switches unrelated windows.
 See the [current source audit and proposed slices](foundation/rebuild/stage3-implementation-plan.md#tasks-milestone--27-december-2026-architecture-audit).
 Do not introduce a new task service, note role, copied body, independent

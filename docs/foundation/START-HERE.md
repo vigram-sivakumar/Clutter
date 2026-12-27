@@ -109,7 +109,12 @@ in one profile transaction. Host settlement protects task and note edits in both
 Spaces; same-Space task pages retain the mounted editor and accepted owner state.
 Human tasks move and named clutter_task_move use the same command. Graphical
 Move/creation and initiating cross-Space navigation are not wired by that Core
-slice. Due date/time, repeat, discovery and task UI remain subsequent slices. Task blocks retain existing inline editing/history;
+slice. Due date/time Core now supports optional calendar-only or UTC/original-zone
+task state, guarded create/set/clear through page.create/task.update and human
+CLI due options. Core classification takes an explicit current instant/zone;
+undated tasks never become overdue and travel preserves timed deadlines. Older
+undated roots remain unchanged. Repeat, discovery and graphical date/task UI
+remain subsequent slices. Task blocks retain existing inline editing/history;
 task pages remain their own kind rather than a note role. No notifications or
 task nesting was introduced. The live Task card/sidebar remain unavailable.
 

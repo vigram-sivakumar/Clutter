@@ -1,5 +1,5 @@
 // Compile-time API regression checks. Never a runtime composition entry.
-import type { Command, PageContent, TaskState } from './contracts.ts';
+import type { Command, PageContent, TaskState, TaskDue } from './contracts.ts';
 const read: Command = {
   apiVersion: 1,
   spaceId: 's',
@@ -28,3 +28,11 @@ const invalidInbox: TaskState = { ...inbox, blockId: 'slot' };
 // @ts-expect-error Inbox cannot have inline presentation
 const inlineInbox: TaskState = { ...inbox, pageEnabled: false };
 void [inbox, invalidInbox, inlineInbox];
+
+const dateDue: TaskDue = { type: 'date', date: '2026-12-27' };
+const timeDue: TaskDue = { type: 'time', at: '2026-12-27T03:30:00.000Z', timeZone: 'Asia/Kolkata' };
+// @ts-expect-error a timed deadline retains its original zone
+const missingZone: TaskDue = { type: 'time', at: '2026-12-27T03:30:00.000Z' };
+// @ts-expect-error a date-only value has no time zone
+const mixedDue: TaskDue = { type: 'date', date: '2026-12-27', timeZone: 'UTC' };
+void [dateDue, timeDue, missingZone, mixedDue];

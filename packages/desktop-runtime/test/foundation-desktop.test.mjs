@@ -8673,3 +8673,35 @@ test('bundled task moves settle both Spaces, retain an open Inbox page and relea
   assert.equal((await rpc({ method: 'page.read', spaceId: source.spaceId, pageId: task.pageId })).error.code, 'NOT_FOUND');
   for (const view of [a, b, taskView]) assert.deepEqual(view.errors, []);
 });
+
+test('bundled task due updates rebase retained body edits without losing the fixed instant or original zone', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'task-due-profile') });
+  sessions.push(dir);
+  const m = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const rpc = async input => JSON.parse((await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }))).out);
+  const command = async input => { const result = await rpc(input); assert.equal(result.ok, true, JSON.stringify(result)); return result.value; };
+  const space = await command({ method: 'space.create', name: 'Due tasks', operationId: 'space' }), spaceId = space.spaceId;
+  await command({ method: 'page.create', spaceId, pageId: 'dated-task', kind: 'task', operationId: 'create', content: pageContent('Review', 'Original body'),
+    properties: {}, due: { type: 'date', date: '2026-12-27' } });
+  const ui = renderBundledBrowser({ url: owner.url, spaceId: m.spaceId, initialSpaceId: spaceId, initialPageId: 'dated-task',
+    windowId: 'due-task-window', bootNonce: 'due-task', token: m.tokens.ui });
+  t.after(async () => { await control(dir, { failSaves: false, failProtection: false }); ui.dom.window.close(); });
+  await ui.wait(() => ui.active()?.querySelector('p')?.textContent === 'Original body' && ui.events.some(e => e.event === 'ready'));
+  const retained = ui.active();
+  await control(dir, { failSaves: true, failProtection: true });
+  await ui.type('Pending body kept');
+  const read = () => command({ method: 'page.read', spaceId, pageId: 'dated-task' });
+  const initial = await read(), due = { type: 'time', at: '2026-12-27T03:30:00.000Z', timeZone: 'Asia/Kolkata' };
+  const update = { method: 'task.update', spaceId, pageId: 'dated-task', expectedHead: initial.head, operationId: 'peer-due', due };
+  const accepted = await command(update); assert.deepEqual(await command(update), accepted);
+  assert.equal(retained.querySelector('p').textContent, 'Pending body kept');
+  await control(dir, { failSaves: false, failProtection: false });
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  await ui.dom.window.clutterWindow.resume();
+  const saved = await read(); assert.deepEqual(saved.task.due, due); assert.equal(saved.content.value.content[1].content[0].text, 'Pending body kept');
+  assert.equal(ui.active(), retained);
+  await command({ method: 'task.update', spaceId, pageId: 'dated-task', expectedHead: saved.head, operationId: 'clear', due: null });
+  assert.equal((await read()).task.due, undefined);
+  await ui.wait(() => retained.getAttribute('contenteditable') === 'true');
+  assert.deepEqual(ui.errors, []);
+});

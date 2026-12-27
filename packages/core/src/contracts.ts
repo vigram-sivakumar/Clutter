@@ -322,18 +322,39 @@ const editorApply = object({
   update: binary,
   generation: sequence,
 });
+const utcTimestamp = scalar<string>(
+  { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' },
+  value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value
+);
+export const parseUtcTimestamp = utcTimestamp.parse;
+/** Named zones only; native Intl owns the installed time-zone database. */
+export function isTimeZone(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 128 || !/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/.test(value)) return false;
+  try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
+}
+const timeZone = scalar<string>({ type: 'string', maxLength: 128 }, isTimeZone);
+export const parseTimeZone = timeZone.parse;
+const taskDue = union(
+  object({ type: literal('date'), date: scalar<string>({ type: 'string', format: 'date' }, value => typeof value === 'string' && isCalendarDay(value)) }),
+  object({ type: literal('time'), at: utcTimestamp, timeZone }),
+);
+export type TaskDue = Infer<typeof taskDue>;
+export const parseTaskDue = taskDue.parse;
 const taskState = union(object({
   noteId: id,
   blockId: id,
   active: boolean,
   completed: boolean,
   pageEnabled: boolean,
+  due: optional(taskDue),
 }), object({
   noteId: literalNull(),
   blockId: literalNull(),
   active: literal(true),
   completed: boolean,
   pageEnabled: literal(true),
+  due: optional(taskDue),
 }));
 export type TaskState = Infer<typeof taskState>;
 export const parseTaskState = taskState.parse;
@@ -356,11 +377,6 @@ const avatar = union(emojiAvatar, linkedAvatar, avatarAsset);
 export type SpaceAvatarInput = Infer<typeof avatarInput>;
 export type SpaceAvatar = Infer<typeof avatar>;
 export const parseSpaceAvatar = avatar.parse;
-const utcTimestamp = scalar<string>(
-  { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' },
-  value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
-    Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value
-);
 const spaceCreatedAt = union(utcTimestamp, literalNull());
 export const parseSpaceCreatedAt = spaceCreatedAt.parse;
 const space = object({ spaceId: id, displayName: spaceName, createdAt: spaceCreatedAt, avatar: optional(avatar) });
@@ -646,6 +662,7 @@ export const catalogue = {
     pageId: id,
     expectedHead: head,
     completed: optional(boolean),
+    due: optional(union(taskDue, literalNull())),
     convert: optional(literal('page')),
     restoreFrom: optional(head),
   }),
@@ -741,6 +758,7 @@ export const catalogue = {
     operationId: id,
     pageId: id,
     kind: union(literal('note'), literal('task')),
+    due: optional(taskDue),
     inNote: optional(object({ noteId: id, expectedHead: head, blockId: id })),
     parentFolderId: optional(union(id,literalNull())),
     role: optional(pageRole),

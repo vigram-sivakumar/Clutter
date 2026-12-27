@@ -57,7 +57,7 @@ const value = result => JSON.parse(result.content[0].text);
 
 test('installed CLI help and MCP discovery work offline without creating a profile', async t => {
   const f = fixture();
-  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'rename', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['tasks', 'create', '--help'], ['tasks', 'complete', '--help'], ['tasks', 'reopen', '--help'], ['tasks', 'move', '--help'], ['mcp', '--help'], ['--help-json']]) {
+  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'rename', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['tasks', 'create', '--help'], ['tasks', 'complete', '--help'], ['tasks', 'reopen', '--help'], ['tasks', 'move', '--help'], ['tasks', 'due', '--help'], ['mcp', '--help'], ['--help-json']]) {
     const r = await run(f, args); assert.equal(r.code, 0, r.err);
     if (args[0] === '--help-json') assert.ok(JSON.parse(r.out).commands.includes('space.list'));
     else assert.match(r.out, /Usage: clutter/);
@@ -792,6 +792,37 @@ test('installed task moves share note and cross-Space Inbox placement with named
   assert.equal(invalid.error.code, 'INVALID_ARGUMENT');
   await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_task_move', arguments: { ...back, operationId: 'denied' } }));
+  assert.equal(denied.error.code, 'FORBIDDEN');
+});
+
+test('installed task due dates share guarded create, update and clear with named and generic MCP', async t => {
+  const f = fixture(), space = await json(f, ['spaces', 'create', 'Task dates']), flags = ['--space', space.spaceId];
+  const createArgs = ['tasks', 'create', 'Review', '--body', 'Preserve this body', '--due', '2026-12-27', '--operation-id', 'date-create', ...flags];
+  const created = await json(f, createArgs); assert.deepEqual(await json(f, createArgs), created);
+  const read = async () => json(f, ['pages', 'read', created.pageId, ...flags]);
+  const initial = await read(); assert.deepEqual(initial.task.due, { type: 'date', date: '2026-12-27' });
+  const client = await mcp(t, f), call = async (name, args) => value(await client.callTool({ name, arguments: args }));
+  const due = { type: 'time', at: '2026-12-27T03:30:00.000Z', timeZone: 'Asia/Kolkata' };
+  const request = { spaceId: space.spaceId, pageId: created.pageId, expectedHead: initial.head, operationId: 'set-time', due };
+  const timed = (await call('clutter_task_update', request)).value;
+  const timedArgs = ['tasks', 'due', created.pageId, '--head', initial.head, '--due-at', due.at, '--time-zone', due.timeZone, '--operation-id', 'set-time', ...flags];
+  assert.deepEqual(await json(f, timedArgs), timed);
+  assert.deepEqual((await call('clutter_command', { apiVersion: 1, method: 'task.update', ...request })).value, timed);
+  assert.deepEqual((await read()).task.due, due);
+  const completed = await json(f, ['tasks', 'complete', created.pageId, '--head', timed.head, ...flags]);
+  assert.deepEqual((await read()).task.due, due);
+  const cleared = await json(f, ['tasks', 'due', created.pageId, '--head', completed.head, '--clear', '--operation-id', 'clear-due', ...flags]);
+  assert.deepEqual((await call('clutter_task_update', { spaceId: space.spaceId, pageId: created.pageId, expectedHead: completed.head, operationId: 'clear-due', due: null })).value, cleared);
+  const current = await read(); assert.equal(current.task.due, undefined); assert.equal(current.task.completed, true); assert.deepEqual(current.content, initial.content);
+  assert.deepEqual(await json(f, timedArgs), timed); assert.equal((await read()).head, cleared.head);
+  const stale = await json(f, ['tasks', 'due', created.pageId, '--head', initial.head, '--due', '2026-12-28', ...flags], 1);
+  assert.equal(stale.error.code, 'CONFLICT');
+  for (const extra of [['--due', '2026-12-27', '--clear'], ['--due-at', due.at], ['--due', '2026-12-27', '--time-zone', 'UTC']])
+    assert.equal((await json(f, ['tasks', 'due', created.pageId, '--head', cleared.head, ...extra, ...flags], 1)).error.code, 'INVALID_ARGUMENT');
+  const malformed = await call('clutter_task_update', { ...request, operationId: 'bad-zone', expectedHead: cleared.head, due: { ...due, timeZone: 'Unknown/Zone' } });
+  assert.equal(malformed.error.code, 'INVALID_REQUEST');
+  await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
+  const denied = value(await reader.callTool({ name: 'clutter_task_update', arguments: { ...request, operationId: 'denied', expectedHead: cleared.head } }));
   assert.equal(denied.error.code, 'FORBIDDEN');
 });
 

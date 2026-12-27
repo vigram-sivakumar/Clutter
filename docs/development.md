@@ -337,7 +337,38 @@ refuse. Host settlement flushes affected retained edits in both Spaces first;
 if this changes a head, review a fresh attempt. Uncertain retries keep every
 original input. These commands do not navigate a graphical window.
 
-These slices add no due/repeat options, task discovery or graphical task creation/Move
+Task due values are canonical task state, independent of custom date properties.
+Use a calendar day or an already-resolved UTC instant and original named zone:
+
+```sh
+clutter tasks create "Review" --due 2026-12-27 --space SPACE_ID --operation-id CREATE_ID
+clutter tasks due TASK_ID --due-at 2026-12-27T03:30:00.000Z --time-zone Asia/Kolkata --head CURRENT_HEAD --space SPACE_ID --operation-id SET_DUE_ID
+clutter tasks due TASK_ID --clear --head CURRENT_HEAD --space SPACE_ID --operation-id CLEAR_DUE_ID
+```
+
+`tasks due --due YYYY-MM-DD` changes to a date-only value. Choose exactly one of
+--due, --due-at or --clear; --due-at requires --time-zone. The same options work
+at task creation except --clear. Named/generic MCP and raw requests pass `due`
+to page.create/task.update as `{ type: date, date: YYYY-MM-DD }` or
+`{ type: time, at: UTC_TIMESTAMP, timeZone: ORIGINAL_ZONE }`. task.update accepts
+null to clear; omission keeps the current value. Real calendar days, canonical
+UTC timestamps with milliseconds, named zones and exclusive shapes are validated
+in Core. Notes cannot receive the task-specific creation field.
+
+No due date means never overdue. Calendar-only tasks become overdue after their
+day ends in the current local zone. Timed deadlines become overdue after their
+fixed instant has passed; travelling changes local display rather than the
+stored instant. Completed/inactive tasks are excluded from active overdue
+classification. Core's pure taskDueStatus takes explicit now/timeZone and returns
+dueToday/overdue facts for future discovery; it creates no clock or stored flag.
+Current page.read exposes raw task.due, not live task views. Set/clear/completion,
+conversion, note copies and Space moves retain body/history/media and due values
+through the existing command, root and receipt owners. Old roots with no due
+field remain undated without passive rewriting. Recurrence does not advance a
+due date yet. No local-time-to-UTC parser or DST ambiguity fallback was added to
+the CLI; supply a resolved instant. Graphical input resolution remains later.
+
+These slices add no repeat options, task discovery or graphical task creation/Move/date
 UI. The live Tasks sidebar and New-tab task card remain unavailable until those
 operations are wired. Notifications are outside this milestone. Scope/evidence
 is recorded in the [Tasks implementation plan](foundation/rebuild/stage3-implementation-plan.md#first-core-slice--27-december-2026).

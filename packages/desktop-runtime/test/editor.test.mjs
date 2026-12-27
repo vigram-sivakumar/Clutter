@@ -618,11 +618,13 @@ test('semantic CLI-style writes and task pages use the same Core and editor rout
   // Saving that body must rebase without undoing the semantic completion.
   insert(tv, 'Pending ');
   ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId, method: 'task.update', pageId: 'task',
-    operationId: 'complete-inbox-from-peer', expectedHead: read.head, completed: true }));
+    operationId: 'complete-inbox-from-peer', expectedHead: read.head, completed: true,
+    due: { type: 'time', at: '2026-12-27T03:30:00.000Z', timeZone: 'Asia/Kolkata' } }));
   await task.flush();
   await task.settle();
   const current = ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId, method: 'page.read', pageId: 'task' }));
   assert.equal(current.task.completed, true);
+  assert.deepEqual({ ...current.task.due }, { type: 'time', at: '2026-12-27T03:30:00.000Z', timeZone: 'Asia/Kolkata' });
   assert.equal(current.content.value.content[1].content[0].text, 'Pending Written inside Task body');
   assert.deepEqual(current.properties, read.properties);
   const context = { apiVersion: 1, spaceId: x.v.spaceId, pageId: 'task', contextId: 'inbox-scope' };
