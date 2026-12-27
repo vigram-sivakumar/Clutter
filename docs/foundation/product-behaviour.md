@@ -49,6 +49,15 @@ copy or change its identity. An Inbox task can move into a note as a block,
 or back into Inbox, preserving its body, fields, history and link. There is no
 automatic daily-note insertion. Existing inline keyboard rules remain in force.
 
+Explicit Move to… can target Inbox or a note in another Space as well as the
+current Space (27 December 2026). Existing eligible note roles remain eligible;
+folders contain destination notes rather than directly owning tasks. One atomic
+operation removes the old placement, appends the new one and transfers the same
+task's history/media ownership as needed. Stale heads, Trash and identity/media
+collisions refuse without fallback. Same-note moves keep their position; moving
+to Inbox enables page presentation. The initiating page retains the task after
+accepted navigation, while external moves respect each window's current Space.
+
 | Action                              | Required result                                                                                           |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Cut/paste to another note or inbox  | Move the existing task; preserve ID, body, fields and history; remove the old placement                   |

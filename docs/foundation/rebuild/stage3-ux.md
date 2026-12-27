@@ -324,6 +324,17 @@ existing inline insertion and keyboard rules above remain until explicitly
 changed. Moving between Inbox and a note retains the same task, details and link.
 There is no new semantic subtask hierarchy or task-kind-to-note conversion.
 
+Task page Move to… offers Inbox or a note, including eligible template/Daily Note
+bodies and notes inside folders, in the current or another Space (27 December
+2026). Folders are navigation containers in the picker, not task owners. Remove
+the old block and append the destination block together, retaining the task ID,
+body, fields, history and media. A same-note move keeps its block position. Inbox
+is always page-ready. The initiating task page stays open after its own accepted
+move; cross-Space navigation must reuse existing guarded Space/window switching
+and respect newer user intent. An external CLI/MCP move never silently switches
+a window's Space. The shared command foundation does not by itself enable the
+picker or constitute acceptance of that future graphical navigation.
+
 Use one optional due date and optional time. Same-task/body-preserving repeat
 supersedes the older empty-body recurrence model; see the current
 [repeat contract](../product-behaviour.md#repeating-tasks--p-28). Recurrence

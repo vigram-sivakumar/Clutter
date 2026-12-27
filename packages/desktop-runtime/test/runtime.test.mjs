@@ -2931,7 +2931,7 @@ test('folder Trash uses the same actual Core in human CLI and named MCP adapters
   assert.equal(result.exit,0,result.err);
   const rows=result.out.trim().split('\n').map(JSON.parse);
   const listed=rows.find(row=>row.id===2).result.tools;
-  assert.equal(listed.length,35);
+  assert.equal(listed.length,36);
   assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
   assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
   const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
@@ -2982,7 +2982,7 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
     assert.equal(result.exit, 0, result.err);
     const rows = result.out.trim().split('\n').map(JSON.parse);
     const tools = rows.find(row => row.id === 2).result.tools;
-    assert.equal(tools.length, 35);
+    assert.equal(tools.length, 36);
     for (const method of ['page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.icon.read']) {
       const tool = tools.find(tool => tool.name === 'clutter_' + method.replaceAll('.', '_')), schema = catalogue[method].json;
       assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== 'method' && key !== 'apiVersion')));

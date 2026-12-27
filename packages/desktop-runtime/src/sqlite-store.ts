@@ -35,6 +35,7 @@ import {
   parseFolderDeletion,
   parsePageDeletion,
   parseResourceDuplication,
+  parseTaskMove,
   folderNameKey,
   parseSpaceCreatedAt,
   parseResourceMetadata,
@@ -69,6 +70,8 @@ import type {
   PageDeletion,
   DuplicateCommand,
   ResourceDuplication,
+  TaskMove,
+  TaskMoveCommand,
 } from '../../core/src/contracts.ts';
 import type {
   Root,
@@ -86,6 +89,7 @@ import type {
   CommitOptions,
   RecoveryRoot,
   DuplicationPlan,
+  TaskMovePlan,
 } from '../../core/src/ports.ts';
 import { atomic, CommitUnknown } from './sql-transaction.ts';
 import { profileAvatarSchema, profileAvatarReceiptSchema, profileCreationTimeSchema, profileDeletionSchema, profileFolderEditSchema, profileFolderFavoriteSchema, profileFolderLifecycleColumns, profileFolderLifecycleSchema, profileFolderSchema, profileFolderTableSchema, profileFolderActivityTrigger, profilePageMetadataBackfill, profileResourceSchema, profileCollectionViewSchema, collectionViewLayoutColumn, profilePagePlacementIndex, pageRoleColumn, pageDailyDateColumn, pageHasContentColumn, profilePageRoleIndex, profileCommitHistorySchema, profileProtectionSchema, profileHistoryClockSchema, profileLifecycleSchema, profileSchema, profileSpaceSchema, schemaVersion } from './sqlite-schema.ts';
@@ -96,8 +100,8 @@ const profileFormat = 'CLUTTER-PROFILE';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 type Hooks = {
   assetPhase?: (name: string, command: Mutation) => Promise<void> | void;
-  beforeCommit?: (command: Mutation | DuplicateCommand) => void;
-  afterCommit?: (command: Mutation | DuplicateCommand) => void;
+  beforeCommit?: (command: Mutation | DuplicateCommand | TaskMoveCommand) => void;
+  afterCommit?: (command: Mutation | DuplicateCommand | TaskMoveCommand) => void;
 };
 type Row = {
   page_id: string;
@@ -716,6 +720,65 @@ export class SqliteProfile implements ProfileSpaceStore {
     }, () => this.hooks.afterCommit?.(plan.creation ?? command));
   }
 
+  taskMoveOutcome(command: TaskMoveCommand, operation: SpaceOperation): TaskMove | undefined {
+    if (this.failed || this.uncertain) throw new Fault('STORE_UNAVAILABLE');
+    if (!this.findSpace(command.spaceId)) throw new Fault('SPACE_NOT_FOUND');
+    const prior = this.db.prepare('SELECT * FROM resource_operations WHERE space_id=? AND operation_id=?')
+      .get(command.spaceId, operation.id);
+    if (!prior) return;
+    if (prior.actor_id !== operation.actorId) throw new Fault('OPERATION_NOT_OWNED');
+    if (prior.request !== stable(command)) throw new Fault('OPERATION_ID_REUSED');
+    const result = parseTaskMove(JSON.parse(String(prior.result)));
+    if (!this.findSpace(result.destinationSpaceId)) throw new Fault('SPACE_NOT_FOUND');
+    const current = this.storeFor(result.destinationSpaceId).load(result.pageId);
+    if (!current) {
+      this.storeFor(result.destinationSpaceId).assertPageCreationAvailable(result.pageId);
+      throw new Fault('NOT_FOUND');
+    }
+    return result;
+  }
+
+  moveTask(command: TaskMoveCommand, operation: SpaceOperation, plan: TaskMovePlan, timestamp: string): TaskMove {
+    const prior = this.taskMoveOutcome(command, operation);
+    if (prior) return prior;
+    return this.writeProfile(() => {
+      // Guard all accepted roots and memberships before moving ownership or writing either Space.
+      const source = this.storeFor(command.spaceId);
+      source.assertWritablePages([plan.task.pageId, ...(command.fromNote ? [command.fromNote.noteId] : [])]);
+      if (source.load(plan.task.pageId)?.head !== plan.task.head) throw new Fault('CONFLICT');
+      if (command.fromNote && source.load(command.fromNote.noteId)?.head !== command.fromNote.expectedHead) throw new Fault('CONFLICT');
+      if (command.inNote) {
+        const destination = this.storeFor(command.destinationSpaceId);
+        destination.assertWritablePages([command.inNote.noteId]);
+        if (destination.load(command.inNote.noteId)?.head !== command.inNote.expectedHead) throw new Fault('CONFLICT');
+      }
+      for (const group of plan.groups) {
+        const store = this.storeFor(group.spaceId);
+        store.assertWritablePages(group.changes.filter(change => change.root.kind === 'note').map(change => change.root.pageId));
+        for (const change of group.changes) {
+          const current = group.spaceId === command.destinationSpaceId && change.root.pageId === command.pageId
+            ? plan.task : store.load(change.root.pageId);
+          if (current?.head !== change.expectedHead) throw new Fault('CONFLICT');
+        }
+      }
+      if (command.spaceId !== command.destinationSpaceId)
+        this.transferPages(command.spaceId, command.destinationSpaceId, undefined,
+          [{ pageId: plan.task.pageId, expectedHead: plan.task.head, kind: 'task' }], timestamp);
+      const changes: TaskMove['changes'] = [];
+      for (const group of plan.groups) {
+        // Per-Space history uses the existing root writer inside this one profile transaction.
+        const receipt = this.storeFor(group.spaceId).commitInTransaction({ ...command, spaceId: group.spaceId, pageId: group.pageId },
+          group.changes, { timestamp, actorId: operation.actorId, writablePageIds: group.changes.map(change => change.root.pageId) });
+        for (const [pageId, head] of Object.entries(receipt.changedHeads)) changes.push({ spaceId: group.spaceId, pageId, head, sequence: receipt.sequence });
+      }
+      const task = changes.find(change => change.spaceId === command.destinationSpaceId && change.pageId === command.pageId)!;
+      const result = parseTaskMove({ spaceId: command.spaceId, destinationSpaceId: command.destinationSpaceId,
+        operationId: command.operationId, pageId: command.pageId, head: task.head, task: plan.state, changes });
+      this.db.prepare('INSERT INTO resource_operations VALUES (?,?,?,?,?)').run(command.spaceId, operation.id, operation.actorId, stable(command), stable(result));
+      return result;
+    }, () => this.hooks.afterCommit?.(command));
+  }
+
   noteCreationContext(spaceId: string, folderId: string) {
     this.assertNoteDestination(spaceId, folderId);
     const folder = this.currentFolder(spaceId, folderId);
@@ -992,7 +1055,7 @@ export class SqliteProfile implements ProfileSpaceStore {
       if (previousView?.manualOrder.some(item => item.resourceType === 'page' && item.resourceId === pageId))
         this.db.prepare('UPDATE collection_views SET manual_order=?,revision=revision+1 WHERE space_id=? AND area=? AND parent_id=?')
           .run(stable(previousView.manualOrder.filter(item => item.resourceType !== 'page' || item.resourceId !== pageId)), spaceId, sourceCollection, current.parentFolderId ?? '');
-      if(destinationSpaceId!==spaceId)this.transferFolderPages(spaceId,destinationSpaceId,undefined,pages,timestamp);
+      if(destinationSpaceId!==spaceId)this.transferPages(spaceId,destinationSpaceId,undefined,pages,timestamp);
       this.db.prepare('UPDATE page_metadata SET parent_folder_id=?,metadata_revision=metadata_revision+?,updated_at=? WHERE space_id=? AND page_id=?')
         .run(parentFolderId,destinationSpaceId===spaceId?1:0,timestamp,destinationSpaceId,pageId);
       return this.pageMetadata(destinationSpaceId,pageId)[0]!;
@@ -1014,7 +1077,7 @@ export class SqliteProfile implements ProfileSpaceStore {
   /** Transfer the complete Core-projected page group in the same profile
    * transaction as its folder. Immutable commit provenance and root hashes
    * stay unchanged; only present-day ownership moves. */
-  private transferFolderPages(source: string, destination: string, folderIds: readonly string[] | undefined,
+  private transferPages(source: string, destination: string, folderIds: readonly string[] | undefined,
     pages: readonly PageTransfer[], updatedAt: string): void {
     const actualNotes = folderIds === undefined ? pages.filter(p=>p.kind==='note').map(p=>p.pageId).sort() : this.db.prepare(`SELECT page_id FROM page_metadata WHERE space_id=?
       AND parent_folder_id IN (SELECT value FROM json_each(?)) ORDER BY page_id`).all(source, stable(folderIds))
@@ -1250,7 +1313,7 @@ export class SqliteProfile implements ProfileSpaceStore {
         }
       }
       if (spaceId !== destinationSpaceId) {
-        this.transferFolderPages(spaceId, destinationSpaceId, descendants.map(row => String(row.folder_id)), pages, updatedAt);
+        this.transferPages(spaceId, destinationSpaceId, descendants.map(row => String(row.folder_id)), pages, updatedAt);
         for (const child of descendants) {
           if (child.icon_hash !== null) {
             const icon = parseSpaceAvatar(JSON.parse(String(child.icon)));
@@ -1944,7 +2007,7 @@ export class SqliteStore implements SpaceStore {
         }
       : undefined;
   }
-  outcome(command: Mutation, actorId = ''): Receipt | undefined {
+  outcome(command: Mutation | TaskMoveCommand, actorId = ''): Receipt | undefined {
     if (command.spaceId !== this.spaceId) throw new Fault('FORBIDDEN');
     if (!this.owner.findSpace(this.spaceId)) throw new Fault('SPACE_DELETED');
     if (this.owner.failed) throw new Fault('STORE_UNAVAILABLE');
@@ -1995,11 +2058,11 @@ export class SqliteStore implements SpaceStore {
     return this.commitRoots(command, changes, options);
   }
   /** Only SqliteProfile may compose roots with folder/metadata writes. */
-  commitInTransaction(command: Mutation, changes: readonly RootChange[], options: CommitOptions): Receipt {
+  commitInTransaction(command: Mutation | TaskMoveCommand, changes: readonly RootChange[], options: CommitOptions): Receipt {
     if (!this.db.isTransaction) throw new Fault('TRANSACTION_REQUIRED');
     return this.commitRoots(command, changes, options, true);
   }
-  private commitRoots(command: Mutation, changes: readonly RootChange[], options: CommitOptions, inTransaction = false): Receipt {
+  private commitRoots(command: Mutation | TaskMoveCommand, changes: readonly RootChange[], options: CommitOptions, inTransaction = false): Receipt {
     const actorId = options.actorId ?? '',
       protection = options.protection,
       preparation = options.preparation;

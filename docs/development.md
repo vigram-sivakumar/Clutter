@@ -310,7 +310,34 @@ replay returns its old receipt after later note edits or Trash. Permanent purge
 retires the affected creation operation with PAGE_DELETED; retry cannot
 resurrect the task. Cross-Space ownership guards also remain authoritative.
 
-These slices add no due/repeat/move options, task discovery or task creation
+Move the same task with the guarded human command or named `clutter_task_move`:
+
+```sh
+clutter tasks move TASK_ID --head TASK_HEAD --from-note SOURCE_NOTE_ID --from-note-head SOURCE_NOTE_HEAD --note DESTINATION_NOTE_ID --note-head DESTINATION_NOTE_HEAD --to-space DESTINATION_SPACE_ID --space SOURCE_SPACE_ID --operation-id MOVE_ID
+clutter tasks move TASK_ID --head TASK_HEAD --from-note SOURCE_NOTE_ID --from-note-head SOURCE_NOTE_HEAD --inbox --to-space DESTINATION_SPACE_ID --space SOURCE_SPACE_ID --operation-id MOVE_ID
+```
+
+Omit both source-note flags only for an Inbox task. Choose exactly one of --note
+(with --note-head) and --inbox. Omit --to-space for the current Space. Named/raw
+requests use `task.move` with `pageId`, `expectedHead`, `fromNote: null` or
+`{ noteId, expectedHead }`, `destinationSpaceId`, and `inNote: null` or
+`{ noteId, expectedHead, blockId }`. The CLI derives a stable destination block
+ID from source Space/operation ID. A folder is not a task destination; select a
+note inside it. Same-note moves preserve the block position and ID. Existing
+inline presentation and completion persist; Inbox becomes page-ready.
+
+The single public result includes the task head/state and Space-qualified
+`changes` (pageId/head/sequence). Source and destination histories use the
+existing per-Space root writer inside one profile transaction with full rollback.
+Body, properties, cover, media, protected drafts and historical heads follow the
+same task. Exact retries return the stored result before checking old note heads;
+current ownership and permanent deletion guards still apply. Read-only access,
+Trash, stale heads, missing destinations and task/media identity collisions
+refuse. Host settlement flushes affected retained edits in both Spaces first;
+if this changes a head, review a fresh attempt. Uncertain retries keep every
+original input. These commands do not navigate a graphical window.
+
+These slices add no due/repeat options, task discovery or graphical task creation/Move
 UI. The live Tasks sidebar and New-tab task card remain unavailable until those
 operations are wired. Notifications are outside this milestone. Scope/evidence
 is recorded in the [Tasks implementation plan](foundation/rebuild/stage3-implementation-plan.md#first-core-slice--27-december-2026).

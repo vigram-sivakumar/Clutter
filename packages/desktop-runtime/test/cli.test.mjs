@@ -57,14 +57,14 @@ const value = result => JSON.parse(result.content[0].text);
 
 test('installed CLI help and MCP discovery work offline without creating a profile', async t => {
   const f = fixture();
-  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'rename', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['tasks', 'create', '--help'], ['tasks', 'complete', '--help'], ['tasks', 'reopen', '--help'], ['mcp', '--help'], ['--help-json']]) {
+  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'rename', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['tasks', 'create', '--help'], ['tasks', 'complete', '--help'], ['tasks', 'reopen', '--help'], ['tasks', 'move', '--help'], ['mcp', '--help'], ['--help-json']]) {
     const r = await run(f, args); assert.equal(r.code, 0, r.err);
     if (args[0] === '--help-json') assert.ok(JSON.parse(r.out).commands.includes('space.list'));
     else assert.match(r.out, /Usage: clutter/);
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 35);
+  assert.equal(tools.length, 36);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
@@ -387,7 +387,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 35);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 36);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });
@@ -754,6 +754,45 @@ test('installed selected-note task creation shares atomic placement and retry wi
     inNote: { noteId: task.pageId, expectedHead: task.head, blockId: 'nested-slot' } });
   assert.equal(forbidden.error.code, 'NOTE_REQUIRED');
   assert.deepEqual(await json(f, ['pages', 'list', ...flags]), before);
+});
+
+test('installed task moves share note and cross-Space Inbox placement with named and generic MCP', async t => {
+  const f = fixture(), source = await json(f, ['spaces', 'create', 'Task source']), destination = await json(f, ['spaces', 'create', 'Task target']);
+  const a = await json(f, ['pages', 'create', 'Source note', '--space', source.spaceId]);
+  const b = await json(f, ['pages', 'create', 'Target note', '--space', destination.spaceId]);
+  const created = await json(f, ['tasks', 'create', 'Review', '--body', 'Retain this task body', '--note', a.pageId, '--note-head', a.head, '--space', source.spaceId]);
+  const task = await json(f, ['pages', 'read', created.pageId, '--space', source.spaceId]);
+  const sourceNote = await json(f, ['pages', 'read', a.pageId, '--space', source.spaceId]);
+  const args = ['tasks', 'move', task.pageId, '--head', task.head, '--space', source.spaceId,
+    '--from-note', a.pageId, '--from-note-head', sourceNote.head, '--to-space', destination.spaceId,
+    '--note', b.pageId, '--note-head', b.head, '--operation-id', 'installed-move'];
+  const result = await json(f, args);
+  const target = await json(f, ['pages', 'read', b.pageId, '--space', destination.spaceId]);
+  const block = target.content.value.content.at(-1);
+  assert.equal(block.attrs.taskId, task.pageId);
+  const client = await mcp(t, f), call = async (name, arguments_) => value(await client.callTool({ name, arguments: arguments_ }));
+  const request = { spaceId: source.spaceId, pageId: task.pageId, expectedHead: task.head, operationId: 'installed-move',
+    fromNote: { noteId: a.pageId, expectedHead: sourceNote.head }, destinationSpaceId: destination.spaceId,
+    inNote: { noteId: b.pageId, expectedHead: b.head, blockId: block.attrs.blockId } };
+  assert.deepEqual((await call('clutter_task_move', request)).value, result);
+  assert.deepEqual((await call('clutter_command', { apiVersion: 1, method: 'task.move', ...request })).value, result);
+  assert.deepEqual(await json(f, args), result);
+  assert.equal((await json(f, ['pages', 'read', task.pageId, '--space', source.spaceId], 1)).error.code, 'NOT_FOUND');
+  const moved = await json(f, ['pages', 'read', task.pageId, '--space', destination.spaceId]);
+  assert.deepEqual(moved.content, task.content); assert.equal(moved.task.noteId, b.pageId);
+  assert.equal((await json(f, ['pages', 'read', a.pageId, '--space', source.spaceId])).content.value.content.some(b => b.type === 'task_block'), false);
+  const back = { spaceId: destination.spaceId, pageId: task.pageId, expectedHead: moved.head, operationId: 'back-inbox',
+    fromNote: { noteId: b.pageId, expectedHead: target.head }, destinationSpaceId: source.spaceId, inNote: null };
+  const returned = (await call('clutter_task_move', back)).value;
+  assert.deepEqual(await json(f, ['tasks', 'move', task.pageId, '--space', destination.spaceId, '--head', moved.head,
+    '--from-note', b.pageId, '--from-note-head', target.head, '--to-space', source.spaceId, '--inbox', '--operation-id', 'back-inbox']), returned);
+  const inbox = await json(f, ['pages', 'read', task.pageId, '--space', source.spaceId]);
+  assert.equal(inbox.task.noteId, null); assert.equal(inbox.task.pageEnabled, true); assert.deepEqual(inbox.content, task.content);
+  const invalid = await json(f, ['tasks', 'move', task.pageId, '--space', source.spaceId, '--head', inbox.head, '--inbox', '--note', a.pageId, '--note-head', a.head], 1);
+  assert.equal(invalid.error.code, 'INVALID_ARGUMENT');
+  await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
+  const denied = value(await reader.callTool({ name: 'clutter_task_move', arguments: { ...back, operationId: 'denied' } }));
+  assert.equal(denied.error.code, 'FORBIDDEN');
 });
 
 test('installed page CLI, named MCP and resource dates use one profile owner', async t => {

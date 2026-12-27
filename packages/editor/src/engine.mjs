@@ -6,6 +6,9 @@ import * as Y from 'yjs';
 import { fresh, encode, decode, projection, apply } from './page-codec.mjs';
 import { Fault, stable, parseAssetLinks } from '../../core/src/contracts.ts';
 import { pageContent } from './schema.mjs';
+import { noteSchema } from './schema.mjs';
+import { EditorState } from 'prosemirror-state';
+import { deleteBlocks } from './block-deletion.mjs';
 const kind = (k) => (k === 'note' ? 'notes' : 'tasks');
 function content(c) {
   if (
@@ -70,6 +73,16 @@ function mergeUpdate(previous, update) {
   }
 }
 export const qualifiedEngine = {
+  removeBlock(previous, blockId) {
+    if (previous.kind !== 'note') throw new Fault('NOTE_REQUIRED');
+    const fields = qualifiedEngine.project(previous);
+    const state = EditorState.create({ schema: noteSchema, doc: noteSchema.nodeFromJSON(fields.content.value) });
+    // The existing structural deletion handles child reparenting and the final body paragraph.
+    const tr = deleteBlocks(state, [blockId], () => blockId);
+    if (!tr) throw new Fault('TASK_PLACEMENT_CONFLICT');
+    return qualifiedEngine.update(previous, { properties: fields.properties,
+      content: { ...fields.content, value: tr.doc.toJSON() } });
+  },
   blankContent() {
     return { content: pageContent(), properties: {} };
   },

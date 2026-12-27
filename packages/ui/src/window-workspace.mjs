@@ -1611,7 +1611,14 @@ export class WindowWorkspace {
         },
         onTaskChanged: (taskId, { title }, sequence) => this.setDraftTitle(taskId, title, sequence),
         onStatus: (status) => this.notify(status),
-        onAccepted: (summary, active) => this.acceptPageSummary(summary, active),
+        onAccepted: (summary, active, ownerChanged) => {
+          this.acceptPageSummary(summary, active);
+          // The list may already contain this head before the retained editor rebases its task ownership.
+          if (ownerChanged) {
+            this.editors.get(pageId)?.setReadOnly(this.metadataFor(this.ownerNoteId(pageId) ?? pageId)?.status === 'trashed');
+            this.descriptionChanged();
+          }
+        },
         onChanged: ({ title }, sequence) => this.setDraftTitle(pageId, title, sequence),
       });
       if (this.frozen) e.freeze();

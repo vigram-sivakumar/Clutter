@@ -649,6 +649,11 @@ export const catalogue = {
     convert: optional(literal('page')),
     restoreFrom: optional(head),
   }),
+  'task.move': object({ ...base, method: literal('task.move'), operationId: id, pageId: id, expectedHead: head,
+    fromNote: union(literalNull(), object({ noteId: id, expectedHead: head })),
+    destinationSpaceId: id,
+    inNote: union(literalNull(), object({ noteId: id, expectedHead: head, blockId: id })),
+  }),
   'page.list': object({
     ...base,
     method: literal('page.list'),
@@ -761,10 +766,10 @@ export const catalogue = {
   }),
 } as const;
 export type Command = Infer<(typeof catalogue)[keyof typeof catalogue]>;
-export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` | `page.metadata.${string}` | 'page.icon.read' | 'page.trash' | 'page.restore' | 'page.move' | 'page.delete' | 'page.duplicate' }>;
+export type ProfileCommand = Extract<Command, { method: `space.${string}` | `folder.${string}` | `resource.${string}` | `collection.${string}` | `page.metadata.${string}` | 'page.icon.read' | 'page.trash' | 'page.restore' | 'page.move' | 'page.delete' | 'page.duplicate' | 'task.move' }>;
 export type SpaceCommand = Extract<Exclude<Command, ProfileCommand>, { spaceId: string }>;
 export function isProfileCommand(command: Command): command is ProfileCommand {
-  return ['page.trash','page.restore','page.move','page.delete','page.duplicate'].includes(command.method) || /^(space|folder|resource|collection|page\.metadata|page\.icon)\./.test(command.method);
+  return ['page.trash','page.restore','page.move','page.delete','page.duplicate','task.move'].includes(command.method) || /^(space|folder|resource|collection|page\.metadata|page\.icon)\./.test(command.method);
 }
 export type Mutation = Extract<SpaceCommand, { operationId: string }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
@@ -868,10 +873,15 @@ export const parseResourceDuplication = object({
 }).parse;
 export type ResourceDuplication = ReturnType<typeof parseResourceDuplication>;
 export type DuplicateCommand = Extract<Command, { method: 'page.duplicate' | 'folder.duplicate' }>;
+export type TaskMoveCommand = Extract<Command, { method: 'task.move' }>;
+export const parseTaskMove = object({ spaceId: id, destinationSpaceId: id, operationId: id, pageId: id, head,
+  task: taskState, changes: arrayOf(object({ spaceId: id, pageId: id, head, sequence }), 3) }).parse;
+export type TaskMove = ReturnType<typeof parseTaskMove>;
 /** A media read with `payload: false` authorizes the same reference and returns its metadata only. */
 export type ResultFor<C extends Command> = C extends { payload: false }
   ? Omit<FullResultFor<C>, 'payload'> : FullResultFor<C>;
-type FullResultFor<C extends Command> = C extends { method: 'page.metadata.list' } ? PageMetadataList
+type FullResultFor<C extends Command> = C extends TaskMoveCommand ? TaskMove
+  : C extends { method: 'page.metadata.list' } ? PageMetadataList
   : C extends DuplicateCommand ? ResourceDuplication
   : C extends { method: 'page.metadata.update' | 'page.trash' | 'page.restore' | 'page.move' } ? PageMetadataUpdate
   : C extends { method: 'page.delete' } ? PageDeletion

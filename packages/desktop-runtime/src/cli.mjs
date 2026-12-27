@@ -65,6 +65,7 @@ function avatar(options) {
 }
 const messages = {
   TASK_REQUIRED: 'Choose a task page; this page is a note.',
+  TASK_PLACEMENT_CONFLICT: 'Read the task and its owning note, then supply its current placement and note head.',
   NOTE_REQUIRED: 'Choose a note as the task destination; tasks cannot contain tasks.',
   DAILY_NOTE_EXISTS: 'That day already has a Daily Note. Use clutter pages daily DAY to open it.',
   DAILY_NOTE_TITLE_READ_ONLY: 'A Daily Note has no title of its own: its title is its date and cannot be changed.',
@@ -139,6 +140,8 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     if (!reply.ok) throw Object.assign(failure(reply.error.code,
       reply.error.code === 'CONFLICT' && command.method === 'page.create' && command.inNote
         ? 'The destination note has changed. Read it again and review its current head before a new creation attempt.'
+        : reply.error.code === 'CONFLICT' && command.method === 'task.move'
+        ? 'The task or one of its notes has changed. Read their current heads and review the move before a new attempt.'
         : reply.error.code === 'CONFLICT' && (command.method === 'page.update' || command.method === 'task.update')
         ? 'The page has changed. Read it again and use its current head with a reviewed patch.'
         : reply.error.code === 'CONFLICT' && command.method === 'page.metadata.update'
@@ -439,7 +442,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
   }, true);
   const pages = program.command('pages').description('Create, list, read, edit and duplicate saved pages in a Space');
   const pageOptions = command => command.option('--space <id>', 'Space ID or unique name');
-  const tasks = program.command('tasks').description('Create tasks and change completion; use pages read/edit for their content');
+  const tasks = program.command('tasks').description('Create, move and complete tasks; use pages read/edit for their content');
   action(pageOptions(tasks.command('create [title]').description('Create a page-ready task in Inbox or append it to a note'))
     .option('--body <text>', 'Plain text task body, one paragraph per line')
     .option('--note <id>', 'Destination note in this Space; Inbox when omitted')
@@ -461,6 +464,24 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       result(await execute({ ...base('task.update', options, space.spaceId), pageId, expectedHead: options.head, completed }));
     }, true);
   }
+  action(pageOptions(tasks.command('move <task>').description('Move the same task to Inbox or a note, in this Space or another'))
+    .requiredOption('--head <hash>', 'Current task head; retain all inputs on uncertain retry')
+    .option('--from-note <id>', 'Current owning note; omit when the task is in Inbox')
+    .option('--from-note-head <hash>', 'Current owning note content head; required with --from-note')
+    .option('--to-space <id>', 'Destination Space ID or unique name; defaults to the source Space')
+    .option('--note <id>', 'Destination note')
+    .option('--note-head <hash>', 'Destination note content head; required with --note')
+    .option('--inbox', 'Move to the destination Space Inbox'), async ([pageId], options) => {
+      if (Boolean(options.fromNote) !== Boolean(options.fromNoteHead)) throw failure('INVALID_ARGUMENT', 'Use --from-note and --from-note-head together.');
+      if (Boolean(options.note) !== Boolean(options.noteHead)) throw failure('INVALID_ARGUMENT', 'Use --note and --note-head together.');
+      if (Boolean(options.note) === Boolean(options.inbox)) throw failure('INVALID_ARGUMENT', 'Choose --note or --inbox.');
+      const source = await target(options.space, options), destination = options.toSpace ? await target(options.toSpace, options) : source;
+      const command = base('task.move', options, source.spaceId);
+      result(await execute({ ...command, pageId, expectedHead: options.head, destinationSpaceId: destination.spaceId,
+        fromNote: options.fromNote ? { noteId: options.fromNote, expectedHead: options.fromNoteHead } : null,
+        inNote: options.note ? { noteId: options.note, expectedHead: options.noteHead,
+          blockId: 'task-block-' + createHash('sha256').update(source.spaceId + '\0' + command.operationId).digest('hex') } : null }));
+    }, true);
   action(pageOptions(pages.command('duplicate <page>').description('Copy a note in the same location with a Copy of title (an untitled note stays untitled)'))
     .requiredOption('--revision <number>', 'Current metadata revision', Number)
     .requiredOption('--head <hash>', 'Current content head'), async ([pageId], options) => {

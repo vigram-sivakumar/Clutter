@@ -3,6 +3,7 @@ import type { Reply, ResultFor, ProfileCommand, SpaceAvatar, SpaceAvatarInput, F
 import type { FolderPatch, PageMetadataPatch, Principal, ProfileSpaceStore, PageEngine, PageTransfer } from './ports.ts';
 import { compactPropertyRequest } from './collection-properties.ts';
 import { activeFolderCopySources, defaultTemplateForCreation, planResourceDuplication } from './resource-duplication.ts';
+import { planTaskMove } from './task-placement.ts';
 import { reportCommandFailure, type CommandFailureObserver } from './command-diagnostics.ts';
 
 type CoverInput = NonNullable<Extract<ProfileCommand, { method: 'folder.update' }>['patch']['cover']>;
@@ -93,8 +94,20 @@ export class ProfileSpaces {
     return selected ? this.noteTransferPages(command.spaceId, new Set([selected.template.pageId])).map(page => page.pageId) : [];
   }
 
-  affectedPageIds(command:ProfileCommand,principal:Pick<Principal,'scopes'|'peerId'>):string[] {
+  affectedPageIds(command:ProfileCommand,principal:Pick<Principal,'scopes'|'peerId'>, spaceId = 'spaceId' in command ? command.spaceId : ''):string[] {
     if(!principal.scopes.includes('read') || !principal.scopes.includes('write'))throw new Fault('FORBIDDEN');
+    if (command.method === 'task.move') {
+      if (this.store.taskMoveOutcome(command, { id: command.operationId, actorId: principal.peerId ?? '' })) return [];
+      const ids: string[] = [];
+      if (spaceId === command.spaceId) {
+        ids.push(command.pageId);
+        const task = this.store.space(command.spaceId).load(command.pageId);
+        const owner = task?.kind === 'task' && this.engine?.project(task).task?.noteId;
+        if (owner) ids.push(owner);
+      }
+      if (spaceId === command.destinationSpaceId && command.inNote) ids.push(command.inNote.noteId);
+      return [...new Set(ids)];
+    }
     if (command.method === 'folder.duplicate' || command.method === 'page.duplicate') {
       if (this.store.duplicateOutcome(command, { id: command.operationId, actorId: principal.peerId ?? '' })) return [];
       const metadata = this.store.listPageMetadata(command.spaceId);
@@ -142,6 +155,14 @@ export class ProfileSpaces {
         throw new Fault('FORBIDDEN');
       if (command.method === 'space.list')
         return { ok: true, value: { spaces: this.store.listSpaces() } };
+      if (command.method === 'task.move') {
+        const operation = { id: command.operationId, actorId: principal.peerId ?? '' };
+        const prior = this.store.taskMoveOutcome(command, operation);
+        if (prior) return { ok: true, value: prior };
+        if (!this.engine) throw new Fault('TASKS_UNAVAILABLE');
+        const plan = planTaskMove(this.store, this.engine, command);
+        return { ok: true, value: this.store.moveTask(command, operation, plan, parseSpaceCreatedAt(this.now())!) };
+      }
       if (command.method === 'page.duplicate' || command.method === 'folder.duplicate') {
         const operation = { id: command.operationId, actorId: principal.peerId ?? '' };
         const prior = this.store.duplicateOutcome(command, operation);

@@ -30,6 +30,8 @@ import type {
   PageDeletion,
   DuplicateCommand,
   ResourceDuplication,
+  TaskMoveCommand,
+  TaskMove,
 } from './contracts.ts';
 export type SpaceOperation = { id: string; actorId: string };
 export type NewFolder = Pick<Folder, 'spaceId' | 'parentFolderId' | 'area' | 'name' | 'description' | 'icon'> & { nameKey: string };
@@ -42,6 +44,11 @@ export type PageMetadataPatch = { description?: string | null; icon?: SpaceAvata
  * The storage transaction independently validates note membership and heads. */
 export type PageTransfer = { pageId: string; expectedHead: string; kind: PageKind };
 export type PageSortProjection = { pageId: string; expectedHead: string; title: string };
+export type TaskMovePlan = {
+  task: Stored;
+  state: TaskState;
+  groups: { spaceId: string; pageId: string; changes: RootChange[] }[];
+};
 export type DuplicationPlan = {
   folders: { source: Folder; copy: Folder }[];
   /** `role` is what the copy is stored as: a copy of a template is a template, unless it is made from one (a new note). */
@@ -50,6 +57,8 @@ export type DuplicationPlan = {
   views: { source: CollectionView; copy: CollectionView }[];
 };
 export interface ProfileSpaceStore {
+  taskMoveOutcome(command: TaskMoveCommand, operation: SpaceOperation): TaskMove | undefined;
+  moveTask(command: TaskMoveCommand, operation: SpaceOperation, plan: TaskMovePlan, timestamp: string): TaskMove;
   duplicateOutcome(command: DuplicateCommand, operation: SpaceOperation): ResourceDuplication | undefined;
   duplicateResources(command: DuplicateCommand, operation: SpaceOperation, plan: DuplicationPlan, timestamp: string): ResourceDuplication;
   changePageLifecycle(spaceId:string,pageId:string,expectedRevision:number,action:'trash'|'restore',operation:SpaceOperation,timestamp:string):PageMetadata;
@@ -111,6 +120,7 @@ export interface PageEngine {
   project(root: Root): PageContent & { title: string; task?: TaskState; cover?: PageCover };
   createInlineTask?(pageId: string, task: TaskState): Root;
   withTaskState?(previous: Root, task: TaskState): Root;
+  removeBlock?(previous: Root, blockId: string): Root;
   assetLinks?(root: Root): AssetLinks;
   withAssetLinks?(root: Root, links: AssetLinks): Root;
   applyUpdate?(latest: Root, base: Root, update: Uint8Array): Root;

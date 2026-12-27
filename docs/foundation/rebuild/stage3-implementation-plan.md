@@ -304,6 +304,47 @@ later edits. Purge retains the existing PAGE_DELETED operation retirement guard.
 Typecheck and 465-source boundaries pass. This is affected automated/emitted-app
 evidence, not a full-suite rerun or native/real-browser presentation acceptance.
 
+### Task movement — 27 December 2026
+
+User authorised other-Space Inbox/note destinations, including existing eligible
+note roles. Core task.move extends ProfileSpaces and the existing catalogue;
+it requires current task head, fromNote (null for Inbox or note ID/head), an
+explicit destinationSpaceId and inNote (null for Inbox or note ID/head/block ID).
+The pure task-placement module now owns the shared create/move append helper and
+slot inspection. Removal uses the existing PM structural deletion transform.
+An all-body deletion regression exposed PM's schema-default paragraph with null
+block ID; the shared helper now uses public replaceWith plus the existing ID
+supplier for that case, preserving every interactive caller's content invariant.
+
+The existing SqliteProfile transaction composes current ownership transfer and
+per-Space SqliteStore root commits, followed by one public result with scoped
+changes. All current task/note heads and memberships are guarded before writing,
+including no-op note heads. History, media/protections and original provenance
+are transferred, not reconstructed. Same-note moves keep their block; Inbox is
+page-ready. No stored schema/table or alternate writer was added. TaskMove read
+validation checks the exact scoped changed-page set and task placement.
+
+Existing host admission/resource groups now settle both affected Spaces for a
+task move. Only the task is unavailable in the source after cross-Space success;
+source and destination notes retain their views. Exact replay needs no holds.
+Retained page ownership is updated on accepted roots and explicitly publishes a
+change when list polling already installed the same head, keeping breadcrumbs
+and read-only state current. Graphical Move/creation/Space follow-navigation are
+still a separate UI slice. Human move and named clutter_task_move expose the
+same catalogue; named discovery intentionally grows from 35 to 36 tools.
+
+On Node24.24.0/Linux, 81 model/navigation/templates/host/codec cases, 158 existing
+editor cases, 22 focused runtime/MCP cases, 2 installed CLI/MCP cases and 4
+emitted-app resource cases passed. The final accepted-owner/resource-hold timing
+fix was rechecked in the 81-case group and the actual packaged task-move case.
+The latter covers three dirty windows, save refusal, stale-after-save conflict,
+retained Inbox task page, correct breadcrumbs and task-only source invalidation.
+Typecheck and 466-source boundaries pass. These are 267 distinct affected cases
+across scoped runs, not a whole-repository suite run or native/real-browser
+presentation acceptance. Publication status is in the active ledger. Existing
+inline conversion/history and broader lifecycle qualification retain their own
+recorded scope. No notifications, due/repeat or nesting expansion is included.
+
 ## Integration and acceptance
 
 React owns the surrounding UI. ProseMirror owns the editable document DOM.

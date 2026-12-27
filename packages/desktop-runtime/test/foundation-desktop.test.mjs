@@ -8614,3 +8614,62 @@ test('bundled selected-note task creation settles retained edits before guarded 
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
   assert.deepEqual(ui.errors, []);
 });
+
+test('bundled task moves settle both Spaces, retain an open Inbox page and release only transferred task views', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'task-move-profile') });
+  sessions.push(dir);
+  const m = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const rpc = async input => JSON.parse((await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }))).out);
+  const command = async input => { const result = await rpc(input); assert.equal(result.ok, true, JSON.stringify(result)); return result.value; };
+  const source = await command({ method: 'space.create', name: 'Move source', operationId: 'source' });
+  const target = await command({ method: 'space.create', name: 'Move target', operationId: 'target' });
+  const note = await command({ method: 'page.create', spaceId: source.spaceId, pageId: 'source-note', kind: 'note', operationId: 'note', content: pageContent('Source note', 'Original source'), properties: {} });
+  const destination = await command({ method: 'page.create', spaceId: target.spaceId, pageId: 'target-note', kind: 'note', operationId: 'note', content: pageContent('Target note', 'Original target'), properties: {} });
+  await command({ method: 'page.create', spaceId: source.spaceId, pageId: 'moving-task', kind: 'task', operationId: 'task', content: pageContent('Review', 'Original task'), properties: {},
+    inNote: { noteId: note.pageId, expectedHead: note.head, blockId: 'slot' } });
+  const config = { url: owner.url, spaceId: m.spaceId, token: m.tokens.ui, bootNonce: 'task-move' };
+  const a = renderBundledBrowser({ ...config, initialSpaceId: source.spaceId, initialPageId: note.pageId, windowId: 'task-move-source' });
+  const b = renderBundledBrowser({ ...config, initialSpaceId: target.spaceId, initialPageId: destination.pageId, windowId: 'task-move-target' });
+  const taskView = renderBundledBrowser({ ...config, initialSpaceId: source.spaceId, initialPageId: 'moving-task', windowId: 'task-move-page' });
+  t.after(async () => { await control(dir, { failSaves: false, failProtection: false }); a.dom.window.close(); b.dom.window.close(); taskView.dom.window.close(); });
+  for (const view of [a, b, taskView]) await view.wait(() => view.active()?.querySelector('p') && view.events.some(e => e.event === 'ready'));
+  const taskDOM = taskView.active(), sourceDOM = a.active(), targetDOM = b.active();
+  const read = (pageId, spaceId = source.spaceId) => command({ method: 'page.read', spaceId, pageId });
+  const task = await read('moving-task'), initialNote = await read(note.pageId);
+  const inbox = { method: 'task.move', spaceId: source.spaceId, pageId: task.pageId, expectedHead: task.head, operationId: 'to-inbox',
+    fromNote: { noteId: note.pageId, expectedHead: initialNote.head }, destinationSpaceId: source.spaceId, inNote: null };
+  await control(dir, { failSaves: true, failProtection: true });
+  await a.type('Pending source body'); await b.type('Pending target body'); await taskView.type('Pending task body');
+  assert.equal((await rpc(inbox)).error.code, 'SAVE_REQUIRED');
+  assert.equal(taskDOM.querySelector('p').textContent, 'Pending task body');
+  await control(dir, { failSaves: false, failProtection: false });
+  assert.equal((await rpc(inbox)).error.code, 'CONFLICT');
+  const savedTask = await read(task.pageId), savedNote = await read(note.pageId);
+  assert.equal(savedTask.content.value.content[1].content[0].text, 'Pending task body');
+  assert.equal(savedNote.content.value.content[1].content[0].text, 'Pending source body');
+  const acceptedInbox = { ...inbox, expectedHead: savedTask.head, fromNote: { noteId: note.pageId, expectedHead: savedNote.head } };
+  const receipt = await command(acceptedInbox); assert.deepEqual(await command(acceptedInbox), receipt);
+  await taskView.wait(() => taskView.active() === taskDOM && taskDOM.getAttribute('contenteditable') === 'true');
+  await taskView.wait(() => ![...taskView.doc.querySelectorAll('nav[aria-label="Breadcrumb"] .page-breadcrumb__title')].some(node => node.textContent === 'Source note'));
+  const meta = (await command({ method: 'page.metadata.list', spaceId: source.spaceId })).metadata.find(page => page.pageId === note.pageId);
+  await command({ method: 'page.trash', spaceId: source.spaceId, pageId: note.pageId, expectedRevision: meta.revision, operationId: 'trash-former-owner' });
+  await a.wait(() => a.doc.querySelector('.page-banner'));
+  await taskView.wait(() => taskDOM.getAttribute('contenteditable') === 'true');
+  assert.equal(taskView.active(), taskDOM, 'moving within the Space retains the open task page');
+  const inInbox = await read(task.pageId);
+  const move = { ...inbox, operationId: 'cross-note', expectedHead: inInbox.head, fromNote: null, destinationSpaceId: target.spaceId,
+    inNote: { noteId: destination.pageId, expectedHead: destination.head, blockId: 'target-slot' } };
+  assert.equal((await rpc(move)).error.code, 'CONFLICT');
+  const savedTarget = await read(destination.pageId, target.spaceId);
+  assert.equal(savedTarget.content.value.content[1].content[0].text, 'Pending target body');
+  const fresh = { ...move, inNote: { ...move.inNote, expectedHead: savedTarget.head } };
+  const moved = await command(fresh); assert.deepEqual(await command(fresh), moved);
+  await b.wait(() => targetDOM.querySelector('[data-task-id="moving-task"]') && targetDOM.getAttribute('contenteditable') === 'true');
+  await taskView.wait(() => !taskView.doc.querySelector('.editor-pane[data-page="moving-task"]'));
+  assert.equal(a.active(), sourceDOM); assert.equal(b.active(), targetDOM);
+  assert.equal(sourceDOM.querySelector('p').textContent, 'Pending source body');
+  assert.equal(targetDOM.querySelector('p').textContent, 'Pending target body');
+  assert.equal((await read(task.pageId, target.spaceId)).content.value.content[1].content[0].text, 'Pending task body');
+  assert.equal((await rpc({ method: 'page.read', spaceId: source.spaceId, pageId: task.pageId })).error.code, 'NOT_FOUND');
+  for (const view of [a, b, taskView]) assert.deepEqual(view.errors, []);
+});

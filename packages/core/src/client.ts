@@ -5,6 +5,7 @@ import { sha256 } from './root-envelope.ts';
 import {
   parseCommand,
   parseResourceDuplication,
+  parseTaskMove,
   parsePageList,
   fromBase64,
   parseAssetLinks,
@@ -64,6 +65,22 @@ export class CoreClient {
         throw Error('INVALID_REPLY');
       if (r.ok) {
         const v = r.value;
+        if (c.method === 'task.move') {
+          const saved = parseTaskMove(v);
+          const same = c.spaceId === c.destinationSpaceId && (c.fromNote?.noteId ?? null) === (c.inNote?.noteId ?? null);
+          const expected = new Set([c.destinationSpaceId + ':' + c.pageId]);
+          if (!same && c.fromNote) expected.add(c.spaceId + ':' + c.fromNote.noteId);
+          if (!same && c.inNote) expected.add(c.destinationSpaceId + ':' + c.inNote.noteId);
+          if (saved.spaceId !== c.spaceId || saved.destinationSpaceId !== c.destinationSpaceId ||
+              saved.operationId !== c.operationId || saved.pageId !== c.pageId || !saved.task.active ||
+              saved.task.noteId !== (c.inNote?.noteId ?? null) ||
+              (!same && c.inNote && saved.task.blockId !== c.inNote.blockId) ||
+              saved.changes.length !== expected.size || saved.changes.some(change => !expected.has(change.spaceId + ':' + change.pageId)) ||
+              !saved.changes.some(change => change.spaceId === c.destinationSpaceId && change.pageId === c.pageId && change.head === saved.head) ||
+              new Set(saved.changes.map(change => change.spaceId + ':' + change.pageId)).size !== saved.changes.length ||
+              saved.changes.some(change => change.spaceId !== c.spaceId && change.spaceId !== c.destinationSpaceId)) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
         if (c.method === 'page.duplicate' || c.method === 'folder.duplicate') {
           const saved = parseResourceDuplication(v);
           const sourceId = c.method === 'page.duplicate' ? c.pageId : c.folderId;

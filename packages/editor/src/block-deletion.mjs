@@ -8,6 +8,11 @@ export function deleteBlocks(state, requested, nextId) {
   const selected = rows.filter(({ node }) => ids.has(node.attrs.blockId));
   if (!selected.length) return null;
   const tr = state.tr;
+  // Replace the complete body explicitly: PM otherwise fills block+ with a
+  // schema-default paragraph whose application-owned blockId is null.
+  if (selected.length === rows.length)
+    return tr.replaceWith(state.doc.firstChild.nodeSize, state.doc.content.size,
+      state.schema.nodes.paragraph.create({ blockId: nextId() }));
   for (const { node, pos } of rows) {
     if (ids.has(node.attrs.blockId) || !ids.has(node.attrs.parentId)) continue;
     let parentId = node.attrs.parentId;

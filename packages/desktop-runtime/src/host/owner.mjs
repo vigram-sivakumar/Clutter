@@ -85,21 +85,30 @@ async function execute(input, peerId, initiatingWindowId, scopes) {
           return result;
         });
       }
-      const guarded=command.method==='page.duplicate'||command.method==='folder.duplicate'||command.method==='page.trash'||command.method==='page.delete'||command.method==='page.move'||
+      const guarded=command.method==='task.move'||command.method==='page.duplicate'||command.method==='folder.duplicate'||command.method==='page.trash'||command.method==='page.delete'||command.method==='page.move'||
         command.method==='folder.trash'||command.method==='folder.delete'||(command.method==='folder.move'&&command.spaceId!==command.destinationSpaceId);
       if(guarded) {
         const ids='destinationSpaceId' in command?[command.spaceId,command.destinationSpaceId]:[command.spaceId];
         return await admission.mutate(ids,async()=>{
           const actor = principal(peerId, undefined, scopes);
-          const group = await windows.prepareResourceGroup(command.spaceId,
-            () => profileSpaces.affectedPageIds(command, actor), randomUUID);
+          const groups = [];
           try {
+            // Task moves can edit an existing note in each Space. Other resource transfers keep their existing source group.
+            const spaces = command.method === 'task.move' ? [...new Set(ids)] : [command.spaceId];
+            for (const spaceId of spaces) {
+              const affected = () => profileSpaces.affectedPageIds(command, actor, spaceId);
+              if (command.method === 'task.move' && !affected().length) continue;
+              groups.push({ spaceId, group: await windows.prepareResourceGroup(spaceId, affected, randomUUID) });
+            }
             const result = await profileSpaces.execute(command, actor);
-            const unavailable = result.ok && (command.method.endsWith('.delete') ||
-              ('destinationSpaceId' in command && command.destinationSpaceId !== command.spaceId)) ? group.pageIds : [];
-            group.finish(unavailable, result.ok);
+            for (const { spaceId, group } of groups) {
+              const unavailable = !result.ok ? [] : command.method === 'task.move'
+                ? (spaceId === command.spaceId && command.spaceId !== command.destinationSpaceId ? [command.pageId] : [])
+                : command.method.endsWith('.delete') || ('destinationSpaceId' in command && command.destinationSpaceId !== command.spaceId) ? group.pageIds : [];
+              group.finish(unavailable, result.ok);
+            }
             return result;
-          } catch (error) { group.finish(); throw error; }
+          } catch (error) { for (const { group } of groups) group.finish(); throw error; }
         });
       }
       return await ('spaceId' in command

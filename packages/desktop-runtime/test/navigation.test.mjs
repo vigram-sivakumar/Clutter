@@ -1251,3 +1251,17 @@ test('cover writes project an accepted current page, not the selected cover or a
   assert.deepEqual(methods, ['page.update', 'page.read', 'page.update'], 'newer accepted projection needs no second read');
   assert.deepEqual(model.pages, [newer]);
 });
+
+test('accepted task ownership does not latch a temporary resource hold into page read-only state', async () => {
+  const model = unitWindow({ client: client(), spaceId: 's', windowId: 'w', nextId: ids() });
+  await model.start();
+  const editor = model.editor('task');
+  editor.ownerNoteId = null;
+  editor.setReadOnly(true);
+  model.resourceSettlements.set('hold', { pageIds: ['task'], editors: new Map(), safe: true });
+  editor.onAccepted({ pageId: 'task', kind: 'task', title: 'Task', head: 'a'.repeat(64), sequence: 1, pageEnabled: true }, true, true);
+  assert.equal(editor.readOnly, false, 'the accepted Inbox task is not permanently read-only');
+  assert.equal(model.isPageReadOnly('task'), true, 'the live hold still prevents editing');
+  model.resourceSettlements.clear();
+  assert.equal(model.isPageReadOnly('task'), false);
+});

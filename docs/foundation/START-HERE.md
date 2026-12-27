@@ -102,8 +102,14 @@ that owner. Older standalone roots remain readable without a stored rewrite.
 See [commands and limits](../development.md#task-page-commands) and the
 [first-slice record](rebuild/stage3-implementation-plan.md#first-core-slice--27-december-2026).
 
-Destination-aware creation/move, due date/time, repeat, discovery and task UI
-remain subsequent slices. Task blocks retain existing inline editing/history;
+Selected-note creation now appends its block with the task page in one guarded
+Core commit. Profile `task.move` supports Inbox/note destinations across Spaces,
+retaining identity/body/history/media through existing transfer and root writers
+in one profile transaction. Host settlement protects task and note edits in both
+Spaces; same-Space task pages retain the mounted editor and accepted owner state.
+Human tasks move and named clutter_task_move use the same command. Graphical
+Move/creation and initiating cross-Space navigation are not wired by that Core
+slice. Due date/time, repeat, discovery and task UI remain subsequent slices. Task blocks retain existing inline editing/history;
 task pages remain their own kind rather than a note role. No notifications or
 task nesting was introduced. The live Task card/sidebar remain unavailable.
 

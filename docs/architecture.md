@@ -367,8 +367,24 @@ the new task. Omission means Inbox. Invalid, stale or trashed destinations refus
 without fallback. Profile creation sources and the existing host resource group
 settle retained destination edits first; exact receipt replay needs no new hold.
 A head made stale by settlement still refuses. Note role eligibility and task
-nesting restrictions are unchanged. Move, due/repeat, discovery and the task
-workspace UI remain later slices.
+nesting restrictions are unchanged.
+
+`task.move` is a profile command because it can span Spaces. ProfileSpaces and
+pure task-placement planning validate the task, current placement and explicit
+source/destination heads. Creation and movement share the append helper. PM/Y
+uses the existing structural deleteBlocks transform for removal, including the
+identified final-body paragraph fix. The profile transaction transfers existing
+history/media/protections with transferPages and invokes the existing root writer
+for each affected Space before storing one public, Space-qualified move result.
+There is no second task history table or writer. Same-note moves keep their
+block and position; Inbox is always page-ready. Host admission settles affected
+task/source/destination notes in both Spaces. Only the transferred task becomes
+unavailable in source windows. Accepted task-owner changes notify retained page
+breadcrumbs/read-only state even if the list has already published the same head.
+Human tasks move, raw/generic peers and named clutter_task_move share the command.
+Due/repeat, discovery and graphical creation/Move/sidebar wiring remain later
+slices. Future initiating-page navigation must use existing guarded Space/window
+switching; an external transfer never switches unrelated windows.
 See the [current source audit and proposed slices](foundation/rebuild/stage3-implementation-plan.md#tasks-milestone--27-december-2026-architecture-audit).
 Do not introduce a new task service, note role, copied body, independent
 completion table or UI-only scheduling policy merely to fill those gaps.

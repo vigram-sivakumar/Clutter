@@ -1,6 +1,7 @@
 import { assertDailyNoteTitle, renamePageContent, projectPageSummary } from './page-fields.ts';
 import { hasSubstantiveBodyContent } from './page-content.ts';
 import { defaultTemplateForCreation, planPageCopies } from './resource-duplication.ts';
+import { taskSlots, appendTaskBlock } from './task-placement.ts';
 import { admitImport, validateAssociations } from './media-policy.mjs';
 import {
   Fault,
@@ -29,7 +30,6 @@ import type {
   MediaFile,
   AssetLinks,
   AssetMeta,
-  Json,
   TaskState,
   PageSummary,
   UnsplashCover,
@@ -52,19 +52,6 @@ export type ContextOptions = {
   onCommandFailure?: CommandFailureObserver;
 };
 type ContextGrant = { pageId: string; peerId: string; grant: string };
-function taskSlots(content: Json): Map<string, string> {
-  const { content: blocks } = content as {
-    content: { type: string; attrs: { blockId: string; taskId?: string } }[];
-  };
-  const slots = new Map<string, string>();
-  for (const { type, attrs } of blocks) {
-    if (type !== 'task_block') continue;
-    const taskId = attrs.taskId!;
-    if (slots.has(taskId)) throw new Fault('DUPLICATE_TASK_PLACEMENT');
-    slots.set(taskId, attrs.blockId);
-  }
-  return slots;
-}
 /** Sole semantic page facade. Context commands are another ingress, not another owner. */
 class PageOperations {
   private readonly vault: SpaceStore;
@@ -377,12 +364,7 @@ class PageOperations {
           if (note.kind !== 'note') throw new Fault('NOTE_REQUIRED');
           this.vault.assertWritablePages([note.pageId]);
           if (note.head !== c.inNote.expectedHead) throw new Fault('CONFLICT');
-          const fields = this.engine.project(note);
-          const value = fields.content.value as { type: string; content: Json[] };
-          const updated = this.engine.update(note, { properties: fields.properties, content: { ...fields.content,
-            value: { ...value, content: [...value.content, { type: 'task_block', attrs: {
-              blockId: c.inNote.blockId, indent: 0, parentId: null, taskId: c.pageId,
-            } }] } } });
+          const updated = appendTaskBlock(this.engine, note, c.pageId, c.inNote.blockId);
           return this.commit(c, this.pageChanges(updated, note, {}, root));
         }
       }

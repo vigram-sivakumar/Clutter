@@ -85,7 +85,9 @@ export class EditorWorkspace {
           let acceptedSequence = root.sequence;
           const publishAccepted = (projection, checkout) => {
             acceptedSequence = checkout.sequence;
-            this.onAccepted(projectPageSummary(checkout, projection), projection.task?.active !== false);
+            const ownerChanged = !inline && this.ownerNoteId !== projection.task?.noteId;
+            if (!inline) this.ownerNoteId = projection.task?.noteId;
+            this.onAccepted(projectPageSummary(checkout, projection), projection.task?.active !== false, ownerChanged);
           };
           const publish = (projection) => {
             if (inline) {
@@ -148,7 +150,6 @@ export class EditorWorkspace {
           // Initial checkout and subsequent accepted rebases share one summary
           // projection; local/recovered drafts never advance its head.
           const initial = replica.projection();
-          if (!inline) this.ownerNoteId = initial.task?.noteId;
           publishAccepted(initial, root);
           publish(initial);
           return replica;
