@@ -1535,7 +1535,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     const topBar = emptyPage.querySelector('.page-topbar');
     assert.ok(topBar, 'the Page topbar is mounted in a fresh workspace');
     assert.equal(topBar.nextElementSibling, emptyContent);
-    const historyButtons = [...topBar.querySelectorAll('.page-topbar__leading .page-topbar__history button')];
+    const historyButtons = [...sidebar.querySelectorAll('.sidebar__controls .sidebar__history button')];
     assert.deepEqual(historyButtons.map((button) => button.getAttribute('aria-label')), ['Back', 'Forward']);
     assert.deepEqual(historyButtons.map((button) => button.querySelector('[data-icon]')?.dataset.icon), [
       'arrowLeft', 'arrowRight',
@@ -2603,7 +2603,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
     assert.ok(restoredTopBar.matches('.page-topbar'));
     // The restored pane has an earlier page behind it, so Back is available and Forward still waits.
     assert.deepEqual(
-      [...restoredTopBar.querySelectorAll('.page-topbar__history button')].map((button) => [button.getAttribute('aria-label'), button.disabled]),
+      [...ui.doc.querySelectorAll('.sidebar__history button')].map((button) => [button.getAttribute('aria-label'), button.disabled]),
       [['Back', false], ['Forward', true]],
     );
     assert.ok(restoredTopBar.querySelector('button[aria-label="More actions"]'));
@@ -5945,7 +5945,7 @@ test('bundled saved page shares the title section and centered column without re
   assert.ok(otherDividerHost);
   assert.notEqual(otherDividerHost, originalDividerHost,
     'another page cannot inherit a previous header host');
-  ui.doc.querySelector('.page-topbar button[aria-label="Back"]').click();
+  ui.doc.querySelector('.sidebar__history button[aria-label="Back"]').click();
   await ui.wait(() => pane.dataset.page === pageId &&
     pane.querySelector('.ProseMirror') === editor &&
     pane.querySelector('.page-divider-slot'));
@@ -6960,7 +6960,7 @@ test('bundled Inbox is a collection page for notes with no folder: its own saved
   assert.equal(created[0].parentFolderId ?? null, null, 'with no folder, so it belongs to the Inbox');
 });
 
-test('bundled top bar Back and Forward step through the active pane history across notes, folders and views', async t => {
+test('bundled sidebar Back and Forward step through the active pane history across notes, folders and views', async t => {
   // Real emitted application, SQLite and Core. WindowNavigation owns the history; the buttons only ask it to travel.
   const { ProfileSpaces, isProfileCommand } = await import('@clutter/core');
   const { SqliteProfile } = await import('@clutter/desktop-runtime/sqlite');
@@ -6989,7 +6989,7 @@ test('bundled top bar Back and Forward step through the active pane history acro
     bootNonce: 'history-buttons', initialPageId: 'a', windowId: 'history-buttons-ui' }, { request });
   t.after(() => { ui.dom.window.close(); profile.close(); });
   const doc = ui.doc;
-  const button = label => doc.querySelector(`.page-topbar__history button[aria-label="${label}"]`);
+  const button = label => doc.querySelector(`.sidebar__history button[aria-label="${label}"]`);
   const state = () => [button('Back').disabled, button('Forward').disabled].join();
   await ui.wait(() => doc.querySelector('.ProseMirror') && [...doc.querySelectorAll('.folder__title')].some(node => node.textContent === 'Fruit'));
   assert.equal(state(), 'true,true', 'a first page has nowhere to go');

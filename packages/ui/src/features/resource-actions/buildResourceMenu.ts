@@ -244,18 +244,40 @@ function buildTargetMenu(
   };
 }
 
+/** A launcher can host another catalogue-built menu using OverflowMenu's existing panel navigation. */
+interface LauncherMenuPanel {
+  readonly menuLabel: string;
+  readonly items: OverflowMenuPanelConfig['items'];
+  onSelect(id: string): void;
+}
+
 function buildLauncherMenu<Id extends MenuActionId>(
   profile: { title: string; actions: readonly Id[] },
-  handlers: Partial<Record<Id, () => void>>
+  handlers: Partial<Record<Id, () => void>>,
+  panels: Partial<Record<Id, LauncherMenuPanel>> = {}
 ) {
   const { title, actions } = profile;
-  const items = buildMenuItems(actions, {}, (id) => Boolean(handlers[id]));
+  const items = buildMenuItems(actions, {}, (id) => Boolean(handlers[id] || panels[id]));
+  for (const item of items) {
+    const panel = panels[item.id];
+    if (panel) item.panel = { title: panel.menuLabel, items: panel.items, closeOnSelect: true };
+  }
   return {
     items,
     menuLabel: title,
     onSelect(id: string) {
       const item = items.find((item) => item.id === id);
-      if (item && !item.disabled) handlers[item.id]?.();
+      if (item) {
+        if (!item.disabled) handlers[item.id]?.();
+        return;
+      }
+      for (const parent of items) {
+        const panel = panels[parent.id];
+        if (!parent.disabled && panel?.items.some(choice => choice.id === id && !choice.disabled)) {
+          panel.onSelect(id);
+          return;
+        }
+      }
     },
   };
 }
@@ -269,9 +291,10 @@ export function buildCreateMenu(
 }
 
 export function buildSpaceMenu(
-  handlers: Partial<Record<SpaceActionId, () => void>> = {}
+  handlers: Partial<Record<SpaceActionId, () => void>> = {},
+  helpHandlers: Partial<Record<HelpActionId, () => void>> = {}
 ) {
-  return buildLauncherMenu(spaceMenuProfile, handlers);
+  return buildLauncherMenu(spaceMenuProfile, handlers, { 'open-help': buildHelpMenu(helpHandlers) });
 }
 
 export function buildHelpMenu(

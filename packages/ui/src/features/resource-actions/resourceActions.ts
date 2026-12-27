@@ -60,6 +60,8 @@ const creationDefinitions = [
 const spaceDefinitions = [
   { id: 'new-space', label: 'New space', icon: 'plus', group: 'space' },
   { id: 'open-settings', label: 'Settings', icon: 'settings', group: 'preferences' },
+  { id: 'open-trash', label: 'Trash', icon: 'trash', group: 'preferences' },
+  { id: 'open-help', label: 'Help', icon: 'question', group: 'help' },
 ] as const satisfies readonly MenuActionDefinition<string>[];
 
 const helpDefinitions = [

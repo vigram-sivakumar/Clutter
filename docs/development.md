@@ -80,8 +80,8 @@ fixed traffic lights at x16, y28, set by `traffic_light_position` in
 `apps/desktop/src-tauri/src/main.rs`. Sidebar controls and toggle remain fixed.
 The Page has a 6px outer gutter; the 40px tab strip and its 6px bottom gutter
 collapse in real flex layout when auto-hide is on and the pointer is away.
-The in-window 32px hover region and topbar boundary are owned by shared UI,
-without background native cursor sampling. See
+The in-window hover region follows the page’s 6px outer gutter; it and the
+topbar boundary are owned by shared UI, without background native cursor sampling. See
 [window top layout](architecture.md#window-top-layout).
 The Page topbar sits above the document content and uses main’s medium
 control height and 6px padding. Tauri's built-in window drag regions supply

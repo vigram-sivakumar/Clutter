@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { hasOpenOverlay } from '../../components/overlay/hooks/useOverlayInteractions';
 
-/** The top 32 CSS px of the window's page region admit a pointer reveal. */
-export const TAB_STRIP_HOVER_HEIGHT = 32;
-
 /**
  * Temporary hover state only: the saved auto-hide preference stays with the
  * window model. The real page and topbar bounds follow the flex transition.
@@ -21,6 +18,12 @@ export function useTabStripReveal(ownerDocument: Document, enabled: boolean) {
       return;
     }
 
+    const element = area.current;
+    const viewport = ownerDocument.defaultView;
+    if (!element || !viewport) return;
+    // Workspace.css owns the page gutter (currently 6px), including the reveal band's height.
+    const hoverHeight = Number.parseFloat(viewport.getComputedStyle(element).marginTop);
+
     let showing = false;
     const show = (next: boolean) => {
       if (showing === next) return;
@@ -36,11 +39,11 @@ export function useTabStripReveal(ownerDocument: Document, enabled: boolean) {
       if (event.pointerType === 'touch' || event.buttons !== 0 || hasOpenOverlay()) return;
       const { clientX: x, clientY: y } = event;
       // While hidden, ordinary editor pointer moves have no geometry to read.
-      if (y < 0 || (!showing && y >= TAB_STRIP_HOVER_HEIGHT) || !overPage(x)) {
+      if (y < 0 || (!showing && y >= hoverHeight) || !overPage(x)) {
         show(false);
         return;
       }
-      if (y < TAB_STRIP_HOVER_HEIGHT) {
+      if (y < hoverHeight) {
         show(true);
         return;
       }
@@ -55,7 +58,7 @@ export function useTabStripReveal(ownerDocument: Document, enabled: boolean) {
       if (event.relatedTarget !== null || event.pointerType === 'touch' || event.buttons !== 0 || hasOpenOverlay()) return;
       // Preserve a fast exit through the top edge using the actual exit event.
       // No sampling of the cursor outside the window is needed.
-      show(overPage(event.clientX) && event.clientY <= TAB_STRIP_HOVER_HEIGHT);
+      show(overPage(event.clientX) && event.clientY <= hoverHeight);
     };
     const onBlur = () => show(false);
 

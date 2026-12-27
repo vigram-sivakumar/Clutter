@@ -19,7 +19,8 @@ export function SidebarCreateMenu({ onCreate, onNewFolder, onOpenToday }) {
       onOpenChange={setOpen}
       icon="notePencil"
       buttonSize="medium"
-      alignment="start"
+      side="top"
+      alignment="end"
       buttonProps={{ 'aria-label': 'Create', title: 'Create', isActive: open }}
     />
   );

@@ -564,8 +564,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
       onClick: () => { if (!model.frozen) void model.open(entry.pageId); } };
   };
   const locationCrumbs = () => {
-    // A system view has no parent, so it shows no breadcrumb; the page title already names it.
-    if (viewId) return [];
+    if (viewId) return [locationCrumb({ kind: 'view', id: viewId })];
     if (folderId) return openFolder ? folderLocation(folderRecords, folderId).map(locationCrumb)
       : [{ id: 'folder:' + folderId, title: 'Folder not found', icon: 'folder' }];
     if (!pageSummary && !ownerNoteId) return [{ id: pageId, title: spaceName }];
@@ -577,8 +576,6 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     <PageTopBar
       ref={tabStrip.topBar}
       titlebarOverlay={titlebarOverlay}
-      canGoBack={historyBack} canGoForward={historyForward}
-      onBack={() => void model.back()} onForward={() => void model.forward()}
       leading={<PageBreadcrumb items={breadcrumb} variant="path" />}
       trailing={spaceName ? (viewId ? undefined : folderId ? (openFolder &&
         <PageMoreActions key={folderId} resource={{ kind: 'folder', id: folderId, favorite: openFolder.favorite, status: openFolder.status, revision: openFolder.revision, icon: openFolder.icon }}
@@ -636,6 +633,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       templateFolderActions={itemActions && { newSubfolder: itemActions.newSubfolder, moveFolder: itemActions.moveFolder,
                         sort: (id, key) => runResourceMenuChange(toast, () => model.setCollectionSort(id, key, 'templates'), 'folder'),
                         newTemplate: id => runResourceMenuChange(toast, () => model.create(id, undefined, 'template'), 'note') }}
+                      canGoBack={historyBack} canGoForward={historyForward}
+                      onBack={() => void model.back()} onForward={() => void model.forward()}
                       taskWorkspace={model} pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId} selectedFolderId={folderId} selectedViewId={viewId} onOpenView={model.frozen ? undefined : id => void model.openView(id)}
                       onOpenFolder={model.frozen ? undefined : id => void model.openFolder(id)}
                       onNoteAction={model.frozen?undefined:noteAction}

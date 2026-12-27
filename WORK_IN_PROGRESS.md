@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  the authorised live Tasks sidebar slice after published query foundations.
+  the user-authorised breadcrumb/sidebar chrome relocation and gutter hover change.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **sidebar implemented; browser/peer qualification blocked; view-page layouts deferred**.
+- Current phase: **chrome changes implemented; publication pending; earlier task qualification blockers retained**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -672,3 +672,64 @@ unchanged. Resume browser/peer qualification first. The New task form and all
 view-page layouts (Inbox, Today, Week, Tasks) remain deferred; do not start their
 page designs without the separate UX discussion requested by the user. Continue
 using existing dateDisplay/dateClock and Core date facts, not another date owner.
+
+
+### Chrome layout update — 27 December 2026
+
+User explicitly authorised implementation and push, with **no tests to run**.
+Baseline `002e56bb`, clean and identical to the connected branch. This takes
+precedence over the usual verification gate for this slice; do source/diff review
+only and do not claim execution, browser, native or earlier task qualification.
+
+| Change | Existing owner / intended result |
+| --- | --- |
+| Breadcrumb visibility | PageBreadcrumb hides any location with fewer than two entries. App supplies the system view's own location instead of a separate system-view visibility exception. Actual parent computation stays in pageLocation. |
+| Back/Forward | Move existing history controls out of PageTopBar into SidebarHistory, after Search in WorkspaceSidebar controls. Same WindowWorkspace/WindowNavigation callbacks and enabled states; no parallel history. |
+| Create/footer | Move SidebarCreateMenu to the footer next to Space selector; anchor its existing menu upward. Retire the standalone Help trigger and Trash footer button. |
+| Space menu | Add Help and open-Trash navigation actions to the global catalogue/profile. Reuse the existing Help action definitions in the menu's existing panel/back/Escape mechanism. Preserve unavailable actions; Trash view and help destinations are not newly implemented. |
+| Tab reveal | The actual page-area margin in Workspace.css is 6px. Read that computed top margin for the hover band, removing the separate 32px constant. Retain existing topbar keep-open, overlay, blur and pointer-exit ownership. |
+
+Read the shared PageBreadcrumb/PageTopBar, Button/AppIcon, Sidebar/controls and
+create/Space/Help callers; global catalogue/profiles/builders, OverflowMenu's
+public panel API and live CollectionHeaderActions panel caller; tab reveal hook
+and App placement, Workspace CSS, current geometry stories and durable docs.
+Update relevant stories/docs to the new contract, without running any tests.
+No Core, body/session/storage, dependency, token/theme or native change intended.
+
+
+### Chrome completion/source review
+
+Resumed after environment restart: the checkout and all uncommitted edits were
+preserved, on `002e56bb`, still the connected branch head. User reaffirmed “finish
+and push everything, no tests”. The five requested changes are implemented.
+
+- One parent-count visibility rule in PageBreadcrumb; removed the old system-view
+  suppression and the static single-item rendering branch. Parent data still
+  comes from the existing location owner.
+- SidebarHistory is only a presentation of the existing Back/Forward callbacks,
+  after Search. Retired PageTopBar history props, markup and CSS. Button sizing,
+  disabled state and active-pane navigation retain their owners. The history
+  group stays above the native drag layer like the Search control.
+- Create moved next to the footer Space selector with the existing menu anchored
+  top/end. Standalone SidebarHelpMenu retired. Global space definitions/profiles
+  now own open-help/open-trash; Help composes buildHelpMenu through the existing
+  OverflowMenu panel/back/Escape API. Help destinations/Trash availability remain
+  at their existing scope; no fake Trash page or duplicate local menu catalogue.
+- useTabStripReveal reads the page area's computed marginTop (6px from existing
+  CSS). Removed the 32px export; retained keep-open, overlay and blur behaviour.
+- Updated durable docs, existing stories and affected fixture assertions/selectors
+  for relocated history, hidden one-item paths, catalogue items and the gutter.
+
+Reviewed the diff and references, including SidebarHistory's Button/AppIcon
+usage, WorkspaceSidebar/App wiring, menu configuration and geometry source.
+`git diff --check` is clean. Core/editor/runtime/native source is unchanged; no
+new dependency, semantic history/body state, writer or timer; tokens/themes are
+untouched. All testing, builds, typecheck, boundaries, hook lint and browser
+checks were deliberately **not run**, following the user's explicit instruction.
+Earlier task test results/qualification blockers do not qualify these new edits.
+Next: publish the exact reviewed tree with an expected-head non-forced update;
+retain the existing task creation/view-page deferral and earlier blockers.
+
+The source commit uses `[skip ci]` to honour the no-tests instruction for the
+existing push-triggered runtime workflow as well. Workflow configuration is
+unchanged. No Actions workflow is manually dispatched.

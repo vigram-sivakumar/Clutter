@@ -24,7 +24,9 @@
 
 ## Header geometry — 25 December 2026
 
-- Breadcrumbs and window-tab panes are 28px high (`--height-md`), with Entry's
+- Breadcrumbs appear only when the current location has a parent (at least two path entries),
+  including system views under the same rule. Breadcrumbs and window-tab panes
+  are 28px high (`--height-md`), with Entry's
   6px inline padding on both sides and 10px radius (`--radius-lg`). The collapsed
   breadcrumb path trigger follows the same geometry.
 - WindowTabs has 6px top/bottom padding. Combined with the shell's 6px outer
@@ -39,12 +41,23 @@
   button has zero padding and swapping does not shift the slot. This specifies
   geometric centring; icon artwork's optical balance is a separate concern.
 
+### Sidebar chrome placement — 27 December 2026
+
+- Search, then Back/Forward, occupy the top sidebar controls. History retains
+  the active pane's existing WindowWorkspace navigation and availability.
+- Create sits in the footer next to the Space selector, opening upward.
+- Help and Trash navigation live inside the Space menu. Their labels, icons,
+  membership and availability come from the global resource action catalogue.
+  Help reuses its existing catalogue actions via shared menu panel navigation.
+  Trash remains unavailable until its page is implemented.
+- PageTopBar retains breadcrumbs and page actions, with no duplicate history controls.
+
 ### Window tabs auto-hide — 26 December 2026
 
 - The per-window Auto hide tabs setting keeps tabs permanently visible when
   off. When on, the tab strip and its gutter take no layout space until
   revealed, expanding the page and cover exactly as sidebar/cover collapse.
-- A 32px top-edge hover region over the page shows tabs. Moving through the
+- The page’s top outer gutter (currently 6px) reveals tabs. Moving through the
   open tabs and page topbar keeps them shown; moving below the topbar or out
   of the page region hides them. Keyboard focus and a tab menu keep the
   strip visible. No pointer polling outside the window is needed.

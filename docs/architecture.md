@@ -1171,6 +1171,12 @@ Templates when it has none. A task sits under the note that owns it (`Folder / N
 the task placement Core projects into the open editor, so the UI stores no second copy. A Daily Note has no parent. A location
 that is not known yet is left out, never shown as Inbox. From four entries the middle collapses into `…`, whose menu lists only
 the hidden ones.
+`PageBreadcrumb` renders only with a parent (at least two path entries). System
+views supply their own location entry and follow that same rule, without an app-level
+special-case hide. SidebarHistory hosts Back/Forward after Search, with the same
+WindowWorkspace callbacks and availability; PageTopBar only hosts location/page actions.
+Create is in the sidebar footer, and Help/open-Trash are catalogue-driven Space menu
+entries. Help composes its existing catalogue menu through OverflowMenu panel navigation.
 
 Each breadcrumb segment uses `--height-md` (28px), Entry's `--radius-lg`
 (10px), and `--space-6` inline padding on both sides, including the collapsed
@@ -1191,8 +1197,9 @@ margin. Hidden and revealed page tops are therefore 6px and 52px respectively.
 The window's saved `autoHideTabs` preference belongs to WindowWorkspace and
 its existing layout checkpoint. When off, tabs stay visible. When on,
 `useTabStripReveal` owns temporary pointer reveal only, listening to in-window
-pointer events while the workspace has tabs. The top 32 CSS px of the page
-area admit a hover; once shown, the strip, intervening gutter and actual
+pointer events while the workspace has tabs. Its reveal band reads the page
+area’s computed top margin (currently 6px in Workspace.css), with no separate
+hover-height constant; once shown, the strip, intervening gutter and actual
 page topbar form the keep-open region. Moving below the topbar or outside
 the page region closes it; a fast upward exit may reveal from the exit event
 without sampling the global cursor. A keyboard-focused tab or active tab

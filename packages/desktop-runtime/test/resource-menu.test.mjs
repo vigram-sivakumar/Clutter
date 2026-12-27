@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildCollectionItemMenu, buildCollectionCreateMenu, buildCollectionPreferencesMenu, buildCreateMenu, buildResourceMenu, buildSpaceMenu } from '../../ui/src/features/resource-actions/buildResourceMenu.ts';
+import { buildCollectionItemMenu, buildCollectionCreateMenu, buildCollectionPreferencesMenu, buildCreateMenu, buildHelpMenu, buildResourceMenu, buildSpaceMenu } from '../../ui/src/features/resource-actions/buildResourceMenu.ts';
 import { folderSortMenu, sortKeyFromAction, sortKeys } from '../../ui/src/features/resource-actions/sortChoices.mjs';
 import { menuActions } from '../../ui/src/features/resource-actions/resourceActions.ts';
 import { createMenuProfile, resourceMenuProfiles } from '../../ui/src/features/resource-actions/resourceMenuProfiles.ts';
@@ -197,6 +197,9 @@ test('the Space launcher groups its own actions and only dispatches available ch
   assert.deepEqual(menu.items, [
     { id: 'new-space', label: 'New space', icon: 'plus', disabled: true },
     { id: 'open-settings', label: 'Settings', icon: 'settings', separatorBefore: true },
+    { id: 'open-trash', label: 'Trash', icon: 'trash', disabled: true },
+    { id: 'open-help', label: 'Help', icon: 'question', separatorBefore: true,
+      panel: { title: 'Help', items: buildHelpMenu().items, closeOnSelect: true } },
   ]);
   menu.onSelect('new-space');
   menu.onSelect('new-note');

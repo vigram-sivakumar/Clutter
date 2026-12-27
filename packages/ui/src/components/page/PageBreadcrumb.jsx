@@ -46,7 +46,7 @@ function BreadcrumbLabel({ item }) {
 }
 
 /**
- * The page's location in the top bar.
+ * The page's location in the top bar, shown only when it has a parent.
  * - `variant="dropdown"` (default): shows only the current item; if it has parents, it opens a menu of the full path.
  * - `variant="path"`: shows every segment inline (`Parent / Current`), with clickable parents.
  */
@@ -54,7 +54,7 @@ export function PageBreadcrumb({ items, variant = 'dropdown' }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const current = items.at(-1);
-  if (!current) return null;
+  if (items.length < 2) return null;
 
   if (variant === 'path') {
     const collapsed = items.length > 3;
@@ -133,10 +133,6 @@ export function PageBreadcrumb({ items, variant = 'dropdown' }) {
 
   const path = items.map(({ title }) => title).join(' / ');
   const label = <BreadcrumbLabel item={current} />;
-  if (items.length === 1) {
-    return <span className="page-breadcrumb" aria-current="page" title={path}>{label}</span>;
-  }
-
   return (
     <>
       <button

@@ -134,8 +134,8 @@ The approved [header geometry](../architecture.md#window-top-layout) now gives
 breadcrumbs and window tabs Entry's padding/radius at 28px height, with fixed
 sidebar controls across hidden/revealed tabs. The revised tab strip expands
 and collapses real layout space with the sidebar/cover transition, rather
-than moving the page by a transform. A 32px hover region and actual topbar
-boundary own pointer reveal; native cursor polling is retired. Earlier
+than moving the page by a transform. The page’s top gutter (currently 6px) and
+actual topbar boundary own pointer reveal; native cursor polling is retired. Earlier
 browser geometry and leading-slot checks were for the previous layout;
 requalification and native macOS paint remain pending. The branch ledger
 records the separate pre-existing catalogue failures.

@@ -9,6 +9,9 @@ import { Page } from '../../../packages/ui/src/components/page/Page.jsx';
 import { PageTopBar } from '../../../packages/ui/src/components/page/PageTopBar.jsx';
 import { PageBreadcrumb } from '../../../packages/ui/src/components/page/PageBreadcrumb.jsx';
 import { Sidebar } from '../../../packages/ui/src/features/sidebar/Sidebar.jsx';
+import { SidebarHistory } from '../../../packages/ui/src/features/sidebar/SidebarHistory.jsx';
+import { SidebarCreateMenu } from '../../../packages/ui/src/features/sidebar/SidebarCreateMenu.jsx';
+import { SidebarSpaceMenu } from '../../../packages/ui/src/features/sidebar/SidebarSpaceMenu.jsx';
 import { SidebarToggle } from '../../../packages/ui/src/features/sidebar/SidebarToggle.jsx';
 
 // A mock identity image (a note's cover image used as its icon): the resolver hands the shared icon a source to draw.
@@ -165,8 +168,8 @@ function HeaderGeometryExample() {
           <div className="workspace__sidebar-slot" id="geometry-sidebar" inert={sidebarVisible ? undefined : ''}>
             <Sidebar controls={<>
               <Button size="medium" isIconOnly aria-label="Search"><AppIcon icon="magnifyingGlass" /></Button>
-              <Button size="medium" isIconOnly aria-label="Create"><AppIcon icon="plus" /></Button>
-            </>} />
+              <SidebarHistory />
+            </>} footer={<><SidebarSpaceMenu name="Personal" /><SidebarCreateMenu /></>} />
           </div>
           <main className="page-area" data-tabs-revealed={revealed ? '' : undefined}>
             <div className="window-tabs-bar">

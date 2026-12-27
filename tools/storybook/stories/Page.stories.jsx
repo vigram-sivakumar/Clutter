@@ -121,9 +121,7 @@ export const RoundedDocumentClipsOpaqueChildren = {
 export const TopBarParts = {
   render: () => (
     <div style={{ display: 'grid', gap: 12, width: 640 }}>
-      <Case name="history controls only (nothing to go to: both disabled)"><PageTopBar /></Case>
-      <Case name="Back available"><PageTopBar canGoBack onBack={() => {}} /></Case>
-      <Case name="Back and Forward available"><PageTopBar canGoBack canGoForward onBack={() => {}} onForward={() => {}} /></Case>
+      <Case name="empty top bar (history is in the sidebar)"><PageTopBar /></Case>
       <Case name="leading + menu + trailing"><PageTopBar leading={<PageBreadcrumb items={crumbs.slice(0, 1)} />} menu={<Button size="small">Menu</Button>} trailing={<Button size="small">Share</Button>} /></Case>
     </div>
   ),
@@ -132,7 +130,7 @@ export const TopBarParts = {
 export const Breadcrumbs = {
   render: () => (
     <div style={{ display: 'grid', gap: 16, minHeight: 220 }}>
-      <Case name="single item (static)"><PageBreadcrumb items={crumbs.slice(0, 1)} /></Case>
+      <Case name="single item (hidden: no parent)"><PageBreadcrumb items={crumbs.slice(0, 1)} /></Case>
       <Case name="path (menu trigger)"><PageBreadcrumb items={crumbs} /></Case>
       <Case name="path (inline)"><PageBreadcrumb items={crumbs} variant="path" /></Case>
       <Case name="path (inline, deep — collapsed to …)"><PageBreadcrumb items={[
@@ -145,7 +143,7 @@ export const Breadcrumbs = {
         { id: 'note', title: 'Weeknight pasta', icon: 'note', onClick: () => {} },
         { id: 'task', title: 'Buy tomatoes', icon: 'note' },
       ]} variant="path" /></Case>
-      <Case name="no icon (no space reserved)"><PageBreadcrumb items={[{ id: 'view:inbox', title: 'Inbox' }]} /></Case>
+      <Case name="no icon (no space reserved)"><PageBreadcrumb items={[{ id: 'plain-parent', title: 'Parent', onClick: () => {} }, { id: 'plain-note', title: 'Note' }]} /></Case>
     </div>
   ),
   play: async ({ canvasElement }) => {

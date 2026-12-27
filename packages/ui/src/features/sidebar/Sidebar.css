@@ -65,7 +65,13 @@
   gap: var(--space-2);
 }
 
-.sidebar__controls > .button {
+.sidebar__history {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
+
+.sidebar__controls > :is(.button, .sidebar__history) {
   position: relative;
   z-index: 3;
 }

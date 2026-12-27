@@ -23,7 +23,7 @@ import { FolderMoveDialog } from './notes/FolderMoveDialog.jsx';
 import { NotesSidebarList } from './notes/NotesSidebarList';
 import { Sidebar } from './Sidebar';
 import { SidebarCreateMenu } from './SidebarCreateMenu';
-import { SidebarHelpMenu } from './SidebarHelpMenu';
+import { SidebarHistory } from './SidebarHistory.jsx';
 import { SidebarNavigation } from './SidebarNavigation';
 import { SidebarSection } from './SidebarSection';
 import { SidebarSpaceMenu } from './SidebarSpaceMenu';
@@ -61,7 +61,7 @@ function SidebarAction({ label, icon, unavailable }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, onEmptyNote, onFromTemplate, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, taskWorkspace, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, onEmptyNote, onFromTemplate, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, taskWorkspace, canGoBack, canGoForward, onBack, onForward, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -233,7 +233,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
       controls={
         <>
           <SidebarAction label="Search" icon="magnifyingGlass" unavailable="Search is not available yet" />
-          <SidebarCreateMenu onCreate={onCreate} onOpenToday={live && onOpenDailyNote ? () => onOpenDailyNote(toISODate(new Date())) : undefined} onNewFolder={onCreateFolder && ((trigger) => showFolderDialog(null, trigger))} />
+          <SidebarHistory canGoBack={canGoBack} canGoForward={canGoForward} onBack={onBack} onForward={onForward} />
         </>
       }
       tabs={
@@ -275,8 +275,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
             onDeleteSpace={onDeleteSpace}
           />
           <div className="sidebar__footer-actions">
-            <SidebarHelpMenu />
-            <SidebarAction label="Trash" icon="trash" />
+            <SidebarCreateMenu onCreate={onCreate} onOpenToday={live && onOpenDailyNote ? () => onOpenDailyNote(toISODate(new Date())) : undefined} onNewFolder={onCreateFolder && ((trigger) => showFolderDialog(null, trigger))} />
           </div>
         </>
       }

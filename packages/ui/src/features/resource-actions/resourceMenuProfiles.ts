@@ -15,7 +15,7 @@ export const createMenuProfile = {
 
 export const spaceMenuProfile = {
   title: 'Spaces',
-  actions: ['new-space', 'open-settings'] as const satisfies readonly SpaceActionId[],
+  actions: ['new-space', 'open-settings', 'open-trash', 'open-help'] as const satisfies readonly SpaceActionId[],
 };
 
 export const helpMenuProfile = {

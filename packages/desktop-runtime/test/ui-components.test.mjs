@@ -483,7 +483,7 @@ test('a checked overflow menu action exposes its boolean state and uses the shar
   } finally { dom.window.close(); }
 });
 
-test('auto-hide tabs reveal at the 32px page edge and stay open through the topbar', async () => {
+test('auto-hide tabs reveal within the page gutter and stay open through the topbar', async () => {
   const output = await build({
     stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
       import React, { useState, useEffect } from 'react';
@@ -494,7 +494,7 @@ test('auto-hide tabs reveal at the 32px page edge and stay open through the topb
         const [enabled, setEnabled] = useState(true);
         const tabs = useTabStripReveal(document, enabled);
         useEffect(() => { window.enableAutoHide = setEnabled; }, []);
-        return <main ref={tabs.area} data-tabs-revealed={(!enabled || tabs.revealed) ? '' : undefined}>
+        return <main ref={tabs.area} style={{ marginTop: 6 }} data-tabs-revealed={(!enabled || tabs.revealed) ? '' : undefined}>
           <div id="strip" ref={tabs.strip}>Tabs</div>
           <PageTopBar ref={tabs.topBar} />
         </main>;
@@ -520,21 +520,21 @@ test('auto-hide tabs reveal at the 32px page edge and stay open through the topb
     }));
     const settle = async () => new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(shown(), false);
-    pointer(300, 32); await settle(); assert.equal(shown(), false, '32px is outside the hover region');
-    pointer(100, 10); await settle(); assert.equal(shown(), false, 'sidebar does not trigger');
-    pointer(300, 31, 'pointermove', { buttons: 1 }); await settle(); assert.equal(shown(), false, 'no reveal during a drag');
-    pointer(300, 31); await wait(shown);
+    pointer(300, 6); await settle(); assert.equal(shown(), false, 'the page itself is outside the hover gutter');
+    pointer(100, 5); await settle(); assert.equal(shown(), false, 'sidebar does not trigger');
+    pointer(300, 5, 'pointermove', { buttons: 1 }); await settle(); assert.equal(shown(), false, 'no reveal during a drag');
+    pointer(300, 5); await wait(shown);
     pointer(300, 70); await settle(); assert.equal(shown(), true, 'topbar keeps tabs revealed');
     pointer(300, 92); await settle(); assert.equal(shown(), true, 'through the actual topbar edge');
     pointer(300, 93); await wait(() => !shown());
     pointer(300, -1, 'pointerout'); await wait(shown);
     pointer(100, 20); await wait(() => !shown());
-    pointer(300, 10); await wait(shown);
+    pointer(300, 5); await wait(shown);
     window.dispatchEvent(new window.Event('blur')); await wait(() => !shown());
     window.enableAutoHide(false); await wait(shown);
     pointer(300, 100); await settle(); assert.equal(shown(), true, 'disabled auto-hide stays shown');
     window.enableAutoHide(true); await wait(() => !shown());
-    pointer(300, 10); await wait(shown);
+    pointer(300, 5); await wait(shown);
   } finally { dom.window.close(); }
 });
 
@@ -786,7 +786,7 @@ test('breadcrumb lists parent folders as a dropdown and a folder choice runs its
       window.revealed=[];
       const items=[{id:'folder:a',title:'Fruit',icon:'folder',iconSource:{icon:{type:'emoji',emoji:'🍋'},ref:{kind:'folder-icon',folderId:'a'}},onClick:()=>window.revealed.push('a')},
         {id:'folder:b',title:'Citrus',icon:'folder',onClick:()=>window.revealed.push('b')},{id:'page',title:'Lemon',icon:'note'}];
-      const plain=[{id:'view:x',title:'Plain'}];
+      const plain=[{id:'plain-parent',title:'Parent',onClick:()=>{}},{id:'view:x',title:'Plain'}];
       createRoot(document.querySelector('#root')).render(<><PageBreadcrumb items={items} /><div id="solo"><PageBreadcrumb items={[items[2]]} /></div><div id="plain"><PageBreadcrumb items={plain} /></div></>);
     ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
   });
@@ -798,10 +798,9 @@ test('breadcrumb lists parent folders as a dropdown and a folder choice runs its
   try {
     dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
     await wait(() => doc.querySelector('button.page-breadcrumb'));
-    assert.equal(doc.querySelector('#solo button'), null, 'a page with no parent folders has no dropdown');
+    assert.equal(doc.querySelector('#solo .page-breadcrumb'), null, 'a page with no parent has no breadcrumb');
     assert.equal(doc.querySelector('#plain .page-breadcrumb__icon'), null, 'a crumb with no icon, emoji or image reserves no icon space');
-    assert.equal(doc.querySelector('#plain .page-breadcrumb__title').textContent, 'Plain');
-    assert.notEqual(doc.querySelector('#solo .page-breadcrumb__icon'), null, 'a crumb with an icon keeps its slot');
+    assert.equal([...doc.querySelectorAll('#plain .page-breadcrumb__title')].at(-1).textContent, 'Plain');
     doc.querySelector('button.page-breadcrumb').click();
     const item = label => [...doc.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim().endsWith(label));
     await wait(() => item('Fruit'));
