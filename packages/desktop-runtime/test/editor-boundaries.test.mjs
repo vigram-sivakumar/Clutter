@@ -85,8 +85,13 @@ test('backend builds independently of docs and its accepted root matches browser
       );
     const command = `
       import { qualifiedEngine } from ${JSON.stringify(pathToFileURL(outfile).href)};
-      const rows = ['note','task'].map(kind => {
-        const accepted=qualifiedEngine.create('page',kind,${JSON.stringify(content)});
+      const rows = ['note','task','inbox','completed-inbox','inline'].map(variant => {
+        const kind=variant === 'note' ? 'note' : 'task';
+        let accepted=qualifiedEngine.create('page',kind,${JSON.stringify(content)});
+        if (variant === 'inbox' || variant === 'completed-inbox')
+          accepted=qualifiedEngine.withTaskState(accepted,{noteId:null,blockId:null,active:true,completed:variant === 'completed-inbox',pageEnabled:true});
+        if (variant === 'inline')
+          accepted=qualifiedEngine.withTaskState(accepted,{noteId:'owner',blockId:'slot',active:true,completed:false,pageEnabled:false});
         const corrupt={...accepted,bytes:Buffer.from(accepted.bytes)};
         corrupt.bytes[corrupt.bytes.length-1]^=1;
         let rejected=false;
@@ -112,6 +117,10 @@ test('backend builds independently of docs and its accepted root matches browser
             )
           ),
           projection.content.value
+        );
+        assert.deepEqual(
+          JSON.parse(JSON.stringify(browserCodec.projection(doc, kind === 'note' ? 'notes' : 'tasks').task ?? null)),
+          projection.task ?? null
         );
       } finally {
         doc.destroy();

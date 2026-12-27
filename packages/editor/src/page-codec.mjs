@@ -1,5 +1,5 @@
 import { tableNodeAttrs } from './table-model.mjs';
-import { parseTaskPlacement } from '../../core/src/contracts.ts';
+import { parseTaskState, initialInboxTaskState } from '../../core/src/contracts.ts';
 import { validateFormat } from './formatting-spec.mjs';
 import { PAGE_CODEC, pageRootPrefix } from '../../core/src/root-envelope.ts';
 import { pageFields, pageCoverField } from '../../core/src/page-fields.ts';
@@ -92,8 +92,8 @@ export function projection(d, kind) {
   if (!['notes', 'tasks'].includes(kind)) throw Error('UNSUPPORTED_PAGE_KIND');
   d.getMap('links');
   const record = d.getMap('page');
-  const task = kind === 'tasks' && record.has('task')
-    ? parseTaskPlacement(record.get('task'))
+  const task = kind === 'tasks'
+    ? record.has('task') ? parseTaskState(record.get('task')) : initialInboxTaskState()
     : undefined;
   if ([...d.share.keys()].sort().join() !== 'links,page')
     throw Error('UNSUPPORTED_PAGE_ROOT');
@@ -102,7 +102,7 @@ export function projection(d, kind) {
     if (record.get('cover') === undefined) throw Error('INVALID_PAGE_RECORD');
     keys.push('cover');
   }
-  if (task) keys.push('task');
+  if (kind === 'tasks' && record.has('task')) keys.push('task');
   if (
     [...record.keys()].sort().join() !== keys.sort().join() ||
     !(record.get('content') instanceof Y.XmlFragment) ||

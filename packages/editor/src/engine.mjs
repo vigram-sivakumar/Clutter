@@ -84,7 +84,7 @@ export const qualifiedEngine = {
       }
     });
   },
-  withTaskPlacement(previous, task) {
+  withTaskState(previous, task) {
     return staged(() => {
       const d = read(previous);
       try {

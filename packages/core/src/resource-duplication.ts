@@ -84,12 +84,13 @@ export function planPageCopies(source: SpaceStore, engine: PageEngine, notes: re
     if (projected.cover && projected.cover.provider !== 'asset')
       root = engine.update(root, { content, properties: projected.properties, cover: projected.cover });
     if (projected.task) {
-      if (!engine.withTaskPlacement) throw new Fault('TASKS_UNAVAILABLE');
+      if (!engine.withTaskState) throw new Fault('TASKS_UNAVAILABLE');
       const task = projected.task;
+      if (task.noteId === null) throw new Fault('TASK_PLACEMENT_CONFLICT');
       const ids = blockIds.get(task.noteId);
       if (!ids) throw new Fault('TASK_PLACEMENT_CONFLICT');
       if (!ids.has(task.blockId)) ids.set(task.blockId, newId());
-      root = engine.withTaskPlacement(root, { ...task, noteId: pageIds.get(task.noteId)!,
+      root = engine.withTaskState(root, { ...task, noteId: pageIds.get(task.noteId)!,
         blockId: ids.get(task.blockId)! });
     }
     const links: AssetLinks = Object.fromEntries(Object.entries(oldLinks).map(([id, link]) => [attachments.get(id)!, link]));

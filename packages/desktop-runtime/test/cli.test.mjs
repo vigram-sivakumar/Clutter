@@ -57,18 +57,19 @@ const value = result => JSON.parse(result.content[0].text);
 
 test('installed CLI help and MCP discovery work offline without creating a profile', async t => {
   const f = fixture();
-  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'rename', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['mcp', '--help'], ['--help-json']]) {
+  for (const args of [['--help'], ['spaces', '--help'], ['spaces', 'delete', '--help'], ['pages', 'create', '--help'], ['pages', 'rename', '--help'], ['pages', 'edit', '--help'], ['pages', 'favorite', '--help'], ['pages', 'unfavorite', '--help'], ['tasks', 'create', '--help'], ['tasks', 'complete', '--help'], ['tasks', 'reopen', '--help'], ['mcp', '--help'], ['--help-json']]) {
     const r = await run(f, args); assert.equal(r.code, 0, r.err);
     if (args[0] === '--help-json') assert.ok(JSON.parse(r.out).commands.includes('space.list'));
     else assert.match(r.out, /Usage: clutter/);
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 34);
+  assert.equal(tools.length, 35);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
   assert.ok(tools.find(tool => tool.name === 'clutter_page_create'));
+  assert.ok(tools.find(tool => tool.name === 'clutter_task_update'));
   assert.ok(tools.find(tool => tool.name === 'clutter_page_read').annotations.readOnlyHint);
   assert.ok(tools.find(tool => tool.name === 'clutter_page_update').annotations.destructiveHint);
   assert.equal(tools.find(tool => tool.name === 'clutter_page_duplicate').annotations.readOnlyHint, false);
@@ -386,7 +387,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 34);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 35);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });
@@ -687,6 +688,40 @@ test('folder Trash restore and permanent deletion share Core across installed CL
   await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_folder_restore', arguments: { spaceId: space.spaceId, folderId: parent.folderId, expectedRevision: 1, operationId: 'denied' } }));
   assert.equal(denied.error.code, 'FORBIDDEN');
+});
+
+test('installed Inbox task CLI and named MCP complete and reopen the same task page', async t => {
+  const f = fixture(), space = await json(f, ['spaces', 'create', 'Task peers']);
+  const flags = ['--space', space.spaceId];
+  const createArgs = ['tasks', 'create', 'Review designs', '--body', 'Keep the brief\nKeep the references',
+    '--operation-id', 'installed-task-create', ...flags];
+  const created = await json(f, createArgs);
+  assert.deepEqual(await json(f, createArgs), created);
+  const client = await mcp(t, f);
+  const call = async (name, args) => value(await client.callTool({ name, arguments: args }));
+  const read = { spaceId: space.spaceId, pageId: created.pageId };
+  const initial = (await call('clutter_page_read', read)).value;
+  assert.equal(initial.task.noteId, null);
+  assert.equal(initial.task.pageEnabled, true);
+  const completeArgs = ['tasks', 'complete', created.pageId, '--head', initial.head, '--operation-id', 'installed-task-complete', ...flags];
+  const complete = await json(f, completeArgs);
+  assert.deepEqual((await call('clutter_task_update', { ...read, expectedHead: initial.head,
+    operationId: 'installed-task-complete', completed: true })).value, complete);
+  const completed = (await call('clutter_page_read', read)).value;
+  assert.equal(completed.task.completed, true);
+  assert.deepEqual(completed.content, initial.content);
+  const reopened = (await call('clutter_task_update', { ...read, expectedHead: complete.head,
+    operationId: 'installed-task-reopen', completed: false })).value;
+  assert.deepEqual(await json(f, ['tasks', 'reopen', created.pageId, '--head', complete.head,
+    '--operation-id', 'installed-task-reopen', ...flags]), reopened);
+  assert.deepEqual(await json(f, completeArgs), complete, 'Old completion replays without completing it again');
+  const current = await json(f, ['pages', 'read', created.pageId, ...flags]);
+  assert.equal(current.head, reopened.head);
+  assert.equal(current.task.completed, false);
+  assert.deepEqual(current.content, initial.content);
+  const stale = await json(f, ['tasks', 'complete', created.pageId, '--head', initial.head, ...flags], 1);
+  assert.equal(stale.error.code, 'CONFLICT');
+  assert.match(stale.error.message, /current head/);
 });
 
 test('installed page CLI, named MCP and resource dates use one profile owner', async t => {

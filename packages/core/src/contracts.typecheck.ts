@@ -1,5 +1,5 @@
 // Compile-time API regression checks. Never a runtime composition entry.
-import type { Command, PageContent } from './contracts.ts';
+import type { Command, PageContent, TaskState } from './contracts.ts';
 const read: Command = {
   apiVersion: 1,
   spaceId: 's',
@@ -22,3 +22,9 @@ const mismatch: PageContent['properties'] = {
   due: { type: 'number', value: 'tomorrow' },
 };
 void [read, wrongVersion, missingHead, mismatch];
+const inbox: TaskState = { noteId: null, blockId: null, active: true, completed: false, pageEnabled: true };
+// @ts-expect-error Inbox is always page-ready and has no half note placement
+const invalidInbox: TaskState = { ...inbox, blockId: 'slot' };
+// @ts-expect-error Inbox cannot have inline presentation
+const inlineInbox: TaskState = { ...inbox, pageEnabled: false };
+void [inbox, invalidInbox, inlineInbox];

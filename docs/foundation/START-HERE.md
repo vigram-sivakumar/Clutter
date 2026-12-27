@@ -92,6 +92,21 @@ and the full pinned-runtime suite remain pending at their recorded scopes.
 Blank-title notes remain valid; automatic discard is not implemented.
 The branch ledger records the exact checks and pending native acceptance.
 
+## Current Tasks Core work
+
+The first Tasks slice gives Inbox task pages canonical completion state using
+the existing Core/root/editor path. `page.create kind:task` starts page-ready;
+`task.update` completes/reopens it while preserving its body and details.
+Human `tasks create/complete/reopen` and named MCP `clutter_task_update` share
+that owner. Older standalone roots remain readable without a stored rewrite.
+See [commands and limits](../development.md#task-page-commands) and the
+[first-slice record](rebuild/stage3-implementation-plan.md#first-core-slice--27-december-2026).
+
+Destination-aware creation/move, due date/time, repeat, discovery and task UI
+remain subsequent slices. Task blocks retain existing inline editing/history;
+task pages remain their own kind rather than a note role. No notifications or
+task nesting was introduced. The live Task card/sidebar remain unavailable.
+
 ## Current UI work
 
 The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a

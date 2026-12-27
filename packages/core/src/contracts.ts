@@ -322,15 +322,26 @@ const editorApply = object({
   update: binary,
   generation: sequence,
 });
-const taskPlacement = object({
+const taskState = union(object({
   noteId: id,
   blockId: id,
   active: boolean,
   completed: boolean,
   pageEnabled: boolean,
-});
-export type TaskPlacement = Infer<typeof taskPlacement>;
-export const parseTaskPlacement = taskPlacement.parse;
+}), object({
+  noteId: literalNull(),
+  blockId: literalNull(),
+  active: literal(true),
+  completed: boolean,
+  pageEnabled: literal(true),
+}));
+export type TaskState = Infer<typeof taskState>;
+export const parseTaskState = taskState.parse;
+/** Inbox is a real task location, not an invented owning note. Older standalone
+ * roots had no task field; reading this known initial state never rewrites them. */
+export function initialInboxTaskState(): TaskState {
+  return { noteId: null, blockId: null, active: true, completed: false, pageEnabled: true };
+}
 const spaceName = text(4096, '\\S');
 const emojiValue = scalar<string>({ type: 'string', minLength: 1, maxLength: 64 }, (value) =>
   typeof value === 'string' && value.length <= 64 &&
@@ -768,7 +779,7 @@ export function usesFolderDefault(command: PageCreateCommand): boolean {
 export type PageKind = Extract<Command, { method: 'page.create' }>['kind'];
 export type PageSnapshot = PageContent & {
   title: string;
-  task?: TaskPlacement;
+  task?: TaskState;
   cover?: PageCover;
   pageId: string;
   kind: PageKind;

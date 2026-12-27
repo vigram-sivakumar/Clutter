@@ -695,6 +695,194 @@ test('inline task placement is atomic, single-location and shared by CLI and MCP
   assert.equal(ok(await readTask()).task.completed, true);
   assert.equal(ok(await readTask()).task.pageEnabled, true);
 });
+test('Inbox tasks share canonical state, guarded completion, rollback and durable replay', async t => {
+  let fail = false, loseReceipt = false;
+  const x = setup(t, {
+    beforeCommit(command) { if (fail && command.operationId === 'inbox-complete') throw Error('injected'); },
+    afterCommit(command) { if (loseReceipt && command.operationId === 'inbox-complete') throw Error('injected'); },
+  });
+  const creation = create(x.v.spaceId, { pageId: 'inbox-task', kind: 'task',
+    content: body('Keep the task body', 'Inbox work'), properties: { priority: { type: 'text', value: 'high' } } });
+  const created = ok(await x.client.execute(creation));
+  const request = { apiVersion: 1, spaceId: x.v.spaceId, pageId: creation.pageId };
+  const readTask = extra => x.client.execute({ ...request, method: 'page.read', ...extra });
+  const initial = ok(await readTask());
+  assert.deepEqual({ ...initial.task }, { noteId: null, blockId: null, active: true, completed: false, pageEnabled: true });
+  const saved = decode({ ...x.v.load(creation.pageId), hash: created.head, kind: 'tasks' });
+  try { assert.equal(saved.getMap('page').has('task'), true, 'New creation persists state, not just a read default'); }
+  finally { saved.destroy(); }
+  const media = ok(await x.client.execute({ ...request, method: 'media.import', operationId: 'inbox-media', expectedHead: initial.head,
+    attachmentId: 'reference', role: 'body', name: 'reference.png', mime: 'image/png', payload: toBase64(screenshotPng(2, 2)) }));
+  const covered = ok(await x.client.execute({ ...request, method: 'page.update', operationId: 'inbox-cover', expectedHead: media.head,
+    patch: { cover: { provider: 'link', src: 'https://example.com/task.png' } } }));
+  const before = ok(await readTask());
+  const beforeMedia = ok(await x.client.execute({ ...request, method: 'media.list' }));
+  const command = { ...request, method: 'task.update', operationId: 'inbox-complete', expectedHead: covered.head, completed: true };
+  fail = true;
+  code(await x.client.execute(command), 'INTERNAL_ERROR');
+  assert.deepEqual(ok(await readTask()), before);
+  fail = false; loseReceipt = true;
+  code(await x.client.execute(command), 'OUTCOME_UNKNOWN');
+  loseReceipt = false;
+  const complete = ok(await x.client.execute(command));
+  assert.deepEqual(ok(await x.client.execute(command)), complete);
+  assert.deepEqual(Object.keys(complete.changedHeads), [creation.pageId]);
+  const completed = ok(await readTask());
+  assert.equal(completed.task.completed, true);
+  assert.equal(completed.task.pageEnabled, true);
+  for (const key of ['content', 'properties', 'cover']) assert.deepEqual(completed[key], before[key]);
+  assert.deepEqual(ok(await x.client.execute({ ...request, method: 'media.list' })).assets, beforeMedia.assets);
+  code(await x.client.execute({ ...command, operationId: 'stale', completed: false }), 'CONFLICT');
+  code(await x.s.execute({ ...command, operationId: 'denied', expectedHead: completed.head },
+    { ...x.principal, scopes: ['read'] }), 'FORBIDDEN');
+  code(await x.client.execute({ ...command, completed: false }), 'OPERATION_ID_REUSED');
+  const reopened = ok(await x.client.execute({ ...command, operationId: 'reopen', expectedHead: completed.head, completed: false }));
+  assert.equal(ok(await readTask()).task.completed, false);
+  assert.deepEqual(ok(await readTask({ atHead: completed.head })), completed);
+  code(await x.client.execute({ ...request, method: 'task.update', operationId: 'no-inline-inbox',
+    expectedHead: reopened.head, restoreFrom: completed.head }), 'TASK_CONVERSION_CONFLICT');
+  assert.deepEqual(ok(await x.client.execute(creation)), created);
+  x.v.close();
+  const store = SqliteStore.reopenDisposable(x.v.directory);
+  t.after(() => store.close());
+  const newService = new SpaceService(store, qualifiedEngine);
+  const client = new CoreClient(c => newService.execute(c, x.principal));
+  assert.deepEqual(ok(await client.execute(command)), complete);
+  const current = ok(await client.execute({ ...request, method: 'page.read' }));
+  assert.equal(current.head, reopened.head);
+  assert.equal(current.task.completed, false);
+  assert.deepEqual(current.content, before.content);
+});
+
+test('older standalone task roots gain read-only Inbox defaults without rewriting history', async t => {
+  const x = setup(t);
+  const creation = create(x.v.spaceId, { pageId: 'older-task', kind: 'task', content: body('Original body', 'Older task') });
+  // The earlier writer created this valid root without a task field. Keep those bytes and its receipt intact.
+  const root = qualifiedEngine.create(creation.pageId, 'task', { content: creation.content, properties: {} });
+  const receipt = await x.v.commit(creation, [{ root, expectedHead: null }], { timestamp: '2026-12-26T00:00:00.000Z' });
+  const doc = decode({ ...root, hash: root.head, kind: 'tasks' });
+  assert.equal(doc.getMap('page').has('task'), false);
+  doc.destroy();
+  const original = Buffer.from(root.bytes);
+  const request = { apiVersion: 1, spaceId: x.v.spaceId, pageId: creation.pageId };
+  const readTask = extra => x.client.execute({ ...request, method: 'page.read', ...extra });
+  const read = ok(await readTask());
+  assert.deepEqual({ ...read.task }, { noteId: null, blockId: null, active: true, completed: false, pageEnabled: true });
+  assert.equal(read.head, root.head);
+  assert.deepEqual(Buffer.from(x.v.load(creation.pageId).bytes), original);
+  assert.deepEqual(ok(await x.client.execute(creation)), receipt);
+  const { browserCodec } = await import('../../editor/src/browser-codec.mjs');
+  const browser = browserCodec.read({ ...root, payload: toBase64(root.bytes) });
+  try { assert.deepEqual(browserCodec.projection(browser, 'tasks').task, read.task); }
+  finally { browser.destroy(); }
+  const complete = ok(await x.client.execute({ ...request, method: 'task.update', operationId: 'complete-older',
+    expectedHead: root.head, completed: true }));
+  assert.equal(ok(await readTask()).task.completed, true);
+  assert.deepEqual(ok(await readTask()).content, read.content);
+  assert.deepEqual(ok(await readTask({ atHead: root.head })), read);
+  assert.deepEqual(Buffer.from(x.v.findRoot(creation.pageId, root.head).bytes), original);
+  assert.notEqual(complete.head, root.head);
+  x.v.close();
+  const reopened = SqliteStore.reopenDisposable(x.v.directory);
+  t.after(() => reopened.close());
+  const service = new SpaceService(reopened, qualifiedEngine);
+  assert.deepEqual(ok(await service.execute(creation, x.principal)), receipt);
+  assert.deepEqual(ok(await service.execute({ ...request, method: 'page.read', atHead: root.head }, x.principal)), read);
+  assert.deepEqual(Buffer.from(reopened.findRoot(creation.pageId, root.head).bytes), original);
+});
+
+test('task state rejects mixed Inbox placement and non-task completion through the shared client', async t => {
+  const x = await seeded(t);
+  code(await x.client.execute({ apiVersion: 1, spaceId: x.v.spaceId, method: 'task.update', pageId: 'p',
+    expectedHead: x.head, operationId: 'not-a-task', completed: true }), 'TASK_REQUIRED');
+  const creation = create(x.v.spaceId, { kind: 'task', pageId: 'inbox', operationId: 'inbox' });
+  ok(await x.client.execute(creation));
+  const request = { apiVersion: 1, spaceId: x.v.spaceId, method: 'page.read', pageId: 'inbox' };
+  const current = ok(await x.client.execute(request));
+  for (const patch of [{ blockId: 'slot' }, { noteId: 'p' }, { pageEnabled: false }, { active: false }]) {
+    const malformed = new CoreClient(async () => ({ ok: true, value: { ...current, task: { ...current.task, ...patch } } }));
+    code(await malformed.execute(request), 'TRANSPORT_UNAVAILABLE');
+  }
+  code(await new CoreClient(async () => ({ ok: true, value: { ...current, task: undefined } })).execute(request), 'TRANSPORT_UNAVAILABLE');
+});
+
+test('Inbox task human CLI and named MCP share completion, body and exact replay after reopen', async t => {
+  const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'clutter-task-peer-'));
+  const directory = join(fixture, 'profile');
+  let profile = SqliteProfile.create(directory);
+  t.after(() => { profile.close(); rmSync(fixture, { recursive: true, force: true }); });
+  const space = profile.createSpace('Task peers');
+  let service, profiles;
+  const actor = { scopes: ['read', 'write'], peerId: 'task-peer' };
+  const route = { execute(command, principal = actor) {
+    return isProfileCommand(command) ? profiles.execute(command, principal)
+      : service.execute(command, { ...principal, spaceId: space.spaceId });
+  } };
+  const attach = () => {
+    service = new SpaceService(profile.space(space.spaceId), qualifiedEngine);
+    profiles = new ProfileSpaces(profile);
+  };
+  attach();
+  const client = new CoreClient(command => route.execute(command));
+  const { runHumanCli } = await import('../src/cli.mjs');
+  async function human(args, success = true, peer = client) {
+    let out = '', err = '';
+    const result = await runHumanCli([...args, '--space', space.spaceId, '--json'], {
+      connect: async () => peer, input: { isTTY: false }, output: { write: text => { out += text; } },
+      errorOutput: { write: text => { err += text; } },
+    });
+    assert.equal(result.ok, success, err + out);
+    return JSON.parse(out);
+  }
+  const createArgs = ['tasks', 'create', 'Review designs', '--body', 'Keep this context\nAnd references', '--operation-id', 'peer-task-create'];
+  const created = await human(createArgs);
+  assert.match(created.pageId, /^task-[a-f0-9]{64}$/);
+  assert.deepEqual(await human(createArgs), created);
+  const readArgs = ['pages', 'read', created.pageId];
+  const initial = await human(readArgs);
+  assert.equal(initial.task.pageEnabled, true);
+  assert.equal(initial.task.noteId, null);
+  const command = { spaceId: space.spaceId, pageId: created.pageId, expectedHead: initial.head,
+    operationId: 'peer-task-complete', completed: true };
+  const frames = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', clientInfo: { name: 'task-peer', version: '1' }, capabilities: {} } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'clutter_task_update', arguments: command } },
+  ];
+  const response = await processRun([join(here, 'fixtures/stdio-entry.mjs'), 'mcp'], frames.map(JSON.stringify).join('\n') + '\n', route, actor);
+  assert.equal(response.exit, 0, response.err);
+  const rows = response.out.trim().split('\n').map(JSON.parse);
+  const tool = rows.find(row => row.id === 2).result.tools.find(item => item.name === 'clutter_task_update');
+  assert.ok(tool);
+  const schema = catalogue['task.update'].json;
+  assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => !['method', 'apiVersion'].includes(key))));
+  assert.deepEqual(tool.inputSchema.required, schema.required.filter(key => !['method', 'apiVersion'].includes(key)));
+  const complete = ok(JSON.parse(rows.find(row => row.id === 3).result.content[0].text));
+  const completeArgs = ['tasks', 'complete', created.pageId, '--head', initial.head, '--operation-id', command.operationId];
+  assert.deepEqual(await human(completeArgs), complete);
+  const completed = await human(readArgs);
+  assert.equal(completed.task.completed, true);
+  assert.deepEqual(completed.content, initial.content);
+  const readOnly = new CoreClient(command => route.execute(command, { ...actor, scopes: ['read'] }));
+  assert.equal((await human(['tasks', 'reopen', created.pageId, '--head', complete.head], false, readOnly)).error.code, 'FORBIDDEN');
+  assert.equal((await human(['tasks', 'reopen', created.pageId, '--head', initial.head], false)).error.code, 'CONFLICT');
+  const lost = new CoreClient(async command => {
+    const result = await route.execute(command);
+    if (command.method === 'task.update') throw Error('lost acknowledgement');
+    return result;
+  });
+  const reopenArgs = ['tasks', 'reopen', created.pageId, '--head', complete.head, '--operation-id', 'peer-reopen'];
+  assert.equal((await human(reopenArgs, false, lost)).error.code, 'OUTCOME_UNKNOWN');
+  const reopened = await human(reopenArgs);
+  assert.equal((await human(readArgs)).task.completed, false);
+  profile.close(); profile = SqliteProfile.reopen(directory); attach();
+  assert.deepEqual(await human(createArgs), created);
+  assert.deepEqual(await human(completeArgs), complete);
+  assert.deepEqual(await human(reopenArgs), reopened);
+  assert.equal((await human(readArgs)).head, reopened.head);
+});
+
 test('real process death before/after COMMIT yields old/new complete state, exact retry once', async (t) => {
   for (const phase of ['beforeCommit', 'afterCommit']) {
     const x = await seeded(t),
@@ -2668,7 +2856,7 @@ test('folder Trash uses the same actual Core in human CLI and named MCP adapters
   assert.equal(result.exit,0,result.err);
   const rows=result.out.trim().split('\n').map(JSON.parse);
   const listed=rows.find(row=>row.id===2).result.tools;
-  assert.equal(listed.length,34);
+  assert.equal(listed.length,35);
   assert.equal(listed.some(tool=>/archive/i.test(tool.name)),false);
   assert.deepEqual(ok(JSON.parse(rows.find(row=>row.id===3).result.content[0].text)),trash);
   const restored=JSON.parse(await human(['folders','restore',folder.folderId,'--space',space.spaceId,'--revision',String(trash.revision),'--json']));
@@ -2719,7 +2907,7 @@ test('Note page CLI and named MCP share actual Core, receipts, dates, historical
     assert.equal(result.exit, 0, result.err);
     const rows = result.out.trim().split('\n').map(JSON.parse);
     const tools = rows.find(row => row.id === 2).result.tools;
-    assert.equal(tools.length, 34);
+    assert.equal(tools.length, 35);
     for (const method of ['page.create', 'page.list', 'page.read', 'page.update', 'page.metadata.list', 'page.metadata.update', 'page.icon.read']) {
       const tool = tools.find(tool => tool.name === 'clutter_' + method.replaceAll('.', '_')), schema = catalogue[method].json;
       assert.deepEqual(tool.inputSchema.properties, Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== 'method' && key !== 'apiVersion')));

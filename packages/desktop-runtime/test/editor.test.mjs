@@ -612,6 +612,30 @@ test('semantic CLI-style writes and task pages use the same Core and editor rout
     read.content.value.content[1].content[0].text,
     'Written inside Task body'
   );
+  assert.equal(read.task.noteId, null);
+  assert.equal(read.task.pageEnabled, true);
+  // A peer completes the task while its retained editor has unsaved body work.
+  // Saving that body must rebase without undoing the semantic completion.
+  insert(tv, 'Pending ');
+  ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId, method: 'task.update', pageId: 'task',
+    operationId: 'complete-inbox-from-peer', expectedHead: read.head, completed: true }));
+  await task.flush();
+  await task.settle();
+  const current = ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId, method: 'page.read', pageId: 'task' }));
+  assert.equal(current.task.completed, true);
+  assert.equal(current.content.value.content[1].content[0].text, 'Pending Written inside Task body');
+  assert.deepEqual(current.properties, read.properties);
+  const context = { apiVersion: 1, spaceId: x.v.spaceId, pageId: 'task', contextId: 'inbox-scope' };
+  const checkout = ok(await x.run({ ...context, method: 'editor.open' }));
+  const draft = decode({ pageId: 'task', kind: 'tasks', bytes: fromBase64(checkout.payload), hash: checkout.head });
+  try {
+    const vector = Y.encodeStateVector(draft);
+    draft.getMap('page').set('task', { ...current.task, completed: false });
+    code(await x.run({ ...context, method: 'editor.apply', operationId: 'forge-inbox-completion',
+      baseHead: checkout.head, grant: checkout.grant, generation: 1,
+      update: toBase64(Y.encodeStateAsUpdate(draft, vector)) }), 'EDITOR_SCOPE_VIOLATION');
+    assert.equal(ok(await x.run({ apiVersion: 1, spaceId: x.v.spaceId, pageId: 'task', method: 'page.read' })).head, current.head);
+  } finally { draft.destroy(); }
 });
 test('keyboard Enter creates stable paragraph identities through the actual binding', async (t) => {
   const x = await seeded(t),

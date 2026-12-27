@@ -349,9 +349,19 @@ Tasks already use their own `kind: task` in the same page/root, Core and
 EditorSession path; ordinary notes, Daily Notes and templates use `kind: note`
 with different note roles. A note's task block references the existing task
 entity. `pageEnabled` controls its current inline/full-page presentation, not
-its existence or conversion into a separate note. Standalone task pages can
-currently hold content, but their missing canonical completion/location state
-and the new task creation/discovery/date/repeat scope remain to implement.
+its existence or conversion into a separate note. `TaskState` now admits either
+the existing noteId/blockId placement or null for both (Inbox); Inbox is always
+active and page-ready. Core `page.create kind:task` saves initial Inbox state,
+and `task.update` shares guarded completion/reopen with note-owned tasks.
+Both codecs use Core's initial-state policy when an older standalone root lacks
+the field, without rewriting its bytes/head/history. The first semantic write
+persists current state through the existing root/receipt transaction. No SQLite
+schema or secondary task writer is introduced. `CoreClient` validates task state
+on reads; editor updates cannot independently change it.
+
+Human `tasks create/complete/reopen` and named MCP `clutter_task_update` use that
+same catalogue. Destination-aware creation/move, due/repeat, discovery and the
+task workspace UI remain later slices. Existing task nesting restrictions stay.
 See the [current source audit and proposed slices](foundation/rebuild/stage3-implementation-plan.md#tasks-milestone--27-december-2026-architecture-audit).
 Do not introduce a new task service, note role, copied body, independent
 completion table or UI-only scheduling policy merely to fill those gaps.
@@ -521,7 +531,7 @@ caller, not a detail of its first one. Adding or changing one requires:
    same change.
 
 5. **Icon artwork carries no stroke width.** `AppIcon` owns the stroke
-   (`DEFAULT_ICON_STROKE_WIDTH`, mirrored by `--icon-stroke`, 1.25) and draws it
+   (`DEFAULT_ICON_STROKE_WIDTH`, mirrored by `--icon-stroke`, 1.2) and draws it
    in screen pixels at every size. A file in `components/icon/svg/` sets only
    `stroke="currentColor"`, never `strokeWidth`, `stroke-width`,
    `vector-effect` or inline `style`, so one change to the default restyles

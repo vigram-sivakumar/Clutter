@@ -14,6 +14,7 @@ import {
   parseSpaceCreatedAt,
   isCalendarDay,
   isNewUnsplashSelection,
+  initialInboxTaskState,
 } from './contracts.ts';
 import type {
   SpaceCommand,
@@ -29,7 +30,7 @@ import type {
   AssetLinks,
   AssetMeta,
   Json,
-  TaskPlacement,
+  TaskState,
   PageSummary,
   UnsplashCover,
 } from './contracts.ts';
@@ -158,7 +159,7 @@ class PageOperations {
       if (oldSlot === newSlot) continue;
       if (taskId === root.pageId || (oldSlot && newSlot))
         throw new Fault('TASK_PLACEMENT_CONFLICT');
-      if (!this.engine.createInlineTask || !this.engine.withTaskPlacement)
+      if (!this.engine.createInlineTask || !this.engine.withTaskState)
         throw new Fault('TASKS_UNAVAILABLE');
       const task = this.vault.load(taskId);
       if (!task && newSlot) {
@@ -181,7 +182,7 @@ class PageOperations {
         placement.active !== (oldSlot !== undefined)
       )
         throw new Fault('TASK_PLACEMENT_CONFLICT');
-      const updated = this.engine.withTaskPlacement(task, {
+      const updated = this.engine.withTaskState(task, {
         ...placement,
         active: newSlot !== undefined,
       });
@@ -189,16 +190,16 @@ class PageOperations {
     }
     return changes;
   }
-  private taskPlacement(page: Root): TaskPlacement | undefined {
+  private taskState(page: Root): TaskState | undefined {
     return page.kind === 'task' ? this.engine.project(page).task : undefined;
   }
   private writeTargets(root: Root): string[] {
-    const noteId = this.taskPlacement(root)?.noteId;
+    const noteId = this.taskState(root)?.noteId;
     return noteId ? [root.pageId, noteId] : [root.pageId];
   }
   private page(id: string, includeInactive = false): Stored {
     const p = this.vault.load(id);
-    if (!p || (!includeInactive && this.taskPlacement(p)?.active === false))
+    if (!p || (!includeInactive && this.taskState(p)?.active === false))
       throw new Fault('NOT_FOUND');
     return p;
   }
@@ -270,7 +271,7 @@ class PageOperations {
       const root = this.vault.load(c.pageId, c.atSequence);
       if (
         !root ||
-        (c.atSequence === undefined && this.taskPlacement(root)?.active === false)
+        (c.atSequence === undefined && this.taskState(root)?.active === false)
       )
         throw new Fault('NOT_FOUND');
       const links = this.links(root);
@@ -363,7 +364,11 @@ class PageOperations {
           { creationFolderId: folder.folderId, creationRole: 'note', defaultTemplateCopy: { folder, pages } });
       }
       const blank = c.content === undefined ? this.engine.blankContent().content : c.content;
-      const root = this.engine.create(c.pageId, c.kind, { content: blank, properties: c.properties ?? {} });
+      let root = this.engine.create(c.pageId, c.kind, { content: blank, properties: c.properties ?? {} });
+      if (c.kind === 'task') {
+        if (!this.engine.withTaskState) throw new Fault('TASKS_UNAVAILABLE');
+        root = this.engine.withTaskState(root, initialInboxTaskState());
+      }
       if (role === 'daily-note') assertDailyNoteTitle(this.engine.project(root).content.value);
       return this.commit(c, this.pageChanges(root),{creationFolderId:c.parentFolderId,creationDay:c.day,creationRole:role});
     }
@@ -387,10 +392,11 @@ class PageOperations {
         throw new Fault('EMPTY_PATCH');
       if (c.restoreFrom && (c.convert || c.completed !== undefined))
         throw new Fault('INVALID_REQUEST');
-      const task = this.taskPlacement(previous);
-      if (!task || !this.engine.withTaskPlacement)
-        throw new Fault('INLINE_TASK_REQUIRED');
+      const task = this.taskState(previous);
+      if (!task || !this.engine.withTaskState)
+        throw new Fault('TASK_REQUIRED');
       if (c.restoreFrom) {
+        if (task.noteId === null) throw new Fault('TASK_CONVERSION_CONFLICT');
         const converted = this.vault.findRoot(c.pageId, c.restoreFrom);
         if (!converted) throw new Fault('TASK_CONVERSION_CONFLICT');
         const settled = this.engine.project(converted);
@@ -404,11 +410,11 @@ class PageOperations {
         )
           throw new Fault('TASK_CONVERSION_CONFLICT');
       }
-      const root = this.engine.withTaskPlacement(previous, {
-        ...task,
-        completed: c.completed ?? task.completed,
-        pageEnabled: !c.restoreFrom && (c.convert === 'page' || task.pageEnabled),
-      });
+      const next = task.noteId === null
+        ? { ...task, completed: c.completed ?? task.completed }
+        : { ...task, completed: c.completed ?? task.completed,
+            pageEnabled: !c.restoreFrom && (c.convert === 'page' || task.pageEnabled) };
+      const root = this.engine.withTaskState(previous, next);
       return this.commit(c, [this.change(root, previous.head)]);
     }
     if (

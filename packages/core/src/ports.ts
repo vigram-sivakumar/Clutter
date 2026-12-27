@@ -8,7 +8,7 @@ import type {
   AssetLinks,
   AssetMeta,
   AssetLink,
-  TaskPlacement,
+  TaskState,
   PageCover,
   ExternalPageCover,
   FolderCover,
@@ -108,9 +108,9 @@ export interface PageEngine {
   blankContent(): PageContent;
   create(pageId: string, kind: PageKind, content: PageContent): Root;
   update(previous: Root, content: PageContent & { cover?: ExternalPageCover | null }): Root;
-  project(root: Root): PageContent & { title: string; task?: TaskPlacement; cover?: PageCover };
-  createInlineTask?(pageId: string, task: TaskPlacement): Root;
-  withTaskPlacement?(previous: Root, task: TaskPlacement): Root;
+  project(root: Root): PageContent & { title: string; task?: TaskState; cover?: PageCover };
+  createInlineTask?(pageId: string, task: TaskState): Root;
+  withTaskState?(previous: Root, task: TaskState): Root;
   assetLinks?(root: Root): AssetLinks;
   withAssetLinks?(root: Root, links: AssetLinks): Root;
   applyUpdate?(latest: Root, base: Root, update: Uint8Array): Root;

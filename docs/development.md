@@ -262,6 +262,41 @@ An idle owner from another bundle can hand over after pending work has drained.
 An open window prevents automatic handover. Quit those windows before launching
 a different build. A foreign endpoint never creates a fallback writer.
 
+### Task page commands
+
+Inbox tasks are independent task pages with completion state in the same Core
+page/root path. Create them with the human CLI or `clutter_page_create` using
+`kind: task`. `clutter_task_update` exposes the existing guarded task command;
+human Complete/Reopen calls that same command. These entry points do not open
+or navigate a graphical window.
+
+```sh
+clutter tasks create "Review designs" --body "Keep the reference notes" --space SPACE_ID --operation-id CREATE_ID
+clutter pages read TASK_ID --space SPACE_ID --json
+clutter tasks complete TASK_ID --head CURRENT_HEAD --space SPACE_ID --operation-id COMPLETE_ID
+clutter tasks reopen TASK_ID --head COMPLETED_HEAD --space SPACE_ID --operation-id REOPEN_ID
+```
+
+Read the current `head` before a new change; retain the same head, inputs and
+operation ID for an uncertain retry. CLI creation derives a stable task ID from
+the Space and operation ID unless `--page-id` is supplied. `pages read/edit`
+accesses the task's title/body/properties/cover through existing page commands.
+Completion/reopen preserves those details, attachments and identity. Notes
+refuse task completion with `TASK_REQUIRED`. Inbox tasks cannot undo page
+conversion into inline presentation. Note-owned tasks retain their existing
+inline conversion/history path.
+
+Older standalone roots without task state read as initially incomplete,
+page-ready Inbox tasks through the shared Core default. Reading and reopening
+the profile do not rewrite their accepted bytes, historical heads or exact
+receipts; the first semantic edit persists the field. These defaults do not
+guess due dates, recurrence or historical completion times.
+
+This first slice adds no due/repeat/move options, task discovery or task creation
+UI. The live Tasks sidebar and New-tab task card remain unavailable until those
+operations are wired. Notifications are outside this milestone. Scope/evidence
+is recorded in the [Tasks implementation plan](foundation/rebuild/stage3-implementation-plan.md#first-core-slice--27-december-2026).
+
 ### Note page commands
 
 The human CLI and named MCP tools use the existing Core page operations. A CLI
@@ -269,7 +304,8 @@ create makes a saved unfiled note in the chosen Space (conceptual Inbox).
 Creating without a title is valid; the list displays **New note** without
 saving placeholder text. Duplicate titles are valid. Use the page ID, not the
 title, to address a saved note. The shared namespace is `pages`: list/read/edit
-can also address task pages; CLI creation currently produces notes.
+can also address task pages; `pages create` produces notes, while `tasks create`
+produces Inbox task pages.
 
 ```sh
 clutter pages create "Planning" --body "First paragraph" --space SPACE_ID

@@ -9,7 +9,7 @@ import {
   fromBase64,
   parseAssetLinks,
   parseAssetMeta,
-  parseTaskPlacement,
+  parseTaskState,
   parsePageCover,
   parseSpaceCreation,
   parseSpaceList,
@@ -329,10 +329,8 @@ export class CoreClient {
             throw Error('INVALID_REPLY');
           const page = v as PageSnapshot;
           if (page.cover !== undefined) parsePageCover(page.cover);
-          if (page.task !== undefined) {
-            if (page.kind !== 'task') throw Error('INVALID_REPLY');
-            parseTaskPlacement(page.task);
-          }
+          if (page.kind === 'task') parseTaskState(page.task);
+          else if (page.task !== undefined) throw Error('INVALID_REPLY');
           if (!page.content || !page.properties || page.title !== plainTitle(page.content.value))
             throw Error('INVALID_REPLY');
           parseCommand({

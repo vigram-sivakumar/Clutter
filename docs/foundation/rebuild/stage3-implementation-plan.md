@@ -233,6 +233,45 @@ for 465 shared sources. No production code, schema, lock or shared UI changed;
 browser/native and future task acceptance remain unverified. Exact commands,
 publication status and next action are in the branch ledger.
 
+### First Core slice — 27 December 2026
+
+Implemented canonical Inbox task state and completion in the existing catalogue,
+PageOperations and PM/Y root path. `TaskState` replaces the narrower internal
+TaskPlacement name without keeping a parallel alias/setter. Its strict union
+keeps the existing note placement shape and admits Inbox only with noteId and
+blockId both null, active true and pageEnabled true. Completion remains a guarded
+task.update; no additional task service/table or SQLite schema change.
+
+New task-kind creation saves that state explicitly. Existing roots lacking the
+field use Core's known initial Inbox state in both backend and browser codecs;
+passive reads retain original bytes/head/sequence and exact operation receipts.
+The first accepted semantic edit writes current state. Historical note-owned
+task shapes and context-ordered inline conversion/completion remain intact.
+CoreClient validates task read replies and editor.apply cannot change semantic
+completion state through body editing.
+
+Human `tasks create/complete/reopen` and named MCP `clutter_task_update` use the
+same page.create/task.update commands as raw CLI, generic MCP and UI clients.
+Body/properties/cover/media remain unchanged by completion. The new conveniences
+do not claim graphical navigation, listing, selected-note placement or date/repeat
+support. Those remain separate slices; no creation UI was enabled prematurely.
+
+New regressions first failed for missing Inbox state/completion and missing
+human task commands, then passed after the owner changes. Focused disposable
+Core/SQLite tests cover rollback, lost acknowledgement, exact receipt replay,
+stale/read-only refusal, malformed states, retained body/media and reopen.
+Additional peer tests cover human/named MCP and the actual packaged CLI/owner;
+editor checks preserve unsaved body work across peer completion and reject
+forged semantic state writes. Bundled backend/browser projections agree for
+older standalone, initial/completed Inbox and note-owned roots. The pinned Linux full run finished 554/556, with no task failures. Its
+local-socket refusal-helper failure passed in isolation. A pre-existing static
+icon mismatch from the user's 1.2 stroke change was reconciled to that value,
+and all seven icon source tests passed afterward. This covers all 556 distinct
+cases across runs, not a clean one-shot final-tree result. Typecheck and
+465-source boundaries passed. Exact publication status is in the branch ledger;
+no native/UI acceptance is inferred. Notifications, task nesting, date/repeat, discovery and note
+placement/movement are not implemented by this slice.
+
 ## Integration and acceptance
 
 React owns the surrounding UI. ProseMirror owns the editable document DOM.
