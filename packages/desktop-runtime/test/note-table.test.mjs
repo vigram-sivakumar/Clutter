@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { folderNotes, noteTableColumns } from '../../ui/src/features/collection/noteTableData.mjs';
 
-import { formatDateDisplay, formatActivityDate, formatDailyTitle, formatDateMention, formatOrdinalDay } from '../../ui/src/components/calendar/dates/dateDisplay.mjs';
+import { formatDateDisplay, formatActivityDate, formatDailyTitle, formatDateMention, formatOrdinalDay, formatTaskDue } from '../../ui/src/components/calendar/dates/dateDisplay.mjs';
 import { createDateClock, useDateClock, useCalendarDay } from '../../ui/src/components/calendar/dates/dateClock.mjs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -167,4 +167,24 @@ test('shared date clock exposes stable snapshots to static React rendering', () 
   const result = renderToStaticMarkup(React.createElement(Snapshot));
   assert.match(result, /^<time dateTime="[0-9]{4}-[0-9]{2}-[0-9]{2}">[0-9]+<\/time>$/);
   assert.equal(renderToStaticMarkup(React.createElement(Snapshot)), result);
+});
+
+
+test('task due labels share date presentation and convert fixed instants with the local zone', () => {
+  const original = process.env.TZ;
+  try {
+    process.env.TZ = 'Asia/Kolkata';
+    const now = new Date('2026-12-27T03:00:00.000Z');
+    assert.equal(formatTaskDue(undefined, now, 'en-GB'), undefined);
+    assert.equal(formatTaskDue({ type: 'date', date: '2026-12-27' }, now, 'en-GB'), 'Today');
+    assert.equal(formatTaskDue({ type: 'date', date: '2026-12-28' }, now, 'en-GB'), 'Tomorrow');
+    assert.equal(formatTaskDue({ type: 'date', date: '2026-12-26' }, now, 'en-GB'), 'Yesterday');
+    assert.equal(formatTaskDue({ type: 'date', date: '2027-01-12' }, now, 'en-GB'), '12 January 2027');
+    const due = { type: 'time', at: '2026-12-27T03:30:00.000Z', timeZone: 'Asia/Kolkata' };
+    assert.equal(formatTaskDue(due, now, 'en-GB'), 'Today, 09:00');
+    process.env.TZ = 'America/New_York';
+    assert.equal(formatTaskDue(due, now, 'en-GB'), 'Today, 22:30');
+    assert.equal(due.at, '2026-12-27T03:30:00.000Z');
+    assert.equal(due.timeZone, 'Asia/Kolkata');
+  } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
 });

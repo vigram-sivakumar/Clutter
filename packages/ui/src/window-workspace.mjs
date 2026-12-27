@@ -1628,6 +1628,60 @@ export class WindowWorkspace {
     }
     return this.editors.get(pageId);
   }
+  /** Sidebar actions use the retained editor's existing command/retry/close owner, even without a mounted task page. */
+  changeSidebarTask(row, patch) {
+    this.sidebarTaskActions ??= new Map();
+    const active = this.sidebarTaskActions.get(row.pageId);
+    if (active) return stable(active.patch) === stable(patch) ? active.promise
+      : Promise.reject(Error('Wait until the pending task change finishes.'));
+    if (!this.canNavigate || this.closing || this.isPageReadOnly(row.task.noteId ?? row.pageId))
+      return Promise.reject(Error('Wait until the task is editable.'));
+    const editor = this.editor(row.task.noteId ?? row.pageId);
+    const work = Promise.resolve().then(async () => {
+      // An uncertain request already has its immutable guard and operation ID.
+      // Otherwise save affected retained content before submitting the displayed guard.
+      const pending = editor.taskCommands.get(row.pageId);
+      if (pending && Object.entries(patch).some(([key, value]) => stable(pending.command[key]) !== stable(value))) {
+        const { apiVersion, method, spaceId, pageId, operationId, expectedHead, ...originalPatch } = pending.command;
+        throw Object.assign(Error('Confirm the previous task change before starting another.'), {
+          retryChange: () => this.changeSidebarTask(row, originalPatch),
+        });
+      }
+      let expectedHead = row.head;
+      if (!pending) {
+        for (const id of new Set([row.task.noteId, row.pageId].filter(Boolean)))
+          await this.editors.get(id)?.flush();
+        const read = await this.client.execute({ apiVersion: 1, method: 'page.read', spaceId: this.spaceId, pageId: row.pageId });
+        if (!read.ok || stable(read.value.task) !== stable(row.task))
+          throw Error('This task changed. Refresh and try again.');
+        expectedHead = read.value.head;
+      }
+      const saved = await editor.updateInlineTask(row.pageId, patch, { expectedHead });
+      // A confirmed completion must never become a retryable new completion merely
+      // because a presentation refresh failed (especially for repeating tasks).
+      await Promise.allSettled([
+        ...[...new Set([row.task.noteId, row.pageId].filter(Boolean))].map(id => this.editors.get(id)?.sync()), this.list(),
+      ]);
+      if (!saved) throw Object.assign(Error(editor.taskCommands.has(row.pageId)
+        ? 'Could not confirm the task change. Retry to confirm it.'
+        : 'Could not update the task. Refresh and try again.'), { uncertain: editor.taskCommands.has(row.pageId) });
+      return true;
+    }).finally(() => {
+      this.sidebarTaskActions.delete(row.pageId);
+      this.preparing.delete(work);
+      this.changed();
+    });
+    this.sidebarTaskActions.set(row.pageId, { promise: work, patch });
+    this.preparing.add(work);
+    this.changed();
+    return work;
+  }
+  async openSidebarTask(row) {
+    const epoch = this.focusEpoch;
+    if (!row.task.pageEnabled) await this.changeSidebarTask(row, { convert: 'page' });
+    if (epoch !== this.focusEpoch || !this.canNavigate) return false;
+    return this.open(row.pageId);
+  }
   /** The active Daily Note for a local YYYY-MM-DD day, from the current metadata projection. */
   dailyNoteFor(day) {
     return this.pageMetadata.find(item => item.role === 'daily-note' && item.day === day && item.status !== 'trashed');

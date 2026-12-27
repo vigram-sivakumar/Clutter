@@ -1,5 +1,5 @@
 import React from 'react';
-import { useRowControlTabIndex } from '../../interaction/rowNavigation.jsx';
+import { useNavigationRow, useRowControlTabIndex } from '../../interaction/rowNavigation.jsx';
 import { AppIcon } from '../icon/AppIcon.jsx';
 
 export function Checkbox({
@@ -8,10 +8,12 @@ export function Checkbox({
   isIndeterminate = false,
   disabled = false,
   tabIndex,
+  navigationId,
   filled = false,
   ariaLabel,
   onCheckedChange,
 }) {
+  const navigation = useNavigationRow(navigationId);
   const rowTabIndex = useRowControlTabIndex();
   const className = [
     'checkbox',
@@ -30,7 +32,8 @@ export function Checkbox({
       aria-checked={isIndeterminate ? 'mixed' : isChecked}
       aria-label={ariaLabel}
       disabled={disabled}
-      tabIndex={tabIndex ?? rowTabIndex}
+      data-roving-navigation-item={navigation?.id}
+      tabIndex={tabIndex ?? navigation?.tabIndex ?? rowTabIndex}
       className={className}
       onClick={() => onCheckedChange?.(isIndeterminate ? true : !isChecked)}
     >

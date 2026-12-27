@@ -136,32 +136,14 @@ export function createSampleDailyNotes(today = toISODate(new Date())) {
   ];
 }
 
-const taskSamples = [
-  ['Review the prototype', 0, '09:30'],
-  ['Write the workshop summary', 0],
-  ['Share the interview notes', -3],
-  ['Send the review agenda', -1, '15:00'],
-  ['Confirm the workshop room', 1],
-  ['Review open questions', 2],
-  ['Update the project brief', 3],
-  ['Draft the research plan', 4],
-  ['Collect reference examples', 5],
-  ['Walk through the new layout', 6],
-  ['Review keyboard navigation', 7],
-  ['Check the empty states', 8],
-  ['Prepare the handoff', 9],
-  ['Write the release notes', 10],
-  ['Share the next build', 11],
-  ['Collect feedback on the build', 12],
-  ['Sort the reading list'],
-  ['Explore alternate layouts'],
-];
-
-export function createSampleTasks(today) {
-  return taskSamples.map(([title, offset, time], index) => ({
-    id: `sample-task-${index}`,
-    title,
-    date: offset === undefined ? undefined : addDays(today, offset),
-    time,
-  }));
+/** Preview records only: explicit Core-shaped query facts, never live task classification. */
+export function createSampleTaskSidebar(today) {
+  const row = (pageId, title, due, overdue = false) => ({ pageId, title, kind: 'task', head: 'preview', sequence: 1,
+    task: { active: true, completed: false, pageEnabled: true, noteId: 'sample-note', blockId: pageId, ...(due ? { due } : {}) },
+    dueToday: due?.date === today, overdue });
+  const review = row('sample-review', 'Review navigation', { type: 'date', date: today });
+  return { note: { pageId: 'sample-note', title: 'Product review', icon: { type: 'emoji', emoji: '🍊' } },
+    noteTasks: { status: 'ready', rows: [review, row('sample-empty', 'Update empty states'),
+      row('sample-spacing', 'Check spacing', { type: 'date', date: addDays(today, 1) })] },
+    focusTasks: { status: 'ready', rows: [row('sample-proposal', 'Send proposal', { type: 'date', date: addDays(today, -1) }, true), review] } };
 }

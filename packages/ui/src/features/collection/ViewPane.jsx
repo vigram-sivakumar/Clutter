@@ -29,7 +29,7 @@ function RecentLeading({ item }) {
   );
 }
 
-/** Available New tab create actions use the window's one create path. Task discovery is not implemented yet. */
+/** Available New tab create actions use the window's one create path. The Task creation form is deferred. */
 function NewTabCreate({ model }) {
   const toast = useToast();
   const run = (change, icon) => () => void runResourceMenuChange(toast, change, icon);
@@ -86,7 +86,7 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
       }}
       title={viewId === 'new-tab' ? 'Create' : descriptor.title}
     >
-      {(viewId === 'tasks' || viewId === 'task-inbox') && <div className="collection-body"><EmptyEntry>Tasks are not available yet</EmptyEntry></div>}
+      {['tasks', 'task-inbox', 'task-today', 'task-week'].includes(viewId) && <div className="collection-body"><EmptyEntry>This view is coming soon</EmptyEntry></div>}
       {viewId === 'new-tab' && (
         <div className="collection-body">
           <NewTabCreate model={model} />

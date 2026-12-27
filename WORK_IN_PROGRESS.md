@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  task query implementation after published simple repeat integration.
+  the authorised live Tasks sidebar slice after published query foundations.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **task queries published; graphical wiring next**.
+- Current phase: **sidebar implemented; browser/peer qualification blocked; view-page layouts deferred**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -39,7 +39,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Existing `page.create` now supports guarded note destination through note/task
   root planning, one transaction/receipt and existing resource settlement.
   Task movement and due Core are published. Simple repeat is published at `c4dcccec`; task queries are published at `e7e0f185`.
-  Creation form and sidebar wiring remain later.
+  Creation form and view-page layouts remain later; sidebar wiring is the current slice.
 - User authorised audit publication and successive Core slices
   on 27 December 2026 ("Push and proceed", then "Proceed"). No merge, main switch,
   history rewrite, notifications or unrelated Notes/Tags/sidebar redesign.
@@ -149,7 +149,6 @@ Before the affected implementation slice (one question at a time):
 | Recurrence picker | Shared rule vocabulary and Core configuration are implemented; graphical preset/custom controls remain to compose. No after-completion mode. |
 | Missed repeats | Monthly original-day anchor and skip-missed policy confirmed: 12 January completed 15 March → 12 April. Other task-frequency edge cases remain open. |
 | Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed original-instant preservation is approved. Wall-time-to-instant input ambiguity and yearly leap-day picker choices remain open. Core uses the shared engine, explicit rule calendar policy and finite end; rule edits retain anchor while due edits re-anchor. Reuse date-only/instant distinctions. |
-| Context/Focus rows | Empty states, completed visibility, duplicate task in both sections, order, click/checkbox actions, active task-page context and long/untitled note headings. |
 | Today page | Exact day browsing, overdue placement and completed history. Same Core date policy as Focus; no UI-only competing classification. |
 | Task page body | Existing schema/placement restrictions, especially tasks within task pages; no implicit new hierarchy. |
 
@@ -162,7 +161,7 @@ Before the affected implementation slice (one question at a time):
 | 2. Task creation and placement — published at 078aa4da | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
 | 3. Due date/time — published; shared recurrence foundation — published at 9900e2c7; task repeat — published at c4dcccec | Existing Core/task fields, canonical editor root and SQLite writer; supported library date APIs | Finalise unresolved recurrence/time/history rules first. Add guarded date/repeat/completion through same owners, preserve bodies and receipts; verify retries, history/undo, date edges and reopen. No notifications. |
 | 4. Discovery and projections — published at e7e0f185 | Core read catalogue/storage projection and existing window subscriptions | Inbox/Tasks/date/current-note results from accepted state, scoped and revision-aware; active/inherited Trash exclusion, real CLI/MCP parity, peer refresh. No copied UI task database. |
-| 5. UI integration — planned | Existing creation, Calendar, sidebar sections, resource menus, Page/EditorSession/navigation | Wire four entries, contextual note media/tasks, automatic Focus, per-day Today and creation-to-task navigation. Read components/styles/live callers and upstream public APIs first. Verify built app, keyboard/focus/retry/close, shared controls and native presentation at actual scope. |
+| 5. UI integration — sidebar in progress | Existing creation, Calendar, sidebar sections, resource menus, Page/EditorSession/navigation | Wire the five agreed sidebar entries and live contextual note/Focus rows first. View-page layouts and creation/picker composition follow separately. Read components/styles/live callers and upstream public APIs first. Verify built app, keyboard/focus/retry/close, shared controls and native presentation at actual scope. |
 
 Implement one safe capability at a time after the audit. Source changes require
 actual Core/editor/storage, CLI/MCP, boundary and relevant built-application
@@ -535,12 +534,115 @@ Inbox, Today, Week, Tasks. Current-note title/icon and automatic Focus remain.
 
 All view-page layouts are explicitly deferred while sidebar design is discussed.
 The in-conversation sidebar proposal is not production UI wiring and is not a
-Library/file deliverable. Its current-note/Focus duplicated task rows, collapse,
-overdue-first ordering and empty-state treatment are proposals, not additional
-accepted behaviour. Completing either representation demonstrates one identity.
+Library/file deliverable. The user subsequently accepted implementation with “Push and proceed”, including
+duplicated task rows, collapsible sections and overdue-first Focus. Completing either representation demonstrates one identity.
 
 No production UI/Core code changed for this decision. Existing task.list supports
 the original all/Inbox/note/day/Focus reads; weekly range/batch read requirements
 must be resolved before Week-page wiring. Do not claim the prior query milestone
-already implemented a Week page. Next: review the sidebar example, then wire the
-approved sidebar separately from the deferred view-page designs.
+already implemented a Week page. Next authorised action: wire the approved sidebar separately from the deferred
+view-page designs (implementation/evidence recorded below).
+
+
+### Live sidebar implementation — 27 December 2026
+
+User accepted the sidebar proposal with “Push and proceed”, then explicitly
+required the existing date library. Baseline is clean, published `5fb93a50`.
+Navigation: New task, Inbox, Today, Week, Tasks. Implement the sidebar only;
+all view-page layouts remain deferred. Existing unavailable page shells and the
+disabled New task affordance stay honest until their separate UI slices.
+
+| Impact | Owner and evidence to establish |
+| --- | --- |
+| Context and Focus reads | Existing task.list via CoreClient, transient feature read state only. Incomplete rows, all cursor pages with one query context; cancel superseded reads; refresh from accepted page/metadata changes and existing dateClock. Hide contextual section when no active note, retain owning note when its task page is open. Focus overdue first using Core facts. |
+| Actions and navigation | WindowWorkspace and retained EditorWorkspace task-command queue own completion/conversion, flush affected retained edits, preserve uncertain operation identity and close protection; open the same task page using existing navigation intent. Duplicate rows act on the same identity; no local completed Set. |
+| Shared UI and dates | Read production Checkbox, Entry, SidebarView/Section/Header/Navigation, ShowMoreEntry, EmptyEntry, AppIcon/media hooks, InlineMessage and live callers. Reuse shared dateDisplay/dateClock and pinned date-fns; remove old sidebar date arithmetic, formatting and grouping. No timer or dependency. |
+| Verification | Scoped date formatter and real Core/retained editor interaction checks; built sidebar query/paging/stale/error/navigation tests; production story in both themes with keyboard and axe, real-pointer layout where needed; typecheck, boundaries, hook lint and emitted app checks. Existing peer task query/command evidence retained at its prior scope. |
+
+Presentation details accepted in the example: collapsible note/Focus sections;
+a task can appear in both; completing either updates both; overdue comes first.
+Use “No open tasks” for an empty note and “You’re all clear for today” for empty
+Focus; loading/failure must remain distinct from empty. Headings use the actual
+note title (fallback New note) and existing identity media resolution. No stale
+previous-note heading on collection/view/Inbox-task navigation.
+
+Sidebar rows compose the existing Checkbox and Entry as sibling controls, avoiding
+an interactive button containing another interactive button. Checkbox gains the
+same optional navigationId integration Entry already uses, so the existing
+roving/focus-recovery owner can follow completion/removal without a custom focus
+algorithm. Its default callers retain their API/markup behaviour. Verify this
+shared composition in a production sidebar story, keyboard and real browser.
+
+
+### Sidebar checkpoint — implementation and scoped evidence
+
+Implemented: five navigation entries, live incomplete current-note/Focus queries,
+actual note identity heading, overdue-first Focus, collapse and 10-row cap/show
+more. Opening an inline task enables the same page; task-page context retains its
+owner. Sidebar completion/conversion uses the owning retained EditorWorkspace
+queue, existing Core command, guard, immutable uncertain request and close retry.
+Affected retained content saves first; changed task state refuses. A confirmed
+completion remains confirmed even when presentation refresh fails, avoiding a
+second repeat advancement. No local completion Set or copied task body.
+
+Existing date-fns-backed dateDisplay now exports formatTaskDue; dateClock drives
+labels and query refreshes. Core supplies Focus membership and overdue facts.
+Retired the old sidebar task grouping, custom date/time formatting, sample-only
+completion state and unwired sample task menus. Preview records stay in samples.
+Navigation shells remain explicit placeholders; New task remains disabled with
+a reason until its destination/date/repeat creation form is composed.
+
+Components/hooks read with live callers before wiring: Checkbox, Entry, EmptyEntry,
+ShowMoreEntry, InlineMessage, AppIcon, IdentityImageContext/useResourceIconSource,
+SidebarView/Section/Header/Navigation, useRovingNavigation/rowNavigation, and
+dateDisplay/dateClock; compared with NotesSidebarList, SidebarNoteEntry, ViewPane
+and existing Tasks rows. No new overlay/menu composition. Optional Checkbox
+navigationId delegates keyboard/focus recovery to the existing navigation owner;
+no custom activation/focus algorithm. SidebarNavigation optionally supplies a
+native tooltip for unavailable New task. No token/theme changes.
+
+Passed on pinned Node24.24.0/Linux so far:
+
+- 6 task sidebar cases: complete paginated read/context and cancellation/failure;
+  same-identity concurrent completion; unknown acknowledgement/identical close
+  retry without double repeat; accepted completion despite failed presentation
+  read; bundled live component stale-note/error/retry/cap/hint/task-owner context;
+  inline page conversion and newer navigation intent.
+- 9 existing date/table cases including the new shared task formatter case:
+  local date-only labels, India 09:00 from 03:30Z, travel display and unchanged
+  UTC/original zone. 8 collection/navigation cases pass with five task entries.
+- 1 packaged desktop/sidebar case through the actual owner/RPC: current-note and
+  Focus duplicate, undated Inbox exclusion, open existing task page, failed save
+  refusal, retained dirty body, successful same-task repeat advancement and close.
+- Strict Core/runtime typecheck; 471-source boundaries; Storybook production build
+  (existing bundle-size advisory). Final hook lint passed without warnings.
+
+Failures and qualification limits (do not call the sidebar fully qualified):
+
+- Browser runner could not launch: /usr/bin/chromium points at a missing binary.
+  Standard pinned Playwright Chromium installation was attempted and the download
+  returned HTTP403. Browser-tool discovery found no available extension tool;
+  the cloud browser fallback also returned “Browser runtime unavailable”. Thus
+  actual keyboard/pointer/layout/axe stories remain unrun, not passing. No finding
+  is suppressed and no production change conceals the environment blocker.
+- Both packaged peer rechecks (task queries and repeat) hit the fixture's
+  20-second child SIGKILL timeout (exit code null), including the isolated retry.
+  The first failure was during the last Inbox cursor CLI request after earlier
+  named/generic/CLI comparisons, and the subsequent repeat test timed out creating
+  its Space. The cause is unresolved; concurrency alone is not established. Do
+  not count these as passing or weaken the timeout. Core/editor/runtime command
+  sources are unchanged, and earlier published peer evidence retains its scope.
+- Initial new model fixture omitted mandatory newGrant; corrected in the fixture.
+  Initial navigation test read decorative SVG date text; selector now reads the
+  Entry content. Both checks pass after these fixture corrections.
+
+Final review: unchanged Core/catalogue/schema/SQLite writer and task ownership;
+UI reads Core and writes through retained editor commands. One shared date owner,
+clock and navigation/focus owner. No dependency, timer, history/log/Undo feature,
+notification, new package or native change. No full-suite/native Mac acceptance.
+Exact next action: publish this reviewed, explicitly unqualified checkpoint;
+restore a supported browser and run the production sidebar/Checkbox stories and
+existing component browser gate, then diagnose the packaged peer child timeouts.
+The user authorised push; this is source preservation, not qualification or merge.
+Page layouts and creation form remain separate UX work, not implicit permission
+to design them now.

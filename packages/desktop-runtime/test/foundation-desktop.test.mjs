@@ -8714,3 +8714,46 @@ test('bundled task queries follow due and repeat updates while retained body edi
   await ui.wait(() => retained.getAttribute('contenteditable') === 'true');
   assert.deepEqual(ui.errors, []);
 });
+
+test('bundled task sidebar reads Core, opens the same page and advances repeat while retaining body edits', async t => {
+  const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'task-sidebar-profile') });
+  sessions.push(dir);
+  const m = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
+  const rpc = async input => JSON.parse((await run(dir, [], JSON.stringify({ apiVersion: 1, ...input }))).out);
+  const command = async input => { const reply = await rpc(input); assert.equal(reply.ok, true, JSON.stringify(reply)); return reply.value; };
+  const { spaceId } = await command({ method: 'space.create', name: 'Sidebar', operationId: 'space' });
+  const note = await command({ method: 'page.create', spaceId, kind: 'note', pageId: 'note', operationId: 'note', content: pageContent('Product review', 'Note body'), properties: {} });
+  await command({ method: 'page.create', spaceId, kind: 'task', pageId: 'task', operationId: 'task', content: pageContent('Review navigation', 'Task body'), properties: {},
+    inNote: { noteId: note.pageId, expectedHead: note.head, blockId: 'slot' },
+    due: { type: 'date', date: '2000-01-12' }, repeat: { frequency: 'monthly', interval: 1 } });
+  await command({ method: 'page.create', spaceId, kind: 'task', pageId: 'undated', operationId: 'undated', content: pageContent('Undated Inbox', '') });
+  const ui = renderBundledBrowser({ url: owner.url, spaceId: m.spaceId, token: m.tokens.ui, bootNonce: 'task-sidebar', initialSpaceId: spaceId, initialPageId: note.pageId, windowId: 'task-sidebar' });
+  t.after(async () => { await control(dir, { failSaves: false, failProtection: false }); ui.dom.window.close(); });
+  await ui.wait(() => ui.active()?.querySelector('p')?.textContent === 'Note body' && ui.events.some(e => e.event === 'ready'));
+  ui.doc.querySelector('[role="tab"][aria-label="Tasks"]').click();
+  const rows = () => ui.doc.querySelectorAll('.sidebar [data-task-id="task"]');
+  await ui.wait(() => rows().length === 2);
+  assert.equal(ui.doc.querySelector('[data-task-section="focus"] [data-task-id="undated"]'), null);
+  assert.equal([...ui.doc.querySelectorAll('.sidebar__navigation .entry__content')].map(node => node.textContent).join('|'), 'New task|Inbox|Today|Week|Tasks');
+  const noteRow = () => ui.doc.querySelector('[data-task-section="note"] [data-task-id="task"]');
+  noteRow().querySelector('.entry').click();
+  await ui.wait(() => ui.active()?.querySelector('p')?.textContent === 'Task body');
+  const retained = ui.active();
+  await ui.wait(() => rows().length === 2);
+  await control(dir, { failSaves: true, failProtection: true });
+  await ui.type('Pending task body');
+  noteRow().querySelector('[role="checkbox"]').click();
+  await ui.wait(() => ui.doc.querySelector('.sidebar [role="alert"]'));
+  assert.equal(retained.querySelector('p').textContent, 'Pending task body');
+  assert.equal((await command({ method: 'page.read', spaceId, pageId: 'task' })).task.due.date, '2000-01-12');
+  await control(dir, { failSaves: false, failProtection: false });
+  noteRow().querySelector('[role="checkbox"]').click();
+  await ui.wait(() => ui.doc.querySelectorAll('[data-task-section="focus"] [data-task-id="task"]').length === 0);
+  const saved = await command({ method: 'page.read', spaceId, pageId: 'task' });
+  assert.equal(saved.task.completed, false); assert.notEqual(saved.task.due.date, '2000-01-12');
+  assert.equal(saved.task.noteId, note.pageId); assert.equal(saved.content.value.content[1].content[0].text, 'Pending task body');
+  assert.equal(ui.active(), retained); assert.equal(rows().length, 1);
+  assert.equal(ui.doc.querySelector('[data-task-section="note"]')?.closest('.section').querySelector('.section-header__title').textContent, 'Product review');
+  assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
+  assert.deepEqual(ui.errors, []);
+});

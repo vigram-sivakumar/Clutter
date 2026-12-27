@@ -636,7 +636,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       templateFolderActions={itemActions && { newSubfolder: itemActions.newSubfolder, moveFolder: itemActions.moveFolder,
                         sort: (id, key) => runResourceMenuChange(toast, () => model.setCollectionSort(id, key, 'templates'), 'folder'),
                         newTemplate: id => runResourceMenuChange(toast, () => model.create(id, undefined, 'template'), 'note') }}
-                      pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId} selectedFolderId={folderId} selectedViewId={viewId} onOpenView={model.frozen ? undefined : id => void model.openView(id)}
+                      taskWorkspace={model} pages={pages} pageMetadata={model.pageMetadata} selectedPageId={pageId} selectedFolderId={folderId} selectedViewId={viewId} onOpenView={model.frozen ? undefined : id => void model.openView(id)}
                       onOpenFolder={model.frozen ? undefined : id => void model.openFolder(id)}
                       onNoteAction={model.frozen?undefined:noteAction}
                       onEditNote={model.frozen ? undefined : editNote}

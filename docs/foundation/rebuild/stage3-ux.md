@@ -303,14 +303,18 @@ entries: **+ New task**, **Inbox**, **Today**, **Week**, **Tasks**. Today opens 
 Superlist's Today page is a reference. Tasks displays all tasks in the current
 Space. Week browses one week at a time, with seven day columns on its future
 page. This adds Week to the earlier four-item navigation. All view-page layouts
-are deferred while the sidebar design is reviewed. Separate Upcoming and a
+are deferred; the user authorised live sidebar wiring after the example. Separate Upcoming and a
 manually curated Focus list are not included.
 
 Below navigation, reuse the sidebar section with the current note's title and
 its actual icon/emoji/image as the heading, without an extra “Current note”
 label. Its rows show the note's tasks. The following **Focus** section shows
-incomplete tasks due today and overdue. Empty states, row ordering, duplicate
-rows, task-page context and the detailed day-page interactions remain to settle.
+incomplete tasks due today and overdue. The sections are collapsible and show incomplete tasks; Focus puts overdue
+first using Core facts. A task may appear in both sections and completing either
+updates that identity. A task page retains its owning note as context; collection
+views and Inbox task pages hide the note section. Empty note: “No open tasks”;
+empty Focus: “You’re all clear for today”. Loading/failure are distinct. Detailed
+day/week page interactions remain deferred.
 
 New task defaults to Inbox and offers a note destination in the current Space,
 a title and optional due date. The shared calendar picker offers optional time

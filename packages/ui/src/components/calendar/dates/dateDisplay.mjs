@@ -84,3 +84,14 @@ export function formatOrdinalDay(date, locale) {
     ? format(date, 'do')
     : new Intl.DateTimeFormat(displayLocale(locale), { day: 'numeric' }).format(date);
 }
+
+/** Task deadlines share mention labels; timed deadlines display the fixed instant in the current local zone. */
+export function formatTaskDue(due, now = new Date(), locale) {
+  if (!due) return undefined;
+  const date = displayDate(due.type === 'date' ? due.date : due.at);
+  if (!date) return undefined;
+  const day = formatDateMention(date, now, locale);
+  return due.type === 'time'
+    ? `${day}, ${new Intl.DateTimeFormat(displayLocale(locale), { timeStyle: 'short' }).format(date)}`
+    : day;
+}

@@ -263,3 +263,25 @@ test('Icon picker contains Tab in both directions', async ({ page }) => {
     expect(await inPicker(), `focus left the picker after ${key}`).toBe(true);
   }
 });
+
+
+for (const theme of ['light', 'dark']) {
+  test('task sidebar keeps due labels visible and checkbox activation separate in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'features-tasks-sidebar--ready', { theme })).toEqual([]);
+    const row = page.locator('[data-task-section="focus"] [data-task-id="sample-proposal"]');
+    const checkbox = row.getByRole('checkbox');
+    const opener = row.getByRole('button', { name: 'Send proposal' });
+    const due = row.locator('.task__due-date');
+    const before = await due.boundingBox();
+    await opener.hover(); await settled(page);
+    await expect(due).toBeVisible();
+    expect(await due.boundingBox()).toEqual(before);
+    expect(await due.locator('..').evaluate(node => getComputedStyle(node).opacity)).toBe('1');
+    const checkBounds = await checkbox.boundingBox(), openBounds = await opener.boundingBox();
+    expect(checkBounds.x + checkBounds.width).toBeLessThanOrEqual(openBounds.x);
+    expect(openBounds.height).toBe(28);
+    await checkbox.click();
+    await expect(row).toHaveCount(0);
+    await expect(page.getByText('Opened task: sample-review')).toBeVisible();
+  });
+}

@@ -27,7 +27,9 @@ const systemViews = {
   unsorted: { title: 'Inbox', glyph: 'tray' },
   templates: { title: 'Templates', glyph: 'template' },
   assets: { title: 'Assets', glyph: 'layers' },
-  'task-inbox': { title: 'Task inbox', glyph: 'tray' },
+  'task-inbox': { title: 'Inbox', glyph: 'tray' },
+  'task-today': { title: 'Today', glyph: 'calendarToday' },
+  'task-week': { title: 'Week', glyph: 'calendar' },
   tasks: { title: 'Tasks', glyph: 'circleTick' },
   'new-tab': { title: 'New tab', glyph: 'plus' },
 };

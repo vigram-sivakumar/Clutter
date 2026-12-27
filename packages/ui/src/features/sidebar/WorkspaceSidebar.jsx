@@ -29,10 +29,10 @@ import { SidebarSection } from './SidebarSection';
 import { SidebarSpaceMenu } from './SidebarSpaceMenu';
 import { SidebarView } from './SidebarView';
 import { TagsSidebarView } from './tags/TagsSidebarView';
-import { groupSidebarTasks, TasksSidebarView } from './tasks/TasksSidebarView';
+import { LiveTasksSidebarView, TasksSidebarView } from './tasks/TasksSidebarView';
 import {
   createSampleDailyNotes,
-  createSampleTasks,
+  createSampleTaskSidebar,
   sampleFavorites,
   sampleFolders,
   sampleTags,
@@ -61,7 +61,7 @@ function SidebarAction({ label, icon, unavailable }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, onEmptyNote, onFromTemplate, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, onEmptyNote, onFromTemplate, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, taskWorkspace, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -186,7 +186,6 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
   const [tasksState, setTasksState] = useState(() => ({
     collapsed: {},
     showAll: {},
-    completed: new Set(),
   }));
   const [tagsState, setTagsState] = useState({
     collapsed: {},
@@ -201,18 +200,8 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
       .map(item => ({ date: item.day, pageId: item.pageId, icon: item.icon, revision: item.revision, title: item.description?.trim() || formatDate(item.day, 'weekday') }))
     : createSampleDailyNotes(today), [today, live, pageMetadata]);
   const activeDay = live ? pageMetadata.find(item => item.pageId === selectedPageId && item.role === 'daily-note')?.day : undefined;
-  const tasks = useMemo(
-    () =>
-      live ? [] : createSampleTasks(today).filter(
-        ({ id }) => !tasksState.completed.has(id)
-      ),
-    [today, tasksState.completed, live]
-  );
-  const taskGroups = useMemo(
-    () => groupSidebarTasks(tasks, today),
-    [tasks, today]
-  );
-  const hasDueTasks = taskGroups.today.length + taskGroups.overdue.length > 0;
+  const taskPreview = useMemo(() => live ? undefined : createSampleTaskSidebar(today), [today, live]);
+  const hasDueTasks = Boolean(taskPreview?.focusTasks.rows.length);
   const buildNoteMenu = (noteId, handlers = {}) => {
     const saved = pageMetadata.find(item => item.pageId === noteId);
     return buildResourceMenu(
@@ -358,17 +347,13 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
             { ...handlers, ...(onNoteAction ? { trash: () => onNoteAction('trash', entry.pageId), 'open-in-new-tab': () => onNoteAction('open-in-new-tab', entry.pageId) } : {}) }) : undefined}
         />
       )}
-      {activeView === 'tasks' && (
-        <TasksSidebarView
-          unavailable={live}
-          groups={taskGroups}
-          count={tasks.length}
-          today={today}
-          state={tasksState}
-          setState={setTasksState}
-          selectedViewId={live ? selectedViewId : undefined}
-          onOpenView={live ? onOpenView : undefined}
-        />
+      {activeView === 'tasks' && (live && taskWorkspace ?
+        <LiveTasksSidebarView workspace={taskWorkspace} pages={pages} pageMetadata={pageMetadata}
+          state={tasksState} setState={setTasksState} selectedPageId={selectedPageId}
+          selectedViewId={selectedViewId} onOpenView={onOpenView} /> :
+        <TasksSidebarView {...taskPreview} unavailable={live} now={new Date()}
+          state={tasksState} setState={setTasksState} selectedViewId={live ? selectedViewId : undefined}
+          onOpenView={live ? onOpenView : undefined} />
       )}
       {activeView === 'tags' && (
         <TagsSidebarView

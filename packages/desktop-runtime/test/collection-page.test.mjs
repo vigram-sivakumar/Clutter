@@ -308,7 +308,7 @@ test('the folder page top bar menu hands Move to the folder with the menu contex
 });
 
 test('system views are title only, an unknown view is not found, and every sidebar shortcut opens and selects its view', async () => {
-  const titles = { unsorted: ['Inbox', 'tray'], templates: ['Templates', 'template'], assets: ['Assets', 'layers'], 'task-inbox': ['Task inbox', 'tray'], tasks: ['Tasks', 'circleTick'] };
+  const titles = { unsorted: ['Inbox', 'tray'], templates: ['Templates', 'template'], assets: ['Assets', 'layers'], 'task-inbox': ['Inbox', 'tray'], 'task-today': ['Today', 'calendarToday'], 'task-week': ['Week', 'calendar'], tasks: ['Tasks', 'circleTick'] };
   // The glyph is the view's icon in the sidebar and in window tab fallbacks; a system view has no saved icon.
   for (const [id, [title, glyph]] of Object.entries(titles)) assert.deepEqual(viewDescriptor(id), { title, glyph }, id);
   assert.equal(viewDescriptor('unsorted').icon, undefined, 'system views show no icon for now');
@@ -338,7 +338,7 @@ test('system views are title only, an unknown view is not found, and every sideb
   Object.assign(dom.window, { ResizeObserver: class { observe() {} disconnect() {} }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
   const doc = dom.window.document;
   const wait = async check => { for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(r => setTimeout(r, 10)); } assert.ok(check(), JSON.stringify({ body: doc.body.textContent, errors })); };
-  const row = label => [...doc.querySelectorAll('.sidebar__navigation')].find(node => node.textContent.startsWith(label));
+  const row = label => [...doc.querySelectorAll('.sidebar__navigation')].find(node => node.querySelector('.entry__content')?.textContent.startsWith(label));
   const selected = label => (row(label).closest('.entry') ?? row(label)).classList.contains('entry-selected');
   try {
     dom.window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text);
@@ -350,24 +350,25 @@ test('system views are title only, an unknown view is not found, and every sideb
     dom.window.render('templates');
     await wait(() => selected('Templates'));
     assert.equal(selected('Inbox') || selected('Assets'), false, 'only the open view is selected');
-    // The Tasks sidebar has its own Task inbox and Tasks rows.
+    // Tasks has Inbox, Today, Week and Tasks; only its page layouts are deferred.
     dom.window.opened.length = 0;
     doc.querySelector('[role="tab"][aria-label^="Tasks"]').click();
     await wait(() => row('Tasks'));
     assert.match(doc.body.textContent, /Tasks are not available yet/);
     assert.doesNotMatch(doc.body.textContent, /all clear for today/);
-    row('Task inbox').click(); row('Tasks').click();
-    assert.equal(JSON.stringify(dom.window.opened), JSON.stringify(['task-inbox', 'tasks']));
+    row('Inbox').click(); row('Today').click(); row('Week').click(); row('Tasks').click();
+    assert.equal(JSON.stringify(dom.window.opened), JSON.stringify(['task-inbox', 'task-today', 'task-week', 'tasks']));
     dom.window.render('tasks');
     await wait(() => selected('Tasks'));
-    assert.equal(selected('Task inbox'), false);
+    assert.equal(selected('Inbox'), false);
+    assert.equal(row('New task').getAttribute('aria-disabled'), 'true');
     // The page is the shared shell with a title only.
     doc.querySelector('[role="tab"][aria-label="Tags"]').click();
     await wait(() => doc.body.textContent.includes('Tags are not available yet'));
     assert.doesNotMatch(doc.body.textContent, /No tags yet/);
     dom.window.pane('tasks');
     await wait(() => doc.querySelector('section[aria-label="Tasks pane"]'));
-    assert.match(doc.body.textContent, /Tasks are not available yet/);
+    assert.match(doc.body.textContent, /This view is coming soon/);
     dom.window.pane('unsorted');
     await wait(() => doc.querySelector('section[aria-label="Inbox pane"]'));
     assert.equal(doc.querySelector('[data-view="unsorted"]') !== null, true);

@@ -458,7 +458,7 @@ Graphical picker/sidebar discovery and wiring remain subsequent work.
 
 The existing calendar date helpers in `packages/ui/src/components/calendar/dates/`
 own UI date presentation. `dateDisplay.mjs` is the only formatter for collection
-timestamps, Daily Note titles, date atoms and ordinal create-card badges;
+timestamps, Daily Note titles, date atoms, task due labels and ordinal create-card badges;
 native Intl supplies localised date/relative labels, and pinned UI-only
 date-fns supplies calendar date arithmetic and ordinal formatting. Structural
 calendar labels remain independent of activity/date title policy. See the

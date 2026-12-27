@@ -4,7 +4,7 @@ import { Entry } from '../../components/entry/Entry.jsx';
 // Forwards its ref to the row so a row that opens an anchored menu (Tags'
 // Configure) can hand it to `Overlay` as the anchor.
 export const SidebarNavigation = forwardRef(function SidebarNavigation(
-  { title, leading, ...entryProps },
+  { title, leading, tooltip, ...entryProps },
   ref
 ) {
   return (
@@ -13,6 +13,7 @@ export const SidebarNavigation = forwardRef(function SidebarNavigation(
       {...entryProps}
       ref={ref}
       leading={leading}
+      title={tooltip}
     >
       {title}
     </Entry>
