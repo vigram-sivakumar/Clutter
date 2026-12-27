@@ -298,10 +298,13 @@ Unconverted-task routing in the global Tasks view belongs to that view's later U
 
 ### Task workspace and creation — approved 26 December 2026
 
-The Tasks sidebar has exactly four navigation entries: **+ New task**, **Inbox**,
-**Today**, **Tasks**. Today opens a day-based task page with day navigation;
+Latest sidebar update, 27 December 2026: the Tasks sidebar has five navigation
+entries: **+ New task**, **Inbox**, **Today**, **Week**, **Tasks**. Today opens a day-based task page with day navigation;
 Superlist's Today page is a reference. Tasks displays all tasks in the current
-Space. Separate Upcoming and a manually curated Focus list are not included.
+Space. Week browses one week at a time, with seven day columns on its future
+page. This adds Week to the earlier four-item navigation. All view-page layouts
+are deferred while the sidebar design is reviewed. Separate Upcoming and a
+manually curated Focus list are not included.
 
 Below navigation, reuse the sidebar section with the current note's title and
 its actual icon/emoji/image as the heading, without an extra “Current note”

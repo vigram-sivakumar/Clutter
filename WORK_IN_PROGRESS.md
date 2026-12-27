@@ -48,13 +48,14 @@ Permanent authorities remain the existing product, architecture and UX documents
 
 ### Navigation and contextual sections
 
-Exactly four navigation entries, in order:
+Five navigation entries, in order (Week added by the user during sidebar design):
 
 1. **+ New task** — creation action.
 2. **Inbox** — tasks outside notes.
 3. **Today** — a day-based task page with navigation between days; Superlist's
    Today page is the visual/interaction reference, not an imported data owner.
-4. **Tasks** — all tasks in the current Space.
+4. **Week** — browse one week at a time, with seven day columns on its future page.
+5. **Tasks** — all tasks in the current Space.
 
 Below navigation:
 
@@ -522,3 +523,24 @@ Task creation/placement/move, due/repeat and accepted queries are implemented.
 The next slice is UI integration, not another backend task store or scheduler.
 The 18-case query evidence remains scoped as above; user/native acceptance of
 the actual task sidebar, creation and date/repeat picker is still future work.
+
+
+### Sidebar design scope update — 27 December 2026
+
+User requested a sidebar example before implementation, then added a weekly
+view like the per-day Today view: browse by week, with seven day columns.
+Proposed navigation label is Week, positioned between Today and Tasks. This
+supersedes the earlier frozen four-item navigation. Navigation is now New task,
+Inbox, Today, Week, Tasks. Current-note title/icon and automatic Focus remain.
+
+All view-page layouts are explicitly deferred while sidebar design is discussed.
+The in-conversation sidebar proposal is not production UI wiring and is not a
+Library/file deliverable. Its current-note/Focus duplicated task rows, collapse,
+overdue-first ordering and empty-state treatment are proposals, not additional
+accepted behaviour. Completing either representation demonstrates one identity.
+
+No production UI/Core code changed for this decision. Existing task.list supports
+the original all/Inbox/note/day/Focus reads; weekly range/batch read requirements
+must be resolved before Week-page wiring. Do not claim the prior query milestone
+already implemented a Week page. Next: review the sidebar example, then wire the
+approved sidebar separately from the deferred view-page designs.
