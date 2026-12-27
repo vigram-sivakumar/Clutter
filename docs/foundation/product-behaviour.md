@@ -129,6 +129,12 @@ The current Tasks milestone instead uses one optional due date and optional
 time. Separate scheduled/start dates and task notifications are deferred; do
 not expose reminder controls or implement a scheduler as part of task dates.
 
+Approved 27 December 2026: a task with no due date never becomes overdue. A
+calendar-date-only task becomes overdue from the beginning of the following day,
+using the current local time zone. This is classification for active task views,
+not a notification or a persisted overdue flag. Timed deadline/travel semantics
+remain to agree before their implementation.
+
 Archive suppresses reminders for the note and its owned content. Restoration does
 not emit missed reminders; future reminders resume. Specify date-only versus timed
 values, user time zone/DST, repeated reminders and multi-device notification

@@ -335,6 +335,14 @@ and respect newer user intent. An external CLI/MCP move never silently switches
 a window's Space. The shared command foundation does not by itself enable the
 picker or constitute acceptance of that future graphical navigation.
 
+Overdue classification — approved 27 December 2026:
+
+- A task without a due date never becomes overdue.
+- A task with a due date and no time is due throughout that calendar day in the
+  current local time zone; it becomes overdue from the start of the following day.
+- Timed due-date time-zone/travel behaviour remains to settle before implementing
+  that part of scheduling. No notification behaviour is implied.
+
 Use one optional due date and optional time. Same-task/body-preserving repeat
 supersedes the older empty-body recurrence model; see the current
 [repeat contract](../product-behaviour.md#repeating-tasks--p-28). Recurrence

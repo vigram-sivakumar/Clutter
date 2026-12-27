@@ -99,6 +99,10 @@ Below navigation:
 
 ### Due dates and repeat
 
+- Approved 27 December 2026: **no due date means never overdue**. A date-only task
+  becomes overdue from the start of the following day in the current local time
+  zone. This resolves the pending question; do not ask it again. Timed deadline
+  time-zone/travel behaviour is the next unresolved date decision.
 - Current scope has **one due date and optional time**. Separate scheduled/start
   date and deadline are deferred. No notification delivery, reminder controls,
   scheduler, alarm, permission prompt or background notification work.
@@ -135,7 +139,7 @@ Before the affected implementation slice (one question at a time):
 | Missed repeats | Original-schedule next future slot, skipping missed dates, is an older contract; confirm alignment with chosen repeat model and existing fields. |
 | History and undo | Separate completion records versus body snapshots; daily past/completed presentation; undo must restore next-date advancement consistently. No duplicate editable occurrence body. |
 | Body checkboxes | Preserving their state proposed; reset/propagation is not approved. No semantic subtasks implied. |
-| Date/time semantics | Date-only end-of-day, timed overdue, time zone/travel/DST, monthly 29/30/31, end-repeat and rule edits. Reuse date-only/instant distinctions. |
+| Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed overdue/time zone/travel/DST, monthly 29/30/31, end-repeat and rule edits remain open. Reuse date-only/instant distinctions. |
 | Context/Focus rows | Empty states, completed visibility, duplicate task in both sections, order, click/checkbox actions, active task-page context and long/untitled note headings. |
 | Today page | Exact day browsing, overdue placement and completed history. Same Core date policy as Focus; no UI-only competing classification. |
 | Inbox membership | Outside-note location is agreed; dated tasks remaining in Inbox is the proposed consequence, not a separate “processed” status. |
@@ -211,11 +215,10 @@ Calendar/icon/user changes are retained. Dates/repeat/discovery and graphical
 creation/Move/sidebar remain to implement. Live unavailable states must remain
 honest; no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** settle the date-only overdue rule before the due date/time
-implementation slice. Asked: overdue from the following day in the current local
-time zone, or keep date-only tasks due without marking overdue? Answer is pending;
-no dependent date code started. Recurrence/time/history UX remains to settle at
-its affected boundary. No merge authorised.
+**Next action:** settle timed deadline behaviour on travel: retain the original
+instant (display adjusts to local time) or keep the same wall-clock time in the
+current time zone. Date-only/undated classification is approved; no timed-date
+or recurrence semantics inferred. No merge authorised.
 
 ## Task movement — authorised 27 December 2026
 
@@ -304,7 +307,18 @@ expected-head, non-forced update succeeded. Local checkout fast-forwarded to the
 same source/tree and was clean before this ledger-only handoff update. No tested
 production code changed in this handoff; no merge or unrelated feature started.
 
-Current pause is the next date-only UX decision, not a failed movement check.
+The date-only question is now resolved. The remaining date pause is timed
+deadline time-zone/travel behaviour, not a failed movement check.
 The graphical creation/Move picker and initiating cross-Space navigation remain
 future UI work; the implemented command/transfer foundation must not be described
 as a shipped task-page menu. Notifications remain outside scope.
+
+### Due-date decision checkpoint — 27 December 2026
+
+Resumed from clean published handoff `800b941334de9b77d14339d56ea21c92a886a2b8`.
+User confirmed next-local-day overdue and explicitly added undated never-overdue.
+Recorded in existing Stage3 UX and product behaviour; scheduling code is not yet
+implemented. Inspected current Core task state (no due field) and date dependency
+placement (date-fns remains UI-only). No runtime, schema, dependency, UI component
+or notification changes. Doc-only diff reviewed; diff check is the relevant
+verification. The next timed-date question is how deadlines behave when travelling.
