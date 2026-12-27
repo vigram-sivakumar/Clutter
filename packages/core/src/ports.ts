@@ -175,6 +175,8 @@ export interface SpaceStore {
   /** Guard the effective lifecycle of existing pages; a new page has no
    * persisted membership yet and is separately guarded by expectedHead. */
   assertWritablePages(pageIds: readonly string[]): void;
+  /** Current note lifecycle from the same inherited-folder resolver used by writes. */
+  noteStatus(noteId: string): 'active' | 'trashed';
   assertPageCreationAvailable(pageId: string): void;
   /** The stored role of an existing page; absent pages are plain notes. */
   pageRole(pageId: string): PageRole;

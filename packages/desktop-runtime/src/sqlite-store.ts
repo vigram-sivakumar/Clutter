@@ -1017,6 +1017,11 @@ export class SqliteProfile implements ProfileSpaceStore {
     while(parent) { const folder=this.currentFolder(spaceId,parent); if(folder.trashedAt)return {status:'trashed',restoreFolderId:folder.folderId};parent=folder.parentFolderId; }
     return {};
   }
+  noteStatus(spaceId: string, noteId: string): 'active' | 'trashed' {
+    const note = this.pageMetadata(spaceId, noteId)[0];
+    if (!note) throw new Fault('BROKEN_STORE');
+    return note.status ?? 'active';
+  }
   assertPageWritable(spaceId:string,pageId:string):void {
     const row=this.db.prepare('SELECT trashed_at,parent_folder_id FROM page_metadata WHERE space_id=? AND page_id=?').get(spaceId,pageId);
     if(row && this.pageLifecycle(spaceId,row.trashed_at,row.parent_folder_id).status==='trashed') throw new Fault('PAGE_TRASHED');
@@ -1934,6 +1939,9 @@ export class SqliteStore implements SpaceStore {
   }
   pageRole(pageId: string): PageRole {
     return this.owner.pageRole(this.spaceId, pageId);
+  }
+  noteStatus(noteId: string): 'active' | 'trashed' {
+    return this.owner.noteStatus(this.spaceId, noteId);
   }
   assertWritablePages(pageIds: readonly string[]): void {
     if (!this.owner.findSpace(this.spaceId)) throw new Fault('SPACE_DELETED');

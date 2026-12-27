@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  simple task repeat integration after the published shared recurrence foundation.
+  task query implementation after published simple repeat integration.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **task repeat integration published; task queries next**.
+- Current phase: **task queries verified locally; publication pending**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -38,8 +38,8 @@ Permanent authorities remain the existing product, architecture and UX documents
   First Core slice is published at `6b17a50b89a59afc2ee3c25f7141a7f507d9f7b5`.
   Existing `page.create` now supports guarded note destination through note/task
   root planning, one transaction/receipt and existing resource settlement.
-  Task movement and due Core are published. Simple repeat is published at `c4dcccec`; discovery,
-  creation form and sidebar wiring remain later.
+  Task movement and due Core are published. Simple repeat is published at `c4dcccec`; task queries are verified locally.
+  Creation form and sidebar wiring remain later.
 - User authorised audit publication and successive Core slices
   on 27 December 2026 ("Push and proceed", then "Proceed"). No merge, main switch,
   history rewrite, notifications or unrelated Notes/Tags/sidebar redesign.
@@ -150,7 +150,6 @@ Before the affected implementation slice (one question at a time):
 | Date/time semantics | Date-only next-local-day and undated never-overdue are approved. Timed original-instant preservation is approved. Wall-time-to-instant input ambiguity and yearly leap-day picker choices remain open. Core uses the shared engine, explicit rule calendar policy and finite end; rule edits retain anchor while due edits re-anchor. Reuse date-only/instant distinctions. |
 | Context/Focus rows | Empty states, completed visibility, duplicate task in both sections, order, click/checkbox actions, active task-page context and long/untitled note headings. |
 | Today page | Exact day browsing, overdue placement and completed history. Same Core date policy as Focus; no UI-only competing classification. |
-| Inbox membership | Outside-note location is agreed; dated tasks remaining in Inbox is the proposed consequence, not a separate “processed” status. |
 | Task page body | Existing schema/placement restrictions, especially tasks within task pages; no implicit new hierarchy. |
 
 ## Ordered plan and impact matrix
@@ -161,7 +160,7 @@ Before the affected implementation slice (one question at a time):
 | 1. Architecture audit — published at 4b5d18c9 | Core catalogue/SpaceService and ports; PM/Y engine and EditorSession; SQLite profile; WindowWorkspace; live task/sidebar/new-tab paths; human CLI and named/generic MCP | Trace create/read/update/complete/placement/page conversion/lifecycle/date/repeat/discovery; map existing tests and missing operations. Reconcile approved contracts. Record owner/gap/retirement/acceptance matrix and exact first implementation slice. No task production code in this audit step. |
 | 2. Task creation and placement — published at 078aa4da | Existing task operations, accepted root/receipt transaction, retained context settlement | Implement missing page-ready Inbox/note creation through one Core command path and peers. Verify same identity/body, exact retry, stale/conflicting placement, read-only/Trash refusal, atomic rollback, reopen, retained edits and no duplicate/orphan. |
 | 3. Due date/time — published; shared recurrence foundation — published at 9900e2c7; task repeat — published at c4dcccec | Existing Core/task fields, canonical editor root and SQLite writer; supported library date APIs | Finalise unresolved recurrence/time/history rules first. Add guarded date/repeat/completion through same owners, preserve bodies and receipts; verify retries, history/undo, date edges and reopen. No notifications. |
-| 4. Discovery and projections — planned | Core read catalogue/storage projection and existing window subscriptions | Inbox/Tasks/date/current-note results from accepted state, scoped and revision-aware; active/inherited Trash exclusion, real CLI/MCP parity, peer refresh. No copied UI task database. |
+| 4. Discovery and projections — verified locally; publication pending | Core read catalogue/storage projection and existing window subscriptions | Inbox/Tasks/date/current-note results from accepted state, scoped and revision-aware; active/inherited Trash exclusion, real CLI/MCP parity, peer refresh. No copied UI task database. |
 | 5. UI integration — planned | Existing creation, Calendar, sidebar sections, resource menus, Page/EditorSession/navigation | Wire four entries, contextual note media/tasks, automatic Focus, per-day Today and creation-to-task navigation. Read components/styles/live callers and upstream public APIs first. Verify built app, keyboard/focus/retry/close, shared controls and native presentation at actual scope. |
 
 Implement one safe capability at a time after the audit. Source changes require
@@ -223,7 +222,8 @@ Calendar/icon/user changes are retained. Due Core is implemented; repeat,
 discovery and graphical creation/Move/date/sidebar remain to implement. Live unavailable states must remain
 honest; no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** implement task queries before graphical wiring. Repeat source
+**Next action:** publish verified task.list, then begin graphical wiring through
+the existing creation, Calendar, sidebar and navigation owners. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
 completion-log proposal; do not ask that resolved question again. Shared engine
 source `9900e2c7` and handoff `c409783a` remain published.
@@ -422,55 +422,87 @@ current note and Focus). Creation, placement, movement, due and shared recurrenc
 foundation are implemented. No new estimate of full-suite/native acceptance.
 
 
-### Integrated verification and completion review
+### Published repeat verification and handoff
 
-32 distinct scoped cases pass on pinned Node24.24.0/Linux:
+Repeat source `c4dcccec8ecea6bdc103111ca26deefa654f5ff4`, clean handoff
+`e47b6e3ab8cdc16d3d39eff1f7f83fe9b884a5de`. 32 distinct scoped Core, codecs,
+editor, packaged CLI/MCP and built app cases passed, plus strict typecheck and
+469-source boundaries. No full-suite/native/picker/sidebar acceptance inferred.
+All 19 blobs/tree matched the staged candidate and expected-head non-forced
+publication/fetch/fast-forward completed. Existing task body/identity, exact
+receipts and root writer are retained; no repeat Undo/log feature.
+[Exact checks and earlier test-fixture diagnosis](https://github.com/vigram-sivakumar/Clutter/blob/e47b6e3ab8cdc16d3d39eff1f7f83fe9b884a5de/WORK_IN_PROGRESS.md).
 
-- 18 Core recurrence/due/repeat cases: shared library behavior, same task/body,
-  monthly anchors/clamping/skipped periods, strict cutoff and local-day/instant,
-  finite end, configure/clear, rollback, lost receipt/retry/reopen, stale scope,
-  inherited Trash/read-only, editor forgery, moves/copies and both codecs.
-  After the final rule-edit anchor preservation change, all 6 repeat cases were
-  rerun and passed, including keeping Jan31 when editing the rule in February.
-- 8 existing task-move and browser/backend boundary cases pass.
-- 2 actual packaged CLI/MCP cases pass: repeat create/configure/complete/clear,
-  raw/named/generic receipt parity and body preservation; ordinary due regression.
-- 1 built application case passes: peer repeat completion advances the due date
-  while a retained body is dirty, then the same body/context saves and clears
-  due/repeat through the normal close guard. No editor remount.
-- 1 isolated real EditorWorkspace/PM task checkbox case passes: completion keeps
-  checkbox incomplete at next due, preserves body, registers no repeat Undo and
-  refuses old ordinary completion history against a repeat task.
-- 2 existing editor cases pass: semantic peer writes/task pages and ordinary
-  inline completion/conversion Undo/Redo.
+### Task query slice — 27 December 2026
 
-Initial concurrent packaged runs hit fixed subprocess timeouts; the isolated
-rerun passed. The first new editor fixture omitted openTask, which is the actual
-workspace option that enables interactive task NodeViews; the test now supplies
-it and owns its browser realm through cleanup. Failed draft cleanup/filter runs
-are not passing evidence. No production clock workaround or existing test-file
-rewrite retained. Existing editor.test.mjs is unchanged. Read task-block-view,
-replica composition, EditorWorkspace attachment and its existing live caller.
-No shared visual component, CSS, token or theme changed.
+Authorised “Proceed” after the five projections were described. Baseline
+`e47b6e3ab8cdc16d3d39eff1f7f83fe9b884a5de`, clean. Re-read current instructions,
+product/UX and existing root listing, SpaceService read admission, CoreClient,
+SqliteProfile lifecycle/metadata resolver, stdio and human CLI. No UI components
+are composed in this read-foundation slice.
 
-Global calendar-day extraction is now the same library-backed helper for repeat
-completion and overdue classification. Task policy is a thin adapter over the
-one recurrence engine. The clock is captured once in Core and reused for the
-existing root/receipt transaction; date-only local zone is injectable/current.
-No SQLite schema, second writer, completion log, occurrence body, timer or
-notification. Existing editor semantics reject forged repeat updates. Current
-root/history and peer receipt owners remain authoritative.
+| Impact | Existing owner and verification |
+| --- | --- |
+| Typed task.list read | Existing catalogue, SpaceService and PageOperations; one filter union all/inbox/note/day/focus, optional completed filter, bounded identity cursor. Results contain accepted title/state/head/sequence/cover and derived dueToday/overdue from the shared date policy. |
+| Lifecycle | Extend existing SpaceStore with note-status read, implemented using the same SqliteProfile note metadata/inherited folder lifecycle resolver. Exclude inactive tasks and tasks owned by effectively trashed notes. Missing referenced ownership refuses; no catch-all empty fallback or independent Trash flag. |
+| Dates | Core captures one query now/zone (explicit overrides or existing injected/current context), returns it for consistent paging, and reuses taskDueStatus/calendarDayAt. Day means current due calendar day in requested zone, not completion-history lookup or expansion of future repeat occurrences. |
+| Peers and freshness | CoreClient validates rows, filter membership, date facts and cursor. Human tasks list plus named/generic MCP share Core. Test mutations, repeat advancement, Trash/restore, move across Spaces, read-only/Space isolation and actual packaged clients; clients can refresh through the existing accepted-change hints. |
+| Boundaries | No schema/index table, stored query cache, copied UI task DB, writer, scheduler, dependency or UI change. Built browser/backend and packaged owner evidence plus typecheck/boundaries. No scale/performance qualification. |
 
-Strict Core/runtime typecheck and final 469-source package boundaries pass.
-Whitespace/diff review passes. Source published as
-`c4dcccec8ecea6bdc103111ca26deefa654f5ff4`, tree
-`ba23c76d1eb6bbfee5ad7932e8fadc8f3efd5a7a`. All 19 blobs and the complete tree
-matched the reviewed staged snapshot; compare was exactly one commit ahead
-with those paths. Expected-head non-forced publication succeeded, then local
-fetch/fast-forward reached the identical remote commit/tree with a clean worktree.
-This ledger-only handoff records that publication; no tested source changed. Scoped
-logs are private `.git/tasks-repeat-*.log`; no full-suite, Storybook, native Mac,
-real browser presentation or graphical picker/sidebar qualification is claimed.
-After publication, **task queries are the one remaining Core step before UI**:
-Inbox, Tasks, per-day/current-note and Focus from accepted task state, excluding
-inherited Trash. No merge authorised.
+Transport order is page ID (same keyset pattern as page.list), not an approved
+sidebar display sort. All/Inbox/note/day return both completion states unless an
+explicit completed filter is supplied; Focus always requires incomplete. Dated
+Inbox tasks stay there because Inbox is placement, not date status. Optional
+read-only now/timeZone overrides change classification only; no task date is
+written. New reads are not a multi-request historical snapshot: clients retain
+query context and refresh on existing accepted change hints.
+
+Implementation and scoped verification complete; publication pending. Graphical row order, empty states,
+Today overdue section placement and picker composition remain UI decisions; they
+do not require another semantic read implementation. Notifications remain out.
+
+
+### Task query verification and completion review
+
+18 distinct scoped cases pass on pinned Node24.24.0/Linux:
+
+- 7 query cases: all five filters/completion selection, shared date/time-zone
+  facts, accepted head/title/state with no body, inactive exclusion, nested
+  ancestor Trash plus independent note Trash/restore, explicit failure instead
+  of broken-owner fallback, title/completion/repeat refresh, note/task moves and
+  Space isolation, identity pagination across over100 filtered note roots,
+  frozen date context, read-only/scoped admission, malformed requests/forged
+  replies, older Inbox roots without rewriting, template/Daily Note ownership,
+  and executed browser CoreClient bundle without platform modules.
+- 5 existing task due model/integration cases pass after shared taskDueDay reuse.
+- 2 existing actual Core human CLI/named MCP Note/Trash cases pass, including
+  the updated 38-tool named catalogue.
+- 2 installed help/discovery/protocol cases pass; 1 installed task query case
+  passes raw/named/generic parity, human output, all filters, cursor/context,
+  completion, note Trash/restore and read-only access. The first concurrent run
+  reached its20s subprocess timer; the query-only rerun passed. That failed
+  first run is not a passing qualification.
+- 1 built app/owner case passes: task.list returns the current accepted repeat
+  due/head/facts while the retained editor has dirty body content, which later
+  saves through the same close guard without remount or body loss.
+
+After strengthening the fixture to use an actually trashed ancestor folder,
+all7 query cases were rerun and passed. Strict Core/runtime typecheck and
+470-source package boundaries pass; whitespace/diff review passes. Logs are
+private `.git/tasks-query-{model-final,model-ancestor,cli,cli-isolated,peers,app,types,boundaries}.log`.
+No full-suite, native Mac, Storybook or live graphical Task view claim.
+
+Review: one task.list command, one membership predicate and existing date policy;
+one lifecycle read through existing SqliteProfile metadata/folder resolver. No
+schema migration, task index/cache, new storage/query service, writer, timer,
+notification, package/dependency, UI component, token or theme. Temporary per-read
+note-status caching ends with the query. UI and machine clients share admitted
+Core; no adapter date/membership arithmetic. Shared component rules do not apply
+to a visual change here: no shared visual component was used or changed.
+
+Core task foundations are ready for graphical wiring after publication. Existing
+live sidebar/New Task unavailable states stay honest until that wiring uses the
+new reads and already implemented writes; preview records are not accepted data.
+Next UI work must read components and callers, confirm pending row/day details,
+use existing Overlay/navigation/retained EditorSession owners and run the relevant
+built-app/interaction gates. Notifications and merge remain unauthorised.

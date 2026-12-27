@@ -125,6 +125,10 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       for (const folder of value.folders) write([folder.folderId, folder.revision, folder.parentFolderId ?? 'Root', folder.name, folder.favorite ? 'Yes' : 'No', folder.status ?? 'active', folder.trashedAt ?? '-'].map(clean).join('\t'));
     } else if (value.folderId && value.name) {
       write([value.folderId, value.revision, value.parentFolderId ?? 'Root', value.name, value.favorite ? 'Yes' : 'No', value.status ?? 'active', value.trashedAt ?? '-'].map(clean).join('\t'));
+    } else if (Array.isArray(value.tasks)) {
+      write(value.tasks.length ? 'TASK ID\tCOMPLETED\tDUE\tNOTE\tHEAD\tTITLE' : 'No tasks in this view.');
+      for (const row of value.tasks) write([row.pageId, row.task.completed, row.task.due?.type === 'date' ? row.task.due.date : row.task.due?.at ?? '',
+        row.task.noteId ?? 'Inbox', row.head, row.title || 'Untitled'].map(clean).join('\t'));
     } else if (value.pages) {
       write(value.pages.length ? 'PAGE ID\tKIND\tHEAD\tSEQUENCE\tTITLE' : 'No pages in this Space.');
       for (const page of value.pages) write([page.pageId, page.kind, page.head, page.sequence, page.title || (page.kind === 'note' ? 'New note' : 'Untitled')].map(clean).join('\t'));
@@ -452,6 +456,26 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       : options.dueAt !== undefined ? { type: 'time', at: options.dueAt, timeZone: options.timeZone } : undefined;
   };
   const tasks = program.command('tasks').description('Create, move and complete tasks; use pages read/edit for their content');
+  action(pageOptions(tasks.command('list').description('Read current accepted tasks with Inbox, note, day or Focus filters'))
+    .option('--inbox', 'Tasks outside notes, including dated tasks')
+    .option('--note <id>', 'Tasks placed in this note')
+    .option('--day <date>', 'Due calendar day (YYYY-MM-DD), in the selected time zone')
+    .option('--focus', 'Incomplete tasks due today or overdue')
+    .option('--completed', 'Completed tasks only').option('--incomplete', 'Incomplete tasks only')
+    .option('--now <utc>', 'Read-only classification instant; retain it while paging')
+    .option('--time-zone <zone>', 'Named display/filter time zone; retain it while paging')
+    .option('--after <id>', 'Exclusive task identity cursor from next')
+    .option('--limit <number>', 'Maximum tasks (1–100; default 50)', Number), async (_, options) => {
+      if ([!!options.inbox, options.note !== undefined, options.day !== undefined, !!options.focus].filter(Boolean).length > 1 ||
+          (options.completed && options.incomplete)) throw failure('INVALID_ARGUMENT', 'Choose one view and one completion filter.');
+      const filter = options.inbox ? { type: 'inbox' } : options.note !== undefined ? { type: 'note', noteId: options.note }
+        : options.day !== undefined ? { type: 'day', day: options.day } : options.focus ? { type: 'focus' } : { type: 'all' };
+      const space = await target(options.space, options);
+      result(await execute({ apiVersion: 1, method: 'task.list', spaceId: space.spaceId, filter,
+        ...(options.completed ? { completed: true } : options.incomplete ? { completed: false } : {}),
+        ...(options.now !== undefined ? { now: options.now } : {}), ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
+        ...(options.after !== undefined ? { afterId: options.after } : {}), ...(options.limit !== undefined ? { limit: options.limit } : {}) }));
+    });
   action(taskDueOptions(pageOptions(tasks.command('create [title]').description('Create a page-ready task in Inbox or append it to a note')))
     .option('--body <text>', 'Plain text task body, one paragraph per line')
     .option('--repeat <json>', 'Shared recurrence rule; requires a due date')

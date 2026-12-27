@@ -335,8 +335,9 @@ export function isTimeZone(value: unknown): value is string {
 }
 const timeZone = scalar<string>({ type: 'string', maxLength: 128 }, isTimeZone);
 export const parseTimeZone = timeZone.parse;
+const calendarDay = scalar<string>({ type: 'string', format: 'date' }, value => typeof value === 'string' && isCalendarDay(value));
 const dateValue = union(
-  object({ type: literal('date'), date: scalar<string>({ type: 'string', format: 'date' }, value => typeof value === 'string' && isCalendarDay(value)) }),
+  object({ type: literal('date'), date: calendarDay }),
   object({ type: literal('time'), at: utcTimestamp, timeZone }),
 );
 export type DateValue = Infer<typeof dateValue>;
@@ -361,7 +362,7 @@ const recurrenceRule = object({
 export type RecurrenceRule = Infer<typeof recurrenceRule>;
 export const parseRecurrenceRule = recurrenceRule.parse;
 const recurrenceFields = { anchor: dateValue, rule: recurrenceRule,
-  after: union(utcTimestamp, scalar<string>({ type: 'string', format: 'date' }, value => typeof value === 'string' && isCalendarDay(value))) };
+  after: union(utcTimestamp, calendarDay) };
 const recurrenceInput = object(recurrenceFields);
 export type RecurrenceInput = Infer<typeof recurrenceInput>;
 export const parseRecurrenceInput = recurrenceInput.parse;
@@ -397,6 +398,28 @@ const taskState: Schema<Infer<typeof taskStateFields>> = {
 };
 export type TaskState = Infer<typeof taskState>;
 export const parseTaskState = taskState.parse;
+const taskFilter = union(
+  object({ type: literal('all') }), object({ type: literal('inbox') }),
+  object({ type: literal('note'), noteId: id }), object({ type: literal('day'), day: calendarDay }),
+  object({ type: literal('focus') }),
+);
+export type TaskFilter = Infer<typeof taskFilter>;
+const taskSummary = object({ pageId: id, kind: literal('task'), title: text(10000), head, sequence,
+  task: taskState, cover: optional(pageCover), dueToday: boolean, overdue: boolean });
+export type TaskSummary = Infer<typeof taskSummary>;
+const taskList = object({ tasks: arrayOf(taskSummary, 100), next: optional(id), context: object({ now: utcTimestamp, timeZone }) });
+export type TaskList = Infer<typeof taskList>;
+export function parseTaskList(value: unknown, limit = 50, afterId = ''): TaskList {
+  const result = taskList.parse(value);
+  if (result.tasks.length > limit) return bad();
+  let previous = afterId;
+  for (const row of result.tasks) {
+    if (!row.task.active || row.pageId <= previous) return bad();
+    previous = row.pageId;
+  }
+  if (result.next !== undefined && (result.tasks.length !== limit || result.next !== previous)) return bad();
+  return result;
+}
 /** Inbox is a real task location, not an invented owning note. Older standalone
  * roots had no task field; reading this known initial state never rewrites them. */
 export function initialInboxTaskState(): TaskState {
@@ -691,6 +714,9 @@ export const catalogue = {
     patch: object({ avatar: union(avatarInput, literalNull()) }),
   }),
   'space.avatar.read': object({ ...base, method: literal('space.avatar.read'), hash: head, payload: mediaPayloadOption }),
+  'task.list': object({ ...base, method: literal('task.list'), filter: optional(taskFilter), completed: optional(boolean),
+    now: optional(utcTimestamp), timeZone: optional(timeZone), afterId: optional(id),
+    limit: optional(scalar<number>({ type: 'integer', minimum: 1, maximum: 100 }, value => Number.isSafeInteger(value) && Number(value) >= 1 && Number(value) <= 100)) }),
   'task.update': object({
     ...base,
     method: literal('task.update'),
@@ -828,6 +854,7 @@ export function isProfileCommand(command: Command): command is ProfileCommand {
   return ['recurrence.next','page.trash','page.restore','page.move','page.delete','page.duplicate','task.move'].includes(command.method) || /^(space|folder|resource|collection|page\.metadata|page\.icon)\./.test(command.method);
 }
 export type Mutation = Extract<SpaceCommand, { operationId: string }>;
+export type TaskListCommand = Extract<Command, { method: 'task.list' }>;
 export type EditorApply = Extract<Command, { method: 'editor.apply' }>;
 export type EditorProtect = Extract<Command, { method: 'editor.protect' }>;
 export type PageCreateCommand = Extract<Command, { method: 'page.create' }>;
@@ -936,7 +963,8 @@ export type TaskMove = ReturnType<typeof parseTaskMove>;
 /** A media read with `payload: false` authorizes the same reference and returns its metadata only. */
 export type ResultFor<C extends Command> = C extends { payload: false }
   ? Omit<FullResultFor<C>, 'payload'> : FullResultFor<C>;
-type FullResultFor<C extends Command> = C extends { method: 'recurrence.next' } ? RecurrenceResult
+type FullResultFor<C extends Command> = C extends { method: 'task.list' } ? TaskList
+  : C extends { method: 'recurrence.next' } ? RecurrenceResult
   : C extends TaskMoveCommand ? TaskMove
   : C extends { method: 'page.metadata.list' } ? PageMetadataList
   : C extends DuplicateCommand ? ResourceDuplication
@@ -992,6 +1020,7 @@ export type Receipt = {
 export type Reply<
   T =
     | PageList
+    | TaskList
     | PageSnapshot
     | Receipt
     | EditorCheckout

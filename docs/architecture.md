@@ -386,16 +386,43 @@ TaskState now carries optional due: a date-only calendar day or fixed UTC
 instant/original named zone. Existing page.create/task.update owns set/clear,
 including selected-note creation, without extra tables or writers. Both codecs
 validate the shared state; old roots omit due unchanged. Core taskDueStatus takes
-explicit now/current zone and derives dueToday/overdue using native Date/Intl;
+explicit now/current zone and derives dueToday/overdue through the shared
+library-backed calendar-day conversion;
 no timer or overdue flag is stored. UI date-fns/formatting/clock ownership is
-unchanged. Repeat, discovery and graphical creation/Move/date/sidebar wiring
-remain later slices. Future initiating-page navigation must use existing guarded Space/window
+unchanged. Repeat and accepted-state task discovery are implemented; graphical
+creation/Move/date/sidebar wiring remains a later slice. Future initiating-page navigation must use existing guarded Space/window
 switching; an external transfer never switches unrelated windows.
 See the [current source audit and proposed slices](foundation/rebuild/stage3-implementation-plan.md#tasks-milestone--27-december-2026-architecture-audit).
 Do not introduce a new task service, note role, copied body, independent
 completion table or UI-only scheduling policy merely to fill those gaps.
 The [latest task UX](foundation/rebuild/stage3-ux.md#task-workspace-and-creation--approved-26-december-2026)
 and product behaviour replace earlier separate-date/empty-repeat-body proposals.
+
+## Accepted task queries
+
+`task.list` is a Space-scoped read in the existing catalogue/SpaceService path.
+It projects current accepted task roots, with all/Inbox/note/day/Focus filters and
+an optional completion filter. The task query owner shares one membership policy
+with CoreClient reply validation, and uses taskDueStatus/taskDueDay for all date
+facts. Results carry title, task state, cover reference, head and sequence from
+the same root, with dueToday/overdue. There is no body, stored query index or UI
+copy of accepted task data. Clients can refresh through the existing accepted-change hints;
+queries themselves do not write revisions, receipts or opening activity.
+
+Inactive tasks are excluded. SpaceStore.noteStatus reads the owning note through
+the existing SqliteProfile metadata/inherited folder lifecycle resolver, so a
+trashed note or ancestor hides its tasks. Inbox is the task's null note placement,
+including tasks with dates. Missing referenced ownership refuses instead of
+returning a fabricated empty result. Daily Note and template ownership remain
+eligible under their existing task-placement contracts.
+
+Day selects the current due calendar day in the supplied/current local zone.
+Focus selects only incomplete due-today/overdue tasks. It does not synthesise
+future repeat occurrences or completion history. Core captures one now/zone
+context and returns it; explicit read-only overrides allow consistent day and
+paging reads without rescheduling anything. Identity-keyset pagination defaults
+to50 and caps at100, with per-row revisions rather than a historical snapshot
+across requests. Sidebar display order and Today section layout remain UI work.
 
 ## Shared recurrence calculation
 

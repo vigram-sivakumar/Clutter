@@ -387,3 +387,15 @@ scoped observation on the target runtime.
 
 Installed format, identity, security, durability, scale and distribution,
 plus Windows/browser qualification, remain separate release work.
+
+
+### Task query foundation — 27 December 2026
+
+The existing SpaceService read catalogue now supports task.list for all, Inbox,
+note, due-day and Focus projections. It reuses current roots, task date policy,
+existing metadata/inherited Trash resolution and peer admission. Responses are
+revision-tagged summaries without bodies, with bounded identity pagination and
+one returned date context. No query database, schema migration, timer or writer.
+Human tasks list and named/generic MCP map to the same read. Graphical task
+creation/sidebar/day-page wiring is the next slice; this API is not a claim that
+those live views are enabled. Scoped verification/publication is in the ledger.

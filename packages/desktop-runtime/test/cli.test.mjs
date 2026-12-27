@@ -88,7 +88,7 @@ test('installed CLI help and MCP discovery work offline without creating a profi
   }
   const client = await mcp(t, f);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 37);
+  assert.equal(tools.length, 38);
   assert.ok(tools.find(tool => tool.name === 'clutter_space_delete').annotations.destructiveHint);
   assert.deepEqual(tools.find(tool => tool.name === 'clutter_space_delete').inputSchema.required,
     ['spaceId', 'operationId', 'confirmationName']);
@@ -411,7 +411,7 @@ test('installed MCP negotiates supported versions and named tools reject injecte
     assert.equal(response.code, 0, response.err);
     const rows = response.out.trim().split('\n').map(JSON.parse);
     assert.equal(rows.find(row => row.id === 1).result.protocolVersion, protocolVersion);
-    assert.equal(rows.find(row => row.id === 2).result.tools.length, 37);
+    assert.equal(rows.find(row => row.id === 2).result.tools.length, 38);
   }
   const client = await mcp(t, f);
   const denied = await client.callTool({ name: 'clutter_space_list', arguments: { method: 'space.delete' } });
@@ -817,6 +817,47 @@ test('installed task moves share note and cross-Space Inbox placement with named
   await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
   const denied = value(await reader.callTool({ name: 'clutter_task_move', arguments: { ...back, operationId: 'denied' } }));
   assert.equal(denied.error.code, 'FORBIDDEN');
+});
+
+test('installed task queries share Inbox, day, note, Focus, paging and read-only admission across human CLI and MCP', async t => {
+  const f = fixture(), space = await json(f, ['spaces', 'create', 'Task queries']), target = await json(f, ['spaces', 'create', 'Empty queries']);
+  const flags = ['--space', space.spaceId], now = '2030-03-12T00:00:00.000Z', timeZone = 'Asia/Kolkata';
+  const context = ['--now', now, '--time-zone', timeZone];
+  const note = await json(f, ['pages', 'create', 'Owner note', ...flags]);
+  await json(f, ['tasks', 'create', 'Undated', '--page-id', 'a-inbox', ...flags]);
+  await json(f, ['tasks', 'create', 'Due today', '--page-id', 'b-due', '--due', '2030-03-12', ...flags]);
+  const client = await mcp(t, f), call = async (name, args) => value(await client.callTool({ name, arguments: args }));
+  await call('clutter_page_create', { spaceId: space.spaceId, pageId: 'c-note', kind: 'task', operationId: 'note-task', due: { type: 'date', date: '2030-03-11' },
+    inNote: { noteId: note.pageId, expectedHead: note.head, blockId: 'query-slot' } });
+  const request = { spaceId: space.spaceId, filter: { type: 'inbox' }, now, timeZone, limit: 1 };
+  const first = await json(f, ['tasks', 'list', '--inbox', '--limit', '1', ...context, ...flags]);
+  assert.deepEqual(first.tasks.map(row => row.pageId), ['a-inbox']); assert.equal(first.next, 'a-inbox');
+  assert.deepEqual((await call('clutter_task_list', request)).value, first);
+  assert.deepEqual((await call('clutter_command', { apiVersion: 1, method: 'task.list', ...request })).value, first);
+  const last = await json(f, ['tasks', 'list', '--inbox', '--limit', '1', '--after', first.next, ...context, ...flags]);
+  assert.deepEqual(last.tasks.map(row => row.pageId), ['b-due']); assert.equal(last.next, undefined);
+  const focus = (await call('clutter_task_list', { ...request, limit: 50, filter: { type: 'focus' } })).value;
+  assert.deepEqual(focus.tasks.map(row => row.pageId), ['b-due', 'c-note']);
+  const human = await run(f, ['tasks', 'list', '--focus', ...context, ...flags]); assert.equal(human.code, 0, human.err);
+  assert.match(human.out, /TASK ID\tCOMPLETED/); assert.match(human.out, /Due today/);
+  const noteTasks = await json(f, ['tasks', 'list', '--note', note.pageId, ...context, ...flags]);
+  assert.deepEqual(noteTasks.tasks.map(row => row.pageId), ['c-note']);
+  assert.deepEqual((await json(f, ['tasks', 'list', '--day', '2030-03-12', ...context, ...flags])).tasks.map(row => row.pageId), ['b-due']);
+  const complete = await call('clutter_task_update', { spaceId: space.spaceId, pageId: 'c-note', expectedHead: noteTasks.tasks[0].head, completed: true, operationId: 'done' });
+  assert.equal(complete.ok, true);
+  assert.deepEqual((await call('clutter_task_list', { ...request, limit: 50, filter: { type: 'focus' } })).value.tasks.map(row => row.pageId), ['b-due']);
+  const metadata = (await call('clutter_page_metadata_list', { spaceId: space.spaceId })).value.metadata.find(row => row.pageId === note.pageId);
+  const trashed = (await call('clutter_page_trash', { spaceId: space.spaceId, pageId: note.pageId, expectedRevision: metadata.revision, operationId: 'trash-note' })).value;
+  assert.deepEqual((await call('clutter_task_list', { ...request, limit: 50, filter: { type: 'all' } })).value.tasks.map(row => row.pageId), ['a-inbox', 'b-due']);
+  await call('clutter_page_restore', { spaceId: space.spaceId, pageId: note.pageId, expectedRevision: trashed.revision, operationId: 'restore-note' });
+  assert.deepEqual((await call('clutter_task_list', { ...request, limit: 50, filter: { type: 'note', noteId: note.pageId }, completed: true })).value.tasks.map(row => row.pageId), ['c-note']);
+  assert.deepEqual((await call('clutter_task_list', { ...request, spaceId: target.spaceId, filter: { type: 'all' } })).value.tasks, []);
+  assert.equal((await json(f, ['tasks', 'list', '--inbox', '--focus', ...flags], 1)).error.code, 'INVALID_ARGUMENT');
+  assert.equal((await call('clutter_task_list', { ...request, filter: { type: 'focus' }, completed: true })).error.code, 'INVALID_REQUEST');
+  await json(f, ['access', 'enable', '--read-only']); const reader = await mcp(t, f);
+  const tools = (await reader.listTools()).tools; assert.equal(tools.find(row => row.name === 'clutter_task_list').annotations.readOnlyHint, true);
+  assert.deepEqual(value(await reader.callTool({ name: 'clutter_task_list', arguments: request })).value, first);
+  assert.equal(value(await reader.callTool({ name: 'clutter_task_update', arguments: { spaceId: space.spaceId, pageId: 'a-inbox', expectedHead: first.tasks[0].head, completed: true, operationId: 'denied' } })).error.code, 'FORBIDDEN');
 });
 
 test('installed task repeat create, configure, completion and clear share Core with named and generic MCP', async t => {

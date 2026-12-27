@@ -1,3 +1,5 @@
+import { taskMatchesQuery } from './task-query.ts';
+import { taskDueStatus } from './task-dates.ts';
 import { applyPropertyPatch, normalizePropertySettings } from './collection-properties.ts';
 import { parsePageMetadata, parsePageDeletion, parsePageIconFile, parsePageMetadataList, parsePageMetadataUpdate, parseFolderDeletion, parseResourceMetadataList, parseResourceOpened, parseCollectionViews, parseCollectionViewUpdate } from './contracts.ts';
 import { plainTitle } from './page-fields.ts';
@@ -8,6 +10,7 @@ import {
   parseResourceDuplication,
   parseTaskMove,
   parsePageList,
+  parseTaskList,
   fromBase64,
   parseAssetLinks,
   parseAssetMeta,
@@ -295,6 +298,14 @@ export class CoreClient {
           const file = parseFolderIconFile(v);
           if (file.spaceId !== c.spaceId || file.folderId !== c.folderId || file.hash !== c.hash ||
               !await matchesPayload(c, file)) throw Error('INVALID_REPLY');
+          return r as Reply<ResultFor<C>>;
+        }
+        if (c.method === 'task.list') {
+          const result = parseTaskList(v, c.limit ?? 50, c.afterId);
+          if ((c.now !== undefined && result.context.now !== c.now) ||
+              (c.timeZone !== undefined && result.context.timeZone !== c.timeZone) ||
+              result.tasks.some(row => !taskMatchesQuery(row.task, c, result.context) ||
+                stable(taskDueStatus(row.task, result.context)) !== stable({ dueToday: row.dueToday, overdue: row.overdue }))) throw Error('INVALID_REPLY');
           return r as Reply<ResultFor<C>>;
         }
         if (c.method === 'page.list') {

@@ -8674,7 +8674,7 @@ test('bundled task moves settle both Spaces, retain an open Inbox page and relea
   for (const view of [a, b, taskView]) assert.deepEqual(view.errors, []);
 });
 
-test('bundled task due and repeat updates rebase retained body edits without losing the fixed instant or original zone', async t => {
+test('bundled task queries follow due and repeat updates while retained body edits preserve the fixed instant and original zone', async t => {
   const dir = await createSession(resources, { profileDir: join(realpathSync(base), 'task-due-profile') });
   sessions.push(dir);
   const m = readSession(dir, resources), owner = JSON.parse((await run(dir)).out);
@@ -8699,6 +8699,11 @@ test('bundled task due and repeat updates rebase retained body edits without los
   const advanced = await command(completion); assert.deepEqual(await command(completion), advanced);
   const nextDue = { ...due, at: '2100-02-28T03:30:00.000Z' };
   assert.deepEqual((await read()).task.due, nextDue);
+  const query = await command({ method: 'task.list', spaceId, filter: { type: 'day', day: '2100-02-28' }, now: '2100-02-28T00:00:00.000Z', timeZone: 'Asia/Kolkata' });
+  assert.deepEqual(query.tasks.map(row => row.pageId), ['dated-task']); assert.equal(query.tasks[0].head, advanced.head);
+  assert.equal(query.tasks[0].dueToday, true); assert.equal(query.tasks[0].overdue, false);
+  assert.deepEqual(query.tasks[0].task.due, nextDue); assert.equal(query.tasks[0].content, undefined);
+
   await control(dir, { failSaves: false, failProtection: false });
   assert.equal((await ui.dom.window.clutterWindow.prepareClose()).safe, true);
   await ui.dom.window.clutterWindow.resume();

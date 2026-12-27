@@ -1,3 +1,4 @@
+import { queryTasks } from './task-query.ts';
 import { configureTaskRepeat, completeRepeatingTask } from './task-repeat.ts';
 import { assertDailyNoteTitle, renamePageContent, projectPageSummary } from './page-fields.ts';
 import { hasSubstantiveBodyContent } from './page-content.ts';
@@ -23,6 +24,7 @@ import type {
   Mutation,
   PageSnapshot,
   PageList,
+  TaskList,
   Receipt,
   Reply,
   EditorCheckout,
@@ -218,12 +220,17 @@ class PageOperations {
   ): Promise<
     | PageSnapshot
     | PageList
+    | TaskList
     | Receipt
     | EditorCheckout
     | ProtectedDraft
     | MediaSnapshot
     | MediaFile
   > {
+    if (c.method === 'task.list') {
+      return queryTasks(this.vault, this.engine, c, { now: c.now ?? this.timestamp(),
+        timeZone: c.timeZone ?? this.options?.timeZone?.() ?? new Intl.DateTimeFormat().resolvedOptions().timeZone });
+    }
     if (c.method === 'page.list') {
       const limit = c.limit ?? 50;
       const pages: PageSummary[] = [];
@@ -623,6 +630,7 @@ export class SpaceService {
       c = command;
       peerId = principal.peerId ?? '';
       const read =
+        c.method === 'task.list' ||
         c.method === 'page.list' ||
         c.method === 'page.read' ||
         c.method === 'editor.recovery' ||

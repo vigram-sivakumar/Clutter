@@ -306,6 +306,42 @@ the same policy used by configured task rules; graphical picker controls remain 
 `RECURRENCE_UNAVAILABLE`; `next: null` means the rule has no remaining occurrence.
 No background timer, notification or custom date-arithmetic fallback is added.
 
+### Task queries
+
+Human `tasks list`, named `clutter_task_list` MCP and raw/generic `task.list`
+share the accepted-state Core read. No notification, opening activity or task
+mutation occurs. Examples:
+
+```sh
+clutter tasks list --space SPACE_ID --json
+clutter tasks list --inbox --space SPACE_ID --json
+clutter tasks list --note NOTE_ID --space SPACE_ID --json
+clutter tasks list --day 2027-03-12 --time-zone Asia/Kolkata --space SPACE_ID --json
+clutter tasks list --focus --space SPACE_ID --json
+clutter tasks list --completed --space SPACE_ID --json
+```
+
+Raw/MCP `filter` is `{type: all}`, `{type: inbox}`, `{type: note, noteId}`,
+`{type: day, day: YYYY-MM-DD}` or `{type: focus}`; omission means all. The first
+four include both completion states unless optional `completed` is supplied.
+Focus always excludes completed tasks and rejects `completed: true`. Human CLI
+accepts one view flag and optionally `--completed`/`--incomplete`.
+
+Results contain `tasks`, optional `next` and `context: {now, timeZone}`. A task row
+has identity/title/accepted head and sequence, full task state, optional cover
+reference and derived `dueToday`/`overdue`, without its body. Tasks with no due
+are never overdue. Dated tasks outside notes stay in Inbox. Inactive tasks and
+tasks under trashed notes or folders are excluded, across existing note roles.
+
+Day filters the current due date in the requested zone, rather than completion
+history or future repeat expansion. Optional `now`/`timeZone` (human `--now` and
+`--time-zone`) override read classification only. Defaults come from Core's
+clock/local zone; returned context can be retained for pagination. Use
+`afterId: next` (human `--after`) with `limit` 1–100 (default50), the same filter,
+completion selection and returned context. Identity order is transport order,
+not a sidebar sort. Results are live accepted reads, not a multi-request snapshot;
+refresh after peer changes, moves, Trash/restore and repeat advancement.
+
 ### Task page commands
 
 Tasks are independent pages with completion state in the same Core
