@@ -19,6 +19,7 @@ export default {
   },
 };
 
+export const Filled = {};
 export const Editable = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

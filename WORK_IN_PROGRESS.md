@@ -14,17 +14,23 @@ Permanent authorities remain the existing architecture, product and UX documents
   During step 1 publication, a concurrent sidebar commit advanced origin to
   `dc3ffd0b42f921d492d9c040ff5b5532b75d407c`. The expected-head update refused;
   fetched and fast-forwarded that disjoint change without overwriting staged work.
-  Publish the catalogue on that preserved head, not the earlier parent.
+  Paragraph publication preserved that head; do not restore the earlier parent.
 - Current user scope: implement the proposed initial editor catalogue/common
   contract with Paragraph and Task, keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **step 1 published; step 2 implemented/source-reviewed — publishing Task catalogue**.
+- Phase: **initial Paragraph/Task catalogue published and source-reviewed; runtime checks unrun**.
   Paragraph source `6f94a4c3498f7e635974dc21e342c2394f33a63a`, tree
   `04f6b8bdabefafece8348c93f4fd34557bcde03e`, preserves concurrent `dc3ffd0b`.
   Exact 10-path/tree compare and expected-head non-forced publication succeeded;
   fetched/fast-forwarded cleanly. No tests/builds or runtime checks ran.
   Step 2 starts from that clean published commit; no other source work was present.
+  Task source `61d5590246e8e1abd0ec61676ad6faa8dcf3a39e`, tree
+  `0f683271c06a1597551708cfdec9fc95a2f74b1b`, was published from 6f94a4c3.
+  Exact 10-path/tree compare, expected-head non-forced publication, trusted-CA
+  fetch and clean local fast-forward succeeded; source HEAD/origin/tree matched.
+  This final follow-up records the handoff and adds a static Filled Task story
+  so state review does not require the Editable story's interaction demonstration.
   Existing editor functionality remains implemented at its previously recorded
   scope; this decision is not a fresh runtime or native acceptance.
 - This compact handover replaces repeated plans, stale HEAD/next-action claims
@@ -283,6 +289,10 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
   scoped selection/drag, history sharing, teardown and catalogue discovery.
   git diff --check passes. No tests/builds/typecheck/lint/boundaries/browser/native
   commands ran. All render/input/accessibility/build qualification remains open.
-- Publish this exact step with its ledger under [skip ci], expected-head and
-  non-forced update. Record the resulting commit in the user handoff; no separate
-  commit just to write its own hash. No merge authorised.
+- Published as 61d55902 with [skip ci], exact reviewed tree and non-forced
+  expected-head update; source publication/readback evidence is recorded above.
+  The final Filled story reuses the same default fixture and async-ready contract;
+  it adds no renderer or behaviour. All stories/contracts remain UNRUN.
+  git diff --check passes for the follow-up. Push this reviewed handoff from
+  61d55902 with [skip ci]; record its own resulting hash in the user response.
+  No tests/builds or merge authorised. Next: await the user's next block/control.
