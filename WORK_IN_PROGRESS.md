@@ -117,7 +117,7 @@ Permanent authorities remain the existing architecture, product and UX documents
 - Active checkout: `/workspace/scratch/848cb15164d7/Clutter-tasks`.
   Branch: `work/structured-ui-shell`. Leave the older `Clutter` recovery checkout
   untouched; do not reset, rewrite history, switch main or merge.
-- Starting HEAD and fetched origin: `bd758a59498a2739aae9209a31ef9644a730f752`,
+- Initial catalogue starting HEAD and fetched origin: `bd758a59498a2739aae9209a31ef9644a730f752`,
   tree `0fb0e8f7425e9f08d6dd85402db3402279e08fa0`; worktree clean before this edit.
   During step 1 publication, a concurrent sidebar commit advanced origin to
   `dc3ffd0b42f921d492d9c040ff5b5532b75d407c`. The expected-head update refused;
@@ -128,7 +128,12 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Paragraph/Task geometry and shared Checkbox implemented/source-reviewed; publishing**.
+- Phase: **Paragraph/Task geometry and shared Checkbox published/source-reviewed; runtime checks unrun**.
+  Latest source `983a4cf28cabd0fe787aa70b186e7d62c14ab9a5`, tree
+  `2f2a0d0a658e7e3e6dd19885a4f719fd4bdfabd2`, preserves 3e571ff3 as its parent.
+  Exact 19-path/tree compare, expected-head non-forced update, trusted-CA fetch
+  and clean local fast-forward succeeded; local/origin source HEAD/tree match.
+  This follow-up records publication only; it changes no production source.
   Paragraph source `6f94a4c3498f7e635974dc21e342c2394f33a63a`, tree
   `04f6b8bdabefafece8348c93f4fd34557bcde03e`, preserves concurrent `dc3ffd0b`.
   Exact 10-path/tree compare and expected-head non-forced publication succeeded;
@@ -322,8 +327,8 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
 
 - The initial Paragraph/Task catalogue is complete at source-review scope.
   User approved the block appearance table and authorised implementation in the
-  editor and both existing catalogues. This slice is implemented/source-reviewed;
-  publish the candidate below, then await the next block/control instruction. Heading/
+  editor and both existing catalogues. This slice is published/source-reviewed;
+  await the next block/control instruction. Heading/
   list/image/table/divider stories and the mention picker remain separate work.
 - Preserve the deferred task form/view-page designs and all existing pending
   peer/browser/native qualification. Standing no-tests/builds instruction means
@@ -445,7 +450,7 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
 - Catalogue/handoff source is 56473486. Fetched and fast-forwarded the newer
   disjoint branch checkpoint ebf98a47 before this ledger-only update; preserve
   that work. No tests/builds or runtime checks ran. Diff review only.
-- Next: publish the reviewed owning style
+- Next: await the user's next block/control instruction after this published style
   change across the relevant real renderers and catalogue states. User's standing
   ledger-maintenance/push/no-tests instruction remains. No merge authorised.
 
@@ -527,5 +532,7 @@ Storybook supply the same renderer. PM still owns text, selection and history.
   fast-forwarded and reapplied; ledger/architecture merged without conflicts.
   Source/fixture diffs against the saved slice and the new adapter's blob hash
   match exactly; newer native source/contracts and evidence remain intact.
-  Publish from that preserved head using [skip ci] and a non-forced expected-head
-  update. No main merge or history rewrite.
+  Published as 983a4cf2 from that preserved head using [skip ci] and a non-forced
+  expected-head update. Exact reviewed tree and clean readback are recorded above.
+  No tests/builds or other runtime checks ran; contracts/stories remain UNRUN.
+  Final handoff changes only this ledger. No main merge or history rewrite.
