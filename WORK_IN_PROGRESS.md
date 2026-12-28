@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Paragraph/Task geometry and shared Checkbox published/source-reviewed; runtime checks unrun**.
+- Phase: **geometry published; user reports Task text misalignment — investigation, no new code fix**.
   Latest source `983a4cf28cabd0fe787aa70b186e7d62c14ab9a5`, tree
   `2f2a0d0a658e7e3e6dd19885a4f719fd4bdfabd2`, preserves 3e571ff3 as its parent.
   Exact 19-path/tree compare, expected-head non-forced update, trusted-CA fetch
@@ -536,3 +536,43 @@ Storybook supply the same renderer. PM still owns text, selection and history.
   expected-head update. Exact reviewed tree and clean readback are recorded above.
   No tests/builds or other runtime checks ran; contracts/stories remain UNRUN.
   Final handoff changes only this ledger. No main merge or history rewrite.
+
+## Task wrappers and alignment — user observation, 28 December 2026
+
+- User's screenshot shows the visible Task text above the leading/trailing
+  controls; do not describe the 983a4cf2 layout as visually accepted. Latest
+  source/handoff remains 983a4cf2 / 3b202dfa. Fetched origin matches the current
+  checkout before this ledger update; production source is unchanged here.
+- Supplied DOM: inline-task-title is the application mount/layout host, its
+  ProseMirror child is the independent task EditorView, h1 is the canonical
+  task title. The following p/span is the task document's required body, hidden
+  in the inline surface by existing CSS. It does not visibly add another line.
+  Schema remains title block+; hiding the body preserves task-page identity/body.
+- Source finding: leading/trailing controls have a 24px band, but actual title
+  uses natural line-height inside nested h1. Compensation padding is on the
+  outer host, not the text node. Min-height reserves space and is not itself
+  vertical alignment or an explicit 24px line-height. Exact computed line boxes,
+  padding and pixel cause are not captured; do not claim a reproduced CSS root
+  cause from HTML/screenshot alone. Current alignment mechanism needs review.
+- User supplied Craft paragraph and two task DOM samples. Both use the same
+  data-slate-editor / data-slate-node text/leaf structure. Task adds a leading
+  container declaring height:24px and align-items:center, an 8px text-row gap,
+  and metadata below the text (4px margin/gap in the shown task details). Each
+  block has a separate data-selection-box element. Hashed-class CSS/computed
+  metrics were not supplied: no claim about Craft's actual text line-height,
+  complete layout roles, drag-handle location or framework-wide architecture.
+  Wrapper count alone is not evidence of a rendering defect.
+- Public ProseMirror EditorView supports {mount: existingElement}; this can
+  remove the separate inline mount-host/root nesting without replacing the
+  editor or reducing the task to mirrored text. This is a proposed simplification,
+  not implemented. Review retained session/view teardown, classes/attributes,
+  focus, parent hit testing and all callers before adopting it.
+- Proposed direction: give Paragraph/Task's actual text band one alignment
+  owner, keep native caret constraints explicit, and distinguish row min-height
+  from text line-height. Do not add padding patches, change font size or delete
+  the task body to conceal the mismatch. No new rendering engine or independent
+  content/history owner. Exact correction is still pending source/geometry review.
+- This investigation read the live schema, task NodeView, inline-title plugin,
+  replica, EditorWorkspace attachment, CSS and public EditorView mounting API.
+  No tests/builds/browser/native checks or source edits. Preserve standing
+  ledger/push/no-tests instructions; publish this finding as ledger-only.
