@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **sidebar caret and edit-projection fixes implemented; source review/publication pending**.
+- Current phase: **sidebar caret and edit-projection fixes published; source-reviewed, untested**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -222,8 +222,8 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** finish source review and publish the caret/refresh/title fixes
-without running tests. Creation form and view-page designs remain deferred. Task query source
+**Next action:** await user observation of the caret and title/refresh fixes;
+no execution gates were run for this slice. Creation form and view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
 completion-log proposal; do not ask that resolved question again. Shared engine
@@ -1026,3 +1026,22 @@ stories, without execution. git diff --check is clean; no tests, builds, typeche
 lint, boundaries or browser/native checks run. Source review does not establish
 that the user's specific macOS flash was reproduced or visually eliminated.
 Next: publish this exact reviewed candidate with [skip ci], then record handoff.
+
+
+### Caret and title correction publication handoff — 28 December 2026
+
+Source `d64e3c062151b60d60fc8808fa085beef8b12477`, tree
+`377c0e68376eddf4c818e6c59ff8983c7aca70a3`, published from `47f9788e`.
+All14 staged blobs and the full tree matched the GitHub objects. Compare was
+one commit ahead, zero behind, across exactly the reviewed paths. Expected-head
+non-forced update succeeded; local fetch/fast-forward matched remote commit/tree
+and left a clean worktree. No merge or history rewrite.
+
+No tests/builds/typecheck/lint/boundaries/browser/native checks were run. The
+[skip ci] source commit had zero Actions runs in the publication read. Existing
+regression fixtures and stories were updated but not executed; historical passes
+do not qualify this slice. Source-level causes and fixes are recorded above.
+The specific reported macOS flicker has not been reproduced or visually verified
+here. This ledger-only handoff does not change production source. Preserve the
+floating/native sidebar integration and Core's global template-task exclusion.
+The chat preview remains paused; task creation/view-page design stays deferred.
