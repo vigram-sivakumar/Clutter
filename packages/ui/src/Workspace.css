@@ -21,16 +21,15 @@
 /* One stable panel layer. Only the spacer changes width when docking. */
 .workspace__sidebar-slot > .sidebar {
   position: absolute;
-  inset-block: var(--sidebar-panel-inset);
-  inset-inline-start: var(--sidebar-panel-inset);
+  inset-block-start: 0;
+  inset-block-end: calc(2 * var(--sidebar-panel-inset));
+  inset-inline-start: 0;
   height: auto;
   width: var(--workspace-sidebar-width);
   z-index: 4;
-  transform: translateX(0);
+  transform: translate(0, 0);
   transition:
     transform var(--layout-transition-duration) var(--sidebar-slide-easing),
-    inset-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing),
-    inset-block-start var(--layout-transition-duration) var(--sidebar-slide-easing),
     inset-block-end var(--layout-transition-duration) var(--sidebar-slide-easing);
 }
 .workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot {
@@ -40,14 +39,14 @@
   --sidebar-panel-inset: var(--space-6);
 }
 .workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot > .sidebar {
-  transform: translateX(calc(-100% - var(--sidebar-panel-inset)));
+  transform: translate(-100%, var(--sidebar-panel-inset));
   pointer-events: none;
   border-radius: var(--radius-xl);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-lg);
 }
 .workspace[data-sidebar-collapsed='true'][data-sidebar-floating]
   > .workspace__sidebar-slot > .sidebar {
-  transform: translateX(0);
+  transform: translate(var(--sidebar-panel-inset), var(--sidebar-panel-inset));
   pointer-events: auto;
 }
 .workspace:has(> .sidebar-resize-handle[data-resizing])

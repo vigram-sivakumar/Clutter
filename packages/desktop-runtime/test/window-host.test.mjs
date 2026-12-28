@@ -376,18 +376,19 @@ test('settlement includes records materialised while saving and holds both round
 
 test('native traffic-light geometry is scoped and rejects malformed animation requests', () => {
   const { context, messages } = host();
-  context.__clutterSetTrafficLights({x: -280, y: 31, duration: 0.32, curve: [0.45,0,0.15,1]});
+  const plan = {sequence:1,x:-280,y:32,fromX:16,fromY:26,startedAt:1700000000000,duration:0.32,curve:[0.45,0,0.15,1]};
+  context.__clutterSetTrafficLights(plan);
   assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1))), {
-    event: 'traffic-lights', x: -280, y: 31, duration: 0.32, curve: [0.45,0,0.15,1], windowId: 'parent', bootNonce: 'nonce',
+    event: 'traffic-lights', ...plan, windowId: 'parent', bootNonce: 'nonce',
   });
   const count = messages.length;
-  for (const value of [false, {}, {x:Infinity,y:26,duration:0,curve:[0,0,1,1]},
-    {x:16,y:26,duration:3,curve:[0,0,1,1]}, {x:16,y:26,duration:0,curve:[0,1]}])
+  for (const value of [false, {}, {...plan,x:Infinity}, {...plan,fromX:10001},
+    {...plan,duration:3}, {...plan,curve:[0,1]}, {...plan,sequence:0}, {...plan,sequence:1.5}, {...plan,startedAt:-1}])
     context.__clutterSetTrafficLights(value);
   assert.equal(messages.length, count);
 });
 
-test('desktop chrome derives targets and timing from sidebar layout and releases observers', async () => {
+test('desktop chrome follows actual CSS timing, waits for readiness, deduplicates resize and releases observers', async () => {
   const { JSDOM } = await import('jsdom');
   const { observeTrafficLights } = await import('../../../apps/desktop/web/traffic-lights.mjs');
   const dom = new JSDOM('<div id="app"><div class="workspace" data-sidebar-collapsed="false"><div class="workspace__sidebar-slot"><aside class="sidebar"><div class="sidebar__header"><div class="sidebar__controls"><button>Toggle</button></div></div></aside></div></div></div>', {pretendToBeVisual:true});
@@ -396,6 +397,15 @@ test('desktop chrome derives targets and timing from sidebar layout and releases
   const media=new window.EventTarget();media.matches=false;
   window.matchMedia=()=>media;
   const panel=root.querySelector('.sidebar'),button=root.querySelector('button');
+  let slide, left=0, top=12;
+  panel.getAnimations=()=>slide ? [slide] : [];
+  panel.getBoundingClientRect=()=>({left});
+  button.getBoundingClientRect=()=>({top,height:28});
+  const animation=(duration,progress,time,pending=false)=>({
+    transitionProperty:'transform',playState:'running',pending,currentTime:time,
+    ready:Promise.resolve(),finished:new Promise(()=>{}),
+    effect:{getComputedTiming:()=>({activeDuration:duration,progress}),getTiming:()=>({easing:'cubic-bezier(0.45, 0, 0.15, 1)'})},
+  });
   Object.defineProperty(panel,'offsetWidth',{get:()=>280});
   Object.defineProperty(button,'offsetTop',{get:()=>12});
   Object.defineProperty(button,'offsetHeight',{get:()=>28});
@@ -406,20 +416,40 @@ test('desktop chrome derives targets and timing from sidebar layout and releases
   const stop=observeTrafficLights(root,value=>calls.push(value));
   try {
     await settle();
-    assert.deepEqual(calls.at(-1),{x:16,y:26,duration:0,curve:[0.45,0,0.15,1]});
+    assert.equal(calls.at(-1).x,16);assert.equal(calls.at(-1).y,26);assert.equal(calls.at(-1).duration,0);
+    assert.equal(calls.at(-1).sequence,1);
+    slide=animation(320,0.25,80);left=-70;top=13.5;
     workspace.dataset.sidebarCollapsed='true';
-    workspace.style.setProperty('--sidebar-panel-inset','5px');
+    workspace.style.setProperty('--sidebar-panel-inset','6px');
     await settle();
-    assert.deepEqual(calls.at(-1),{x:-264,y:31,duration:0.32,curve:[0.45,0,0.15,1]});
+    assert.equal(calls.at(-1).x,-264);assert.equal(calls.at(-1).y,32);
+    assert.equal(calls.at(-1).fromX,16);assert.equal(calls.at(-1).fromY,26);
+    assert.equal(calls.at(-1).duration,0.32);
+    const beforePending=calls.length;
+    let ready;
+    slide=animation(120,0.25,null,true);
+    slide.ready=new Promise(resolve=>{ready=resolve;});
     workspace.setAttribute('data-sidebar-floating','');await settle();
-    assert.equal(calls.at(-1).x,21);
+    assert.equal(calls.length,beforePending,'native cannot start before the CSS transition is ready');
+    slide.pending=false;slide.currentTime=30;left=-208.5;top=18;ready();await settle();
+    assert.equal(calls.at(-1).x,22);
+    assert.equal(calls.at(-1).duration,0.12,'use the browser-shortened reversal, not the original 320ms');
+    assert.equal(calls.at(-1).fromX,-264);
+    slide=animation(200,0.5,100);left=3;top=15;
+    workspace.dataset.sidebarCollapsed='false';workspace.removeAttribute('data-sidebar-floating');
+    workspace.style.setProperty('--sidebar-panel-inset','0px');await settle();
+    assert.equal(calls.at(-1).fromX,22);assert.equal(calls.at(-1).fromY,32);
+    assert.equal(calls.at(-1).x,16);assert.equal(calls.at(-1).y,26);assert.equal(calls.at(-1).duration,0.2);
     const count=calls.length;
     panel.append(window.document.createElement('p'));await settle();
     assert.equal(calls.length,count,'document/sidebar row updates do not restart native motion');
+    window.dispatchEvent(new window.Event('resize'));await settle();
+    assert.equal(calls.length,count,'unchanged resize geometry cannot overwrite an active native motion');
     media.matches=true;media.dispatchEvent(new window.Event('change'));await settle();
     assert.equal(calls.at(-1).duration,0);
+    const reducedCount=calls.length;
     window.dispatchEvent(new window.Event('resize'));await settle();
-    assert.equal(calls.at(-1).duration,0,'resize reasserts native geometry');
+    assert.equal(calls.length,reducedCount,'native resize owns reapplying the cached plan without a WebView round trip');
     stop();const end=calls.length;
     workspace.removeAttribute('data-sidebar-floating');window.dispatchEvent(new window.Event('resize'));await settle();
     assert.equal(calls.length,end);

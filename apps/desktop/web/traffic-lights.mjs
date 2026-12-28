@@ -1,13 +1,15 @@
-// Native chrome follows the shared UI's declared layout. No native APIs or
-// platform globals belong in the shared React app; send one target per change.
+// Desktop presentation only. The actual CSS transition owns timing and reversal;
+// native receives one bounded plan, never a stream of per-frame positions.
 export function observeTrafficLights(root, present) {
   if (typeof present !== 'function') return () => {};
   const view = root.ownerDocument.defaultView;
   const reduced = view.matchMedia('(prefers-reduced-motion: reduce)');
-  let previous;
-  let frame;
-  let animate = false;
-  let disposed = false;
+  const watched = new WeakSet();
+  const identities = new WeakMap();
+  let nextIdentity = 0, sequence = 0, previous, frame, disposed = false;
+  const schedule = () => {
+    if (!disposed && frame === undefined) frame = view.requestAnimationFrame(update);
+  };
   const update = () => {
     frame = undefined;
     const workspace = root.querySelector('.workspace');
@@ -15,58 +17,71 @@ export function observeTrafficLights(root, present) {
     const controls = panel?.querySelector('.sidebar__controls');
     const button = controls?.querySelector('button');
     if (!panel || !button) {
-      present({ x: 16, y: 26, duration: 0, curve: [0.45, 0, 0.15, 1] });
-      previous = undefined;
+      if (previous !== 'empty') present({ sequence: ++sequence, x: 16, y: 26,
+        fromX: 16, fromY: 26, startedAt: Date.now(), duration: 0, curve: [0.45, 0, 0.15, 1] });
+      previous = 'empty';
       return;
     }
-    // Preserve empty-header window dragging now that the sidebar is above
-    // the shell's drag region. Buttons keep their own ordinary hit targets.
     controls.setAttribute('data-tauri-drag-region', '');
     panel.querySelector('.sidebar__header')?.setAttribute('data-tauri-drag-region', '');
     const style = view.getComputedStyle(workspace);
     const inset = Number.parseFloat(style.getPropertyValue('--sidebar-panel-inset')) || 0;
-    const collapsed = workspace.dataset.sidebarCollapsed === 'true';
-    const shown = !collapsed || workspace.hasAttribute('data-sidebar-floating');
-    const curve = style.getPropertyValue('--sidebar-slide-easing').match(/[\d.]+/g)?.map(Number);
+    const shown = workspace.dataset.sidebarCollapsed !== 'true' || workspace.hasAttribute('data-sidebar-floating');
+    const x = 16 + (shown ? inset : -panel.offsetWidth);
+    const y = inset + button.offsetTop + button.offsetHeight / 2;
+    const slide = reduced.matches ? undefined : panel.getAnimations().find(animation =>
+      animation.transitionProperty === 'transform' && animation.playState !== 'finished');
+    if (slide && !watched.has(slide)) {
+      watched.add(slide);
+      identities.set(slide, ++nextIdentity);
+      slide.finished.then(schedule, schedule);
+    }
+    // Wait for the CSS transition's actual start; native must not move first.
+    if (slide?.pending || (slide && slide.currentTime === null)) {
+      slide.ready.then(schedule, schedule);
+      return;
+    }
+    const timing = slide?.effect.getComputedTiming();
+    const progress = timing?.progress;
+    const moving = slide && progress !== null && progress < 1 && timing.activeDuration > 0;
+    const curve = (moving ? slide.effect.getTiming().easing : style.getPropertyValue('--sidebar-slide-easing'))
+      .match(/[\d.]+/g)?.map(Number);
     if (!curve || curve.length !== 4) return;
-    // offset geometry is unaffected by the panel's running transform. In this
-    // shell the workspace starts at the window origin; controls centre owns y.
-    const target = {
-      x: 16 + (shown ? inset : -panel.offsetWidth),
-      y: inset + button.offsetTop + button.offsetHeight / 2,
-      duration: previous && animate && !reduced.matches
-        ? Number.parseFloat(style.getPropertyValue('--layout-transition-duration')) / 1000 : 0,
-      curve,
-    };
-    animate = false;
-    // A resize can reset native titlebar geometry even with the same target.
-    present(target);
-    previous = target;
-  };
-  const schedule = (motion) => {
-    if (disposed) return;
-    animate ||= motion;
-    if (frame === undefined) frame = view.requestAnimationFrame(update);
+    const key = JSON.stringify([x, y, moving ? identities.get(slide) : null, moving ? panel.offsetWidth : null]);
+    if (key === previous) return;
+    const bounds = panel.getBoundingClientRect(), buttonBounds = button.getBoundingClientRect();
+    const now = Date.now();
+    const plan = { sequence: sequence + 1, x, y, fromX: x, fromY: y,
+      startedAt: now, duration: 0, curve };
+    if (moving) {
+      // Effect progress already includes CSS easing. Recover the actual start
+      // without parsing percentage transforms or implementing another easing driver.
+      plan.fromX = (16 + bounds.left - x * progress) / (1 - progress);
+      plan.fromY = (buttonBounds.top + buttonBounds.height / 2 - y * progress) / (1 - progress);
+      plan.startedAt = now - Number(slide.currentTime);
+      plan.duration = timing.activeDuration / 1000;
+    }
+    if (![plan.x, plan.y, plan.fromX, plan.fromY].every(value => Number.isFinite(value) && Math.abs(value) <= 10000)) return;
+    sequence = plan.sequence;
+    previous = key;
+    present(plan);
   };
   const observer = new view.MutationObserver(records => {
     if (records.some(record => record.target.matches?.('.workspace') ||
       (record.type === 'childList' && [...record.addedNodes, ...record.removedNodes].some(node =>
         node.matches?.('.workspace') || node.querySelector?.('.workspace')))))
-      schedule(true);
+      schedule();
   });
   observer.observe(root, { subtree: true, childList: true, attributes: true,
     attributeFilter: ['data-sidebar-collapsed', 'data-sidebar-floating', 'style'] });
-  const resize = () => schedule(false);
-  view.addEventListener('resize', resize);
-  reduced.addEventListener('change', resize);
-  schedule(false);
-  const stop = () => {
+  view.addEventListener('resize', schedule);
+  reduced.addEventListener('change', schedule);
+  schedule();
+  return () => {
     disposed = true;
     observer.disconnect();
-    view.removeEventListener('resize', resize);
-    reduced.removeEventListener('change', resize);
+    view.removeEventListener('resize', schedule);
+    reduced.removeEventListener('change', schedule);
     if (frame !== undefined) view.cancelAnimationFrame(frame);
   };
-  stop.refresh = resize;
-  return stop;
 }

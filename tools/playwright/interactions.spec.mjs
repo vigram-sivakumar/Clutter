@@ -53,8 +53,8 @@ for (const theme of ['light', 'dark']) {
     await expect(workspace).toHaveAttribute('data-sidebar-floating', '');
     await settled(page);
     const collapsed = await measure();
-    const floatingToggle = { ...hidden.toggle, top: hidden.toggle.top + 5,
-      left: hidden.toggle.left + 5, centre: hidden.toggle.centre + 5 };
+    const floatingToggle = { ...hidden.toggle, top: hidden.toggle.top + 6,
+      left: hidden.toggle.left + 6, centre: hidden.toggle.centre + 6 };
     expect(collapsed.toggle).toEqual(floatingToggle);
     expect(collapsed.tab.centre).toBe(26);
     const tabLeft = collapsed.tab.left;

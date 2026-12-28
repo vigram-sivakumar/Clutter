@@ -62,6 +62,7 @@ const developmentState = { stopping: false, restarting: false };
 const nativeDigest = hash(Buffer.concat([
   readFileSync(join(source, 'src-tauri/src/main.rs')),
   readFileSync(join(source, 'src-tauri/src/macos_termination.rs')),
+  readFileSync(join(source, 'src-tauri/src/macos_traffic_lights.rs')),
   readFileSync(join(source, 'src-tauri/tauri.conf.json')),
 ]));
 let current;

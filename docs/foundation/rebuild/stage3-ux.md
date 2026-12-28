@@ -72,9 +72,19 @@ leave the screen and reappear behind an expanding page. The page makes room
 using the existing spacer. Native macOS traffic lights slide with the panel
 and align vertically to its controls; retain the genuine system buttons and
 hover/tiling behaviour. Use shared motion tokens and respect reduced motion.
-The float retains the existing 5px inset; pinned controls retain the 12px top
+The float retains the existing 6px inset; pinned controls retain the 12px top
 offset. Window tab hover follows the page gutter (currently 6px); it must not activate through the floating panel.
 Native observation is still required; these are approved targets, not a pass.
+
+Traffic-light timing correction, 28 December 2026: the actual panel transform
+transition owns the whole reveal/pin movement, including interrupted/reversed
+motion. Native controls follow its actual start, progress and remaining easing,
+not an independently restarted 320ms animation. Pinning retains the floating
+panel and animates its small inset change with its controls. App-window resizing
+reapplies native geometry through the same motion state, without competing
+WebView corrections or repeatedly measuring button spacing. Preserve genuine
+system buttons, reduced motion, hover/tiling and system-owned fullscreen chrome.
+Scoped macOS compile and visual/input acceptance remain outstanding.
 
 ### Window tab interaction — 26 December 2026
 

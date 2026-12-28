@@ -26,7 +26,6 @@ const client = new CoreClient(async (command) => {
 const target = document.querySelector('#app');
 if (config.titlebarOverlay) {
   const stop = observeTrafficLights(target, globalThis.__clutterSetTrafficLights);
-  Object.defineProperty(globalThis, '__clutterSyncTrafficLights', { value: stop.refresh });
   addEventListener('pagehide', stop, { once: true });
 }
 const onStartupPhase = (event) => globalThis.__clutterHostEvent?.({ event });

@@ -1281,9 +1281,9 @@ proximity thread, global callback, timer, invisible hit surface or additional
 persistent state is required. Reduced motion disables the layout transition.
 
 Sidebar controls start at 12px when pinned. The collapsed sidebar temporarily
-floats with its existing 5px inset; pinning keeps that same panel mounted and
+floats with its existing 6px inset; pinning keeps that same panel mounted and
 in place while the existing flex spacer grows beside it. Workspace.css owns
-one absolute panel layer and uses the shared sidebar/cover motion tokens in
+one absolute panel layer and uses one x/y transform with the shared sidebar/cover motion tokens in
 both modes. Hidden panels are inert; a separate collapsed toggle remains
 available to keyboard/touch users. Temporary reveal stays in useSidebarReveal;
 only visibility and width use the existing WindowWorkspace saved state.
@@ -1291,14 +1291,26 @@ Native-header pointer exits retain the floating panel; real window exit or
 blur dismisses it, with existing overlay, keyboard focus and resize holds.
 
 The desktop web composition observes this declared sidebar geometry/state and
-sends one bounded target per change through the existing nonce/window-scoped
+sends one bounded, monotonically sequenced motion plan per change through the existing nonce/window-scoped
 bootstrap bridge. Shared React does not call native globals. Rust uses public
-NSWindow standard buttons, NSView coordinate conversion and NSAnimationContext
-with the shared CSS duration/curve. Buttons retain their original hierarchy;
+NSWindow standard buttons, NSView coordinate conversion and NSAnimationContext.
+The actual panel CSSTransition owns progress, readiness and duration, including
+shortened reversals; getComputedTiming supplies eased progress and the desktop
+adapter recovers its start pose from rendered geometry. Plans carry from/to,
+epoch start, actual duration and curve. Native accounts for bridge elapsed time
+and subdivides the same cubic for the remaining animator segment, rather than
+restarting its full duration/curve. Browser and native do not run new easing
+drivers or per-frame synchronisation loops. Buttons retain their original hierarchy;
 no replacement buttons, framework class mutation, native product-state owner,
-global cursor polling or JavaScript per-frame IPC is introduced. Window resize
-reapplies alignment from the actual controls centre; fullscreen chrome remains
-system-owned. The creation inset is only an initial position. macOS compilation,
+global cursor polling or JavaScript per-frame IPC is introduced. A native-only
+scalar state caches the latest accepted sequence/plan and original button spacing.
+Focus/resize/scale events reapply that same phase directly on AppKit main, with
+no WebView round trip or zero-duration override of an active motion. Unchanged
+WebView geometry sends no duplicate request. The builder's custom traffic-light
+inset is removed so it cannot compete with this owner; no-op settled frame writes
+are skipped. Fullscreen chrome stays system-owned; cached plans can settle after
+exit, and window destruction drops the scalar state. Native build fingerprints
+include the adapter module. macOS compilation,
 tracking/tiling, resize, rapid reversal and fullscreen presentation remain pending
 native qualification; Linux/browser tests cannot establish those behaviours.
 

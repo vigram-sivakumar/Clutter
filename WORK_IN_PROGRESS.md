@@ -9,7 +9,8 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  implementing reusable filled progress beside non-expandable note entries.
+  investigating native traffic-light/sidebar motion timing after the published
+  reusable progress work.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +29,10 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **Filled Progress published, source-reviewed; runtime checks unrun**.
+- Current phase: **Traffic-light motion correction implemented and source-reviewed; publication pending**.
+  Current HEAD/origin is `445b80f8`, confirmed by fetch; starting worktree clean.
+  No production source changes, tests/builds or native reproduction for this inquiry.
+  Filled Progress remains published, source-reviewed; runtime checks unrun.
   Source `37af20b77774dbb81d8abd1d59e74aa02bab730c`, tree
   `09c080f6df8e04a443b1776087325fb268a02a86`, is published from `6264e258`.
   All 16 reviewed paths and the complete staged tree matched GitHub; comparison
@@ -238,8 +242,9 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** await the next authorised slice or scoped visual review. The
-reusable filled Progress and non-expandable note entries are published without tests.
+**Next action:** publish the reviewed reveal/pin/resize correction without tests/builds,
+then synchronise the checkout. The
+reusable filled Progress and non-expandable note entries remain published without tests.
 Creation form and view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
@@ -1373,3 +1378,144 @@ above. Both newer user commits are retained in its ancestry. [skip ci] was inclu
 no local tests/build/lint/typecheck/boundary/browser/native checks ran. Updated
 contracts/stories remain UNRUN; visual/accessibility acceptance is outstanding.
 Next: await the user's next instruction; no further implementation or merge implied.
+
+## Native traffic-light/sidebar timing inquiry — 28 December 2026
+
+User observes native lights entering before the floating panel, their small
+pinning reposition finishing abruptly while the panel continues, and now adds
+that the controls shake during app-window resizing. Expected UX is
+the existing contract: genuine native controls should visually belong to the
+same moving panel, including floating-to-pinned inset changes. Scope here is
+explanation/source diagnosis; no production fix or push performed.
+
+Inspected root rules, relevant foundation/architecture/UX motion contracts,
+Workspace.css/app.jsx, useSidebarReveal/useSidebarVisibility, desktop web
+traffic-lights observer/composition, bootstrap transport, native Rust callback
+and position_traffic_lights, plus existing window-host contracts. Current source
+uses 6px floating inset (the old durable prose still says 5px; report actual
+source, do not silently change product geometry during this inquiry).
+
+Findings:
+
+- CSS animates sidebar transform and three inset properties over the shared
+  320ms cubic-bezier. The web observer runs after DOM mutations on rAF and sends
+  only a target x/y, duration and curve through the window/nonce-scoped bridge.
+  There is no common transition ID/start timestamp/elapsed progress in this path.
+- Rust queues onto AppKit's main thread, creates a separate NSAnimationContext,
+  and animates each real standard window button to its target. Shared duration
+  and curve do not establish a shared rendered start/progress. This proves an
+  unsynchronised architecture, not the precise measured native lead/lag.
+- Native x/y use final custom-property inset and offset geometry; pinning changes
+  inset from 6px to 0 while CSS inset interpolation is still in progress. The
+  native animator is not attached to that CSS transition's timeline.
+- stop.refresh schedules non-animated geometry. The native host invokes it on
+  window focus, resize and scale changes; browser resize/reduced-motion changes
+  also use it. update sends duration:0 without guarding an active slide. Such a
+  refresh can overwrite motion with its final target. No native event trace was
+  captured to establish which refresh, if any, fired during the reported pin.
+- No-op native targets are always resent, and interrupted/reversed movement has
+  no transition identity/stale-request policy. Existing jsdom contracts check
+  target coordinates and duration values, not native/WebKit frame alignment.
+
+Resize follow-up: there are two resize entry points (WebView resize and native
+WindowEvent::Resized evaluating stop.refresh). They can coalesce within a single
+pending rAF, but there is no cross-bridge coordination/ordering guarantee. Both
+lead to the same unconditional zero-duration write to all three button frames,
+even when sidebar target x/y have not changed. The adapter also recomputes native
+button spacing from their current frames on every call. This is a concrete source
+of repeated corrections during resizing and can explain visible jitter if native
+layout also moves those controls. No captured macOS frame/event trace proves
+that conflict, or which call wins; do not report it as a reproduced root cause.
+Keep resize alignment in the same correction scope as reveal/pin synchronisation:
+one coordinated resize/layout authority, stable group geometry and lifecycle,
+and no competing zero-duration correction while motion is active. Retain the
+native standard buttons and system hover/tiling/fullscreen behaviour.
+
+Proposed correction: make actual sidebar transition timing/progress the single
+motion authority for its native presentation adapter, retain real system buttons
+and existing package/bridge boundaries, handle reversal/retargeting explicitly,
+and prevent focus/resize resync from snapping an active transition to its end.
+Do not infer that equal 320ms durations fix native synchronisation. The existing
+no-JS-per-frame-IPC contract must remain respected or require an explicit design
+decision before changing it. Exact onset/cancellation needs scoped macOS evidence.
+
+No automated tests/build/lint/typecheck/boundary/browser/native checks ran.
+User subsequently authorises fixing and pushing all three motion symptoms.
+Standing no-tests/builds instruction remains; no merge authorised. Starting
+HEAD/origin `445b80f8` confirmed by fetch; preserve all published task/chrome work.
+
+Implementation plan: keep one CSS transform for the panel's x/y position so
+reveal, pin and interruption share one actual browser transition. Preserve the
+existing 6px float geometry and 12px controls padding. Desktop composition reads
+public Web Animations timing/current progress and actual rendered geometry,
+including the browser's shortened reversal duration, and emits one sequenced
+motion plan (from/to, epoch start, actual duration/curve) per transition/change.
+No per-frame IPC or custom shared UI/native globals.
+
+Native AppKit remains the only button-frame writer. A per-window scalar state
+retains spacing captured once and the latest sequence/plan. NSView animator uses
+the remaining portion of the CSS cubic timing curve, accounting for bridge delay;
+curve subdivision is bridge timing math, not another animation driver. Native
+focus/resize/scale handling reapplies that same plan on main, without a WebView
+round trip or zero-duration override of live motion. Remove the builder's separate
+custom traffic-light inset and old independent full-duration animation path.
+Retain the genuine NSWindow controls in their original hierarchy; no layer edits,
+framework mutation, button replacements, new dependency or clock/polling thread.
+
+Read MDN public AnimationEffect.getComputedTiming/getTiming/Animation.ready,
+CSS Transitions 2 section 2.3 (transition easing belongs to effect progress),
+and Apple NSAnimationContext/NSAnimatablePropertyContainer public docs. AppKit
+documentation warns against directly manipulating backing layers of ordinary
+NSViews; use the existing NSView animator rather than a layer-animation workaround.
+Extend existing bridge/observer contracts and add pure curve/validation native
+contracts, all UNRUN. Update existing architecture/UX and source-review the exact
+candidate before an expected-head non-forced publication with [skip ci].
+
+### Implementation and source review
+
+Workspace.css now uses one transform for x/y motion (including the float's 6px
+inset and pin's return to 0); bottom inset controls only the corresponding panel
+height. Pinned/floating/hidden final geometry and the 320ms motion tokens are
+preserved. The desktop observer reads the actual CSSTransition using public
+getAnimations/getComputedTiming/getTiming/currentTime/ready APIs. It waits for
+pending motion, derives from/to from the real eased pose, uses the browser's
+actual shortened duration, and gives every bounded plan a monotonic sequence
+and start timestamp. No-op geometry is deduplicated; readiness/finished promises
+are event driven. No per-frame IPC, new timer or shared-React native global.
+
+macos_traffic_lights.rs replaces the independent function in main.rs. On AppKit
+main it validates bounded plans, rejects older sequences, caches original spacing
+once it is available and retains only scalar state per window. Public NSView
+animator/NSAnimationContext still perform interpolation in the original button
+hierarchy. Cubic subdivision maps bridge elapsed time to the exact remaining
+curve; the adapter starts at CSS's current phase rather than the previous model
+end position. Focus/resize/scale use the same cached plan directly, with no JS
+round trip and no unconditional zero-duration snap of an active motion. Fullscreen
+is system-owned; plans survive temporary unavailability and destruction removes
+their cache. Removed the builder's separate custom traffic-light inset and retired
+__clutterSyncTrafficLights/stop.refresh/full-duration target path.
+
+The new module is included in build.mjs's existing native fingerprint, while
+the existing recursive source copy includes it in the build. A native rebuild is
+required (`npm run desktop -- --new`); an already-running host has the old bridge
+and cannot qualify this fix. No dependency/lock, Core/storage/editor, task, token,
+window-close policy, native-button replacement or framework-class change.
+
+Extended existing bridge/observer contracts for malformed sequence/from/time
+requests, pending readiness, start pose, shortened reversal, pinning, no-op resize,
+reduced motion and observer disposal. Added pure native curve-subdivision and
+bounded-plan contracts. Corrected the existing floating geometry assertion's
+obsolete 5px value to current source's 6px, with no new product inset. Architecture
+and UX authorities now describe the one motion plan and native resize owner.
+All contracts remain UNRUN.
+
+Final review: compared the full touched source, new native module, bootstrap
+validation/native receiver, existing root/sidebar composition, AppKit quit adapter's
+imports, build staging/fingerprint, and retired-reference searches. Native writes
+remain host-only and UI still declares layout; one state/geometry owner per scope.
+git diff --check passes. No tests/builds/typecheck/lint/boundary/browser/native
+commands ran. macOS compilation, actual onset/velocity, live resizing, quick
+reversal, tracking/tiling/fullscreen and reduced-motion paint remain unverified.
+This is source-reviewed implementation, not native qualification or user acceptance.
+Latest fetch keeps HEAD/origin at `445b80f8`; next is the authorised exact-tree,
+single-parent, expected-head non-forced publication with [skip ci].
