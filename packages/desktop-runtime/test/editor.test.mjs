@@ -5542,37 +5542,36 @@ test('upstream table drag selection and clearing keep cells, selection and share
   assert.ok(view.state.doc.eq(peer.state.doc));
 });
 
-test('a locked title shows its fixed text and refuses local edits while the body stays editable', async (t) => {
+test('a Daily Note editor hides its structural title and keeps focus, selection and Backspace in the body', async (t) => {
   const x = await seeded(t);
-  let label = 'Today, 22 December', refresh, subscribed = false;
   const a = await EditorSession.open({
     client: x.client(), spaceId: x.v.spaceId, pageId: 'p', contextId: 'L', nextId: x.next,
     createReplica: (c, onLocal) => createQualifiedReplica(c, onLocal, x.next, {
-      handleScrollToSelection: () => true, lockedTitle: () => label,
-      watchCalendarDay: callback => { refresh = callback; subscribed = true; return () => { subscribed = false; }; },
+      handleScrollToSelection: () => true, hideTitle: () => true,
     }),
   });
   x.sessions.push(a);
   const view = x.mount(a);
-  const title = () => view.state.doc.firstChild.textContent;
-  const before = title();
+  const before = view.state.doc.firstChild;
+  const bodyStart = before.nodeSize + 1;
+  assert.ok(view.state.selection.from >= before.nodeSize, 'initial focus is in the body');
   view.dispatch(view.state.tr.insertText('Typed', 1));
-  assert.equal(title(), before, 'a local title edit is refused');
-  const node = view.dom.querySelector('[data-title-locked]');
-  assert.equal(node.getAttribute('data-placeholder'), 'Today, 22 December');
-  const original = view.state.doc, selection = view.state.selection, saved = ok(await x.read());
-  label = 'Yesterday, 22 December';
-  refresh();
-  assert.equal(view.dom.querySelector('[data-title-locked]').getAttribute('data-placeholder'), label);
-  assert.ok(view.state.doc.eq(original));
-  assert.ok(view.state.selection.eq(selection));
-  assert.equal(ok(await x.read()).head, saved.head);
-  assert.equal(subscribed, true);
+  assert.ok(view.state.doc.firstChild.eq(before), 'a local title edit is refused');
+  const node = view.dom.querySelector('[data-title-hidden]');
+  assert.equal(node.getAttribute('data-placeholder'), null, 'the date label is no longer generated in PM');
+  assert.equal(node.hidden, true);
   assert.equal(node.getAttribute('contenteditable'), 'false');
-  insert(view, 'BODY ');
-  assert.match(text(view), /^BODY /, 'the body is still editable');
+  const original = view.state.doc, saved = ok(await x.read());
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+  assert.ok(view.state.selection.from >= before.nodeSize, 'a selection cannot enter the hidden title');
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, bodyStart)));
+  keydown(view, 'Backspace');
+  assert.equal(view.state.selection.from, bodyStart);
+  assert.ok(view.state.doc.eq(original));
+  assert.equal(ok(await x.read()).head, saved.head, 'selection-only corrections do not create a revision');
+  view.dispatch(view.state.tr.insertText('BODY ', bodyStart));
+  assert.match(text(view), /^BODY /, 'the body remains editable');
   view.destroy();
-  assert.equal(subscribed, false);
 });
 
 test('displaying a fixed date atom in the editor changes only its label on calendar rollover', async (t) => {

@@ -4,7 +4,6 @@ import { initialSidebarState, parseSidebarState } from './features/sidebar/sideb
 import { FOLDER_COLLECTION, applyPropertyPatch, defaultCollectionSort, pickCollectionSort, resolveLayout, toBase64, MAX_ASSET_BYTES, parseCommand, stable, usesFolderDefault, projectPageSummary } from '@clutter/core';
 import { pageContent } from '@clutter/editor/browser';
 import { imageFileMime } from './components/image-picker/imageFileMime.mjs';
-import { formatDailyTitle } from './components/calendar/dates/dateDisplay.mjs';
 import { EditorWorkspace } from './editor-workspace.mjs';
 import { WindowNavigation, folderEntry, viewEntry } from './navigation.mjs';
 /** Window-local navigation/lifecycle. Core owns accepted page content. */
@@ -1678,7 +1677,7 @@ export class WindowWorkspace {
         windowId: this.windowId,
         nextId: this.nextId,
         isReadOnly: () => this.isPageReadOnly(pageId),
-        lockedTitle: () => { const meta = this.metadataFor(pageId); return meta?.role === 'daily-note' && meta.day ? formatDailyTitle(meta.day) : null; },
+        hideTitle: () => this.metadataFor(pageId)?.role === 'daily-note',
         viewOptions: { insertionPolicies: this.insertionPolicies },
         mediaUrl: this.mediaUrl,
         openTask: async (taskId, source) => {

@@ -22,7 +22,7 @@ const shortcuts = [
   { title: 'New task', icon: 'plus' },
   { title: 'Inbox', icon: 'tray', view: 'task-inbox' },
   { title: 'Today', icon: 'calendarToday', view: 'task-today' },
-  { title: 'Week', icon: 'calendar', view: 'task-week' },
+  { title: 'Week', icon: 'calendarDots', view: 'task-week' },
   { title: 'Tasks', icon: 'circleTick', view: 'tasks' },
 ];
 const groupLimit = 10;

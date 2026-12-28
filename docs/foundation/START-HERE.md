@@ -126,8 +126,10 @@ familiar Clutter design around the existing block editor.
 
 The shared [date presentation](../architecture.md#shared-date-presentation)
 formats collection metadata, recents and Daily Note title surfaces consistently.
-The displayed title switches context at midnight without changing the saved day;
-the editor's fixed date atom follows the same display policy. Tasks and user
+The Daily Note date is a normal read-only page heading outside its body editor.
+It switches context at midnight without changing the saved day; the editor's
+inline date atom follows the same display policy. Today/Week task headers have
+previous/current/next controls over pane-local dates; their bodies remain deferred. Tasks and user
 preference controls remain deferred to their own UX agreement.
 
 The approved [header geometry](../architecture.md#window-top-layout) now gives

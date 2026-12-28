@@ -35,7 +35,7 @@ export class EditorWorkspace {
     pickImage = chooseImageFile,
     isReadOnly = () => false,
     mediaUrl,
-    lockedTitle = () => null,
+    hideTitle = () => false,
   }) {
     Object.assign(this, {
       client,
@@ -52,7 +52,7 @@ export class EditorWorkspace {
       pickImage,
       isReadOnly,
       mediaUrl,
-      lockedTitle,
+      hideTitle,
     });
     this.views = new Map();
     this.mountTasks = new Set();
@@ -137,7 +137,7 @@ export class EditorWorkspace {
                 };
               },
             } : {}),
-            ...(!inline ? { lockedTitle: () => this.lockedTitle() } : {}),
+            ...(!inline ? { hideTitle: () => this.hideTitle() } : {}),
             canRunHistory: () => this.isEditable(),
             canEdit: () => this.isEditable() && (!inline ||
               !!inline.projection?.task?.active && !inline.projection.task.pageEnabled &&

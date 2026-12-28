@@ -42,10 +42,10 @@
   opacity: var(--opacity-low);
   pointer-events: none;
 }
-/* A fixed title (Daily Note day) is real text, not a hint: use the normal title color. */
-.ProseMirror h1[data-title][data-title-locked]::before {
-  color: inherit;
-  opacity: 1;
+/* A Daily Note's normal heading belongs to the page UI. Its required empty
+   document title has no visual or keyboard editing surface. */
+.ProseMirror h1[data-title][data-title-hidden] {
+  display: none;
 }
 
 .ProseMirror h1:not([data-title]) {

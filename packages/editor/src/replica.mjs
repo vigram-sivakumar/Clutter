@@ -20,7 +20,7 @@ import { assertBodyRebase } from '../../core/src/editor-rebase.ts';
 // Explicit composition adapter: actual PM/Y views over the new runtime port.
 // One title/body document; no mirrored React value or second save path.
 import * as Y from 'yjs';
-import { EditorState, TextSelection, NodeSelection } from 'prosemirror-state';
+import { EditorState, Selection, TextSelection, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
@@ -162,6 +162,7 @@ export function createEditorReplica(
       if (disposed) throw new Fault('CONTEXT_DISPOSED');
       let view;
       const blockViews = new WeakMap();
+      const initialDocument = initProseMirrorDoc(fragment, schema).doc;
       const focusSelectedTask = () => {
         const selection = view.state.selection;
         if (selection instanceof NodeSelection && selection.node.type.name === 'task_block')
@@ -199,7 +200,8 @@ export function createEditorReplica(
         handleScrollToSelection: options.handleScrollToSelection,
         state: EditorState.create({
           schema,
-          doc: initProseMirrorDoc(fragment, schema).doc,
+          doc: initialDocument,
+          ...(options.hideTitle?.() ? { selection: Selection.near(initialDocument.resolve(initialDocument.firstChild.nodeSize), 1) } : {}),
           plugins: [
             ySyncPlugin(fragment),
             history.plugin(),
@@ -248,7 +250,7 @@ export function createEditorReplica(
               canEdit: options.canEdit,
               stopCapturing: () => history.manager.stopCapturing(),
             }),
-            titleInteractions(nextBlockId, options.canEdit, options.lockedTitle),
+            titleInteractions(nextBlockId, options.canEdit, options.hideTitle),
             tableEditing({ allowTableNodeSelection: true }),
             ]),
             keymap({
@@ -308,14 +310,9 @@ export function createEditorReplica(
         },
       });
       views.add(view);
-      // Recompute the existing locked-title decoration, without a document transaction or history entry.
-      const unwatch = options.watchCalendarDay?.(() => {
-        if (options.lockedTitle?.() != null) view.updateState(view.state);
-      });
       const destroy = view.destroy.bind(view);
       view.destroy = () => {
         views.delete(view);
-        unwatch?.();
         destroy();
       };
       return view;

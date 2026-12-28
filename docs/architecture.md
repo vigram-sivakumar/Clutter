@@ -490,8 +490,11 @@ No date storage, sorting or Core/CLI/MCP contract changes: time stamps remain
 UTC instants, date-only values remain calendar days. The editor receives UI
 formatting and clock callbacks through its existing browser composition options;
 the PM date NodeView preserves the raw ISO attribute and body serialization,
-and the locked-title decoration refreshes through public view.updateState
-without a document transaction. Read-only card bodies use that same date view.
+while the Daily Note date is normal read-only React heading text driven by the
+same calendar-day subscription, outside the body editor. The schema's immutable
+empty title node is hidden and skipped by public PM selection/navigation APIs;
+it no longer generates the date label or subscribes to title redraws. Read-only
+card bodies use the shared inline date view.
 No app-wide duplicate stored clock, extra history owner, task scheduler or
 native/platform-specific formatter is introduced.
 
@@ -954,8 +957,11 @@ tokens for preview title and live note controls/retained editor surface.
 The outer full-width selection canvas retains the existing pane's hit targets;
 no second editable title is mounted. Both page scrollports share the section
 gap and trailing clearance. The title/body boundary remains in the same
-ProseMirror root (the description is its existing non-document widget);
-only the page-title presentation and section spacing follow Markdown main.
+ProseMirror root for ordinary notes/tasks (the description is its existing
+non-document widget). Daily Notes render their date as a normal h1 in the shared
+title row above the retained body editor; their immutable empty schema title
+remains internal and has no visible or editable surface. Page-title presentation
+and section spacing follow the shared design.
 The shared PageBanner accepts a message, neutral/danger appearance and
 caller-supplied actions, with inset layout preceding a visible top cover
 and full-width layout otherwise. No lifecycle command is connected merely
@@ -1015,11 +1021,21 @@ saves them to Downloads.
 Every page draws its header through the shared `PageTitleSection`. A page with
 its own title (a folder or system view) renders the title and an optional
 `actions` slot in one row; the slot sits on the right of the title, is one
-title line tall (`--lh-md-title`) and centers its content. On a note or daily
-note the title is a ProseMirror heading, so the same slot is a non-document
+title line tall (`--lh-md-title`) and centers its content. A Daily Note likewise
+uses this normal read-only date row, separate from its body editor. On ordinary
+notes/tasks the title is a ProseMirror heading, so the same slot is a non-document
 widget floated to the right of it. The host page passes `titleActions` to
 `PageWithCover` and every page kind receives it. Nothing is reserved when no
 actions are passed.
+
+Today/Week task headers compose TaskPeriodControls from the existing raised
+ButtonGroup and three medium ghost icon Buttons, matching collection Preferences:
+caretLeft, calendarToday/calendarDots (reset), caretRight. ViewPane owns separate
+local day/week browsing positions per pane. Unset/reset positions follow the
+shared current day; movement reuses date-fns-backed calendar math and the shared
+Sunday-first default week boundary. Headings use the existing date display owner.
+Week's sidebar/view glyph is the same calendarDots asset. These controls only
+change the header's browsing period; task view bodies/creation remain deferred.
 
 `mountPageHeaderSlot` is the one owner of the non-document widgets at the title
 boundary: `actions` (before the title, floated right), `description` and

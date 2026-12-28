@@ -91,6 +91,7 @@ test('the folder pane draws the shared page: title, icon controls, rename, resto
       import {ToastProvider} from './components/toast/ToastProvider.tsx';
       import {FolderPane} from './features/collection/FolderPane.jsx';
       import {CollectionPage} from './features/collection/CollectionPage.jsx';
+      import {PageTitleSection} from './components/page/PageTitleSection.jsx';
       window.calls = [];
       const model = { frozen: false,
         selectPane: (...args) => window.calls.push(['select', ...args]),
@@ -106,6 +107,7 @@ test('the folder pane draws the shared page: title, icon controls, rename, resto
         trashedDescribed: pane({ ...base, status: 'trashed', description: 'Sweet things' }, 'trashedDescribed'),
         missing: pane(undefined, 'missing'),
         system: <CollectionPage label="Inbox pane" title="Inbox" />,
+        daily: <PageTitleSection title="Today, 28 December"><div className="editor-content">Body editor attachment</div></PageTitleSection>,
       }[name]}</ToastProvider>);
     ` }, bundle: true, write: false, outdir: '/clutter-ui-test', format: 'iife', platform: 'browser',
   });
@@ -224,6 +226,15 @@ test('the folder pane draws the shared page: title, icon controls, rename, resto
     assert.equal(view.doc.querySelector('[contenteditable]'), null, 'a plain title is not editable');
     assert.deepEqual(view.errors, []);
   } finally { view.dom.window.close(); }
+  view = await open('daily');
+  try {
+    const heading = view.doc.querySelector('h1.page-title-section__title');
+    assert.equal(heading.textContent, 'Today, 28 December');
+    assert.equal(heading.closest('.editor-content, .ProseMirror, [contenteditable]'), null, 'Daily Note title is normal page text');
+    assert.ok(view.doc.querySelector('.editor-content'), 'the retained body attachment remains separate');
+    assert.equal(view.doc.querySelectorAll('h1').length, 1);
+    assert.deepEqual(view.errors, []);
+  } finally { view.dom.window.close(); }
 });
 
 test('a folder row click opens its page, the chevron only expands, and the row is selected while its page is open', async () => {
@@ -308,7 +319,7 @@ test('the folder page top bar menu hands Move to the folder with the menu contex
 });
 
 test('system views are title only, an unknown view is not found, and every sidebar shortcut opens and selects its view', async () => {
-  const titles = { unsorted: ['Inbox', 'tray'], templates: ['Templates', 'template'], assets: ['Assets', 'layers'], 'task-inbox': ['Inbox', 'tray'], 'task-today': ['Today', 'calendarToday'], 'task-week': ['Week', 'calendar'], tasks: ['Tasks', 'circleTick'] };
+  const titles = { unsorted: ['Inbox', 'tray'], templates: ['Templates', 'template'], assets: ['Assets', 'layers'], 'task-inbox': ['Inbox', 'tray'], 'task-today': ['Today', 'calendarToday'], 'task-week': ['Week', 'calendarDots'], tasks: ['Tasks', 'circleTick'] };
   // The glyph is the view's icon in the sidebar and in window tab fallbacks; a system view has no saved icon.
   for (const [id, [title, glyph]] of Object.entries(titles)) assert.deepEqual(viewDescriptor(id), { title, glyph }, id);
   assert.equal(viewDescriptor('unsorted').icon, undefined, 'system views show no icon for now');
@@ -356,6 +367,7 @@ test('system views are title only, an unknown view is not found, and every sideb
     await wait(() => row('Tasks'));
     assert.match(doc.body.textContent, /Tasks are not available yet/);
     assert.doesNotMatch(doc.body.textContent, /all clear for today/);
+    assert.ok(row('Week').querySelector('[data-icon="calendarDots"]'));
     row('Inbox').click(); row('Today').click(); row('Week').click(); row('Tasks').click();
     assert.equal(JSON.stringify(dom.window.opened), JSON.stringify(['task-inbox', 'task-today', 'task-week', 'tasks']));
     dom.window.render('tasks');
@@ -374,6 +386,25 @@ test('system views are title only, an unknown view is not found, and every sideb
     assert.equal(doc.querySelector('[data-view="unsorted"]') !== null, true);
     assert.equal(doc.querySelector('.page-title-section')?.textContent.includes('Inbox'), true);
     assert.equal(doc.querySelector('[aria-label="More actions"], [aria-label="Change icon"]'), null, 'no icon or menu is drawn');
+    const heading = () => doc.querySelector('h1.page-title-section__title').textContent;
+    const button = label => doc.querySelector('button[aria-label="' + label + '"]');
+    for (const [id, unit, reset, icon] of [['task-today','day','Go to today','calendarToday'], ['task-week','week','Go to this week','calendarDots']]) {
+      dom.window.pane(id);
+      await wait(() => button('Previous ' + unit));
+      assert.ok(button(reset).closest('.button-group--raised'));
+      assert.ok(button(reset).querySelector('[data-icon="' + icon + '"]'));
+      const current = heading(), originalBody = doc.querySelector('.collection-body').innerHTML;
+      button('Previous ' + unit).click();
+      await wait(() => heading() !== current);
+      button('Next ' + unit).click();
+      await wait(() => heading() === current);
+      button('Next ' + unit).click();
+      await wait(() => heading() !== current);
+      button(reset).click();
+      await wait(() => heading() === current);
+      assert.equal(doc.querySelector('.collection-body').innerHTML, originalBody, 'navigation changes the header only');
+    }
+    assert.deepEqual(Array.from(dom.window.created), [], 'period browsing does not create notes or mutate tasks');
     dom.window.pane('new-tab');
     await wait(() => doc.querySelector('[data-card="new-task"]'));
     const task = doc.querySelector('[data-card="new-task"]');

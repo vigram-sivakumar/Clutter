@@ -29,7 +29,7 @@ const systemViews = {
   assets: { title: 'Assets', glyph: 'layers' },
   'task-inbox': { title: 'Inbox', glyph: 'tray' },
   'task-today': { title: 'Today', glyph: 'calendarToday' },
-  'task-week': { title: 'Week', glyph: 'calendar' },
+  'task-week': { title: 'Week', glyph: 'calendarDots' },
   tasks: { title: 'Tasks', glyph: 'circleTick' },
   'new-tab': { title: 'New tab', glyph: 'plus' },
 };

@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { IdentityImageContext } from '../../components/icon/IdentityImageContext';
 import { useResourceIconSource } from '../../components/icon/useResourceIconSource';
@@ -9,9 +9,12 @@ import { useToast } from '../../components/toast/ToastProvider';
 import { toISODate } from '../../components/calendar/dates/toISODate.ts';
 import { runResourceMenuChange } from '../resource-actions/resourceChangeToast.jsx';
 import { SettingsSection } from '../settings/settings-section/SettingsSection';
-import { formatActivityDate, formatDailyTitle } from '../../components/calendar/dates/dateDisplay.mjs';
+import { formatActivityDate, formatDailyTitle, formatDateDisplay } from '../../components/calendar/dates/dateDisplay.mjs';
 import { useDateClock, useCalendarDay } from '../../components/calendar/dates/dateClock.mjs';
 import { toDate } from '../../components/calendar/dates/toDate';
+import { addDays, addWeeks } from '../../components/calendar/dates/math';
+import { DEFAULT_WEEK_START, startOfWeek } from '../../components/calendar/dates/weekStart';
+import { TaskPeriodControls } from '../tasks/TaskPeriodControls.jsx';
 import { CollectionPage } from './CollectionPage.jsx';
 import { CreateCards } from './CreateCards.jsx';
 import { viewDescriptor } from './collectionDescriptors.mjs';
@@ -46,12 +49,22 @@ function NewTabCreate({ model }) {
   );
 }
 
-/** A system view (Inbox ...) in a pane: the same collection page as a folder, with only a title for now.
+/** System-view header in a pane: Today/Week add period navigation; their bodies remain deferred.
  * Only New tab's create cards write, through the window's create path; later bodies read the Core projections the CLI and MCP already expose. */
 export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, pages = [], pageMetadata = [], resourceMetadata = [], active, visible }) {
   const descriptor = viewDescriptor(viewId);
   const now = new Date(useDateClock());
   const today = useCalendarDay();
+  // Browsing belongs to this pane, not task placement or stored due dates.
+  // An unset position follows the current day/week across calendar rollover.
+  const [periodDates, setPeriodDates] = useState({});
+  const period = viewId === 'task-today' ? 'day' : viewId === 'task-week' ? 'week' : undefined;
+  const selectedDay = periodDates[period] ?? today;
+  const weekDay = toISODate(startOfWeek(toDate(selectedDay), DEFAULT_WEEK_START));
+  const periodTitle = period === 'day' ? formatDailyTitle(selectedDay, toDate(today))
+    : period === 'week' ? `Week of ${formatDateDisplay(weekDay, toDate(today))}` : undefined;
+  const movePeriod = direction => setPeriodDates(value => ({ ...value,
+    [period]: (period === 'week' ? addWeeks : addDays)(value[period] ?? today, direction) }));
   const recentlyOpened = useMemo(() => {
     if (viewId !== 'new-tab') return [];
     const metadataById = new Map(pageMetadata.map((item) => [item.pageId, item]));
@@ -84,7 +97,10 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
         onFocusCapture: () => model.selectPane(tabId, paneId),
         onPointerDown: () => model.selectPane(tabId, paneId, false, true),
       }}
-      title={viewId === 'new-tab' ? 'Create' : descriptor.title}
+      title={periodTitle ?? (viewId === 'new-tab' ? 'Create' : descriptor.title)}
+      actions={period && <TaskPeriodControls period={period} disabled={model.frozen}
+        onPrevious={() => movePeriod(-1)} onNext={() => movePeriod(1)}
+        onCurrent={() => setPeriodDates(value => ({ ...value, [period]: undefined }))} />}
     >
       {['tasks', 'task-inbox', 'task-today', 'task-week'].includes(viewId) && <div className="collection-body"><EmptyEntry>This view is coming soon</EmptyEntry></div>}
       {viewId === 'new-tab' && (

@@ -140,11 +140,15 @@ const NoteView = memo(function NoteView({
     };
   }, [model, pageId, viewKey]);
   const { descriptionHost, dividerHost, actionsHost } = attachment;
-  const hasTitleActions = Boolean(heading?.titleSlot);
   useModel(model, descriptionState);
+  const metadata = model.metadataFor(pageId);
+  const isDailyNote = metadata?.role === 'daily-note';
+  const today = useCalendarDay();
+  const dailyTitle = isDailyNote && metadata.day ? formatDailyTitle(metadata.day, toDate(today)) : undefined;
+  const hasTitleActions = !isDailyNote && Boolean(heading?.titleSlot);
   const description = model.descriptionFor(pageId);
   const showDescription = visible && description.available && description.visible;
-  const noteToast=useToast(),metadata=model.metadataFor(pageId);
+  const noteToast=useToast();
   const ownTrashBanner=noteTrashBanner(metadata,()=>runResourceMenuChange(noteToast,()=>model.restoreNote(pageId,metadata.revision),'restore'),model.frozen);
   usePageScrollClearance(viewport, visible);
   useModel(model, lifecycle);
@@ -172,7 +176,8 @@ const NoteView = memo(function NoteView({
   useLayoutEffect(() => {
     if (!visible || !viewRef.current) return;
     const { descriptionHost, dividerHost, actionsHost } = attachment;
-    const slot = mountPageHeaderSlot(viewRef.current, { description: showDescription ? descriptionHost : undefined, divider: dividerHost, actions: hasTitleActions ? actionsHost : undefined }, (edge, x) => {
+    const slot = mountPageHeaderSlot(viewRef.current, { description: showDescription ? descriptionHost : undefined,
+      divider: dividerHost, actions: hasTitleActions ? actionsHost : undefined, titleHidden: isDailyNote }, (edge, x) => {
       if (model.frozen || !descriptionRef.current || !descriptionHost.isConnected) return false;
       descriptionRef.current.focusAtEdge(edge, x);
       return true;
@@ -182,7 +187,7 @@ const NoteView = memo(function NoteView({
       headerSlot.current = null;
       slot.destroy();
     };
-  }, [model, attachment, visible, showDescription, hasTitleActions]);
+  }, [model, attachment, visible, showDescription, hasTitleActions, isDailyNote]);
   useLayoutEffect(() => {
     if (showDescription && active && focusReady && description.focusRequest === viewKey &&
         !model.frozen && model.pageId === pageId && descriptionHost.isConnected)
@@ -201,7 +206,7 @@ const NoteView = memo(function NoteView({
       data-pane={paneId}
       data-page={pageId}
       data-active={active}
-      aria-label={'Note pane: ' + title}
+      aria-label={'Note pane: ' + (dailyTitle ?? title)}
       onFocusCapture={(e) =>
         model.selectPane(tabId, paneId, !!e.target.closest('.ProseMirror') && !e.target.closest('[data-editor-ui]'))
       }
@@ -210,12 +215,13 @@ const NoteView = memo(function NoteView({
       <div ref={viewport} className="note-scroll" data-scroll-viewport="">
         {heading?.banner??(ownTrashBanner&&<PageBanner {...ownTrashBanner} />)}
         {heading?.topCover}
-        <PageTitleSection controls={heading?.controls} bannerWithoutTopCover={Boolean(heading?.banner || ownTrashBanner) && !heading?.hasTopCover}>
+        <PageTitleSection title={dailyTitle} actions={isDailyNote ? heading?.titleSlot : undefined}
+          controls={heading?.controls} bannerWithoutTopCover={Boolean(heading?.banner || ownTrashBanner) && !heading?.hasTopCover}>
           {heading?.recovery}
           <div className="editor-content" ref={target} data-block-selection-canvas="" />
         </PageTitleSection>
         {createPortal(<PageDivider variant={DEFAULT_PAGE_DIVIDER} />, dividerHost)}
-        {heading?.titleSlot && createPortal(heading.titleSlot, actionsHost)}
+        {hasTitleActions && createPortal(heading.titleSlot, actionsHost)}
         {showDescription && createPortal(
           <>
           <PageDescription

@@ -331,6 +331,20 @@ page. This adds Week to the earlier four-item navigation. All view-page layouts
 are deferred; the user authorised live sidebar wiring after the example. Separate Upcoming and a
 manually curated Focus list are not included.
 
+Header controls approved 28 December 2026: Today and Week have one existing raised
+ButtonGroup in the title actions slot, with medium ghost icon buttons for previous,
+current/reset and next. Today moves one day; Week moves one week using the calendar's
+existing week-start convention. The middle icons are calendarToday and calendarDots;
+Week also uses calendarDots in the sidebar. The heading identifies the selected
+day or week. These are pane-local browsing controls, not task date edits or note
+creation. Task-view bodies stay unchanged and deferred.
+
+The Daily Note date is now normal, non-editable heading text in PageTitleSection,
+outside the ProseMirror body editor. The canonical empty title node stays immutable
+in the shared note schema, hidden and excluded from focus/navigation. Its former
+generated PM date placeholder/rollover redraw is retired; the shared date clock
+updates the normal heading without content/history changes.
+
 Below navigation, **Focus** shows incomplete tasks due today and overdue, with
 Core's overdue facts putting overdue first. The following **Notes** section lists
 only notes in the current Space containing open tasks. This replaces the earlier

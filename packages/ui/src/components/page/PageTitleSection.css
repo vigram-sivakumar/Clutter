@@ -13,8 +13,8 @@
   padding-block-start: 0;
 }
 
-/* The note's title and body share a retained editor. The full-width
-   canvas remains available for the existing block gestures. */
+/* Retain the full-width body canvas for block gestures, including Daily Notes
+   whose normal date heading is outside that editor. */
 .page-title-section[data-unified-editor] {
   flex: 1 0 auto;
 }
@@ -22,10 +22,16 @@
 /* One column for every title, identity and body. */
 .page-column,
 .page-title-section:not([data-unified-editor]),
-.page-title-section[data-unified-editor] > .page-title-section__controls {
+.page-title-section[data-unified-editor] > .page-title-section__controls,
+.page-title-section[data-unified-editor] > .page-title-section__row {
   width: var(--content-width);
   max-width: var(--page-width-max);
   min-width: 0;
+}
+
+/* Match the document title's 32px clearance: the section supplies 12px. */
+.page-title-section[data-unified-editor] > .page-title-section__row {
+  margin-block-end: var(--space-20);
 }
 
 .page-title-section:not([data-unified-editor]) {

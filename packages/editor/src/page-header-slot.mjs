@@ -6,7 +6,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
  * `description` (optional) sits first, then `divider` (optional) after it; `actions` (optional) sits at the right of
  * the title. One
  * owner mounts both so they cannot overwrite each other's decorations. */
-export function mountPageHeaderSlot(view, { description, divider, actions } = {}, focusAtEdge = () => false) {
+export function mountPageHeaderSlot(view, { description, divider, actions, titleHidden = false } = {}, focusAtEdge = () => false) {
   const previous = { decorations: view.props.decorations, handleKeyDown: view.props.handleKeyDown };
   const host = description;
   for (const node of [description, divider, actions]) {
@@ -47,6 +47,7 @@ export function mountPageHeaderSlot(view, { description, divider, actions } = {}
   return {
     focusAdjacent(direction, clientX) {
       if (view.isDestroyed || !view.dom.isConnected || view.dom.closest('[inert]')) return false;
+      if (titleHidden && direction === 'up') return false;
       const { state } = view;
       const titleEnd = state.doc.firstChild.nodeSize;
       const edge = direction === 'up'

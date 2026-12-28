@@ -1,4 +1,4 @@
-import { Plugin, TextSelection } from 'prosemirror-state';
+import { Plugin, Selection, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { BodyBlockSelection } from './body-selection.mjs';
@@ -7,24 +7,36 @@ function isEmptyParagraph(node) {
   return node?.type.name === 'paragraph' && node.content.size === 0;
 }
 
-/** `lockedTitle()` returns the text a page shows as its fixed title, or null when the title is editable. */
-export function titleInteractions(nextId, canEdit, lockedTitle) {
+/** Daily Notes retain the schema's immutable empty title, but render their
+ * date in the surrounding UI. The editor's visible/editable surface is body only. */
+export function titleInteractions(nextId, canEdit, hideTitle) {
   return new Plugin({
     // A locked title never changes through a local edit; accepted remote updates still apply.
     filterTransaction(tr, state) {
-      if (!tr.docChanged || tr.getMeta(ySyncPluginKey)?.isChangeOrigin || lockedTitle?.() == null) return true;
+      if (!tr.docChanged || tr.getMeta(ySyncPluginKey)?.isChangeOrigin || !hideTitle?.()) return true;
       return state.doc.firstChild.eq(tr.doc.firstChild);
+    },
+    appendTransaction(_transactions, _previous, state) {
+      if (!hideTitle?.() || !(state.selection instanceof TextSelection)) return null;
+      const boundary = state.doc.firstChild.nodeSize;
+      const { anchor, head } = state.selection;
+      if (anchor >= boundary && head >= boundary) return null;
+      const body = Selection.near(state.doc.resolve(boundary), 1);
+      const selection = body instanceof TextSelection
+        ? TextSelection.between(state.doc.resolve(anchor < boundary ? body.from : anchor),
+          state.doc.resolve(head < boundary ? body.from : head)) : body;
+      return state.tr.setSelection(selection).setMeta('addToHistory', false);
     },
     props: {
       decorations(state) {
         const title = state.doc.firstChild;
-        const locked = lockedTitle?.() ?? null;
-        if (locked !== null)
+        if (hideTitle?.())
           return DecorationSet.create(state.doc, [
             Decoration.node(0, title.nodeSize, {
-              'data-placeholder': locked,
               contenteditable: 'false',
-              'data-title-locked': 'true',
+              'data-title-hidden': 'true',
+              'aria-hidden': 'true',
+              hidden: 'hidden',
             }),
           ]);
         if (title.content.size) return null;
@@ -66,6 +78,7 @@ export function titleInteractions(nextId, canEdit, lockedTitle) {
           $from.parentOffset === 0 &&
           $from.index(0) === 1
         ) {
+          if (hideTitle?.()) return true;
           view.dispatch(
             state.tr
               .setSelection(

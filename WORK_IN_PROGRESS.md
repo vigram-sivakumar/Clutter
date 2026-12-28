@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  task Notes leading-caret parity and task/resource-title flicker root causes.
+  plain Daily Note heading and Today/Week header navigation controls.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **sidebar caret and edit-projection fixes published; source-reviewed, untested**.
+- Current phase: **Daily Note heading and task-period controls implemented; source review/publication pending**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -222,8 +222,8 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** await user observation of the caret and title/refresh fixes;
-no execution gates were run for this slice. Creation form and view-page designs remain deferred. Task query source
+**Next action:** finish source review and publish the Daily Note heading and
+Today/Week header controls without test execution. Creation form and view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
 completion-log proposal; do not ask that resolved question again. Shared engine
@@ -1093,3 +1093,100 @@ succeeded; remote commit/tree/parent verified. Commit uses [skip ci]; no tests,
 builds/check suites or workflow dispatch were run. This handoff updates only
 the existing ledger. Next: scoped runtime/browser/axe/native verification when
 authorised. No merge into main or floating-branch deletion is included.
+
+
+## Plain Daily Note heading and task-period controls — 28 December 2026
+
+User authorises a normal read-only Daily Note date heading, plus Today and Week
+previous/current/next icon buttons using the existing raised ButtonGroup and
+ghost medium buttons, in the system-page title actions slot. Today moves by one
+day and resets to today; Week moves by one week and resets to the current week.
+Reuse calendarDots in Week's sidebar/view identity and current-period button.
+Keep all view bodies unchanged. Push when done; standing no-tests instruction
+retained. Baseline aa18041f fetched/fast-forwarded cleanly, preserving the white
+cover button and all prior sidebar/native/title fixes.
+
+Owners: PageTitleSection/NoteView render the normal date string; the shared
+Core note schema still requires an immutable empty title node, which the Daily
+Note editor must not display or focus. Retire its old generated placeholder
+label/rollover redraw, retain canonical data and Core immutability. Use public
+PM Selection/TextSelection and plugin APIs for body focus and hidden-node
+selection boundaries, preserving retained bodies/history. No schema rewrite,
+new Daily Note page kind or alternate writer.
+
+ViewPane owns per-pane day/week browsing; existing date clock/formatters/calendar
+week-start and date-fns-backed helpers supply dates. One task-header component
+composes the existing ButtonGroup/Button/AppIcon at Preferences' size. Headings
+identify the selected day/week; controls do not create notes or change task due
+dates. CalendarDots already exists. No body layout, task form, picker or reminder
+work. Source/diff review only; update relevant contracts/stories/docs unexecuted.
+Next: implement the shared heading and editor-boundary integration, then header
+controls, complete source review and publish with [skip ci].
+
+
+### Daily heading / period controls implementation and source review
+
+Daily date: NoteView supplies the shared formatDailyTitle string to a normal
+PageTitleSection h1 outside the retained editor. Normal notes/tasks still edit
+their own PM title. Shared title row sizing/typography/action layout is reused,
+with its existing 32px document-title clearance. Description/divider hosts remain
+with their existing header-slot owner; Daily Note actions use the normal title
+row instead of the floated PM widget. Date rollover uses useCalendarDay, with no
+new timer or content write.
+
+Core continues requiring an immutable empty title node for all note documents.
+Its Daily Note DOM is semantically hidden/non-editable, not a generated date.
+The editor starts in the body; public Selection.near/TextSelection.between and
+Plugin.appendTransaction prevent selections/Backspace from entering the hidden
+node, without document/history changes. Description Up navigation cannot target
+it. Removed lockedTitle text callbacks, generated-placeholder CSS and the old
+view-level calendar redraw subscription; date NodeViews keep their own shared
+clock integration. No Core schema/port/migration or alternate persistence path.
+
+Today/Week: TaskPeriodControls composes the actual ButtonGroup and three medium
+(28px) ghost icon Buttons, matching CollectionPreferences (32px group with its
+existing padding). ViewPane owns independent pane-local day/week positions;
+unset/reset positions follow current time. Existing formatDailyTitle and
+formatDateDisplay label the selected day and Week of <calendar week start>.
+Previous/Next move by one local day/week using the existing math wrapper now
+backed by date-fns public addDays/addWeeks. Week uses the existing Sunday-first
+DEFAULT_WEEK_START, without creating another setting. calendarDots is reused in
+the Week sidebar, system-view descriptor/tab fallback and reset button.
+Task view bodies, commands, task dates and note creation are unchanged.
+
+Read PageTitleSection/ButtonGroup/Button/AppIcon and live CollectionPage,
+CollectionPreferences, DailyNoteNavControls, ViewPane, NoteView callers; read the
+shared date clock/format/math/week-start and installed PM public plugin/selection
+APIs, replica/title/header-slot owners and their callers before wiring. No new
+hover/menu/picker/keyboard algorithm, component CSS fork, clock, body copy, writer,
+history owner, schema, native or token/theme change. The stored structural title
+is deliberately retained for the current Core contract, not a second displayed
+heading. Preserve latest white-cover and floating-sidebar integration.
+
+Updated existing editor/header-slot/collection regressions and Page stories for
+normal heading separation, body-only focus/Backspace/title protection, current
+period reset, previous/next day/week and unchanged task body/no creation. Existing
+Core Daily Note immutability contracts stay intact. Stories use production
+components; all contracts remain UNRUN. No tests/builds/typecheck/lint/boundaries/
+browser/native checks under the standing instruction. Source/diff review only;
+no runtime/native behaviour or qualification inferred from earlier passes.
+Next: finish diff/reference review and publish the exact candidate with [skip ci].
+
+
+### Final candidate review — Daily heading and period navigation
+
+Reviewed the complete diff, live callers and retired-reference search. No
+production lockedTitle/data-title-locked producer or generated date decoration
+remains. Daily heading has one normal h1 outside the editor and current-period
+labels follow the shared calendar day. Retained PM bodies keep their schema,
+Core title immutability, history and save path; selection-only correction uses
+installed public PM APIs and no document change. Existing ordinary title editing,
+white cover actions, sidebar title/caret/template rules and native integration
+are preserved. Today/Week bodies are byte-for-byte unchanged at their JSX entry;
+only headers, cursor state and Week glyph changed. The one date math wrapper
+uses date-fns rather than introducing another calendar arithmetic owner.
+
+git diff --check is clean. No test/build/typecheck/lint/boundary/browser/native
+execution was performed; all updated regressions/stories remain unexecuted.
+Source review is not runtime or macOS acceptance. Ready for the authorised push
+with [skip ci], expected-head/non-forced update and exact blob/tree comparison.

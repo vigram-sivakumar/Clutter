@@ -10,6 +10,7 @@ import { PageDescription } from '../../../packages/ui/src/components/page/PageDe
 import { PageCover } from '../../../packages/ui/src/features/page/PageCover.jsx';
 import { ButtonGroup, ButtonGroupDivider } from '../../../packages/ui/src/components/button/ButtonGroup.jsx';
 import { CollectionHeaderActions } from '../../../packages/ui/src/features/collection/CollectionHeaderActions.jsx';
+import { ViewPane } from '../../../packages/ui/src/features/collection/ViewPane.jsx';
 import { Button } from '../../../packages/ui/src/components/button/Button.jsx';
 import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
 import { sampleWide } from '../sampleMedia.mjs';
@@ -40,6 +41,36 @@ export const Basic = {
     </Viewport>
   ),
 };
+
+export const DailyNotePlainHeading = {
+  render: () => <Viewport><Page><PageTitleSection title="Today, 28 December">{body}</PageTitleSection></Page></Viewport>,
+  play: async ({ canvasElement }) => {
+    const heading = within(canvasElement).getByRole('heading', { name: 'Today, 28 December' });
+    expect(heading.closest('.ProseMirror, [contenteditable]')).toBeNull();
+  },
+};
+
+const periodModel = { frozen: false, selectPane() {} };
+const periodStory = (viewId, unit, reset, icon) => ({
+  render: () => <Viewport><Page scrollable={false}><ViewPane model={periodModel} tabId="preview" paneId="period"
+    viewId={viewId} active visible /></Page></Viewport>,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = () => canvas.getByRole('heading', { level: 1 }).textContent;
+    const current = heading();
+    const body = canvasElement.querySelector('.collection-body').innerHTML;
+    expect(canvas.getByRole('button', { name: reset }).querySelector(`[data-icon="${icon}"]`)).not.toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: `Previous ${unit}` }));
+    expect(heading()).not.toBe(current);
+    await userEvent.click(canvas.getByRole('button', { name: reset }));
+    await waitFor(() => expect(heading()).toBe(current));
+    await userEvent.click(canvas.getByRole('button', { name: `Next ${unit}` }));
+    expect(heading()).not.toBe(current);
+    expect(canvasElement.querySelector('.collection-body').innerHTML).toBe(body);
+  },
+});
+export const TaskDayNavigation = periodStory('task-today', 'day', 'Go to today', 'calendarToday');
+export const TaskWeekNavigation = periodStory('task-week', 'week', 'Go to this week', 'calendarDots');
 
 export const WithBanners = {
   render: () => (

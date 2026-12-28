@@ -30,6 +30,9 @@ test('page header slot places actions before the title, then the description and
   const alone = mountPageHeaderSlot(view, { actions });
   assert.deepEqual(order(), ['actions', 'h1', 'p']);
   alone.destroy();
+  const daily = mountPageHeaderSlot(view, { description, titleHidden: true });
+  assert.equal(daily.focusAdjacent('up', 0), false, 'description cannot focus a hidden Daily Note title');
+  daily.destroy();
   view.destroy();
   dom.window.close();
 });
