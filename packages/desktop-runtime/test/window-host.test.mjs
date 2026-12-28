@@ -406,6 +406,11 @@ test('desktop chrome follows actual CSS timing, waits for readiness, deduplicate
     ready:Promise.resolve(),finished:new Promise(()=>{}),
     effect:{getComputedTiming:()=>({activeDuration:duration,progress}),getTiming:()=>({easing:'cubic-bezier(0.45, 0, 0.15, 1)'})},
   });
+  const transition = (type, target = panel, propertyName = 'transform') => {
+    const event = new window.Event(type, {bubbles:true});
+    Object.defineProperty(event, 'propertyName', {value:propertyName});
+    target.dispatchEvent(event);
+  };
   Object.defineProperty(panel,'offsetWidth',{get:()=>280});
   Object.defineProperty(button,'offsetTop',{get:()=>12});
   Object.defineProperty(button,'offsetHeight',{get:()=>28});
@@ -418,23 +423,38 @@ test('desktop chrome follows actual CSS timing, waits for readiness, deduplicate
     await settle();
     assert.equal(calls.at(-1).x,16);assert.equal(calls.at(-1).y,26);assert.equal(calls.at(-1).duration,0);
     assert.equal(calls.at(-1).sequence,1);
-    slide=animation(320,0.25,80);left=-70;top=13.5;
+    const beforeCollapse=calls.length;
     workspace.dataset.sidebarCollapsed='true';
     workspace.style.setProperty('--sidebar-panel-inset','6px');
     await settle();
+    assert.equal(calls.length,beforeCollapse,'a missing transition cannot jump ahead of the rendered panel');
+    slide=animation(320,0.25,80);left=-70;top=13.5;
+    transition('transitionrun');await settle();
     assert.equal(calls.at(-1).x,-264);assert.equal(calls.at(-1).y,32);
     assert.equal(calls.at(-1).fromX,16);assert.equal(calls.at(-1).fromY,26);
     assert.equal(calls.at(-1).duration,0.32);
     const beforePending=calls.length;
     let ready;
+    slide=undefined;left=-280;top=18;
+    workspace.setAttribute('data-sidebar-floating','');await settle();
+    assert.equal(calls.length,beforePending,'reveal must keep hidden controls parked until a real plan exists');
     slide=animation(120,0.25,null,true);
     slide.ready=new Promise(resolve=>{ready=resolve;});
-    workspace.setAttribute('data-sidebar-floating','');await settle();
+    transition('transitionstart');await settle();
     assert.equal(calls.length,beforePending,'native cannot start before the CSS transition is ready');
     slide.pending=false;slide.currentTime=30;left=-208.5;top=18;ready();await settle();
     assert.equal(calls.at(-1).x,22);
     assert.equal(calls.at(-1).duration,0.12,'use the browser-shortened reversal, not the original 320ms');
     assert.equal(calls.at(-1).fromX,-264);
+    const beforeFinish=calls.length;
+    slide=undefined;
+    transition('transitioncancel');await settle();
+    assert.equal(calls.length,beforeFinish,'cancellation with intermediate geometry cannot send an end-pose jump');
+    left=6;top=18;
+    transition('transitionend',button,'opacity');await settle();
+    assert.equal(calls.length,beforeFinish,'child transitions cannot settle the sidebar');
+    transition('transitionend');await settle();
+    assert.equal(calls.at(-1).x,22);assert.equal(calls.at(-1).duration,0);
     slide=animation(200,0.5,100);left=3;top=15;
     workspace.dataset.sidebarCollapsed='false';workspace.removeAttribute('data-sidebar-floating');
     workspace.style.setProperty('--sidebar-panel-inset','0px');await settle();
@@ -445,13 +465,16 @@ test('desktop chrome follows actual CSS timing, waits for readiness, deduplicate
     assert.equal(calls.length,count,'document/sidebar row updates do not restart native motion');
     window.dispatchEvent(new window.Event('resize'));await settle();
     assert.equal(calls.length,count,'unchanged resize geometry cannot overwrite an active native motion');
+    // Reduced motion removes the transform transition and exposes its end pose.
+    slide=undefined;left=0;top=12;
     media.matches=true;media.dispatchEvent(new window.Event('change'));await settle();
     assert.equal(calls.at(-1).duration,0);
     const reducedCount=calls.length;
     window.dispatchEvent(new window.Event('resize'));await settle();
     assert.equal(calls.length,reducedCount,'native resize owns reapplying the cached plan without a WebView round trip');
     stop();const end=calls.length;
-    workspace.removeAttribute('data-sidebar-floating');window.dispatchEvent(new window.Event('resize'));await settle();
+    workspace.removeAttribute('data-sidebar-floating');window.dispatchEvent(new window.Event('resize'));
+    transition('transitionrun');await settle();
     assert.equal(calls.length,end);
   } finally {stop();dom.window.close();}
 });

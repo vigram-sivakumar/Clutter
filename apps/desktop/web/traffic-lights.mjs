@@ -43,21 +43,29 @@ export function observeTrafficLights(root, present) {
     }
     const timing = slide?.effect.getComputedTiming();
     const progress = timing?.progress;
-    const moving = slide && progress !== null && progress < 1 && timing.activeDuration > 0;
+    const moving = slide && Number.isFinite(progress) && progress >= 0 && progress < 1 && timing.activeDuration > 0;
+    const bounds = panel.getBoundingClientRect(), buttonBounds = button.getBoundingClientRect();
+    const renderedX = 16 + bounds.left;
+    const renderedY = buttonBounds.top + buttonBounds.height / 2;
+    if (![renderedX, renderedY].every(Number.isFinite)) return;
+    // No observable transition is not evidence that the panel has arrived.
+    // Keep the previous native state until CSS exposes a motion plan or the
+    // rendered controls are at their end pose. Lifecycle events retry the read.
+    const tolerance = 0.5 / (view.devicePixelRatio || 1);
+    if (!moving && (Math.abs(renderedX - x) > tolerance || Math.abs(renderedY - y) > tolerance)) return;
     const curve = (moving ? slide.effect.getTiming().easing : style.getPropertyValue('--sidebar-slide-easing'))
       .match(/[\d.]+/g)?.map(Number);
     if (!curve || curve.length !== 4) return;
     const key = JSON.stringify([x, y, moving ? identities.get(slide) : null, moving ? panel.offsetWidth : null]);
     if (key === previous) return;
-    const bounds = panel.getBoundingClientRect(), buttonBounds = button.getBoundingClientRect();
     const now = Date.now();
     const plan = { sequence: sequence + 1, x, y, fromX: x, fromY: y,
       startedAt: now, duration: 0, curve };
     if (moving) {
       // Effect progress already includes CSS easing. Recover the actual start
       // without parsing percentage transforms or implementing another easing driver.
-      plan.fromX = (16 + bounds.left - x * progress) / (1 - progress);
-      plan.fromY = (buttonBounds.top + buttonBounds.height / 2 - y * progress) / (1 - progress);
+      plan.fromX = (renderedX - x * progress) / (1 - progress);
+      plan.fromY = (renderedY - y * progress) / (1 - progress);
       plan.startedAt = now - Number(slide.currentTime);
       plan.duration = timing.activeDuration / 1000;
     }
@@ -74,12 +82,19 @@ export function observeTrafficLights(root, present) {
   });
   observer.observe(root, { subtree: true, childList: true, attributes: true,
     attributeFilter: ['data-sidebar-collapsed', 'data-sidebar-floating', 'style'] });
+  const transitionEvents = ['transitionrun', 'transitionstart', 'transitioncancel', 'transitionend'];
+  const onTransition = event => {
+    if (event.propertyName === 'transform' && !event.pseudoElement &&
+      event.target === root.querySelector('.workspace__sidebar-slot > .sidebar')) schedule();
+  };
+  for (const event of transitionEvents) root.addEventListener(event, onTransition);
   view.addEventListener('resize', schedule);
   reduced.addEventListener('change', schedule);
   schedule();
   return () => {
     disposed = true;
     observer.disconnect();
+    for (const event of transitionEvents) root.removeEventListener(event, onTransition);
     view.removeEventListener('resize', schedule);
     reduced.removeEventListener('change', schedule);
     if (frame !== undefined) view.cancelAnimationFrame(frame);

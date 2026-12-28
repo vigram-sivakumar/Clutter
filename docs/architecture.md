@@ -1296,7 +1296,13 @@ bootstrap bridge. Shared React does not call native globals. Rust uses public
 NSWindow standard buttons, NSView coordinate conversion and NSAnimationContext.
 The actual panel CSSTransition owns progress, readiness and duration, including
 shortened reversals; getComputedTiming supplies eased progress and the desktop
-adapter recovers its start pose from rendered geometry. Plans carry from/to,
+adapter recovers its start pose from rendered geometry. An absent/unresolved
+transition alone must not produce an instant end-pose plan: a zero-duration plan
+is admitted only when measured sidebar controls match their declared end pose
+within half a device pixel. Public transform transitionrun/start/cancel/end
+events retry that observation alongside the existing ready/finished promises.
+Child or pseudo-element transitions do not settle the sidebar. These are event
+subscriptions, not polling or an extra animation driver. Plans carry from/to,
 epoch start, actual duration and curve. Native accounts for bridge elapsed time
 and subdivides the same cubic for the remaining animator segment, rather than
 restarting its full duration/curve. Browser and native do not run new easing
@@ -1307,7 +1313,9 @@ presentation state caches the latest accepted sequence/plan, original button
 spacing and an in-window anchor. A fully off-window settled group is explicitly
 hidden with NSView.hidden and its frames are parked at that anchor; negative
 coordinates alone are not visibility state. The exit remains animated until it
-settles, and the initial reveal pose is positioned before unhiding. An owned,
+settles, and the initial reveal pose is written directly to the NSView frame,
+with implicit animation disabled, before unhiding. Only the remaining motion
+uses the animator proxy; staging a parked control is not an animation. An owned,
 window-scoped NSObject observes public resize, live-resize-end and fullscreen-exit
 notifications synchronously inside AppKit's tracking loop. It invokes the same
 presentation owner without replacing the framework delegate. Destruction removes

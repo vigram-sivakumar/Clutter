@@ -4,6 +4,55 @@ Temporary branch-local handover under [AGENTS.md](AGENTS.md) and the
 [ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover).
 Permanent authorities remain the existing architecture, product and UX documents.
 
+## Traffic-light entrance hand-off — 28 December 2026 (IST)
+
+- User confirms the resize repair now keeps collapsed traffic lights hidden
+  during resize. The earlier entrance mismatch remains: lights appear before
+  the floating sidebar. User authorises fixing and pushing this slice, with the
+  standing instruction not to run tests/builds or other qualification commands.
+  This observation accepts only that resize visibility behaviour, not native
+  motion, recording-indicator placement, fullscreen or overall qualification.
+- Starting published head: `b30881528085d730c11b69a40a299c66f420a68c`
+  on `work/structured-ui-shell`, retaining native repair `ebf98a47` and the
+  newer editor-design ledger. GitHub is the source of current branch identity;
+  review copies are in `work/Clutter-entrance-review` in this task's workspace.
+  It is a partial source review, not the other cloud task's runnable checkout.
+- Phase: implemented and source-reviewed; native acceptance pending. Preserve
+  the resize observer, explicit hiding/parking, original native controls/hierarchy, shared CSS timing and all
+  independent editor work. No dependency, Core, UI semantics or token change.
+- Owners/source read: desktop traffic-lights observer and main.mjs live caller,
+  bootstrap validation, macos_traffic_lights, Workspace.css and sidebar controls,
+  existing window-host contracts and the architecture/working rules.
+- Source finding: absence of an observed active transition currently creates a
+  duration-zero end-pose plan without checking rendered geometry. Native unhides
+  after staging its start through an animator proxy. These are unguarded entrance
+  paths; their occurrence in the user's native session has not been captured.
+- Implemented correction: a zero-duration plan requires rendered controls to match
+  the requested end pose. Retry from public transition lifecycle events/ready/
+  finished promises, not a delay or polling driver. Stage the native initial
+  frame directly with implicit animation disabled before unhiding, then retain
+  the existing remaining-curve animator. Preserve nonce/sequence/elapsed timing.
+- Existing window-host contract extended for absent-transition collapse/reveal,
+  lifecycle retry, pending readiness, cancellation with intermediate geometry,
+  unrelated child transitions, settled arrival, reduced motion and disposal.
+  All remain UNRUN. The synthetic reduced-motion fixture now supplies the actual
+  end pose that disabled CSS transitions expose, rather than intermediate bounds.
+- Ownership review: changes are confined to the existing desktop/native adapter,
+  its existing integration contract and architecture/ledger. No shared UI/Core,
+  native hierarchy, library/package, bootstrap payload, token, persistence or
+  per-frame IPC change. Resize observer and hide/parking logic are unchanged.
+- Public API review: Web Animations getAnimations/ready/finished and CSS
+  transitionrun/start/cancel/end, plus AppKit frame/animation-context APIs.
+- Verification: source/diff review only; exact candidate diff has no whitespace
+  diagnostics from `git diff --no-index --check`. No tests, builds, lint, typecheck,
+  boundaries, browser or native commands. New contracts will remain UNRUN.
+- Delivery: publish the enclosing correction commit from the reconciled head with
+  [skip ci] and an expected-head non-forced update. No merge. The exact native
+  trigger remains unmeasured; source corrections do not imply a native pass.
+- Next action: pull the published branch and rebuild with
+  `npm run desktop -- --new`, then review native entrance, reversal/pinning and
+  preserved collapsed resize visibility. System indicators remain system-owned.
+
 ## Native sidebar resize repair — 28 December 2026 (IST)
 
 - Current user report: collapsed traffic lights reappear throughout live window

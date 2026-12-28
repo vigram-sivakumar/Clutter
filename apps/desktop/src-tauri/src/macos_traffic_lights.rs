@@ -194,12 +194,14 @@ unsafe fn apply(native: *mut AnyObject, chrome: &mut Chrome) {
     let _: () = msg_send![class!(NSAnimationContext), beginGrouping];
     let context: *mut AnyObject = msg_send![class!(NSAnimationContext), currentContext];
     let _: () = msg_send![context, setDuration: 0.0f64];
+    let _: () = msg_send![context, setAllowsImplicitAnimation: Bool::NO];
     for (index, button) in buttons.iter().copied().enumerate() {
         let point = origin(button, index, x, y);
         let frame: NSRect = msg_send![button, frame];
         if remaining > 0.0 || frame.origin.x != point.x || frame.origin.y != point.y {
-            let animator: *mut AnyObject = msg_send![button, animator];
-            let _: () = msg_send![animator, setFrameOrigin: point];
+            // Staging is an immediate model-frame write, not an animator
+            // request. Hidden parked buttons must reach this pose before show.
+            let _: () = msg_send![button, setFrameOrigin: point];
         }
     }
     let _: () = msg_send![class!(NSAnimationContext), endGrouping];
