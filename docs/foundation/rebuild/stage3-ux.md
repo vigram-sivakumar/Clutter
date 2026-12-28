@@ -350,11 +350,15 @@ Below navigation, **Focus** shows incomplete tasks due today and overdue, with
 Core's overdue facts putting overdue first. The following **Notes** section lists
 only notes in the current Space containing open tasks. This replaces the earlier
 active-note section (confirmed 27 December 2026). Notes remain listed across page
-navigation. Each row shows its own title/icon/emoji/image; clicking its title opens
-the note. Its caret replaces the icon in the leading slot on hover/keyboard
-focus, using the same TreeEntryLeading control as folders; the caret alone
-expands/collapses tasks without opening the note (corrected 28 December 2026). Notes start
-collapsed, ordered by the shared name sort. A last open task completing removes
+navigation. Each row shows its own title/icon/emoji/image; clicking it opens
+the note. Latest correction, 28 December 2026: render the shared SidebarNoteEntry,
+with no per-note caret, expand/collapse or inline task children. The trailing slot
+shows a filled pie progress indicator and completed/total text, such as 2/5.
+Its outer circle surrounds the filled inner sector with a gap, matching the
+approved reference. Use shared Progress with 12px caption text and a balanced
+14px circle, 16px line height and 4px gap from existing tokens. Counts stay visible
+on hover and include completed tasks as well as open tasks. Notes remain ordered
+by the shared name sort. A last open task completing removes
 its note from the section; repeating tasks stay while incomplete. Inbox tasks are
 excluded from Notes and may still appear in Focus. Tasks owned by template notes
 are predefined content and appear in no task view, list or generic task discovery.
@@ -362,14 +366,16 @@ This is one global Core rule, including Focus/Today/Week/Tasks/Notes and CLI/MCP
 not a Notes-only filter. Templates stay editable; copies in regular/Daily Notes
 become live tasks under the normal rules.
 
-Both sections are collapsible; expanded note tasks reuse the shared capped list.
-Each task uses SidebarTaskEntry: one shared Entry with Checkbox in its leading
+Both sections remain collapsible and reuse the shared capped list. Focus
+tasks use SidebarTaskEntry: one shared Entry with Checkbox in its leading
 slot, the title in its content and due date in its trailing slot. Entry owns
 row spacing, indentation, hover/selection and opening; the nested checkbox keeps
 its own native activation and never opens the task. Row arrows navigate tasks;
 Tab also reaches their checkboxes through the shared row-control behaviour.
 Task titles open the same task page and checkboxes complete that task through Core.
-A task may appear in Focus and under its note, with both reflecting accepted state.
+A task may appear in Focus and contribute to its note's progress, both reflecting
+the same accepted state. Recurring completion that advances/reopens the same task
+continues to count as open; this indicator does not add occurrence-history semantics.
 Empty Notes says “No notes with open tasks”; empty Focus says “You’re all clear
 for today”. Loading/failure stay distinct. Day/week page layouts remain deferred.
 

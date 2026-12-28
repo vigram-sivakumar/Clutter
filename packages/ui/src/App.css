@@ -42,6 +42,7 @@
 @import './components/checkbox/Checkbox.css';
 @import './components/selectable-leading/SelectableLeading.css';
 @import './components/count-badge/CountBadge.css';
+@import './components/progress/Progress.css';
 @import './components/entry/Entry.css';
 @import './components/table/Table.css';
 @import './components/list/List.css';

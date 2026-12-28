@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  separate Today/Week header buttons and a unified Entry-based sidebar task row.
+  implementing reusable filled progress beside non-expandable note entries.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,9 +28,16 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **Header/task-row correction source-reviewed; publication authorised, pending**. Clean
-  baseline `be01ec7c` matches the local origin tracking ref; no remote freshness
-  claim. Prior Daily Note/period controls are published, source-reviewed, untested.
+- Current phase: **Filled Progress implemented and source-reviewed; publication pending**.
+  Starting HEAD is `6264e258`, fetched and fast-forwarded from `4aab9dc9` while
+  retaining this ledger's uncommitted preview record. Preserve the user's newer
+  breadcrumb/cover/page-edge and floating-sidebar/window-tab commits `bf425d9d`
+  and `6264e258`. Header/task-row correction published as `4aab9dc9`, tree
+  `1c6a4cbb056ce55897a2a0eaeb9f162c51b873cf`, from `be01ec7c`. Connected GitHub
+  verified the exact 17-path staged tree, one commit ahead/zero behind, and
+  accepted an expected-head non-forced update. Shell fetch with the environment's
+  trusted CA bundle and local fast-forward succeeded; local/remote HEAD match
+  and the worktree was clean. No tests/builds ran; source reviewed only.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -224,8 +231,9 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** await the next authorised UI slice or scoped runtime observation.
-Daily Note heading and Today/Week controls are published without test execution. Creation form and view-page designs remain deferred. Task query source
+**Next action:** implement the approved reusable filled Progress, replace note
+disclosures with SidebarNoteEntry progress, source-review and push without tests.
+Creation form and view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
 completion-log proposal; do not ask that resolved question again. Shared engine
@@ -1270,5 +1278,89 @@ unverified at runtime. User now requests publication without tests. Connected
 GitHub confirms branch HEAD remains `be01ec7c`; shell fetch failed certificate
 validation. Publish through the connected writer, retaining certificate checks,
 the exact staged tree, a single parent and an expected-head non-forced update.
-Use [skip ci]; do not execute tests or builds. Next: publish and verify the remote
-commit/tree and local checkout, then record the result.
+Use [skip ci]; do not execute tests or builds. Published and synchronised as
+`4aab9dc9` as recorded above; no caret, Core, command or date semantics changed.
+
+## Non-expandable note entries and completion progress — 28 December 2026
+
+User requests removing per-note disclosure/inline task children from Tasks
+Notes and reusing SidebarNoteEntry, with trailing task completion progress.
+Selected count layout: indicator plus completed/total text (for example 2/5). User explicitly
+asks to see the icon and text using actual Clutter tokens **before implementation**.
+User subsequently approved the filled preview, requested a reusable component,
+12px text with an optically balanced circle, and authorised implementation/push.
+The preview stays response content outside Git, with illustrative values.
+Standing no-tests/builds instruction remains; publish with [skip ci].
+
+Evidence: task.list already supports all completion states by omitting its
+optional completed filter. useSidebarTasks currently requests completed:false
+for both Focus and Notes, so progress must not be inferred from those open-only
+rows. Reuse Core task.list, pagination/context, accepted-change refresh and
+taskNoteGroups rather than scanning note bodies or adding a stored counter.
+Keep Focus's incomplete-only membership and existing Notes membership (notes
+with open tasks). No new authorisation to retain completed-only notes is inferred;
+5/5 remains available in the reusable component, not a new sidebar membership.
+
+Read SidebarNoteEntry and NotesSidebarList callers, Entry, SidebarEntryActions,
+useMenuHandoff, useNoteIconPicker, task-query, useSidebarTasks, taskNoteGroups,
+TasksSidebarView, WorkspaceSidebar state and current tokens/theme values.
+SidebarNoteEntry currently requires a menu factory and has no trailing passthrough;
+reuse must support a plain navigation presentation without fabricating a menu.
+Retire note expansion state/keyboard branches with its live rendering when
+approved; keep section collapse, capped lists, note identity and opening.
+
+Latest preview correction: user rejects the hollow progress ring and supplies
+references showing an outer circle with an inner filled pie sector. Updated
+response preview to this filled sector, with an inset gap to the outer circle:
+16px data mark in the existing 20px slot, shared 1.2px outer stroke, 4px count
+gap, 12px/16px caption typography, tertiary count and accent progress. A 2/5
+sector fills 40% of the inner disc; 5/5 is fully filled. Uses current repository
+token/theme values; no token or live component changes. Preview source:
+`/workspace/clutter-task-completion-filled-preview.html` (response content only).
+Implementation sizing: --space-14 (14px) circle beside --text-ui-caption (12px)
+with --lh-ui-caption (16px) and --space-4 gap. Preserve shared --icon-stroke,
+theme-aware accent fill and tertiary caption; no token edits.
+
+| Surface | Existing owner / authorised change | Review / outstanding check |
+| --- | --- | --- |
+| Reusable progress | New components/progress/Progress with generic value/max/label | Filled SVG sector is a data mark; shared token CSS and production stories for zero/partial/full/clamped values. All execution unrun. |
+| Notes rows | SidebarNoteEntry, optional menu-free rendering and trailing slot | Preserve existing menu/icon-picker callers; no fabricated menu or new interaction handler. Remove note disclosure/child tasks/navigation/state. |
+| Counts | Core task.list all states plus existing taskNoteGroups | Omit completed filter for Notes; count accepted rows after all pages settle. Focus keeps incomplete filter; no body scan, write, schema or stored counter. |
+| Verification / publication | Existing stories/specs, docs and ledger | Source/diff review, preserve latest remote head, non-forced push with [skip ci]; no tests/builds/lint/typecheck/boundary/browser/native execution. |
+
+Implemented Progress as a generic stateless value/max/label component in the
+existing shared components package. The 14px data mark uses the approved outer
+circle/inset filled sector and shared 1.2px stroke; text is the actual 12px caption
+token, 16px line and 4px gap. It handles empty, partial, full, bounded and non-finite
+values with appropriate names/value semantics. App.css registers its token-only
+styles. No dependency, feature/native import, timer, stored counter or write.
+
+Tasks Notes now reuses SidebarNoteEntry with Progress in its persistent trailing
+slot, note identity and direct opening. SidebarNoteEntry has one presentation
+and separate optional menu composition: existing Notes menu/picker callbacks,
+anchor refs and handoff path remain unchanged; plain navigation mounts neither.
+Removed per-note leading caret, inline task children, hierarchy handlers,
+navigation identities and expansion state. Both section collapse and capped lists
+remain. Notes query all completion states through the same Core task.list;
+transient groups retain only completed/total counts and still omit completed-only
+notes/Inbox. Focus's incomplete query, live titles, task Entry and Core commands
+are unchanged. Recurring tasks remain counted by current accepted completion state,
+not a new completed-occurrence history. Sample fixtures use the production grouping.
+
+Updated durable architecture/UX text and existing sidebar contracts/stories;
+added a production Progress story. Unrun contracts cover 2/5 to 3/5 updates,
+membership, no disclosure/children, count pagination, read failure/revalidation,
+Focus completion/opening, capped rows, 12px/14px computed sizing and hover stability
+in both themes. Corrected the existing pointer spec's obsolete 28px task-row
+expectation to the existing 30px Entry --height-lg token; no row-height token changed.
+
+Final source review inspected the full touched source/CSS/stories/specs, shared
+Entry/SidebarNoteEntry/AppIcon/Checkbox/ShowMore and their production callers,
+menu/picker and roving-focus owners, stylesheet delivery, retired-reference
+search and package directions. No Core, schema, CLI/MCP, editor, document/history,
+tokens/themes or unrelated native/chrome changes. git diff --check passes.
+No tests/build/lint/typecheck/boundary/browser/native execution; all new/updated
+contracts are UNRUN. Source review is not runtime or accessibility qualification.
+Latest fetch confirms HEAD and origin remain `6264e258`; preserve both newer
+user commits. Next: publish the exact reviewed tree with a single parent,
+expected-head non-forced update and [skip ci], then synchronise the checkout.

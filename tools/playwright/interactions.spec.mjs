@@ -324,10 +324,29 @@ for (const theme of ['light', 'dark']) {
     expect(checkBounds.x + checkBounds.width).toBeLessThanOrEqual(openBounds.x + openBounds.width);
     expect(checkBounds.y).toBeGreaterThanOrEqual(openBounds.y);
     expect(checkBounds.y + checkBounds.height).toBeLessThanOrEqual(openBounds.y + openBounds.height);
-    expect(openBounds.height).toBe(28);
+    expect(openBounds.height).toBe(30); // Entry's existing --height-lg token.
     await checkbox.click();
     await expect(row).toHaveCount(0);
     await expect(page.getByText('Opened task: sample-review')).toBeVisible();
+  });
+  test('note completion uses caption-sized filled progress and stays visible on hover in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'features-tasks-sidebar--ready', { theme })).toEqual([]);
+    const note = page.locator('[data-note-id="sample-note"]');
+    const progress = note.getByRole('progressbar');
+    await expect(note.locator('.tree-entry-leading__caret')).toHaveCount(0);
+    await expect(progress).toHaveText('3/5'); // The story completes one task.
+    await expect(progress).toHaveCSS('font-size', '12px');
+    await expect(progress).toHaveCSS('line-height', '16px');
+    await expect(progress).toHaveCSS('gap', '4px');
+    await expect(progress.locator('svg')).toHaveCSS('width', '14px');
+    await expect(progress.locator('svg')).toHaveCSS('height', '14px');
+    await expect(progress.locator('path.progress__value')).toHaveCount(1);
+    const bounds = await progress.boundingBox();
+    await note.hover(); await settled(page);
+    await expect(progress).toBeVisible();
+    await expect(progress.locator('..')).toHaveCSS('opacity', '1');
+    expect(await progress.boundingBox()).toEqual(bounds);
+    await expect(note.locator('.entry__leading > .app-icon')).toHaveCSS('opacity', '1');
   });
 }
 

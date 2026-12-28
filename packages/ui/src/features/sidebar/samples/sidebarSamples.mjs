@@ -1,6 +1,7 @@
 import { addMonthsClamped } from '../../../components/calendar/dates/calendarMath.ts';
 import { addDays } from '../../../components/calendar/dates/math.ts';
 import { toISODate } from '../../../components/calendar/dates/toISODate.ts';
+import { taskNoteGroups } from '../tasks/taskNoteGroups.mjs';
 
 const note = (id, title, emoji) => ({ id, title, emoji });
 const kickoff = note('sample-kickoff', 'Project kickoff', '🍊');
@@ -144,7 +145,10 @@ export function createSampleTaskSidebar(today) {
   const review = row('sample-review', 'Review navigation', { type: 'date', date: today });
   const proposal = row('sample-proposal', 'Send proposal', { type: 'date', date: addDays(today, -1) }, true);
   proposal.task = { ...proposal.task, noteId: null, blockId: null };
-  return { notes: { status: 'ready', rows: [{ pageId: 'sample-note', title: 'Product review', icon: { type: 'emoji', emoji: '🍊' },
-      tasks: [review, row('sample-empty', 'Update empty states'), row('sample-spacing', 'Check spacing', { type: 'date', date: addDays(today, 1) })] }] },
+  const completed = [row('sample-done-1', 'Define scope'), row('sample-done-2', 'Gather feedback')]
+    .map(task => ({ ...task, task: { ...task.task, completed: true } }));
+  const noteTasks = [review, row('sample-empty', 'Update empty states'), row('sample-spacing', 'Check spacing', { type: 'date', date: addDays(today, 1) }), ...completed];
+  return { notes: { status: 'ready', rows: taskNoteGroups(noteTasks,
+      [{ pageId: 'sample-note', title: 'Product review' }], [{ pageId: 'sample-note', icon: { type: 'emoji', emoji: '🍊' } }]) },
     focusTasks: { status: 'ready', rows: [proposal, review] } };
 }

@@ -1,0 +1,33 @@
+.progress {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--space-4);
+  color: var(--foreground-tertiary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.progress__circle {
+  width: var(--space-14);
+  height: var(--space-14);
+  flex-shrink: 0;
+  fill: none;
+}
+
+.progress__circle[data-started] {
+  color: var(--accent);
+}
+
+.progress__outline {
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  vector-effect: non-scaling-stroke;
+}
+
+.progress__value {
+  fill: currentColor;
+}

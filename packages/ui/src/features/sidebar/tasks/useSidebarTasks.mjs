@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** Read transport only: Core owns membership, date facts and accepted task values. */
-export async function readSidebarTasks(client, spaceId, filter, context, isCurrent = () => true) {
+export async function readSidebarTasks(client, spaceId, filter, context, isCurrent = () => true, { includeCompleted = false } = {}) {
   const rows = [];
   let afterId;
   do {
     const reply = await client.execute({ apiVersion: 1, method: 'task.list', spaceId,
-      filter, completed: false, limit: 100, ...context, ...(afterId ? { afterId } : {}) });
+      filter, ...(!includeCompleted ? { completed: false } : {}), limit: 100, ...context, ...(afterId ? { afterId } : {}) });
     if (!isCurrent()) return undefined;
     if (!reply.ok) throw Error('Could not load tasks.');
     rows.push(...reply.value.tasks);
@@ -32,7 +32,7 @@ export function useSidebarTasks({ workspace, pages, pageMetadata, now, timeZone 
       // accepted rows) visible until the replacement read actually settles.
       setState(previous => ({ ...previous, [section]: previous[section]?.key === key && previous[section].status === 'ready'
         ? previous[section] : { key, status: 'loading', rows: [] } }));
-      readSidebarTasks(client, spaceId, filter, context, () => current).then(rows => {
+      readSidebarTasks(client, spaceId, filter, context, () => current, { includeCompleted: section === 'notes' }).then(rows => {
         if (current) setState(previous => ({ ...previous, [section]: { key, status: 'ready', rows } }));
       }).catch(error => {
         if (current) setState(previous => ({ ...previous, [section]: { key, status: 'error', rows: [], error: error.message } }));

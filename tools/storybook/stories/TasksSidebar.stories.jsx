@@ -7,7 +7,7 @@ export default { title: 'Features/Tasks sidebar' };
 const now = new Date('2026-03-14T12:00:00.000Z');
 function Example({ status = 'ready', empty = false }) {
   const [data, setData] = useState(() => createSampleTaskSidebar('2026-03-14'));
-  const [state, setState] = useState({ collapsed: {}, showAll: {}, expanded: {} });
+  const [state, setState] = useState({ collapsed: {}, showAll: {} });
   const [opened, setOpened] = useState('');
   const [selectedViewId, setView] = useState('task-today');
   const read = key => ({ ...data[key], status, error: status === 'error' ? 'Could not load tasks.' : undefined,
@@ -18,7 +18,8 @@ function Example({ status = 'ready', empty = false }) {
       onOpenNote={note => setOpened(`Opened note: ${note.pageId}`)}
       onOpen={task => setOpened(`Opened task: ${task.pageId}`)} onRefresh={() => {}}
       onComplete={task => setData(value => ({ ...value,
-        notes: { ...value.notes, rows: value.notes.rows.map(note => ({ ...note, tasks: note.tasks.filter(row => row.pageId !== task.pageId) })).filter(note => note.tasks.length) },
+        notes: { ...value.notes, rows: value.notes.rows.map(note => note.pageId === task.task.noteId
+          ? { ...note, completed: note.completed + 1 } : note).filter(note => note.completed < note.total) },
         focusTasks: { ...value.focusTasks, rows: value.focusTasks.rows.filter(row => row.pageId !== task.pageId) } }))} />
     <span role="status">{opened || 'No task opened'}</span>
   </div>;
@@ -40,11 +41,11 @@ export const Ready = {
     expect(focus).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(canvas.getByRole('button', { name: 'Product review' }));
     expect(canvas.getByText('Opened note: sample-note')).toBeVisible();
-    expect(canvasElement.querySelector('[data-note-tasks]')).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: 'Expand Product review' }));
-    expect(canvasElement.querySelector('[data-note-id="sample-note"] .entry__leading .tree-entry-leading__caret')).not.toBeNull();
-    expect(canvas.getByText('Opened note: sample-note')).toBeVisible();
-    expect(canvas.getAllByRole('checkbox', { name: 'Complete task: Review navigation' })).toHaveLength(2);
+    expect(canvasElement.querySelector('[data-note-tasks], [data-note-id] .tree-entry-leading__caret')).toBeNull();
+    const progress = canvas.getByRole('progressbar', { name: 'Tasks completed in Product review' });
+    expect(progress.closest('.entry__meta')).not.toBeNull();
+    expect(progress).toHaveTextContent('2/5');
+    expect(canvas.getAllByRole('checkbox', { name: 'Complete task: Review navigation' })).toHaveLength(1);
     const title = canvas.getAllByRole('button', { name: 'Review navigation' })[0];
     expect(title).toHaveClass('entry', 'sidebar-task-entry');
     expect(title.querySelector('.entry__leading > .checkbox')).not.toBeNull();
@@ -58,6 +59,7 @@ export const Ready = {
     const checkbox = canvas.getAllByRole('checkbox', { name: 'Complete task: Review navigation' })[0];
     checkbox.focus(); await userEvent.keyboard(' ');
     await waitFor(() => expect(canvas.queryAllByRole('checkbox', { name: 'Complete task: Review navigation' })).toHaveLength(0));
+    expect(progress).toHaveTextContent('3/5');
     expect(canvas.getByText('Opened task: sample-review')).toBeVisible();
     expect(document.activeElement).not.toBe(document.body);
   },

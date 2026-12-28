@@ -1,16 +1,14 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { useRovingNavigation } from '../../../interaction/useRovingNavigation';
-import { navigateTreeRow } from '../../../interaction/navigateTreeRow';
-import { TreeEntryLeading } from '../../../components/entry/TreeEntryLeading.jsx';
 import { useDateClock } from '../../../components/calendar/dates/dateClock.mjs';
 import { EmptyEntry } from '../../../components/entry/EmptyEntry.jsx';
 import { Entry } from '../../../components/entry/Entry.jsx';
 import { ShowMoreEntry } from '../../../components/entry/ShowMoreEntry.jsx';
 import { InlineMessage } from '../../../components/inline-message/InlineMessage.jsx';
 import { AppIcon } from '../../../components/icon/AppIcon.jsx';
-import { IdentityImageContext } from '../../../components/icon/IdentityImageContext';
-import { useResourceIconSource } from '../../../components/icon/useResourceIconSource';
+import { Progress } from '../../../components/progress/Progress.jsx';
 import { SidebarNavigation } from '../SidebarNavigation';
+import { SidebarNoteEntry } from '../SidebarNoteEntry.jsx';
 import { SidebarTaskEntry } from '../SidebarTaskEntry.jsx';
 import { SidebarSection } from '../SidebarSection';
 import { SidebarView } from '../SidebarView';
@@ -26,55 +24,30 @@ const shortcuts = [
 ];
 const groupLimit = 10;
 
-function NoteLeading({ note, expanded, onExpandToggle, disabled }) {
-  const image = useResourceIconSource(note.icon, { kind: 'page-icon', pageId: note.pageId });
-  return <IdentityImageContext.Provider value={() => image}>
-    <TreeEntryLeading icon={note.role === 'daily-note' ? 'calendarToday' : 'note'}
-      noteId={note.pageId} day={note.day ? Number(note.day.slice(-2)) : undefined}
-      emoji={note.icon?.emoji} iconImage={note.icon?.hash ?? note.icon?.src}
-      itemType={note.title} caretNavigationId={`caret:note:${note.pageId}`}
-      isExpanded={expanded} onExpandToggle={onExpandToggle} disabled={disabled} />
-  </IdentityImageContext.Provider>;
-}
-
 export function TasksSidebarView({ notes, focusTasks, now, state, setState,
   selectedPageId, selectedViewId, onOpenView, onOpenNote, onOpen, onComplete, onRefresh, isBusy = () => false,
   disabled = false, unavailable = false, actionError }) {
   const capRows = (rows, id) => ({ rows: state.showAll[id] ? rows : rows.slice(0, groupLimit),
     hiddenCount: Math.max(0, rows.length - groupLimit), showAll: state.showAll[id] === true, capId: `cap:${id}` });
   const toggleLimit = id => setState(value => ({ ...value, showAll: { ...value.showAll, [id]: !value.showAll[id] } }));
-  const toggleNote = id => setState(value => ({ ...value, expanded: { ...value.expanded, [id]: !value.expanded?.[id] } }));
   const taskIds = (rows, id) => rows.map(task => `${id}:${task.pageId}`);
   const sections = [
     { id: 'focus', title: 'Focus', read: focusTasks,
       ...capRows([...(focusTasks?.rows ?? [])].sort((a, b) => Number(b.overdue) - Number(a.overdue)), 'focus') },
     { id: 'notes', title: 'Notes', read: notes, ...capRows(notes?.rows ?? [], 'notes') },
   ].map(section => ({ ...section, expanded: !state.collapsed[section.id] }));
-  const ids = [], hierarchy = new Map();
+  const ids = [];
   for (const section of sections) {
     if (!section.expanded) continue;
     if (section.id === 'focus') ids.push(...taskIds(section.rows, 'focus'));
-    else for (const note of section.rows) {
-      const rowId = `note:${note.pageId}`, caretId = `caret:${rowId}`;
-      const expanded = state.expanded?.[note.pageId] === true;
-      const children = capRows(note.tasks, rowId);
-      const childIds = [...taskIds(children.rows, rowId), ...(children.hiddenCount ? [children.capId] : [])];
-      ids.push(rowId, caretId, ...(expanded ? childIds : []));
-      const branch = { parentId: null, childIds, expanded, toggle: () => toggleNote(note.pageId) };
-      hierarchy.set(rowId, branch); hierarchy.set(caretId, branch);
-      for (const id of childIds) hierarchy.set(id, { parentId: rowId, childIds: [], expanded: false, toggle: () => {} });
-    }
+    else ids.push(...section.rows.map(note => `note:${note.pageId}`));
     if (section.hiddenCount) ids.push(section.capId);
   }
   const rowNavigation = useRovingNavigation(ids, '', 'vertical', {
     rowControls: true, recoverFocus: { enabled: () => true },
-    onHierarchyKey(id, key, focus) {
-      const row = hierarchy.get(id);
-      if (row) navigateTreeRow({ ...row, key, focus });
-    },
   });
-  const renderTask = (task, sectionId, level = 0) => <SidebarTaskEntry key={task.pageId} task={task} navigationId={`${sectionId}:${task.pageId}`}
-    level={level} now={now} selected={selectedPageId === task.pageId} onOpen={onOpen} onComplete={onComplete}
+  const renderTask = task => <SidebarTaskEntry key={task.pageId} task={task} navigationId={`focus:${task.pageId}`}
+    now={now} selected={selectedPageId === task.pageId} onOpen={onOpen} onComplete={onComplete}
     isBusy={isBusy(task.pageId)} disabled={disabled} />;
   const renderMore = (id, cap, level) => cap.hiddenCount > 0 && <ShowMoreEntry navigationId={cap.capId}
     hiddenCount={cap.hiddenCount} isExpanded={cap.showAll} level={level} onToggle={() => toggleLimit(id)} />;
@@ -94,22 +67,14 @@ export function TasksSidebarView({ notes, focusTasks, now, state, setState,
           <Entry onClick={onRefresh}>Retry loading tasks</Entry></> : <>
           {section.rows.length === 0 && <EmptyEntry>{section.read?.status !== 'ready' ? 'Loading tasks…'
             : section.id === 'notes' ? 'No notes with open tasks' : 'You’re all clear for today'}</EmptyEntry>}
-          {section.id === 'focus' ? section.rows.map(task => renderTask(task, 'focus')) : section.rows.map(note => {
-            const rowId = `note:${note.pageId}`, expanded = state.expanded?.[note.pageId] === true;
-            const children = capRows(note.tasks, rowId);
-            return <React.Fragment key={note.pageId}>
-              <Entry data-note-id={note.pageId} navigationId={rowId}
-                leading={<NoteLeading note={note} expanded={expanded} disabled={disabled} onExpandToggle={() => toggleNote(note.pageId)} />}
-                selected={selectedPageId === note.pageId}
-                disabled={disabled || !onOpenNote} onClick={onOpenNote ? () => onOpenNote(note) : undefined}>
-                <span className="sidebar__note-title" title={note.title}>{note.title}</span>
-              </Entry>
-              {expanded && <div data-note-tasks={note.pageId}>
-                {children.rows.map(task => renderTask(task, rowId, 1))}
-                {renderMore(rowId, children, 1)}
-              </div>}
-            </React.Fragment>;
-          })}
+          {section.id === 'focus' ? section.rows.map(renderTask) : section.rows.map(note => (
+            <SidebarNoteEntry key={note.pageId} item={note} data-note-id={note.pageId} navigationId={`note:${note.pageId}`}
+              selected={selectedPageId === note.pageId} disabled={disabled || !onOpenNote}
+              aria-description={`${note.completed} of ${note.total} tasks completed`}
+              onSelect={onOpenNote ? () => onOpenNote(note) : undefined}
+              hideTrailingOnHover={false}
+              trailing={<Progress value={note.completed} max={note.total} label={`Tasks completed in ${note.title}`} />} />
+          ))}
           {renderMore(section.id, section)}
         </>}
       </SidebarSection>)}
@@ -131,7 +96,7 @@ export function LiveTasksSidebarView({ workspace, pages, pageMetadata, selectedP
     const summary = page && page.sequence >= task.sequence ? { ...task, title: page.title } : task;
     return workspace.presentPageSummary(summary);
   };
-  const notes = { ...reads.notes, rows: taskNoteGroups(reads.notes.rows.map(present), pages, pageMetadata, now) };
+  const notes = { ...reads.notes, rows: taskNoteGroups(reads.notes.rows, pages, pageMetadata, now) };
   const focusTasks = { ...reads.focus, rows: reads.focus.rows.map(present) };
   const [actionError, setActionError] = useState(null);
   function run(task, change) {

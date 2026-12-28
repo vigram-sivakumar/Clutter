@@ -430,26 +430,43 @@ paging reads without rescheduling anything. Identity-keyset pagination defaults
 to50 and caps at100, with per-row revisions rather than a historical snapshot
 across requests. Sidebar display order and Today section layout remain UI work.
 
-The Tasks sidebar reads open tasks through this same all/Focus catalogue. Its
-transient Notes groups join task.noteId to the existing page/metadata projections,
+The Tasks sidebar reads tasks through this same all/Focus catalogue. Notes reads
+omit the optional completed filter so completed/total progress uses both states
+from the same paged projection; Focus retains completed:false. The transient
+Notes groups join task.noteId to the existing page/metadata projections,
 exclude Inbox placement and use the shared name sorter/date presentation. They
 do not depend on the active page. Note opening stays with WindowWorkspace; task
 completion/conversion stays with the retained EditorWorkspace command queue.
-The note's TreeEntryLeading disclosure replaces its leading identity on hover/focus,
-matching Folder. It stops row activation and retains note/Daily Note identities;
-the row and its named caret delegate hierarchy keys and focus to existing
-shared navigation; no new body, membership index or semantic history owner.
+Notes render the existing SidebarNoteEntry without a per-note disclosure or
+inline task children. It retains note/Daily Note identities and opens the note;
+its trailing slot holds shared Progress with completed/total counts. Groups keep
+only transient counts, not child rows or body copies, and retain the existing
+open-task membership rule: completed-only notes leave the section. Note expansion
+state, caret identities and hierarchy handlers are retired from this sidebar.
+SidebarNoteEntry shares one presentation between plain navigation and its
+existing menu-enabled callers; absent menus do not mount a fabricated menu/picker.
 Revalidation preserves a successful read, including an empty Focus, until its
 replacement settles; it does not render another initial-loading state on each
 save hint. Rows decorate their Core query titles with WindowWorkspace's existing
 live title presentation without changing query heads, ownership or due facts.
 
-Focus and expanded-note tasks use the feature-owned SidebarTaskEntry, composed
+Focus tasks use the feature-owned SidebarTaskEntry, composed
 from one Entry with a leading Checkbox and trailing due label. Entry owns the
 entire row's layout, indentation, hover/selection and activation. Its shared
 nested-control guard leaves completion to Checkbox; row controls inherit the
 row's sequential eligibility and focus recovery rather than adding a second
 task navigation identity. The feature supplies existing Core-backed callbacks.
+
+`components/progress/Progress` owns a stateless filled pie data mark and the
+value/max caption. It takes generic numeric value/max and an accessible label,
+clamps out-of-range/non-finite input, and renders empty/full states without an
+invalid arc or zero-range ARIA progressbar. It has no feature/native dependency,
+task semantics, timers, stored counters or writes. Token CSS pairs the 14px mark
+with 12px caption text on a 16px line, 4px gap and shared icon stroke; the sector
+and its inset outer circle use the existing accent and tertiary text palette.
+App.css owns its stylesheet registration. Its production story covers empty,
+partial, half, full and bounded values; the existing sidebar spec covers placement,
+hover visibility and computed sizing. Execution status belongs in the task ledger.
 
 ## Shared recurrence calculation
 
