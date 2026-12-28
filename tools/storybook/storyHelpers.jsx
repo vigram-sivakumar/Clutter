@@ -50,13 +50,16 @@ export function EditorStage({ sample, readOnly = false, selected = false, width 
   const target = useRef(null);
   const [state, setState] = useState('loading');
   const [error, setError] = useState('');
+  const [opened, setOpened] = useState('');
   useLayoutEffect(() => {
     let current = true;
     setState('loading');
     setError('');
+    setOpened('');
     const preview = mountEditorPreview(target.current, {
       sample, readOnly, selected,
       onStatus: (message) => { if (current) setError(message); },
+      onOpen: (taskId) => { if (current) setOpened('Requested preview task: ' + taskId); },
     });
     preview.ready.then(() => {
       if (current) setState('ready');
@@ -69,9 +72,11 @@ export function EditorStage({ sample, readOnly = false, selected = false, width 
     <section aria-label="Editor preview" data-editor-preview={state}
       style={{ width: '100%', maxWidth: width, padding: 'var(--space-32)', boxSizing: 'border-box' }}>
       <p style={label}>Local preview — edits are not saved to a Space.</p>
+      {sample.tasks && <p style={label}>Task controls use sample state. Opening a task reports its ID here.</p>}
       <div ref={target} className="editor-content" data-block-selection-canvas="" />
       {state === 'loading' && <span role="status">Preparing editor…</span>}
       {error && <InlineMessage>{error}</InlineMessage>}
+      {opened && <output aria-live="polite" style={label}>{opened}</output>}
     </section>
   );
 }

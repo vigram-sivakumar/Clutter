@@ -1,5 +1,6 @@
 // Synthetic document inputs, not rendered copies of editor blocks or accepted Space data.
 import { pageContent } from '@clutter/editor/browser';
+import { initialInboxTaskState } from '@clutter/core';
 
 const paragraph = (text, attrs = {}, content) => ({
   type: 'paragraph',
@@ -31,4 +32,37 @@ export const paragraphSamples = Object.freeze({
     paragraph('Plan the orchard.'),
     paragraph('Choose the fruit trees.', { blockId: 'preview-next' }),
   ]),
+});
+
+const taskSample = ({ text = 'Pick the apples.', state = {}, mode = 'ready', indented = false } = {}) => {
+  const blockId = 'preview-task';
+  const pageId = 'preview-task-page';
+  const before = indented ? [paragraph('Orchard jobs', { blockId: 'preview-parent' })] : [];
+  return {
+    ...sample([...before, {
+      type: 'task_block',
+      attrs: { blockId, taskId: pageId, indent: indented ? 1 : 0, parentId: indented ? 'preview-parent' : null },
+    }]),
+    blockId,
+    tasks: {
+      [pageId]: {
+        content: pageContent(text).value,
+        state: { ...initialInboxTaskState(), noteId: 'preview-note', blockId, pageEnabled: false, ...state },
+        mode,
+      },
+    },
+  };
+};
+
+export const taskSamples = Object.freeze({
+  filled: taskSample(),
+  empty: taskSample({ text: '' }),
+  completed: taskSample({ state: { completed: true } }),
+  page: taskSample({ state: { pageEnabled: true } }),
+  wrapped: taskSample({ text: 'Pick the apples, sort the pears and leave the ripe plums in a basket beside the orchard gate.' }),
+  indented: taskSample({ indented: true }),
+  busy: taskSample({ mode: 'busy' }),
+  loading: taskSample({ mode: 'loading' }),
+  retry: taskSample({ mode: 'retry' }),
+  inactive: taskSample({ state: { active: false } }),
 });

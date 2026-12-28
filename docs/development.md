@@ -173,6 +173,16 @@ read-only and narrow-width states. The Reorderable story exposes actual gutter
 hover, selection and dragging for the existing real-pointer interaction spec.
 The toolbar changes the theme; story controls change the sample, width and modes.
 
+Task uses the production task NodeView and a real nested task-title replica,
+with filled, empty, completed, page-link, wrapped, indented, selected, busy,
+loading, retry, inactive and read-only samples. Completion/conversion callbacks
+change controlled preview metadata and opening reports an ID; these are not
+Core operations or persistence tests. Titles use the real PM/Y history and the
+note's shared ordered-history object. The fixture retains title replicas across
+view removal until disposal; it does not recreate content on ordinary edits.
+New task creation, saved title settlement, recurrence, conflict and navigation
+flows must still be verified through the existing app/Core/CLI/MCP paths.
+
 `editorSamples.mjs` contains synthetic document inputs. `editorPreview.mjs` seeds
 an initial Y document with the library conversion and shared root prefix, then
 uses the production browser codec/replica. The fixture is local and disposable;

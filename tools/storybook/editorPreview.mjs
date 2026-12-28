@@ -3,7 +3,7 @@ import { prosemirrorToYXmlFragment } from 'y-prosemirror';
 import { sha256, toBase64 } from '@clutter/core';
 import { pageRootPrefix } from '../../packages/core/src/root-envelope.ts';
 import {
-  browserCodec, createEditorReplica, noteSchema, taskSchema, selectBodyBlocks,
+  browserCodec, createEditorReplica, noteSchema, taskSchema, selectBodyBlocks, OrderedHistory,
 } from '@clutter/editor/browser';
 import { renderSlashMenu } from '../../packages/ui/src/slash-menu.mjs';
 import { renderFormattingToolbar } from '../../packages/ui/src/formatting-toolbar.mjs';
@@ -34,9 +34,102 @@ export async function editorSampleRoot(content, { pageId = 'preview-note', kind 
   }
 }
 
+// The real NodeView's host interface over controlled sample metadata. This adapter
+// does not implement task commands, saving, recurrence or accepted-state history.
+// Title text remains in real replicas, retained until the entire fixture is disposed.
+function taskPreviewBindings(samples, readOnly, orderedHistory) {
+  let disposed = false;
+  const entries = new Map();
+  const pending = new Set();
+  const attempts = new Set();
+  return {
+    async attach({ taskId, target, render, action }) {
+      const sample = samples[taskId];
+      if (!sample || disposed) throw Error('Task is unavailable in this preview.');
+      if (sample.mode === 'loading') {
+        await new Promise((_resolve, reject) => pending.add(reject));
+      }
+      if (sample.mode === 'retry' && !attempts.has(taskId)) {
+        attempts.add(taskId);
+        throw Error('Preview attachment failure.');
+      }
+      let entry = entries.get(taskId);
+      if (!entry) {
+        entry = { state: { ...sample.state }, renderers: new Set(), views: new Map() };
+        entries.set(taskId, entry);
+        entry.editable = () => !disposed && !readOnly && entry.state.active &&
+          !entry.state.pageEnabled && sample.mode !== 'busy';
+        entry.publish = (projection) => {
+          const snapshot = { ...projection, task: entry.state };
+          for (const listener of entry.renderers) listener(snapshot);
+        };
+        entry.ready = editorSampleRoot(sample.content, { pageId: taskId, kind: 'task', task: sample.state })
+          .then((root) => {
+            if (disposed) return;
+            entry.replica = createEditorReplica(root, () => {}, () => crypto.randomUUID(), {
+              codec: browserCodec,
+              orderedHistory,
+              canEdit: entry.editable,
+              canRunHistory: () => !disposed && !readOnly,
+              inlineTitle: (view, next) => entry.views.get(view)?.(view, next),
+              onProjection: entry.publish,
+            });
+          });
+      }
+      await entry.ready;
+      if (disposed || !target.isConnected) throw Error('Preview was disposed.');
+      const view = entry.replica.mount(target);
+      view.dom.setAttribute('role', 'textbox');
+      view.dom.setAttribute('aria-readonly', String(!entry.editable()));
+      entry.views.set(view, action);
+      entry.renderers.add(render);
+      render({ ...entry.replica.projection(), task: entry.state });
+      let released = false;
+      return {
+        focus: () => view.focus(),
+        busy: () => disposed || readOnly || sample.mode === 'busy',
+        needsRetry: () => false,
+        async update(patch) {
+          if (disposed || released || readOnly || sample.mode === 'busy') return false;
+          // Illustrative controlled inputs only; production uses Core task.update.
+          if (patch?.completed !== undefined)
+            entry.state = { ...entry.state, completed: patch.completed };
+          if (patch?.convert === 'page') entry.state = { ...entry.state, pageEnabled: true };
+          for (const current of entry.views.keys()) {
+            current.setProps({});
+            current.dom.setAttribute('aria-readonly', String(!entry.editable()));
+          }
+          entry.publish(entry.replica.projection());
+          return true;
+        },
+        // No save takes place in a story; retain the real title/parent interaction.
+        async afterTitleSaved(next) { if (!released && entry.editable()) next(); },
+        destroy() {
+          if (released) return;
+          released = true;
+          entry.renderers.delete(render);
+          entry.views.delete(view);
+          view.destroy();
+        },
+      };
+    },
+    destroy() {
+      disposed = true;
+      for (const reject of pending) reject(Error('Preview was disposed.'));
+      pending.clear();
+      for (const entry of entries.values()) entry.replica?.destroy();
+      entries.clear();
+    },
+  };
+}
+
 /** Mount the actual editable replica and shared controls into a story-owned host. */
-export function mountEditorPreview(target, { sample, readOnly = false, selected = false, onStatus = () => {} }) {
+export function mountEditorPreview(target, {
+  sample, readOnly = false, selected = false, onStatus = () => {}, onOpen = () => {},
+}) {
   let disposed = false, replica, view;
+  const orderedHistory = sample.tasks ? new OrderedHistory() : undefined;
+  const tasks = sample.tasks ? taskPreviewBindings(sample.tasks, readOnly, orderedHistory) : undefined;
   const surface = target.ownerDocument.createElement('div');
   surface.className = 'editor-surface';
   surface.style.width = '100%';
@@ -44,6 +137,7 @@ export function mountEditorPreview(target, { sample, readOnly = false, selected 
   const destroy = () => {
     disposed = true;
     replica?.destroy();
+    tasks?.destroy();
     surface.remove();
   };
   const ready = editorSampleRoot(sample.content).then((root) => {
@@ -52,16 +146,20 @@ export function mountEditorPreview(target, { sample, readOnly = false, selected 
       codec: browserCodec,
       canEdit: () => !readOnly,
       canRunHistory: () => !readOnly,
+      orderedHistory,
       hideTitle: () => true,
       renderSlashMenu,
       renderFormattingToolbar,
       onInsertionError: onStatus,
+      ...(tasks ? { attachTask: (options) => tasks.attach(options), openTask: onOpen } : {}),
     });
     view = replica.mount(surface);
-    view.dom.setAttribute('role', 'textbox');
-    view.dom.setAttribute('aria-label', 'Paragraph editor');
-    view.dom.setAttribute('aria-multiline', 'true');
-    view.dom.setAttribute('aria-readonly', String(readOnly));
+    view.dom.setAttribute('role', tasks ? 'group' : 'textbox');
+    view.dom.setAttribute('aria-label', tasks ? 'Task block editor' : 'Paragraph editor');
+    if (!tasks) {
+      view.dom.setAttribute('aria-multiline', 'true');
+      view.dom.setAttribute('aria-readonly', String(readOnly));
+    }
     if (selected) view.dispatch(selectBodyBlocks(view.state, [sample.blockId]));
     return view;
   }).catch((error) => {

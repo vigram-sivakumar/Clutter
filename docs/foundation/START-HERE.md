@@ -242,8 +242,9 @@ before adding components or menu actions.
 
 ## Implemented editor and workspace
 
-- The initial Editor/Paragraph Storybook catalogue uses the production replica,
-  styles and external handles, with synthetic disposable documents. Its new
+- The initial Editor/Paragraph and Editor/Task Storybook catalogue uses production
+  replicas, task NodeView, styles and external handles, with synthetic disposable
+  documents and explicitly controlled task sample metadata. Its new
   play and real-pointer contracts are unrun under the user's no-tests/builds
   instruction; source review alone does not qualify visual/input behaviour.
 

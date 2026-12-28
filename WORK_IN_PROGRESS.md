@@ -18,8 +18,13 @@ Permanent authorities remain the existing architecture, product and UX documents
 - Current user scope: implement the proposed initial editor catalogue/common
   contract with Paragraph and Task, keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
-  checks will run. No merge, dependency or unrelated editor redesign is implied.
-- Phase: **step 1 implemented and source-reviewed — publishing Paragraph catalogue**.
+  checks will run. No merge, new library or unrelated editor redesign is implied.
+- Phase: **step 1 published; step 2 implemented/source-reviewed — publishing Task catalogue**.
+  Paragraph source `6f94a4c3498f7e635974dc21e342c2394f33a63a`, tree
+  `04f6b8bdabefafece8348c93f4fd34557bcde03e`, preserves concurrent `dc3ffd0b`.
+  Exact 10-path/tree compare and expected-head non-forced publication succeeded;
+  fetched/fast-forwarded cleanly. No tests/builds or runtime checks ran.
+  Step 2 starts from that clean published commit; no other source work was present.
   Existing editor functionality remains implemented at its previously recorded
   scope; this decision is not a fresh runtime or native acceptance.
 - This compact handover replaces repeated plans, stale HEAD/next-action claims
@@ -40,7 +45,7 @@ Permanent authorities remain the existing architecture, product and UX documents
 | Sample seeding | Storybook-only synthetic PM/Y documents, canonical schemas, root prefix and browser codec; no backend imports or private data | Source-review root shape, disposal, remount and async cancellation. |
 | Editable preview | Actual createEditorReplica, insertion/formatting adapters and external handles | Stories/play contracts and existing real-pointer spec extended, all UNRUN. No copied editable HTML/CSS or alternative selection/history. |
 | Task states | Actual taskBlockView via existing attach/open callbacks and real nested title replica | Static/controlled sample metadata only; no saved-data, Core/CLI/MCP or persistence qualification claimed. |
-| Packaging | Existing Storybook discovery, App.css and helpers; no new package/dependency | Source-review imports and existing catalogue discovery; build/runtime checks deliberately unrun. |
+| Packaging | Existing Storybook discovery, App.css and helpers; no new library/package | Source-review imports/direct dependency declarations and existing catalogue discovery; build/runtime checks deliberately unrun. |
 
 Library review: read pinned y-prosemirror public conversion declarations and
 the existing codec's initial-import usage, plus public ProseMirror/Storybook docs.
@@ -92,7 +97,7 @@ approved direction, replacing the earlier in-chat universal-wrapper proposals.
 Paragraphs, headings, bullet/numbered lists, inline tasks, images, preset tables
 and separators already have implementation foundations. Selection, indentation,
 conversion, formatting and block dragging already exist. The initial Paragraph
-catalogue is now implemented; Task is the next delivery step. Slash/formatting
+and Task catalogues are now implemented. Slash/formatting
 chrome still needs review against the current shared component system. Do not rebuild
 these capabilities from scratch or claim new visual qualification.
 
@@ -198,10 +203,10 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
 
 ## Remaining scope and exact continuation
 
-- After the Paragraph checkpoint is pushed, implement the authorised Task
-  catalogue using the same preview foundation and actual task/title renderers.
-  Do not expand into other blocks, a universal-wrapper migration or new task
-  semantics. Push that reviewed step with its ledger update as requested.
+- After the Task checkpoint is pushed, the authorised initial Paragraph/Task
+  catalogue is complete at source-review scope. Await the user's next block or
+  control instruction. Heading/list/image/table/divider stories, UI redesign and
+  the mention picker are not implemented by these two catalogue steps.
 - Preserve the deferred task form/view-page designs and all existing pending
   peer/browser/native qualification. Standing no-tests/builds instruction means
   do not rerun those checks without new authority.
@@ -238,6 +243,46 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
   builds, typecheck, lint, boundaries, Storybook/browser or native execution.
   Browser paint, typing/Undo, selection/drag, accessibility and packaged delivery
   remain unverified. Existing historical failures/limits remain above.
-- Publication: user authorised push after each step. Publish this reviewed
-  candidate from fetched dc3ffd0b with [skip ci] and an expected-head non-forced
-  update, then continue Task. Record this commit in the next step's ledger update.
+- Publication completed as 6f94a4c3, preserving dc3ffd0b; exact reviewed tree,
+  10-path compare, expected-head update and clean fast-forward are recorded above.
+
+## Step 2 — Task catalogue on the same foundation
+
+- Re-read the real task NodeView, inline title and EditorWorkspace attachment
+  caller before composition. Task stories mount that production NodeView through
+  the existing replica options, and attach a real task-title replica using the
+  same browser codec and shared OrderedHistory as the parent preview.
+- Added filled, empty, completed, page-link, wrapped, indented, selected, busy,
+  loading, retry, inactive and read-only samples. Static busy/loading and one-time
+  attachment failure expose the renderer's own disabled/retry behaviour without
+  timers, fake DOM or network. Pending loading attachments reject on disposal.
+- The Storybook-only host controls sample completion/pageEnabled flags and
+  reports open requests. It does not call or replace Core task.update, verify
+  saves/settlement, provide a task creation service, or claim repeat/conflict/
+  lifecycle/accepted completion-history behaviour. The preview labels this limit.
+  Ordinary title edits remain PM/Y-owned; there is no React content mirror.
+- Title replicas are retained across individual view removal; listeners/views
+  are released separately. Entire-fixture disposal destroys retained replicas,
+  pending attaches, history and parent handles. Async setup checks disposal and
+  target connection before mounting. Group semantics on the task host avoid a
+  textbox containing the checkbox/buttons; the nested title remains a textbox.
+- Authored play contracts for title edits/Undo, controlled completion and page
+  conversion, empty title, completed state, page-open callback, retry and read-only
+  controls. Added real-pointer coverage in both themes for nested-title hover
+  targeting the single outer task handle and checkbox activation without block
+  selection/navigation. All new and prior catalogue contracts remain UNRUN.
+- Updated existing development/checkpoint docs. Source review caught direct
+  Storybook fixture imports of already-locked y-prosemirror/Yjs; root devDependencies
+  and the matching root lock entry now explicitly declare the same 1.3.7/13.6.33
+  pins. No package version, resolution, integrity or installed bytes changed;
+  no dependency download/install ran. No product component, editor renderer/
+  selection/history source, Core command, native, database, token/theme or
+  unrelated sidebar change. Preserved the concurrent 8px sidebar
+  hover width without changing it.
+- Source review traced task IDs/metadata, attachment callbacks, nested content,
+  scoped selection/drag, history sharing, teardown and catalogue discovery.
+  git diff --check passes. No tests/builds/typecheck/lint/boundaries/browser/native
+  commands ran. All render/input/accessibility/build qualification remains open.
+- Publish this exact step with its ledger under [skip ci], expected-head and
+  non-forced update. Record the resulting commit in the user handoff; no separate
+  commit just to write its own hash. No merge authorised.

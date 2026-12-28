@@ -2,6 +2,25 @@ import { test, expect } from '@playwright/test';
 import { openStory } from './storyHarness.mjs';
 
 for (const theme of ['light', 'dark']) {
+  test('editor Task shares the external gutter and keeps checkbox interaction separate in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'editor-task--wrapped', { theme })).toEqual([]);
+    const block = page.locator('.task-block[data-block-id="preview-task"]');
+    const title = block.getByRole('textbox', { name: 'Task title' });
+    const handle = page.locator('.block-handle-layer [data-block-handle="preview-task"]');
+    await expect(title).toBeVisible();
+    await title.hover();
+    await expect(handle).toHaveCSS('opacity', '1');
+    expect(await block.locator('[data-block-handle]').count()).toBe(0);
+    expect(await page.locator('.block-handle-layer [data-block-handle]').count()).toBe(1);
+    const checkbox = block.getByRole('checkbox', { name: 'Task completion' });
+    await expect(checkbox).toBeEnabled();
+    await checkbox.click();
+    await expect(checkbox).toBeChecked();
+    await expect(block).toHaveClass(/task-completed/);
+    await expect(block).not.toHaveClass(/selected-body-block/);
+    await expect(page.locator('output')).toHaveCount(0);
+  });
+
   test('editor Paragraph uses one external handle for hover, selection and reorder in ' + theme, async ({ page }) => {
     expect(await openStory(page, 'editor-paragraph--reorderable', { theme })).toEqual([]);
     const editor = page.locator('.editor-surface > .ProseMirror');
