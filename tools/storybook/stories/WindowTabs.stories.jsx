@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { WindowTab, WindowTabs } from '../../../packages/ui/src/components/window-tabs/WindowTabs.jsx';
 import { AppIcon } from '../../../packages/ui/src/components/icon/AppIcon.jsx';
@@ -13,6 +13,8 @@ import { SidebarHistory } from '../../../packages/ui/src/features/sidebar/Sideba
 import { SidebarCreateMenu } from '../../../packages/ui/src/features/sidebar/SidebarCreateMenu.jsx';
 import { SidebarSpaceMenu } from '../../../packages/ui/src/features/sidebar/SidebarSpaceMenu.jsx';
 import { SidebarToggle } from '../../../packages/ui/src/features/sidebar/SidebarToggle.jsx';
+
+import { useSidebarReveal } from '../../../packages/ui/src/features/sidebar/useSidebarReveal';
 
 // A mock identity image (a note's cover image used as its icon): the resolver hands the shared icon a source to draw.
 const MOCK_IMAGE = `data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#f6a04d'/><stop offset='1' stop-color='#d6336c'/></linearGradient></defs><rect width='40' height='40' fill='url(#g)'/><circle cx='20' cy='22' r='9' fill='#fff' fill-opacity='.85'/></svg>")}`;
@@ -159,14 +161,16 @@ function HeaderGeometryExample() {
   const [revealed, setRevealed] = useState(false);
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [selected, setSelected] = useState('apple');
+  const slot = useRef(null);
+  const floating = useSidebarReveal(document, !sidebarVisible, slot);
   return (
     <div style={{ width: 720 }}>
       <label><input type="checkbox" checked={revealed} onChange={event => setRevealed(event.target.checked)} />Show window tabs</label>
       <div className="window-shell native-window-shell" style={{ height: 260, marginTop: 12, overflow: 'clip' }}>
-        <div className="workspace" data-sidebar-collapsed={!sidebarVisible}>
-          <SidebarToggle visible={sidebarVisible} sidebarId="geometry-sidebar" onToggle={() => setSidebarVisible(value => !value)} />
-          <div className="workspace__sidebar-slot" id="geometry-sidebar" inert={sidebarVisible ? undefined : ''}>
+        <div className="workspace" data-sidebar-collapsed={!sidebarVisible} data-sidebar-floating={floating ? '' : undefined}>
+          <div ref={slot} className="workspace__sidebar-slot" id="geometry-sidebar" inert={sidebarVisible || floating ? undefined : ''}>
             <Sidebar controls={<>
+              <SidebarToggle visible={sidebarVisible} sidebarId="geometry-sidebar" onToggle={() => setSidebarVisible(value => !value)} />
               <Button size="medium" isIconOnly aria-label="Search"><AppIcon icon="magnifyingGlass" /></Button>
               <SidebarHistory />
             </>} footer={<><SidebarSpaceMenu name="Personal" /><SidebarCreateMenu /></>} />

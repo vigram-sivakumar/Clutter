@@ -3,14 +3,11 @@
     var(--sidebar-preferred-width, var(--app-sidebar-width)),
     50vw
   );
-  --sidebar-toggle-inline-start: var(--space-16);
   --sidebar-slide-easing: var(--layout-transition-expand-easing);
+  --sidebar-panel-inset: 0px;
   display: flex;
   height: 100%;
   position: relative;
-}
-.native-window-shell .workspace {
-  --sidebar-toggle-inline-start: calc(72px + var(--space-12));
 }
 .workspace[data-sidebar-collapsed='true'] {
   --sidebar-slide-easing: var(--layout-transition-collapse-easing);
@@ -18,15 +15,40 @@
 .workspace__sidebar-slot {
   flex: 0 0 var(--workspace-sidebar-width);
   min-width: 0;
-  overflow: clip;
   transition: flex-basis var(--layout-transition-duration)
     var(--sidebar-slide-easing);
 }
+/* One stable panel layer. Only the spacer changes width when docking. */
 .workspace__sidebar-slot > .sidebar {
+  position: absolute;
+  inset-block: var(--sidebar-panel-inset);
+  inset-inline-start: var(--sidebar-panel-inset);
+  height: auto;
   width: var(--workspace-sidebar-width);
+  z-index: 4;
+  transform: translateX(0);
+  transition:
+    transform var(--layout-transition-duration) var(--sidebar-slide-easing),
+    inset-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing),
+    inset-block-start var(--layout-transition-duration) var(--sidebar-slide-easing),
+    inset-block-end var(--layout-transition-duration) var(--sidebar-slide-easing);
 }
 .workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot {
   flex-basis: 0px;
+}
+.workspace[data-sidebar-collapsed='true'] {
+  --sidebar-panel-inset: 5px;
+}
+.workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot > .sidebar {
+  transform: translateX(calc(-100% - var(--sidebar-panel-inset)));
+  pointer-events: none;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-lg);
+}
+.workspace[data-sidebar-collapsed='true'][data-sidebar-floating]
+  > .workspace__sidebar-slot > .sidebar {
+  transform: translateX(0);
+  pointer-events: auto;
 }
 .workspace:has(> .sidebar-resize-handle[data-resizing])
   > .workspace__sidebar-slot {
@@ -108,14 +130,17 @@
 .window-tabs-bar .window-tabs__trailing {
   pointer-events: auto;
 }
-.workspace[data-sidebar-collapsed='true'] > .page-area > .window-tabs-bar {
-  padding-inline-start: calc(
-    var(--sidebar-toggle-inline-start) + var(--height-md)
-  );
-}
 @media (prefers-reduced-motion: reduce) {
   .window-tabs-bar,
-  .workspace__sidebar-slot {
+  .workspace__sidebar-slot,
+  .page-area {
+    transition: none;
+  }
+  /* No sliding: the float appears and disappears in place. */
+  .workspace__sidebar-slot > .sidebar,
+  .workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot > .sidebar,
+  .workspace[data-sidebar-collapsed='true'][data-sidebar-floating]
+    > .workspace__sidebar-slot > .sidebar {
     transition: none;
   }
 }

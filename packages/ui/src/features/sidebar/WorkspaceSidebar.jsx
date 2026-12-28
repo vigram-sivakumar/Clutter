@@ -61,7 +61,7 @@ function SidebarAction({ label, icon, unavailable }) {
   );
 }
 
-export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, onEmptyNote, onFromTemplate, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, taskWorkspace, canGoBack, canGoForward, onBack, onForward, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
+export function WorkspaceSidebar({ leadingControl, spaceName, spaceId, spaces, folders = [], templateFolders = [], templateViews, templateFolderActions, pages = [], pageMetadata = [], onFavoriteNote, onNoteAction, onEditNote, onNewNote, onEmptyNote, onFromTemplate, prepareNoteIcon, onNoteIconChange, onDuplicateFolder, onOpenFolderInNewTab, onCreateFolder, onUpdateFolder, onFavoriteFolder, onTrashFolder, onPrepareTrashUndo, onMoveFolder, onDropFolder, onPrepareMoveUndo, listFolders, resourceMetadata = [], collectionViews, onSort, sidebarState, onSidebarStateChange, taskWorkspace, canGoBack, canGoForward, onBack, onForward, selectedPageId, selectedFolderId, selectedViewId, onOpen, onOpenFolder, onOpenView, onCreate, onOpenDailyNote, showDailyNoteIcons = true, onSwitchSpace, onCreateSpace, onUpdateSpace, onRenameSpace, onDeleteSpace }) {
   const live = spaceName !== undefined;
   const toast = useToast();
   const [sampleActiveView, setSampleActiveView] = useState('notes');
@@ -233,6 +233,7 @@ export function WorkspaceSidebar({ spaceName, spaceId, spaces, folders = [], tem
     <Sidebar
       controls={
         <>
+          {leadingControl}
           <SidebarAction label="Search" icon="magnifyingGlass" unavailable="Search is not available yet" />
           <SidebarHistory canGoBack={canGoBack} canGoForward={canGoForward} onBack={onBack} onForward={onForward} />
         </>

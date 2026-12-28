@@ -44,6 +44,7 @@ import { usePageScrollClearance } from './interaction/usePageScrollClearance';
 import { useTabStripReveal } from './features/window-tabs/useTabStripReveal';
 import { useMaxWidth } from './interaction/useMaxWidth';
 import { useSidebarVisibility } from './features/sidebar/useSidebarVisibility.mjs';
+import { useSidebarReveal } from './features/sidebar/useSidebarReveal';
 import { GradientGrainy } from './components/gradient-grainy/GradientGrainy';
 import { OverlayPresence } from './components/overlay/OverlayPresence';
 import { CreateSpaceDialog } from './features/space-creation/CreateSpaceDialog';
@@ -457,12 +458,16 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const { visible: sidebarVisible, toggle: toggleSidebarVisible } =
     useSidebarVisibility(ownerDocument.defaultView, sidebarState.visible, setSavedSidebarVisible, narrow);
   const coverSuppressed = compact || (narrow && Boolean(sidebar && sidebarVisible));
-  const autoHideTabs = useModel(model, savedAutoHideTabs);
-  const tabStrip = useTabStripReveal(ownerDocument, tabsVisible && autoHideTabs && revealed);
-  const tabsShown = tabsVisible && (!autoHideTabs || tabStrip.revealed);
   const sidebarId = useId();
   const sidebarSlot = useRef(null);
   const sidebarToggle = useRef(null);
+  const collapsedSidebarToggle = useRef(null);
+  const returnSidebarFocus = useRef(false);
+  const sidebarFloating = useSidebarReveal(ownerDocument, Boolean(sidebar) && !sidebarVisible && revealed, sidebarSlot);
+  const autoHideTabs = useModel(model, savedAutoHideTabs);
+  // The floating sidebar covers the page's top-left, so hovering it must not reveal the tabs beneath.
+  const tabStrip = useTabStripReveal(ownerDocument, tabsVisible && autoHideTabs && revealed && !sidebarFloating);
+  const tabsShown = tabsVisible && (!autoHideTabs || tabStrip.revealed);
   const phase = workspace === 'error' ? 'error' : revealed ? 'ready' : 'loading';
   useEffect(() => {
     const image = sampleIdentity.image;
@@ -515,12 +520,20 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     if (revealed) model.prepareInitialEditor();
   }, [revealed, model]);
 
-  function toggleSidebar() {
-    if (sidebarVisible && sidebarSlot.current?.contains(ownerDocument.activeElement)) {
-      sidebarToggle.current?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    if (!sidebarVisible && returnSidebarFocus.current) {
+      returnSidebarFocus.current = false;
+      collapsedSidebarToggle.current?.focus({ preventScroll: true });
     }
+  }, [sidebarVisible]);
+
+  function toggleSidebar() {
+    returnSidebarFocus.current = sidebarVisible && sidebarSlot.current?.contains(ownerDocument.activeElement);
     toggleSidebarVisible();
   }
+
+  const sidebarControl = <SidebarToggle sidebarId={sidebarId} visible={sidebarVisible}
+    toggleRef={sidebarToggle} onToggle={toggleSidebar} />;
 
   // Parent folders, outermost first. Choosing one reveals it in the Notes sidebar.
   const revealFolder = folderId => model.setSidebarState(previous => {
@@ -610,25 +623,24 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
           className="workspace"
           inert={revealed ? undefined : ''}
           data-sidebar-collapsed={sidebar ? !sidebarVisible : undefined}
+          data-sidebar-floating={sidebarFloating ? '' : undefined}
           data-sidebar-sliding={sidebarSliding ? '' : undefined}
           style={sidebarWidth === undefined ? undefined : { '--sidebar-preferred-width': sidebarWidth + 'px' }}
         >
           {sidebar && (
             <>
-              <SidebarToggle
-                sidebarId={sidebarId}
-                visible={sidebarVisible}
-                toggleRef={sidebarToggle}
-                onToggle={toggleSidebar}
-              />
+              {!sidebarVisible && !sidebarFloating && <SidebarToggle
+                sidebarId={sidebarId} visible={false} toggleRef={collapsedSidebarToggle} onToggle={toggleSidebar} />}
               <div
                 className="workspace__sidebar-slot"
                 id={sidebarId}
-                inert={sidebarVisible ? undefined : ''}
+                inert={sidebarVisible || sidebarFloating ? undefined : ''}
                 ref={sidebarSlot}
               >
                 {spaceName && sidebar.type === WorkspaceSidebar
-                  ? <WorkspaceSidebar spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
+                  ? <WorkspaceSidebar
+                      leadingControl={sidebarControl}
+                      spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
                       spaces={spaces} folders={folders} templateFolders={model.templateFolders} templateViews={model.templateViews}
                       templateFolderActions={itemActions && { newSubfolder: itemActions.newSubfolder, moveFolder: itemActions.moveFolder,
                         sort: (id, key) => runResourceMenuChange(toast, () => model.setCollectionSort(id, key, 'templates'), 'folder'),
@@ -660,10 +672,11 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                       onUpdateSpace={onUpdateSpace} onRenameSpace={onRenameSpace} onDeleteSpace={onDeleteSpace}
                       onOpen={(id) => model.open(id)} onCreate={() => model.create()}
                       onOpenDailyNote={model.frozen || model.resourceSettlements.size ? undefined : day => runResourceMenuChange(toast, () => model.openDailyNote(day), 'calendarToday')} />
-                  : sidebar}
+                  : sidebar.type === WorkspaceSidebar
+                    ? React.cloneElement(sidebar, { leadingControl: sidebarControl }) : sidebar}
               </div>
               <SidebarResizeHandle
-                collapsed={!sidebarVisible}
+                collapsed={!sidebarVisible && !sidebarFloating}
                 sidebarSlot={sidebarSlot}
                 onResize={setSidebarWidth}
                 onToggle={toggleSidebar}

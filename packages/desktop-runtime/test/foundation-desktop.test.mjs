@@ -125,6 +125,7 @@ test('selected app bundles one shared UI/Core graph without experiment or legacy
   assert.ok(
     !graph.browserInputs.some((input) => input.endsWith('development-controls.jsx'))
   );
+  assert.ok(graph.browserInputs.some(input => input.endsWith('apps/desktop/web/traffic-lights.mjs')), 'native presentation adapter reaches the emitted app');
   assert(graph.nodeInputs.some((n) => n.includes('core/src/core.ts')));
   assert.equal(
     graph.browserInputs.filter((n) => /yjs\/dist\/yjs\.mjs$/.test(n)).length,

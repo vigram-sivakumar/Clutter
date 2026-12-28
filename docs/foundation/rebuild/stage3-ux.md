@@ -64,6 +64,18 @@
 - Use the shared sidebar/cover layout transition, retaining the approved
   tab geometry, fixed chrome and reduced-motion behaviour.
 
+### Floating sidebar — 27 December 2026
+
+The collapsed sidebar reveals temporarily at its existing 20px left edge.
+Pinning keeps the visible floating panel and docks it in place; it must not
+leave the screen and reappear behind an expanding page. The page makes room
+using the existing spacer. Native macOS traffic lights slide with the panel
+and align vertically to its controls; retain the genuine system buttons and
+hover/tiling behaviour. Use shared motion tokens and respect reduced motion.
+The float retains the existing 5px inset; pinned controls retain the 12px top
+offset. Window tab hover follows the page gutter (currently 6px); it must not activate through the floating panel.
+Native observation is still required; these are approved targets, not a pass.
+
 ### Window tab interaction — 26 December 2026
 
 - Keep the selection and dismiss independently operable while preserving the

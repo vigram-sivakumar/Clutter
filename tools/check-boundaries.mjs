@@ -30,6 +30,8 @@ for (const [owner, targets] of Object.entries(allowed)) {
     /\.(?:[cm]?[jt]s|[jt]sx)$/.test(p)
   )) {
     const text = readFileSync(file, 'utf8');
+    if (owner === 'ui' && /__clutter[A-Z]/.test(text))
+      throw Error('Native bridge globals belong in desktop composition; inject a callback or observe layout: ' + file);
     const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const sharedUi = /^packages\/ui\/src\/(?:components|design-system|interaction)\//.test(repoPath(file));
     const check = (spec) => {

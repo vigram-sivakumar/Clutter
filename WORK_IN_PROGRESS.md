@@ -886,3 +886,39 @@ Template authoring remains available; every task discovery list shares the
 Core exclusion and ordinary/Daily Note copies remain eligible. This ledger-only
 handoff leaves production source unchanged. Creation form/view-page designs
 and earlier qualification limitations remain deferred at their recorded scope.
+
+
+## Floating sidebar integration — 27 December 2026
+
+User explicitly authorised merging reviewed floating-sidebar changes into
+work/structured-ui-shell and pushing. Target fetched at 5c11cab8; reviewed local
+source commit 632d9a0f builds on efaf9825. This is not a merge into main.
+Preserve the current Tasks ledger and global template-task exclusion.
+
+Implemented/source-reviewed: stable absolute sidebar layer with existing spacer
+for docking; native AppKit position/animation adapter in desktop composition;
+no native globals in shared React; native-header exit hold, accessible collapsed
+toggle/focus handoff, original theme values and hidden/inert drop-target owner.
+Keep target history controls/footer placement, Focus/Notes, template exclusion
+and dynamic page-gutter tab reveal (currently 6px), superseding the source patch's
+fixed 8px constant. Sidebar hover remains 20px, float inset 5px, shared motion320ms.
+Native controls remain actual NSWindow buttons with original hierarchy. Native
+compile/visual/hover/tiling checks remain blocked on this Linux host; no pass is
+inferred. Chromium binary/download remains unavailable. Prior broad component
+run stalled in Move-picker and was interrupted; no full-suite claim.
+
+Conflict resolution retains target task props and all target browser tests,
+combines task and floating regressions, preserves the live task/footer wiring
+and updated product documents, and retains one root handover ledger. Core/editor/
+SQLite/task rules are unchanged by the integration. No schema/dependency-version
+change: direct Foundation geometry reuses the existing locked crate.
+
+Pre-merge source checks passed at documented scope: typecheck, boundaries,
+hook lint, Storybook build, host/native-lock16, focused sidebar/tab/drag3 and
+emitted-graph/bootstrap2 tests; native-header regression fails on original hook.
+Integration on the merged worktree passed: locked npm ci, typecheck,
+474-source boundaries, 8 floating/host/native-lock checks, 6 task-sidebar cases
+and 2 emitted-graph/bootstrap checks. Storybook built successfully; hook lint
+completion is collected before publication. No full-suite/browser/native claim.
+Final diff preserves target Core/editor/SQLite/task files byte-for-byte.
+Next: commit/push with expected-head protection. User authorises publication with native/browser limitations retained.

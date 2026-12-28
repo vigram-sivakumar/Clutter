@@ -48,14 +48,20 @@ for (const theme of ['light', 'dark']) {
     expect(shown.tab.top).toBe(shown.page.top - shown.tab.top - shown.tab.height);
     await toggle.click();
     await settled(page);
+    const bounds = await workspace.boundingBox();
+    await page.mouse.move(bounds.x + 2, bounds.y + 100);
+    await expect(workspace).toHaveAttribute('data-sidebar-floating', '');
+    await settled(page);
     const collapsed = await measure();
-    expect(collapsed.toggle).toEqual(hidden.toggle);
+    const floatingToggle = { ...hidden.toggle, top: hidden.toggle.top + 5,
+      left: hidden.toggle.left + 5, centre: hidden.toggle.centre + 5 };
+    expect(collapsed.toggle).toEqual(floatingToggle);
     expect(collapsed.tab.centre).toBe(26);
     const tabLeft = collapsed.tab.left;
     await showTabs.uncheck();
     await settled(page);
     const collapsedHidden = await measure();
-    expect(collapsedHidden.toggle).toEqual(hidden.toggle);
+    expect(collapsedHidden.toggle).toEqual(floatingToggle);
     expect(collapsedHidden.breadcrumb.centre).toBe(26);
     await showTabs.check();
     await settled(page);
@@ -283,5 +289,50 @@ for (const theme of ['light', 'dark']) {
     await checkbox.click();
     await expect(row).toHaveCount(0);
     await expect(page.getByText('Opened task: sample-review')).toBeVisible();
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test('floating sidebar docks in place without leaving the viewport in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'components-windowtabs--header-geometry', { theme })).toEqual([]);
+    const panel = page.locator('.workspace__sidebar-slot > .sidebar');
+    const workspace = page.locator('.workspace');
+    const toggle = panel.getByRole('button', { name: 'Toggle sidebar' });
+    await toggle.click();
+    await page.mouse.move(600, 200);
+    await settled(page);
+    const origin = await workspace.boundingBox();
+    await page.mouse.move(origin.x + 2, origin.y + 100);
+    await expect(workspace).toHaveAttribute('data-sidebar-floating', '');
+    await settled(page);
+    await panel.evaluate(node => {
+      window.__floatingPanel = node;
+      window.__pinFrames = [];
+      const start = performance.now();
+      const sample = () => {
+        const rect = node.getBoundingClientRect(), root = node.closest('.workspace').getBoundingClientRect();
+        window.__pinFrames.push({ left: rect.left - root.left, width: rect.width,
+          position: getComputedStyle(node).position, connected: node.isConnected });
+        if (performance.now() - start < 700) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    await toggle.click();
+    await expect(workspace).toHaveAttribute('data-sidebar-collapsed', 'false');
+    await settled(page);
+    await page.waitForTimeout(750);
+    const frames = await page.evaluate(() => window.__pinFrames);
+    expect(frames.length).toBeGreaterThan(5);
+    for (const frame of frames) {
+      expect(frame.connected).toBe(true);
+      expect(frame.position).toBe('absolute');
+      expect(frame.width).toBeGreaterThanOrEqual(279);
+      expect(frame.left).toBeGreaterThanOrEqual(-0.5);
+      expect(frame.left).toBeLessThanOrEqual(5.5);
+    }
+    expect(await panel.evaluate(node => node === window.__floatingPanel)).toBe(true);
+    await page.mouse.move(600, 200);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect((await panel.boundingBox()).x - origin.x).toBeCloseTo(0);
   });
 }

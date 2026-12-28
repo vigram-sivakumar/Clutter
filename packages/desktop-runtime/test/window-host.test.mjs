@@ -373,3 +373,55 @@ test('settlement includes records materialised while saving and holds both round
   assert.equal(events.filter(event => event.type === 'resources-finished' && event.accepted).length, 2);
   lifecycle.stop();
 });
+
+test('native traffic-light geometry is scoped and rejects malformed animation requests', () => {
+  const { context, messages } = host();
+  context.__clutterSetTrafficLights({x: -280, y: 31, duration: 0.32, curve: [0.45,0,0.15,1]});
+  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1))), {
+    event: 'traffic-lights', x: -280, y: 31, duration: 0.32, curve: [0.45,0,0.15,1], windowId: 'parent', bootNonce: 'nonce',
+  });
+  const count = messages.length;
+  for (const value of [false, {}, {x:Infinity,y:26,duration:0,curve:[0,0,1,1]},
+    {x:16,y:26,duration:3,curve:[0,0,1,1]}, {x:16,y:26,duration:0,curve:[0,1]}])
+    context.__clutterSetTrafficLights(value);
+  assert.equal(messages.length, count);
+});
+
+test('desktop chrome derives targets and timing from sidebar layout and releases observers', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { observeTrafficLights } = await import('../../../apps/desktop/web/traffic-lights.mjs');
+  const dom = new JSDOM('<div id="app"><div class="workspace" data-sidebar-collapsed="false"><div class="workspace__sidebar-slot"><aside class="sidebar"><div class="sidebar__header"><div class="sidebar__controls"><button>Toggle</button></div></div></aside></div></div></div>', {pretendToBeVisual:true});
+  const {window}=dom,root=window.document.querySelector('#app'),workspace=root.querySelector('.workspace');
+  const calls=[];
+  const media=new window.EventTarget();media.matches=false;
+  window.matchMedia=()=>media;
+  const panel=root.querySelector('.sidebar'),button=root.querySelector('button');
+  Object.defineProperty(panel,'offsetWidth',{get:()=>280});
+  Object.defineProperty(button,'offsetTop',{get:()=>12});
+  Object.defineProperty(button,'offsetHeight',{get:()=>28});
+  workspace.style.setProperty('--sidebar-panel-inset','0px');
+  workspace.style.setProperty('--layout-transition-duration','320ms');
+  workspace.style.setProperty('--sidebar-slide-easing','cubic-bezier(0.45, 0, 0.15, 1)');
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,40));
+  const stop=observeTrafficLights(root,value=>calls.push(value));
+  try {
+    await settle();
+    assert.deepEqual(calls.at(-1),{x:16,y:26,duration:0,curve:[0.45,0,0.15,1]});
+    workspace.dataset.sidebarCollapsed='true';
+    workspace.style.setProperty('--sidebar-panel-inset','5px');
+    await settle();
+    assert.deepEqual(calls.at(-1),{x:-264,y:31,duration:0.32,curve:[0.45,0,0.15,1]});
+    workspace.setAttribute('data-sidebar-floating','');await settle();
+    assert.equal(calls.at(-1).x,21);
+    const count=calls.length;
+    panel.append(window.document.createElement('p'));await settle();
+    assert.equal(calls.length,count,'document/sidebar row updates do not restart native motion');
+    media.matches=true;media.dispatchEvent(new window.Event('change'));await settle();
+    assert.equal(calls.at(-1).duration,0);
+    window.dispatchEvent(new window.Event('resize'));await settle();
+    assert.equal(calls.at(-1).duration,0,'resize reasserts native geometry');
+    stop();const end=calls.length;
+    workspace.removeAttribute('data-sidebar-floating');window.dispatchEvent(new window.Event('resize'));await settle();
+    assert.equal(calls.length,end);
+  } finally {stop();dom.window.close();}
+});

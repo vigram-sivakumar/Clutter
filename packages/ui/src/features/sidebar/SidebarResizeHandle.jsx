@@ -18,7 +18,8 @@ export function SidebarResizeHandle({ collapsed, sidebarSlot, onResize, onToggle
 
     event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
-    const width = sidebarSlot.current.getBoundingClientRect().width;
+    // The slot is zero-width while collapsed; measure the panel inside it, which is the width being resized.
+    const width = sidebarSlot.current.firstElementChild?.getBoundingClientRect().width ?? 0;
     pressRef.current = {
       pointerId: event.pointerId,
       x: event.clientX,

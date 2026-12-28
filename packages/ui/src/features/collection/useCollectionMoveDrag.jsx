@@ -88,7 +88,7 @@ export function useCollectionMoveDrag({ enabled, folders, selection, onDrop }) {
     const treeRoot = () => {
       if (origin.area !== 'notes') return null;
       const root = doc.querySelector('[data-folder-drop-root]');
-      return root && !root.closest('[hidden], [inert], [data-sidebar-collapsed="true"]') ? root : null;
+      return root && !root.closest('[hidden], [inert]') ? root : null;
     };
     // Use the tree's existing resolver for its hierarchy and insertion lines.
     const overTree = () => {
