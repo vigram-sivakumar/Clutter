@@ -123,6 +123,8 @@ export interface OverflowMenuProps {
    * but the trigger still anchors an open popup, so it stays expanded and a hover-revealed slot stays revealed.
    */
   handoffOpen?: boolean;
+  /** Supply a shared button shape while retaining this owner's events, ref and popup semantics. */
+  renderTrigger?: (props: React.ComponentProps<typeof Button>) => ReactNode;
 
   buttonProps?: Omit<
     ButtonProps,
@@ -142,16 +144,10 @@ export interface OverflowMenuProps {
  * (e.g. one per sidebar row) can share a single "which one is open" owner
  * and guarantee only one is ever open at a time.
  *
- * The actual `<Menu>`/item/submenu rendering lives in `OverflowMenuBody`
- * (below, also exported) — split out so a caller that needs this exact
- * menu body (items, submenus, keyboard/focus behavior, all of it) behind a
- * *different* trigger button than this component's own hardcoded "⋯"
- * `Button` can reuse it directly instead of re-implementing the submenu/
- * keyboard logic a second time. `ImageOverlayMoreActions.tsx` is the first
- * such caller — its trigger must pixel-match the Markdown editor's inline
- * media controls (`.cm-media-control`), which this component's own
- * `Button`-based trigger can't be reshaped into safely (see that file's own
- * doc comment).
+ * Shared button shapes use renderTrigger with the supplied ref, events and
+ * popup attributes, so the same menu controller owns activation and handoff.
+ * OverflowMenuBody remains available for integrations that already own their
+ * anchor and Overlay (for example editor media), without copying menu logic.
  */
 export function OverflowMenu({
   items,
@@ -167,6 +163,7 @@ export function OverflowMenu({
   triggerRef,
   icon = 'moreVertical',
   handoffOpen = false,
+  renderTrigger,
 }: OverflowMenuProps) {
   // Called unconditionally, before the items.length early return below —
   // a component instance can transition between an empty and non-empty
@@ -213,24 +210,27 @@ export function OverflowMenu({
     return null;
   }
 
+  const triggerProps: React.ComponentProps<typeof Button> = {
+    size: buttonSize,
+    'aria-label': 'More actions',
+    ...buttonProps,
+    ref: anchorRef,
+    'aria-haspopup': 'menu',
+    'aria-expanded': open || handoffOpen,
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      setPointer(null);
+      onOpenChange(!open);
+    },
+  };
+
   return (
     <>
-      <Button
-        size={buttonSize}
-        isIconOnly
-        aria-label="More actions"
-        {...buttonProps}
-        ref={anchorRef}
-        aria-haspopup="menu"
-        aria-expanded={open || handoffOpen}
-        onClick={(event) => {
-          event.stopPropagation();
-          setPointer(null);
-          onOpenChange(!open);
-        }}
-      >
-        <AppIcon icon={icon} />
-      </Button>
+      {renderTrigger ? renderTrigger(triggerProps) : (
+        <Button {...triggerProps} isIconOnly>
+          <AppIcon icon={icon} />
+        </Button>
+      )}
       {pointer && (
         <MenuPointAnchor point={pointer} anchorRef={pointerAnchorRef} />
       )}

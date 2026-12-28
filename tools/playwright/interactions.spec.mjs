@@ -211,33 +211,64 @@ for (const { id, name, trigger } of [
   });
 }
 
-// Contract: a trigger that anchors an open popup reports it, and a hover-revealed slot stays revealed, also when
-// the popup is a picker handed off from the trigger's menu (the menu has closed, the pointer is on a backdrop).
-test('Cover actions stay expanded and visible while the cover picker is open', async ({ page }) => {
-  expect(await openStory(page, 'features-page-cover--with-cover')).toEqual([]);
-  const controls = page.locator('.page-cover__controls');
-  const trigger = page.getByRole('button', { name: 'Cover actions' });
-  await page.mouse.move(850, 560);
-  await settled(page);
-  await expect(controls).toHaveCSS('opacity', '0');
-  await page.locator('.page-cover').hover();
-  await trigger.click();
-  await page.getByRole('menuitem', { name: 'Change cover image' }).click();
-  await expect(page.getByRole('dialog', { name: 'Cover image' })).toBeVisible();
-  await page.mouse.move(850, 560);
-  await settled(page);
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  await expect(controls).toHaveCSS('opacity', '1');
-  // Escape steps back to the menu the picker was handed off from; a second Escape closes the flow.
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Cover image' })).toBeHidden();
-  await expect(page.getByRole('menu', { name: 'Cover actions' })).toBeVisible();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu', { name: 'Cover actions' })).toBeHidden();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  await expect(trigger).toBeFocused();
-});
+// Fixed-white cover actions stay visible and retain the existing picker handoff.
+for (const theme of ['light', 'dark']) {
+  test('Cover actions stay white and visible through picker handoff in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'features-page-cover--with-cover', { theme })).toEqual([]);
+    const controls = page.locator('.page-cover__controls');
+    const trigger = page.getByRole('button', { name: 'Cover actions' });
+    await page.mouse.move(850, 560);
+    await settled(page);
+    await expect(controls).toHaveCSS('opacity', '1');
+    await expect(trigger).toHaveCSS('width', '24px');
+    await expect(trigger).toHaveCSS('height', '24px');
+    await expect(trigger).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(trigger).toHaveCSS('color', 'rgb(30, 30, 30)');
+    await trigger.hover();
+    await settled(page);
+    await expect(trigger).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await trigger.click();
+    await expect(trigger).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.getByRole('menuitem', { name: 'Change cover image' }).click();
+    await expect(page.getByRole('dialog', { name: 'Cover image' })).toBeVisible();
+    await page.mouse.move(850, 560);
+    await settled(page);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(controls).toHaveCSS('opacity', '1');
+    await expect(trigger).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Cover image' })).toBeHidden();
+    await expect(page.getByRole('menu', { name: 'Cover actions' })).toBeVisible();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu', { name: 'Cover actions' })).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
+  });
+  test('Cover actions retain their edge on a white cover in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'features-page-cover--white-cover-actions', { theme })).toEqual([]);
+    const trigger = page.getByRole('button', { name: 'Cover actions' });
+    await page.mouse.move(850, 560);
+    await settled(page);
+    const cover = await page.locator('.page-cover').boundingBox();
+    const bounds = await trigger.boundingBox();
+    expect(bounds.width).toBe(24);
+    expect(bounds.height).toBe(24);
+    expect(bounds.y - cover.y).toBeCloseTo(8);
+    expect(cover.x + cover.width - bounds.x - bounds.width).toBeCloseTo(8);
+    await expect(trigger).toHaveCSS('border-radius', '50%');
+    await expect(trigger).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    expect(await trigger.evaluate(node => getComputedStyle(node).boxShadow)).toContain('207, 207, 207');
+    await trigger.hover();
+    await settled(page);
+    await expect(trigger).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    expect(await trigger.evaluate(node => getComputedStyle(node).boxShadow)).toContain('180, 180, 180');
+    await trigger.click();
+    await expect(page.getByRole('menu', { name: 'Cover actions' })).toBeVisible();
+    await page.mouse.click(850, 560);
+    await expect(page.getByRole('menu', { name: 'Cover actions' })).toBeHidden();
+  });
+}
 
 test('Title section actions stay expanded and visible while the cover picker is open', async ({ page }) => {
   expect(await openStory(page, 'features-page-cover--without-cover')).toEqual([]);

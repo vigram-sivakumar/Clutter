@@ -96,6 +96,19 @@ export const RoundIcon = {
   ),
 };
 
+export const WhiteRoundIcon = {
+  render: () => (
+    <Section title="White circular image control">
+      <Case name="Cover actions · 24px">
+        <RoundIconButton icon="moreVertical" size="small" appearance="white" aria-label="Cover actions" />
+      </Case>
+      <Case name="disabled">
+        <RoundIconButton icon="moreVertical" size="small" appearance="white" aria-label="Unavailable cover actions" disabled />
+      </Case>
+    </Section>
+  ),
+};
+
 export const Indicator = {
   render: () => (
     <Section title="hasIndicator (accent dot, visual only; the label names the state)">

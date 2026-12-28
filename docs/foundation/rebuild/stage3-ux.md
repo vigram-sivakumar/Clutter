@@ -770,3 +770,13 @@ The live topbar currently exists only for notes; folder pages remain deferred.
 Do not expand or start renaming the copy. No success toast.
 Use the existing error/retry feedback and pending-operation close guard.
 The requested global menu reorder was withdrawn: keep the existing order.
+
+
+### Cover More control — 28 December 2026
+
+Use the existing RoundIconButton at small (24px), moreVertical (16px), with
+fixed-white appearance in both themes: neutral-0 surface, neutral-875 icon,
+neutral-200 edge and shadow-sm. Hover/expanded keep white and strengthen the
+edge with neutral-300. The button is always visible at space-8 from the cover
+edges; remove its padded outer surface. Keep reposition Save/Cancel toolbar,
+menu catalogue, Overlay focus/Escape and picker handoff behaviour unchanged.

@@ -20,10 +20,10 @@ const model = {
   setPageIcon: async () => {}, preparePageIcon: async () => ({}), navigation: {}, selectPane() {}, pageId: page.id,
 };
 
-function Flow({ cover }) {
+function Flow({ cover, source = sampleWide }) {
   return (
     <div style={{ height: 520, display: 'grid' }}>
-      <PageWithCover page={{ ...page, ...(cover && { cover: { provider: 'link', src: sampleWide } }) }}
+      <PageWithCover page={{ ...page, ...(cover && { cover: { provider: 'link', src: source } }) }}
         model={model} ownerDocument={document}>
         {({ topCover, controls }) => <>{topCover}<PageTitleSection title={page.title} controls={controls} /></>}
       </PageWithCover>
@@ -32,6 +32,31 @@ function Flow({ cover }) {
 }
 
 export const WithCover = { render: () => <Flow cover /> };
+const whiteCover = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="280"><rect width="640" height="280" fill="white"/></svg>')}`;
+export const WhiteCoverActions = {
+  render: () => <Flow cover source={whiteCover} />,
+  play: async ({ canvasElement }) => {
+    const trigger = screen.getByRole('button', { name: 'Cover actions' });
+    const controls = canvasElement.querySelector('.page-cover__controls');
+    expect(trigger).toHaveClass('round-icon-button', 'round-icon-button--white');
+    const bounds = trigger.getBoundingClientRect();
+    expect(bounds.width).toBe(24);
+    expect(bounds.height).toBe(24);
+    expect(controls.getBoundingClientRect().width).toBe(24);
+    expect(getComputedStyle(trigger).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(trigger).color).toBe('rgb(30, 30, 30)');
+    expect(getComputedStyle(trigger).boxShadow).not.toBe('none');
+    expect(getComputedStyle(controls).opacity).toBe('1');
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('menu', { name: 'Cover actions' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    await waitFor(() => expect(trigger).toHaveFocus());
+  },
+};
+
 export const WithoutCover = { render: () => <Flow /> };
 
 function SameSourceCopy() {

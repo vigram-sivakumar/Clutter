@@ -1768,7 +1768,11 @@ test('bundled startup reveals the static sidebar and restored editor together in
     const cover = () => ui.doc.querySelector('.page-area > .page .page-cover');
     const coverMenu = () => ui.doc.querySelector('[role=menu][aria-label="Cover actions"]');
     const openCoverMenu = async () => {
-      cover().querySelector('button[aria-label="Cover actions"]').click();
+      const trigger = cover().querySelector('button[aria-label="Cover actions"]');
+      assert.ok(trigger.classList.contains('round-icon-button'));
+      assert.ok(trigger.classList.contains('round-icon-button--white'));
+      assert.ok(trigger.classList.contains('button--small'));
+      trigger.click();
       await ui.wait(() => !!coverMenu());
     };
     await ui.wait(() => !coverPicker() && !!cover());

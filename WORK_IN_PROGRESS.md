@@ -1045,3 +1045,49 @@ The specific reported macOS flicker has not been reproduced or visually verified
 here. This ledger-only handoff does not change production source. Preserve the
 floating/native sidebar integration and Core's global template-task exclusion.
 The chat preview remains paused; task creation/view-page design stays deferred.
+
+
+## Cover action button — 28 December 2026
+
+Objective: implement agreed 24px white circular cover More control on
+work/structured-ui-shell. Baseline6f4a2207, fast-forwarded cleanly from47f9788e;
+preserve the latest caret/title/flicker work. Remote floating branch deletion
+is deferred by user. User authorised commit/push for this slice with “Push”.
+
+Approved: reuse RoundIconButton small (height-sm24px), moreVertical16px,
+neutral-0 fill, neutral-875 icon, neutral-200 edge, shadow-sm and space-8 cover
+inset. Remove the More control's padded30px wrapper and keep it visible on
+covers. Preserve reposition Save/Cancel toolbar and existing menu/handoff,
+keyboard/focus/Escape, action catalogue, Core/persistence paths.
+
+Owners/impact: RoundIconButton owns fixed-white appearance and interactive
+states; OverflowMenu owns trigger behaviour and a supplied trigger renderer;
+PageCover composes them and owns placement/visibility. No feature-local menu
+controller, duplicate button, new global token or native/Core/storage change.
+Read shared Button/RoundIconButton, OverflowMenu/Body, Overlay, useMenuHandoff,
+PageCover/callers, Confirmation and existing stories/styles before editing.
+Use existing public React composition; no library replacement required.
+
+Status: implemented and source-reviewed; publication authorised. RoundIconButton's optional
+white appearance uses existing neutral/space/shadow tokens and keeps white
+through hover/focus/press/expanded states; other callers retain defaults.
+OverflowMenu's optional renderTrigger receives its existing ref/events/ARIA;
+PageCover supplies the real RoundIconButton, so the same controller/Overlay
+continues to own menu activation, right-click state, focus and picker handoff.
+The cover More wrapper is unpainted/unpadded and no longer hover-hidden. The
+existing repositioning toolbar keeps its former padding/background/controls.
+No token/theme definitions, catalogue actions or semantic/persistence owners
+changed; latest sidebar/title corrections remain untouched.
+
+Extended existing Button/PageCover stories, light/dark real-pointer contracts
+for white covers/hover/open/handoff/outside dismissal, and the emitted-app cover
+menu fixture. Stories render production components, not copied markup/styles.
+They are NOT executed. Per recorded standing user instruction, no tests/builds,
+typecheck/lint/boundaries/browser/axe/native checks were run. No verification
+claim inferred from earlier passes. Source review and git diff --check only;
+no runtime/browser/native acceptance or completion gate has passed.
+Publication in progress on work/structured-ui-shell from6f4a2207. Fresh fetch
+confirmed target unchanged. Publish the exact source-reviewed tree with [skip ci]
+and expected-head, non-forced update; no tests/builds/check suites or workflow
+dispatch. Runtime/browser/axe/native verification remains deferred. No merge into
+main or floating-branch deletion is included.

@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/button/Button.jsx';
+import { RoundIconButton } from '../../components/button/RoundIconButton';
 import { CoverAttribution } from '../../components/cover-attribution/CoverAttribution.jsx';
 import { AppIcon } from '../../components/icon/AppIcon.jsx';
 import { isUnsplashImageUrl, unsplashCoverUrl } from '../../components/image-picker/unsplashImageUrls';
@@ -262,7 +263,7 @@ export function PageCover({
             open={open}
             onOpenChange={setOpen}
             alignment="end"
-            icon="moreVertical"
+            renderTrigger={props => <RoundIconButton {...props} icon="moreVertical" appearance="white" aria-label="Cover actions" />}
             buttonSize="small"
             menuLabel="Cover actions"
             handoffOpen={handoff.active}

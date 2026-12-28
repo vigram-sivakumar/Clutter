@@ -13,12 +13,14 @@ type RoundIconButtonProps = Omit<
   icon: SystemIcon;
   /** `xs` (20px) by default. */
   size?: ButtonProps['size'];
+  /** White surface and dark icon independent of the surrounding theme. */
+  appearance?: 'default' | 'white';
   /** An icon alone has no text, so its name is required. */
   'aria-label': string;
 };
 
 /**
- * The circular icon-only dismiss control: `Button` with `variant="filled"` and a round shape. Always icon-only
+ * The circular icon-only control: `Button` with `variant="filled"` and a round shape. Always icon-only
  * (it takes an `icon`, never children), always named, and `xs` (20px) unless a caller asks for another size.
  * `interaction` is not offered: the subtle interaction hides the fill on hover, which is the opposite of what
  * this button is for.
@@ -27,14 +29,14 @@ type RoundIconButtonProps = Omit<
 const XS_ICON_SIZE = 12;
 
 export const RoundIconButton = forwardRef<HTMLButtonElement, RoundIconButtonProps>(
-  function RoundIconButton({ icon, className, size = 'xs', ...props }, ref) {
+  function RoundIconButton({ icon, className, size = 'xs', appearance = 'default', ...props }, ref) {
     return (
       <Button
         ref={ref}
         variant="filled"
         size={size}
         isIconOnly
-        className={['round-icon-button', className]
+        className={['round-icon-button', appearance === 'white' && 'round-icon-button--white', className]
           .filter(Boolean)
           .join(' ')}
         {...props}
