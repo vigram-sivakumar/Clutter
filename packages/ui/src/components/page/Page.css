@@ -6,13 +6,12 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
   /* Concentric with the window's outer corner: the window radius (16px) less the 6px gutter. */
   border-radius: var(--radius-lg);
-  box-shadow: var(--ring-outer), var(--shadow-doc);
 }
 
-.page::after {
+/* Drawn above the content, which would cover an inset shadow on the document itself. */
+.page__document::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -35,9 +34,10 @@
   /* Clip opaque retained panes to this outline without adding a scroll owner. */
   overflow: clip;
   padding-bottom: 1px;
+  box-shadow: var(--ring-outer), var(--shadow-doc);
 }
 
-.page[data-cover-placement="side"] > .page__document {
+.page[data-cover-placement='side'] > .page__document {
   flex: 3 1 840px;
 }
 
@@ -71,7 +71,14 @@
 .page__content[data-scroll-viewport]::after,
 .note-scroll[data-scroll-viewport]::after {
   content: '';
-  flex: 0 0 max(0px, calc(max(var(--page-scroll-clearance), var(--page-scroll-threshold)) - var(--page-content-gap)));
+  flex: 0 0
+    max(
+      0px,
+      calc(
+        max(var(--page-scroll-clearance), var(--page-scroll-threshold)) -
+          var(--page-content-gap)
+      )
+    );
   pointer-events: none;
 }
 

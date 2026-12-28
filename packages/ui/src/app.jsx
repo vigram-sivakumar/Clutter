@@ -467,8 +467,6 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const sidebarId = useId();
   const sidebarSlot = useRef(null);
   const sidebarToggle = useRef(null);
-  const collapsedSidebarToggle = useRef(null);
-  const returnSidebarFocus = useRef(false);
   const sidebarFloating = useSidebarReveal(ownerDocument, Boolean(sidebar) && !sidebarVisible && revealed, sidebarSlot);
   const autoHideTabs = useModel(model, savedAutoHideTabs);
   // The floating sidebar covers the page's top-left, so hovering it must not reveal the tabs beneath.
@@ -526,15 +524,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
     if (revealed) model.prepareInitialEditor();
   }, [revealed, model]);
 
-  useLayoutEffect(() => {
-    if (!sidebarVisible && returnSidebarFocus.current) {
-      returnSidebarFocus.current = false;
-      collapsedSidebarToggle.current?.focus({ preventScroll: true });
-    }
-  }, [sidebarVisible]);
-
   function toggleSidebar() {
-    returnSidebarFocus.current = sidebarVisible && sidebarSlot.current?.contains(ownerDocument.activeElement);
     toggleSidebarVisible();
   }
 
@@ -635,8 +625,6 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
         >
           {sidebar && (
             <>
-              {!sidebarVisible && !sidebarFloating && <SidebarToggle
-                sidebarId={sidebarId} visible={false} toggleRef={collapsedSidebarToggle} onToggle={toggleSidebar} />}
               <div
                 className="workspace__sidebar-slot"
                 id={sidebarId}

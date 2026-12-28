@@ -15,13 +15,18 @@
   user-select: none;
   -webkit-user-select: none;
   transition:
-    flex-basis var(--layout-transition-duration) var(--layout-transition-expand-easing),
-    flex-grow var(--layout-transition-duration) var(--layout-transition-expand-easing),
-    min-inline-size var(--layout-transition-duration) var(--layout-transition-expand-easing),
-    margin-inline-start var(--layout-transition-duration) var(--layout-transition-expand-easing);
+    flex-basis var(--layout-transition-duration)
+      var(--layout-transition-expand-easing),
+    flex-grow var(--layout-transition-duration)
+      var(--layout-transition-expand-easing),
+    min-inline-size var(--layout-transition-duration)
+      var(--layout-transition-expand-easing),
+    margin-inline-start var(--layout-transition-duration)
+      var(--layout-transition-expand-easing);
 }
 
-.page-cover-slot[data-placement="side"] .page-cover:is([data-hidden], [data-load-failed]) {
+.page-cover-slot[data-placement='side']
+  .page-cover:is([data-hidden], [data-load-failed]) {
   flex-grow: 0;
   flex-basis: 0;
   min-inline-size: 0;
@@ -30,7 +35,7 @@
   transition-timing-function: var(--layout-transition-collapse-easing);
 }
 
-.page-cover-slot[data-placement="above"] .page-cover {
+.page-cover-slot[data-placement='above'] .page-cover {
   flex: none;
   min-inline-size: 0;
   block-size: clamp(200px, 25vh, 280px);
@@ -42,11 +47,15 @@
 
 /* Match main's overlap using the actual visible identity, not whether an
    image has been configured but is still loading or has failed. */
-.page-cover-slot[data-placement="above"]:has(+ .page-title-section .page-header-controls__identity:not([hidden])) .page-cover {
+.page-cover-slot[data-placement='above']:has(
+    + .page-title-section .page-header-controls__identity:not([hidden])
+  )
+  .page-cover {
   margin-block-end: -104px;
 }
 
-.page-cover-slot[data-placement="above"] .page-cover:is([data-hidden], [data-load-failed]) {
+.page-cover-slot[data-placement='above']
+  .page-cover:is([data-hidden], [data-load-failed]) {
   display: none;
 }
 
@@ -61,10 +70,11 @@
   border-radius: inherit;
 }
 
-.page-cover-slot[data-placement="side"] .page-cover > .page-cover__image {
+.page-cover-slot[data-placement='side'] .page-cover > .page-cover__image {
   inset-inline-start: auto;
   inline-size: var(--page-cover-natural-width, 100%);
   max-inline-size: none;
+  border: 1px solid var(--surface-secondary);
 }
 
 .page-cover[data-repositioning] > .page-cover__image {
@@ -72,7 +82,9 @@
   touch-action: none;
 }
 
-.page-cover-slot[data-placement="above"] .page-cover[data-repositioning] > .page-cover__image {
+.page-cover-slot[data-placement='above']
+  .page-cover[data-repositioning]
+  > .page-cover__image {
   cursor: ns-resize;
 }
 
@@ -90,10 +102,26 @@
 .page-cover__controls {
   position: absolute;
   z-index: 1;
-  inset-block-start: var(--space-8);
-  inset-inline-end: var(--space-8);
+  inset-block-start: var(--space-12);
+  inset-inline-end: var(--space-12);
   display: flex;
   align-items: center;
+}
+
+@media (hover: hover) {
+  .page-cover__controls {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-interaction) var(--easing-interaction);
+    will-change: opacity;
+  }
+
+  .page-cover:hover .page-cover__controls,
+  .page-cover[data-repositioning] .page-cover__controls,
+  .page-cover__controls:has(:focus-visible, [aria-expanded='true']) {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* Repositioning remains a compact toolbar; ordinary More is the shared
@@ -128,9 +156,10 @@
   inset-block-end: var(--space-8);
   z-index: 2;
   max-inline-size: calc(100% - 2 * var(--space-12));
+  visibility: hidden;
 }
 
-.page-cover-slot[data-placement="above"] .page-cover > .page-cover__credit {
+.page-cover-slot[data-placement='above'] .page-cover > .page-cover__credit {
   /* Main insets the credit 24px from the slot, including its 8px image inset. */
   inset-inline-end: var(--space-16);
   max-inline-size: calc(100% - var(--space-16));

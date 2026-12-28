@@ -69,6 +69,7 @@
 @import './components/move-destination-picker/MoveDestinationPicker.css';
 @import './components/page/Page.css';
 @import './components/page/PageBreadcrumb.css';
+@import './components/page/StackedBreadcrumb.css';
 @import './components/page/PageTitleSection.css';
 @import './components/page/PageBanner.css';
 @import './components/page/PageDescription.css';
