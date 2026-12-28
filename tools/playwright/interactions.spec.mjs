@@ -1,6 +1,38 @@
 import { test, expect } from '@playwright/test';
 import { openStory } from './storyHarness.mjs';
 
+for (const theme of ['light', 'dark']) {
+  test('editor Paragraph uses one external handle for hover, selection and reorder in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'editor-paragraph--reorderable', { theme })).toEqual([]);
+    const editor = page.locator('.editor-surface > .ProseMirror');
+    const block = editor.locator('[data-block-id="preview-paragraph"]');
+    const next = editor.locator('[data-block-id="preview-next"]');
+    const handle = page.locator('.block-handle-layer [data-block-handle="preview-paragraph"]');
+    await page.mouse.move(800, 500);
+    await expect(handle).toHaveCSS('opacity', '0');
+    await block.hover();
+    await expect(handle).toHaveCSS('opacity', '1');
+    await handle.hover();
+    await expect(handle).toHaveCSS('opacity', '1');
+    await handle.click();
+    await expect(block).toHaveClass(/selected-body-block/);
+    await expect(handle).toHaveAttribute('aria-pressed', 'true');
+    expect(await editor.locator('[data-block-handle]').count()).toBe(0);
+
+    const start = await handle.boundingBox();
+    const destination = await next.boundingBox();
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(destination.x + 20, destination.y + destination.height - 1, { steps: 8 });
+    await expect(page.locator('.block-drag-ghost')).toBeVisible();
+    await expect(page.locator('.block-drop-line')).toBeVisible();
+    await page.mouse.up();
+    await expect(editor.locator(':scope > p')).toHaveText(['Choose the fruit trees.', 'Plan the orchard.']);
+    await expect(page.locator('.block-drag-ghost')).toHaveCount(0);
+    await expect(page.locator('.block-drop-line')).toHaveCount(0);
+  });
+}
+
 // A "stays visible" assertion made while a 150ms fade is still starting passes by accident, so wait for every
 // running transition to finish before asserting that something did NOT change.
 const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));

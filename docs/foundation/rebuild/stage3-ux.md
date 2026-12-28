@@ -112,6 +112,18 @@ The core UX baseline is sufficient; the concrete [implementation plan](stage3-im
 continue an exhaustive minor-detail questionnaire or treat unspecified behavior
 as permission to contradict this record.
 
+## Editor block components — 28 December 2026
+
+Use one shared block-control contract across body block types, retaining the
+existing external gutter/handle layer. Markers and task checkboxes remain with
+their content. Standard text rendering and rich NodeViews keep their semantic
+markup; identical inner DOM and a universal React editable wrapper are not required.
+The title remains separate from body indentation/handles while sharing inline
+capabilities. Start the component catalogue with Paragraph and Task, rendering
+the real editor in isolated fixtures. Themes, width, selection, read-only and
+type-specific states must be reviewable without changing their product owners.
+See [block presentation and catalogue](../../architecture.md#shared-editor-block-presentation-and-catalogue).
+
 ## 1. Scope for this stage
 
 | Item | Confirmed scope |

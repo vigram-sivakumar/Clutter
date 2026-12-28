@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { InlineMessage } from '../../packages/ui/src/components/inline-message/InlineMessage.jsx';
+import { mountEditorPreview } from './editorPreview.mjs';
 
 // Presentation scaffolding for stories only. Components, tokens and behaviour always come from the
 // production sources; nothing here styles or reimplements a component.
@@ -41,4 +43,35 @@ export function Case({ name, children }) {
 /** Reserves room for portaled/anchored overlays so a screenshot captures their whole surface. */
 export function OverlayStage({ height = 320, children }) {
   return <div style={{ minHeight: `${height}px`, padding: '16px' }}>{children}</div>;
+}
+
+/** Real editor fixture. Only the frame/status belongs to Storybook, never block markup. */
+export function EditorStage({ sample, readOnly = false, selected = false, width = 640 }) {
+  const target = useRef(null);
+  const [state, setState] = useState('loading');
+  const [error, setError] = useState('');
+  useLayoutEffect(() => {
+    let current = true;
+    setState('loading');
+    setError('');
+    const preview = mountEditorPreview(target.current, {
+      sample, readOnly, selected,
+      onStatus: (message) => { if (current) setError(message); },
+    });
+    preview.ready.then(() => {
+      if (current) setState('ready');
+    }).catch((failure) => {
+      if (current) { setState('error'); setError(failure.message); }
+    });
+    return () => { current = false; preview.destroy(); };
+  }, [sample, readOnly, selected]);
+  return (
+    <section aria-label="Editor preview" data-editor-preview={state}
+      style={{ width: '100%', maxWidth: width, padding: 'var(--space-32)', boxSizing: 'border-box' }}>
+      <p style={label}>Local preview — edits are not saved to a Space.</p>
+      <div ref={target} className="editor-content" data-block-selection-canvas="" />
+      {state === 'loading' && <span role="status">Preparing editor…</span>}
+      {error && <InlineMessage>{error}</InlineMessage>}
+    </section>
+  );
 }

@@ -9,13 +9,17 @@ Permanent authorities remain the existing architecture, product and UX documents
 - Active checkout: `/workspace/scratch/848cb15164d7/Clutter-tasks`.
   Branch: `work/structured-ui-shell`. Leave the older `Clutter` recovery checkout
   untouched; do not reset, rewrite history, switch main or merge.
-- Starting HEAD and fetched origin: `828b1416edc4b389d2c2dafbb6e677b64845bc21`,
-  tree `9a351c29e0f137c5ddef75f6d987f553e5912b7b`; worktree clean before this edit.
-- Current user scope: agree the editor block structure, record that decision,
-  remove redundant/superseded ledger material, and commit/push this ledger only.
-  No editor implementation, dependency, native change or merge is authorised by
-  this documentation request. Standing no-tests/builds instruction remains.
-- Phase: **editor block/handle structure approved; implementation not started**.
+- Starting HEAD and fetched origin: `bd758a59498a2739aae9209a31ef9644a730f752`,
+  tree `0fb0e8f7425e9f08d6dd85402db3402279e08fa0`; worktree clean before this edit.
+  During step 1 publication, a concurrent sidebar commit advanced origin to
+  `dc3ffd0b42f921d492d9c040ff5b5532b75d407c`. The expected-head update refused;
+  fetched and fast-forwarded that disjoint change without overwriting staged work.
+  Publish the catalogue on that preserved head, not the earlier parent.
+- Current user scope: implement the proposed initial editor catalogue/common
+  contract with Paragraph and Task, keep this ledger current, and push after
+  every completed step. No tests/builds/typecheck/lint/boundary/browser/native
+  checks will run. No merge, dependency or unrelated editor redesign is implied.
+- Phase: **step 1 implemented and source-reviewed — publishing Paragraph catalogue**.
   Existing editor functionality remains implemented at its previously recorded
   scope; this decision is not a fresh runtime or native acceptance.
 - This compact handover replaces repeated plans, stale HEAD/next-action claims
@@ -23,6 +27,26 @@ Permanent authorities remain the existing architecture, product and UX documents
   reviews, commands, failures and publication evidence remain in the
   [pre-compaction ledger at 828b1416](https://github.com/vigram-sivakumar/Clutter/blob/828b1416edc4b389d2c2dafbb6e677b64845bc21/WORK_IN_PROGRESS.md).
   Historical results below qualify only their recorded revisions and scopes.
+
+### Authorised delivery and impact
+
+1. Record the shared block contract in existing durable authorities and add
+   Paragraph stories over the actual editor replica; source-review and push.
+2. Reuse the fixture for Task's production NodeView and nested title editor,
+   with explicit preview-only controlled states; source-review and push.
+
+| Impact | Existing owner / preservation | Planned evidence |
+| --- | --- | --- |
+| Sample seeding | Storybook-only synthetic PM/Y documents, canonical schemas, root prefix and browser codec; no backend imports or private data | Source-review root shape, disposal, remount and async cancellation. |
+| Editable preview | Actual createEditorReplica, insertion/formatting adapters and external handles | Stories/play contracts and existing real-pointer spec extended, all UNRUN. No copied editable HTML/CSS or alternative selection/history. |
+| Task states | Actual taskBlockView via existing attach/open callbacks and real nested title replica | Static/controlled sample metadata only; no saved-data, Core/CLI/MCP or persistence qualification claimed. |
+| Packaging | Existing Storybook discovery, App.css and helpers; no new package/dependency | Source-review imports and existing catalogue discovery; build/runtime checks deliberately unrun. |
+
+Library review: read pinned y-prosemirror public conversion declarations and
+the existing codec's initial-import usage, plus public ProseMirror/Storybook docs.
+Use supported initial synthetic-document seeding and existing replica APIs;
+do not rehydrate running editors from JSON on changes. React owns only the host
+and status. Sample documents are recreated only on story option changes.
 
 ## Approved editor block and handle direction
 
@@ -67,9 +91,9 @@ approved direction, replacing the earlier in-chat universal-wrapper proposals.
 
 Paragraphs, headings, bullet/numbered lists, inline tasks, images, preset tables
 and separators already have implementation foundations. Selection, indentation,
-conversion, formatting and block dragging already exist. A dedicated editor
-component catalogue in Storybook does not yet exist; slash/formatting chrome
-still needs review against the current shared component system. Do not rebuild
+conversion, formatting and block dragging already exist. The initial Paragraph
+catalogue is now implemented; Task is the next delivery step. Slash/formatting
+chrome still needs review against the current shared component system. Do not rebuild
 these capabilities from scratch or claim new visual qualification.
 
 ### Mentions and research limits
@@ -174,10 +198,10 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
 
 ## Remaining scope and exact continuation
 
-- After this ledger publication, continue the editor block UX/component planning
-  with the agreed shared handle contract. No editor code or universal-wrapper
-  migration has been authorised by this ledger-only request. Discuss the next
-  concrete block/control slice before coding under the Stage 3 workflow.
+- After the Paragraph checkpoint is pushed, implement the authorised Task
+  catalogue using the same preview foundation and actual task/title renderers.
+  Do not expand into other blocks, a universal-wrapper migration or new task
+  semantics. Push that reviewed step with its ledger update as requested.
 - Preserve the deferred task form/view-page designs and all existing pending
   peer/browser/native qualification. Standing no-tests/builds instruction means
   do not rerun those checks without new authority.
@@ -188,17 +212,32 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
   authorities and delete this temporary ledger by normal commit; obtain explicit
   merge approval. This push is not a merge gate or release qualification.
 
-## This documentation checkpoint
+## Step 1 — Paragraph catalogue and shared preview foundation
 
-- Changed only WORK_IN_PROGRESS.md: compacted obsolete transcript/repeated status,
-  reconciled Notes/progress and publication state, and recorded accepted editor
-  direction plus source/research limits. Production files are untouched.
-- Source review: root/foundation rules, live schema/registry/replica, shared
-  handles/table NodeView, workspace date composition and relevant architecture
-  contracts were inspected during this discussion. No shared component changed.
-- Verification: source/diff review only; `git diff --check` passes for this candidate.
-  No tests, builds, typecheck, lint, boundary, Storybook/browser or native commands.
-- Publication: user explicitly authorised commit/push. Publish this one-path
-  reviewed tree from the fetched expected head with [skip ci], without force.
-  Record the resulting commit/reference in the user handoff; no second ledger-only
-  commit is needed just to embed this checkpoint's own hash.
+- Implemented synthetic sample data and initial-document seeding under existing
+  tools/storybook ownership. Reuses pinned public Y conversion, canonical schema,
+  shared envelope prefix/hash/base64 and unmodified browser codec/replica. No
+  backend import, fixture codec, saved root writer or JSON-driven edit rerender.
+- EditorStage is presentation scaffolding in storyHelpers: a real editor host,
+  loading/error status, width and lifecycle. Shared InlineMessage owns errors;
+  its source and SpaceDetails usage were read. Production App.css supplies all
+  block styling. No editor or shared product component source changed.
+- Paragraph stories cover filled, empty, wrapped, formatted, indented, selected,
+  read-only, narrow and reorderable samples. Play contracts cover async mount,
+  typing/undo, external-handle association, selection and read-only state.
+  Added a real-pointer contract in both themes for hover continuity, selection,
+  drag preview/drop and order. All new contracts remain UNRUN.
+- Updated existing architecture/UX/development/checkpoint authorities. No package,
+  dependency, token/theme, Core command, storage, native or product interaction
+  changed. Runtime task attach/update support is the next step, not implied here.
+- Source review traced seed/codec shape, identity/flat graph, production adapters,
+  selection/drag, styles, catalogue discovery and cancellation/disposal. Pending
+  seeding cannot attach after cleanup; mounted views and handles use replica
+  destroy. No native/global/test-only bridge is introduced.
+- Verification: source/diff review only; git diff --check passes. No tests,
+  builds, typecheck, lint, boundaries, Storybook/browser or native execution.
+  Browser paint, typing/Undo, selection/drag, accessibility and packaged delivery
+  remain unverified. Existing historical failures/limits remain above.
+- Publication: user authorised push after each step. Publish this reviewed
+  candidate from fetched dc3ffd0b with [skip ci] and an expected-head non-forced
+  update, then continue Task. Record this commit in the next step's ledger update.

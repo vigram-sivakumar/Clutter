@@ -242,6 +242,11 @@ before adding components or menu actions.
 
 ## Implemented editor and workspace
 
+- The initial Editor/Paragraph Storybook catalogue uses the production replica,
+  styles and external handles, with synthetic disposable documents. Its new
+  play and real-pointer contracts are unrun under the user's no-tests/builds
+  instruction; source review alone does not qualify visual/input behaviour.
+
 - Title and body share one structured document and ordered context history.
   Paragraphs, headings, lists, separators, inline tasks, images, and preset
   tables are implemented.

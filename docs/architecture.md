@@ -1425,6 +1425,24 @@ Do not set addToHistory:false on this bridge: the binding can carry that flag in
 the actual pending content transaction. No binding-internal changes/dependency fork,
 second document/history manager, saved selection styling or OS-specific feature path.
 
+## Shared editor block presentation and catalogue
+
+Body blocks share identity, indentation, selection presentation and the existing
+external gutter/handle system. The handle layer is a sibling of the editable
+ProseMirror document and associates controls through canonical block IDs and
+rendered bounds. Bullets, derived numbers and task checkboxes stay with content.
+Semantic text markup and rich NodeViews need not have identical internal DOM;
+do not introduce a universal React editable block or a saved wrapper node.
+ProseMirror/Yjs retains editable content, selection and context history.
+
+Editor catalogue stories mount the production replica and renderers, with the
+production styles and controls. Synthetic initial documents and controlled
+task samples belong only to Storybook scaffolding. No private Space is opened,
+no backend codec enters the browser and no preview is a second persistence path.
+Recreating a running document from React state or copying editable markup into
+stories is prohibited. Preview state coverage does not qualify Core task commands,
+durable saves, peer clients or native caret/IME presentation.
+
 ## Shared formatting69
 
 formatting-spec.mjs owns stored mark names, safe link validation and preset IDs/values.

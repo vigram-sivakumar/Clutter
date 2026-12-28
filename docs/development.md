@@ -164,6 +164,24 @@ declared as exact test dependencies at the runtime workspace. Package lock
 entries for actual desktop composition and runtime entry points are not
 removed solely because an import scan misses them.
 
+### Editor block catalogue
+
+The Editor stories mount `createEditorReplica` through the browser entry and
+reuse `App.css`, schema rendering, selection/handle plugins and rich NodeViews.
+Paragraph covers empty, filled, wrapping, formatting, indentation, selection,
+read-only and narrow-width states. The Reorderable story exposes actual gutter
+hover, selection and dragging for the existing real-pointer interaction spec.
+The toolbar changes the theme; story controls change the sample, width and modes.
+
+`editorSamples.mjs` contains synthetic document inputs. `editorPreview.mjs` seeds
+an initial Y document with the library conversion and shared root prefix, then
+uses the production browser codec/replica. The fixture is local and disposable;
+edits are not saved to a Space. React owns the host/status only. Changing a story
+option starts a new fixture, while ordinary typing stays in the existing replica.
+Pending setup and mounted editors are disposed when a story changes or unmounts.
+Play contracts and pointer specs do not imply they have run; see the branch
+ledger for executed evidence. Saved-data/CLI/MCP and native checks remain separate.
+
 ### Adding or changing a shared component story
 
 1. Put the story in `tools/storybook/stories/<Component>.stories.jsx`. A named
