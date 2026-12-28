@@ -128,11 +128,18 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Shared block content/details and sample Task presentation implemented/source-reviewed; publishing**.
+- Phase: **Shared block content/details and sample Task presentation published/source-reviewed; runtime review pending**.
   New baseline `0be34c24d090a21715593f242b697a63ab5f6471`; fetched origin matches,
   working tree clean before this slice. User authorises implementation, catalogue
   updates and push, with no tests/builds. No Core progress/content wiring.
-  Latest source `5a3ad77e7b2ad97ca8986d3a5c8b217d81a53f2b`, tree
+  Latest source `bacd22beb9ba770ad9059498958aee5d84ea7e16`, tree
+  `d4040b84bccc9aba1b3f2186bded910de75fcb07`, parent `0be34c24`.
+  Exact 21-path/tree comparison, expected-head non-forced publication and clean
+  fetch/fast-forward succeeded. No tests/builds or runtime checks ran.
+  Next: await the user's component review or next instruction. Do not begin
+  due-date work or Core progress/content wiring. This final handoff changes
+  only the ledger and records the source publication; no runtime acceptance.
+  Previous direct-mount correction `5a3ad77e7b2ad97ca8986d3a5c8b217d81a53f2b`, tree
   `f2931ebfbfcdafc55081e16493d33cc77d2b9752`, parent `9484655d`.
   Exact 13-path/tree comparison, expected-head non-forced update, trusted-CA
   fetch and clean local fast-forward succeeded. Local/origin HEAD/tree match.
@@ -749,3 +756,20 @@ plugin, styles and actual Storybook caller before adapting them.
 - Next: publish the reviewed slice and this ledger with [skip ci], expected-head
   non-forced branch update, fetch/readback and final ledger-only handoff. Do not
   merge main or begin due-date work; await the user's next instruction afterwards.
+
+### Shared content/details publication
+
+- Published `bacd22beb9ba770ad9059498958aee5d84ea7e16` from `0be34c24`,
+  with [skip ci], on work/structured-ui-shell. Connected GitHub created exactly
+  the staged tree `d4040b84bccc9aba1b3f2186bded910de75fcb07`; comparison
+  confirmed one commit ahead, zero behind and exactly the reviewed 21 paths.
+  Expected-head non-forced update succeeded. Trusted-CA fetch and local
+  fast-forward succeeded; local/origin source HEAD/tree matched and tree clean.
+- Implementation, source review, catalogue/contract updates and durable docs
+  are complete at their stated scope. The current follow-up is ledger-only.
+  No tests/builds/typecheck/lint/boundaries/browser/native checks ran; new and
+  adjusted contracts remain UNRUN. No visual/native/input/save qualification
+  or user acceptance is inferred from source publication.
+- Await component review or the user's next instruction. Details currently
+  provide sample progress only in Storybook; hasContent remains a Boolean
+  presentation input. No due-date work or real count/content wiring has begun.
