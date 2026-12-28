@@ -918,7 +918,26 @@ hook lint, Storybook build, host/native-lock16, focused sidebar/tab/drag3 and
 emitted-graph/bootstrap2 tests; native-header regression fails on original hook.
 Integration on the merged worktree passed: locked npm ci, typecheck,
 474-source boundaries, 8 floating/host/native-lock checks, 6 task-sidebar cases
-and 2 emitted-graph/bootstrap checks. Storybook built successfully; hook lint
-completion is collected before publication. No full-suite/browser/native claim.
+and 2 emitted-graph/bootstrap checks. Storybook build and hook lint passed. No full-suite/browser/native claim.
 Final diff preserves target Core/editor/SQLite/task files byte-for-byte.
-Next: commit/push with expected-head protection. User authorises publication with native/browser limitations retained.
+Next: obtain scoped macOS compilation and presentation evidence; no native acceptance is inferred. User authorises publication with native/browser limitations retained.
+
+
+### Floating sidebar publication — 28 December 2026 (IST)
+
+Published merge: 01368b6acfd2d52156df309f8f26190a5f03b83f on work/structured-ui-shell.
+Parents preserve target 5c11cab86d08f226cf5703108c2010dd8800d47b and reviewed
+source 67961efaaebd1ada89cbce2af288dfe22ca1a2b8 (same tree as local 632d9a0f).
+Remote tree 2faba0930799a7bfbc6dbea085a079838b8cb453 exactly matches the local
+reviewed/tested merge tree (local commit 46260138). Shell push lacked credentials;
+connected GitHub publication used verified blobs/trees and an expected-head,
+non-forced update. Branch readback verified merge parents and complete tree.
+No Core/editor/SQLite/task semantics changed; target task work remains intact.
+
+This follow-up changes only the existing handoff ledger. Previous source checks
+retain their recorded scope: typecheck, boundaries474, hook lint, Storybook build,
+8 floating/host/lock + 6 task-sidebar + 2 emitted-graph/bootstrap cases passed.
+No browser/native/full-suite acceptance claim. Preserve current gutter-based tab
+trigger (6px); sidebar edge20px/inset5px and shared320ms motion are retained.
+Native compile, alignment, green-button hover/tiling, interrupted motion, resize/
+scale/fullscreen remain unverified. Next action is that scoped macOS check.
