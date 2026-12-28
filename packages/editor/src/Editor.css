@@ -7,12 +7,8 @@
   white-space: pre-wrap;
   overflow-wrap: break-word;
   line-height: normal;
-  font-size: 16px;
+  font-size: var(--text-md-body);
   padding: 0;
-}
-.editor-content .ProseMirror p {
-  margin-top: 0;
-  margin-bottom: 12px;
 }
 
 /* PM owns the title and body. Placeholder/paste feedback never enters saved data. */
@@ -77,12 +73,36 @@
 }
 
 .ProseMirror [data-indent] {
-  margin-left: calc(var(--block-indent, 0) * 1.5rem);
+  margin-inline-start: calc(var(--block-indent, 0) * var(--md-indent));
 }
 /* Keep the font's natural line height for the native WebKit caret on wrapped
    text (bug 287429). Keep the original single-line block height with padding. */
-.ProseMirror :is(p, h1, h2, h3, h4, h5, h6, .list-block)[data-indent] {
+.ProseMirror :is(h1, h2, h3, h4, h5, h6, .list-block)[data-indent] {
   padding-block: max(0px, calc((1.8em - 1lh) / 2));
+}
+
+/* One row contract for the two refined block types. Keep padding on the real
+   block, not selection-only overhangs or margins. Larger content grows naturally. */
+.ProseMirror :is(p[data-indent], .task-block) {
+  box-sizing: border-box;
+  min-height: var(--height-xl);
+  padding: var(--space-4);
+  margin-block: 0;
+  border-radius: var(--radius-lg);
+}
+
+/* A 24px single-line band without restoring the WebKit wrapped-caret bug:
+   text keeps natural line-height, with leading compensated INSIDE the band.
+   The surrounding block still has exactly 4px of padding on every side. */
+.ProseMirror .editor-block__text,
+.task-block :is(.inline-task-title, .task-title-link) {
+  box-sizing: border-box;
+  min-height: var(--lh-md-body);
+  padding-block: max(0px, calc((var(--lh-md-body) - 1lh) / 2));
+  line-height: normal;
+}
+.ProseMirror .editor-block__text {
+  display: block;
 }
 
 .ProseMirror .list-block {
@@ -115,19 +135,13 @@
 
 /* View-local block membership. Saved block background remains unchanged. */
 .ProseMirror .selected-body-block {
-  outline: 2px solid var(--border-accent);
-  outline-offset: 1px;
+  outline: none;
+  border-radius: var(--radius-lg);
   background-color: var(--surface-selected-accent) !important;
 }
-
-
-.body-marquee {
-  position: fixed;
-  z-index: 6;
-  pointer-events: none;
-  box-sizing: border-box;
-  border: 1px solid var(--border-accent);
-  background: var(--surface-selected-accent);
+.ProseMirror > .task-block.ProseMirror-selectednode {
+  outline: none;
+  background-color: var(--surface-selected-accent);
 }
 
 .block-handle-layer {
@@ -138,13 +152,13 @@
 
 .block-handle-layer button {
   position: absolute;
-  left: -29px;
+  inset-inline-start: calc(0px - var(--icon-wrapper) - var(--space-8));
   transform: translateY(-50%);
-  width: 22px;
-  height: 24px;
+  width: var(--icon-wrapper);
+  height: var(--space-24);
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--foreground-tertiary);
   opacity: 0;
@@ -163,7 +177,7 @@
 
 .block-handle-layer button::before {
   content: '⠿';
-  font-size: 16px;
+  font-size: var(--icon-md);
 }
 
 .block-handle-layer button:hover,
@@ -174,8 +188,8 @@
 
 .block-drop-line {
   position: fixed;
-  z-index: 7;
-  height: 2px;
+  z-index: calc(var(--z-overlay) - 1);
+  height: var(--space-2);
   background: var(--border-accent);
   pointer-events: none;
 }
@@ -188,17 +202,17 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 8;
+  z-index: var(--z-overlay);
   pointer-events: none;
-  width: min(240px, calc(100vw - 16px));
-  padding: 8px 10px;
+  width: min(240px, calc(100vw - var(--space-16)));
+  padding: var(--space-8) var(--space-10);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background: var(--surface-raised);
   color: var(--foreground-secondary);
   box-shadow: var(--shadow-md);
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
 }
 
 .block-drag-ghost > div {
@@ -210,21 +224,28 @@
 .block-drag-ghost hr {
   border: 0;
   border-top: 1px solid var(--border-structural);
-  margin: 6px 0;
+  margin: var(--space-6) 0;
 }
 
 .ProseMirror .task-block {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
-  margin-bottom: 0.375rem;
+  gap: var(--space-8);
 }
 .task-block [hidden] {
   display: none;
 }
-.task-block > input[type='checkbox'] {
+.task-block__leading,
+.task-block__trailing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  margin: 0.35rem 0 0;
+  min-height: var(--space-24);
+  gap: var(--space-4);
+}
+.task-block__leading {
+  width: var(--space-20);
 }
 .task-block .inline-task-title {
   flex: 1;
@@ -240,6 +261,7 @@
 }
 .ProseMirror .inline-task-editor h1[data-title] {
   font: inherit;
+  min-height: 0;
   margin: 0;
 }
 .task-title-link,
@@ -249,7 +271,7 @@
   font: inherit;
   background: transparent;
   border: 0;
-  padding: 0 0.25rem;
+  padding-inline: 0;
   cursor: pointer;
 }
 .task-title-link {
@@ -257,6 +279,22 @@
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: left;
+}
+.task-convert,
+.task-retry {
+  min-width: var(--icon-wrapper);
+  min-height: var(--icon-wrapper);
+  border-radius: var(--radius-xs);
+  padding: 0 var(--space-4);
+}
+.task-convert {
+  width: var(--icon-wrapper);
+  font-size: var(--icon-md);
+  padding: 0;
+}
+.task-block :is(.task-convert, .task-retry, .task-title-link):focus-visible {
+  outline: var(--space-2) solid var(--border-accent);
+  outline-offset: var(--space-2);
 }
 .task-title-link:hover {
   text-decoration: underline;

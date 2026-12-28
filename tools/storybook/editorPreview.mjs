@@ -7,6 +7,7 @@ import {
 } from '@clutter/editor/browser';
 import { renderSlashMenu } from '../../packages/ui/src/slash-menu.mjs';
 import { renderFormattingToolbar } from '../../packages/ui/src/formatting-toolbar.mjs';
+import { renderTaskCheckbox } from '../../packages/ui/src/features/tasks/renderTaskCheckbox.mjs';
 
 // Initial synthetic import only. Use the real schema, shared envelope prefix and
 // library conversion, then hand the root to the unmodified production browser codec.
@@ -151,7 +152,7 @@ export function mountEditorPreview(target, {
       renderSlashMenu,
       renderFormattingToolbar,
       onInsertionError: onStatus,
-      ...(tasks ? { attachTask: (options) => tasks.attach(options), openTask: onOpen } : {}),
+      ...(tasks ? { attachTask: (options) => tasks.attach(options), openTask: onOpen, renderTaskCheckbox } : {}),
     });
     view = replica.mount(surface);
     view.dom.setAttribute('role', tasks ? 'group' : 'textbox');

@@ -124,6 +124,19 @@ the real editor in isolated fixtures. Themes, width, selection, read-only and
 type-specific states must be reviewable without changing their product owners.
 See [block presentation and catalogue](../../architecture.md#shared-editor-block-presentation-and-catalogue).
 
+Approved block geometry (28 December 2026): Paragraph and Task have a 32px
+minimum row, equal 4px padding and 10px radius. Their first-line content band is
+24px; text keeps its natural line height for the existing WebKit caret contract
+and wrapped content grows. Leading controls occupy 20px by 24px; trailing width
+fits its contents at 24px minimum height. Content/slot gaps are 8px and internal
+slot gaps are 4px. Empty trailing slots take no room. Reuse existing tokens.
+Task completion uses the existing shared Checkbox, with its 20px interaction
+target and 16px glyph. Keep it separate from the external gutter handle.
+Selected Paragraph/Task surfaces use collection checked-selection tint without
+an additional thick accent frame. Keyboard focus and native text selection stay
+separate. Editor and collection marquee presentation share fill, 35% accent
+border, 4px radius and the same overlay stacking; selection owners stay separate.
+
 ## 1. Scope for this stage
 
 | Item | Confirmed scope |

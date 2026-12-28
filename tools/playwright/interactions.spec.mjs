@@ -14,6 +14,21 @@ for (const theme of ['light', 'dark']) {
     expect(await page.locator('.block-handle-layer [data-block-handle]').count()).toBe(1);
     const checkbox = block.getByRole('checkbox', { name: 'Task completion' });
     await expect(checkbox).toBeEnabled();
+    const geometry = await block.evaluate(node => {
+      const leading = node.querySelector('.task-block__leading').getBoundingClientRect();
+      const content = node.querySelector('.inline-task-title').getBoundingClientRect();
+      const trailing = node.querySelector('.task-block__trailing').getBoundingClientRect();
+      const handle = node.parentElement.nextElementSibling.querySelector('[data-block-handle="preview-task"]').getBoundingClientRect();
+      return { height: node.getBoundingClientRect().height, leadingWidth: leading.width, leadingHeight: leading.height,
+        leadingGap: content.left - leading.right, trailingGap: trailing.left - content.right,
+        centre: leading.top + leading.height / 2, handleCentre: handle.top + handle.height / 2 };
+    });
+    expect(geometry.height).toBeGreaterThan(32);
+    expect(geometry.leadingWidth).toBeCloseTo(20, 1);
+    expect(geometry.leadingHeight).toBeCloseTo(24, 1);
+    expect(geometry.leadingGap).toBeCloseTo(8, 1);
+    expect(geometry.trailingGap).toBeCloseTo(8, 1);
+    expect(geometry.handleCentre).toBeCloseTo(geometry.centre, 1);
     await checkbox.click();
     await expect(checkbox).toBeChecked();
     await expect(block).toHaveClass(/task-completed/);
@@ -36,6 +51,7 @@ for (const theme of ['light', 'dark']) {
     await handle.click();
     await expect(block).toHaveClass(/selected-body-block/);
     await expect(handle).toHaveAttribute('aria-pressed', 'true');
+    await expect(block).toHaveCSS('outline-style', 'none');
     expect(await editor.locator('[data-block-handle]').count()).toBe(0);
 
     const start = await handle.boundingBox();
@@ -49,6 +65,37 @@ for (const theme of ['light', 'dark']) {
     await expect(editor.locator(':scope > p')).toHaveText(['Choose the fruit trees.', 'Plan the orchard.']);
     await expect(page.locator('.block-drag-ghost')).toHaveCount(0);
     await expect(page.locator('.block-drop-line')).toHaveCount(0);
+  });
+
+  test('editor marquee shares collection paint without changing editor selection ownership in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'editor-paragraph--reorderable', { theme })).toEqual([]);
+    const canvas = await page.locator('[data-block-selection-canvas]').boundingBox();
+    const block = await page.locator('[data-block-id="preview-paragraph"]').boundingBox();
+    await page.mouse.move(canvas.x + canvas.width - 2, canvas.y + canvas.height - 2);
+    await page.mouse.down();
+    await page.mouse.move(block.x + 2, block.y + 2, { steps: 8 });
+    await expect(page.locator('.body-marquee')).toBeVisible();
+    const paint = await page.locator('.body-marquee').evaluate(node => {
+      const reference = node.ownerDocument.createElement('div');
+      reference.className = 'collection-marquee';
+      node.ownerDocument.body.append(reference);
+      const values = element => {
+        const s = getComputedStyle(element);
+        return { fill: s.backgroundColor, border: s.borderColor, borderWidth: s.borderWidth,
+          radius: s.borderRadius, zIndex: s.zIndex, pointerEvents: s.pointerEvents };
+      };
+      const result = { editor: values(node), collection: values(reference) };
+      reference.remove();
+      return result;
+    });
+    expect(paint.editor).toEqual(paint.collection);
+    expect(paint.editor.radius).toBe('4px');
+    expect(paint.editor.borderWidth).toBe('1px');
+    expect(paint.editor.zIndex).toBe('999');
+    await expect(page.locator('.selected-body-block')).not.toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(page.locator('.body-marquee')).toHaveCount(0);
   });
 }
 

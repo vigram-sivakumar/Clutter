@@ -1,5 +1,6 @@
 import { renderFormattingToolbar } from './formatting-toolbar.mjs';
 import { renderSlashMenu } from './slash-menu.mjs';
+import { renderTaskCheckbox } from './features/tasks/renderTaskCheckbox.mjs';
 import { EditorSession, EditingContextRegistry, sha256, toBase64, MAX_ASSET_BYTES, projectPageSummary } from '@clutter/core';
 import { createEditorReplica, browserCodec, OrderedHistory } from '@clutter/editor/browser';
 import { formatDateMention } from './components/calendar/dates/dateDisplay.mjs';
@@ -146,6 +147,7 @@ export class EditorWorkspace {
               inlineTitle: (view, action) => inline.handlers.get(view)?.(view, action),
             } : openTask ? {
               attachTask: (options) => this.attachInlineTask(scope, options),
+              renderTaskCheckbox,
               openTask,
             } : {}),
           });

@@ -1452,6 +1452,30 @@ Semantic text markup and rich NodeViews need not have identical internal DOM;
 do not introduce a universal React editable block or a saved wrapper node.
 ProseMirror/Yjs retains editable content, selection and context history.
 
+Paragraph/Task layout uses existing height-xl/space-4/radius-lg tokens for a
+32px minimum row with equal 4px padding and 10px corners. A render-only span
+inside the semantic paragraph's toDOM content hole provides the 24px minimum
+content band; natural text line height and the existing inner leading correction
+are preserved for WebKit caret behaviour. No node type, stored attribute,
+codec/root schema or history representation changes. Task's existing title
+host/link provides the same content band, alongside 20px by 24px leading and
+auto-width trailing slots. Gaps are space-8 between content/slots and space-4
+inside slots. Gutter positioning reads those rendered first-line bands.
+
+The UI-owned renderTaskCheckbox adapter injects the real shared Checkbox into
+the non-editable leading slot, using public React root render/unmount. Replica
+composition requires that renderer when task attachment is supplied; the app
+and Storybook supply the same adapter, with no native-input fallback. Editor
+never imports React/UI or copies the Checkbox's styles, state or glyph.
+Accepted task state and completion intent retain their existing binding/Core path.
+
+Paragraph/Task and body-block multi-selection use surface-selected-accent without
+the additional block outline. Other atomic renderer refinements remain outside
+this slice. The host UI's existing interaction/marquee.css owns one paint recipe
+for body-marquee and collection-marquee: shared tint, 35% accent border, radius-xs
+and z-overlay minus one. It is non-document chrome delivered through App.css;
+PM membership/gesture state does not move into the collection selection hook.
+
 Editor catalogue stories mount the production replica and renderers, with the
 production styles and controls. Synthetic initial documents and controlled
 task samples belong only to Storybook scaffolding. No private Space is opened,

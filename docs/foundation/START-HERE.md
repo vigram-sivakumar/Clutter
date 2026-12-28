@@ -248,6 +248,13 @@ before adding components or menu actions.
   play and real-pointer contracts are unrun under the user's no-tests/builds
   instruction; source review alone does not qualify visual/input behaviour.
 
+- Paragraph/Task presentation now uses the approved token-based 32px minimum
+  row, 4px padding, 24px content band and 10px radius. Task mounts the real shared
+  Checkbox through UI composition. Selection tint and marquee paint align with
+  collections while PM retains selection/history. Natural text line height is
+  preserved. Geometry, DOM mapping and interaction contracts are authored but
+  unrun; native caret/wrapping and runtime appearance are not yet qualified.
+
 - Title and body share one structured document and ordered context history.
   Paragraphs, headings, lists, separators, inline tasks, images, and preset
   tables are implemented.

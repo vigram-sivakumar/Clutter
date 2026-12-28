@@ -20,6 +20,26 @@ export default {
 };
 
 export const Filled = {};
+export const Geometry = {
+  play: async ({ canvasElement }) => {
+    const checkbox = await within(canvasElement).findByRole('checkbox', { name: 'Task completion' });
+    await waitFor(() => expect(checkbox).toBeEnabled());
+    const block = canvasElement.querySelector('.task-block');
+    const style = getComputedStyle(block);
+    expect(block.getBoundingClientRect().height).toBeCloseTo(32, 1);
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
+    expect(style.borderRadius).toBe('10px');
+    expect(style.columnGap).toBe('8px');
+    expect(checkbox).toHaveClass('checkbox');
+    expect(checkbox.tagName).toBe('BUTTON');
+    expect(checkbox.parentElement).toHaveClass('task-block__leading');
+    expect(checkbox.getBoundingClientRect().width).toBeCloseTo(20, 1);
+    expect(checkbox.parentElement.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    const trailing = block.querySelector('.task-block__trailing');
+    expect(getComputedStyle(trailing).columnGap).toBe('4px');
+    expect(trailing.getBoundingClientRect().height).toBeCloseTo(24, 1);
+  },
+};
 export const Editable = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

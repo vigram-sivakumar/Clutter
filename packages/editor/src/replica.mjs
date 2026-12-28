@@ -34,6 +34,8 @@ export function createEditorReplica(
   nextBlockId = () => crypto.randomUUID(),
   options = {}
 ) {
+  if (options.attachTask && typeof options.renderTaskCheckbox !== 'function')
+    throw new Error('TASK_CHECKBOX_RENDERER_REQUIRED');
   const { read, projection } = options.codec;
   const kind = (k) => (k === 'note' ? 'notes' : 'tasks');
   const doc = read(checkout),
@@ -191,6 +193,7 @@ export function createEditorReplica(
                 open: options.openTask,
                 nextId: nextBlockId,
                 canEdit: options.canEdit,
+                renderCheckbox: options.renderTaskCheckbox,
               });
               blockViews.set(block.dom, block);
               return block;

@@ -553,9 +553,10 @@ function renderBundledBrowser(
     doc.querySelector('[data-pane][data-active=true] .ProseMirror');
   const type = async (text, element = active()) => {
     element.focus();
-    element.querySelector('p').textContent = text;
+    const content = element.querySelector('p > .editor-block__text');
+    content.textContent = text;
     const selection = dom.window.getSelection();
-    selection.selectAllChildren(element.querySelector('p'));
+    selection.selectAllChildren(content);
     selection.collapseToEnd();
     await new Promise((ok) => setTimeout(ok, 30));
   };
@@ -3548,7 +3549,7 @@ test('61 production React slash menu inserts a heading without remount or focus 
     await ui.wait(() => !!ui.active());
     const editor = ui.active(),
       pageId = ui.panes()[0].dataset.page,
-      p = editor.querySelector('p');
+      p = editor.querySelector('p > .editor-block__text');
     editor.focus();
     p.textContent = 'before/h2after';
     ui.dom.window
@@ -3944,7 +3945,7 @@ test('69 production floating toolbar preserves body range through controls, save
     await ui.type('Alpha beta gamma');
     const editor = ui.active(),
       pageId = ui.panes()[0].dataset.page,
-      p = editor.querySelector('p');
+      p = editor.querySelector('p > .editor-block__text');
     const range = ui.doc.createRange();
     range.setStart(p.firstChild, 0);
     range.setEnd(p.firstChild, 5);
@@ -4078,7 +4079,7 @@ test('70 toolbar owns dropdown/link focus gaps without losing controls or mapped
     await ui.type('Alpha beta gamma');
     const editor = ui.active(),
       pageId = ui.panes()[0].dataset.page,
-      p = editor.querySelector('p');
+      p = editor.querySelector('p > .editor-block__text');
     const selectAlpha = () => {
       editor.focus();
       const range = ui.doc.createRange();

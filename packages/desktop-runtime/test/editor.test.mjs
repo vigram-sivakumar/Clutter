@@ -183,6 +183,20 @@ async function settle(...sessions) {
   for (const a of sessions) await a.settle();
 }
 
+test('paragraph content band preserves canonical content and native DOM position mapping', async (t) => {
+  const x = await seeded(t), a = await x.open('paragraph_band'), av = x.mount(a);
+  const original = ok(await x.read()).content.value;
+  const paragraph = av.dom.querySelector('p');
+  const band = paragraph.querySelector(':scope > .editor-block__text');
+  assert.equal(paragraph.tagName, 'P');
+  assert.equal(band.textContent, 'Alpha beta');
+  assert.deepEqual(av.state.doc.toJSON(), original);
+  assert.equal(av.posAtDOM(band.firstChild, 3), av.state.doc.firstChild.nodeSize + 4);
+  assert.equal(JSON.stringify(av.state.doc.toJSON()).includes('editor-block__text'), false);
+  ok(await a.save());
+  assert.deepEqual(ok(await x.read()).content.value, original);
+});
+
 test('actual EditorViews: local and foreign edits share one page, undo is context-specific', async (t) => {
   const x = await seeded(t),
     a = await x.open('A'),
@@ -1385,7 +1399,7 @@ test('toolbar uses the visible focused DOM caret when native selectionchange is 
   a.stopCapturing();
   av.dispatch(av.state.tr.setSelection(TextSelection.create(av.state.doc, 10)));
   av.focus();
-  const node = av.dom.querySelector('p').firstChild;
+  const node = av.dom.querySelector('p > .editor-block__text').firstChild;
   // Native click has moved the visible caret before A; selectionchange has not
   // reached PM yet. The toolbar pointer-down preserves this DOM selection.
   const visible = av.dom.ownerDocument.getSelection();
@@ -1417,7 +1431,7 @@ test('toolbar reconciles a pending backward DOM range without reversing its endp
   insert(av, 'LOCAL ');
   a.stopCapturing();
   av.focus();
-  const node = av.dom.querySelector('p').firstChild;
+  const node = av.dom.querySelector('p > .editor-block__text').firstChild;
   av.dom.ownerDocument.getSelection().setBaseAndExtent(node, 16, node, 6);
   a.history(av, 'undo', { preserveSelection: true });
   assert.equal(av.state.selection.anchor, 13);
@@ -1438,7 +1452,7 @@ test('toolbar targeting an unfocused context never borrows another editor DOM ca
   await settle(a, b);
   av.dispatch(av.state.tr.setSelection(TextSelection.create(av.state.doc, 19)));
   bv.focus();
-  const node = bv.dom.querySelector('p').firstChild;
+  const node = bv.dom.querySelector('p > .editor-block__text').firstChild;
   bv.dom.ownerDocument.getSelection().setBaseAndExtent(node, 6, node, 6);
   a.history(av, 'undo', { preserveSelection: true });
   assert.equal(av.state.selection.head, 13);
@@ -4767,22 +4781,22 @@ test('inline task editor creates and edits tasks, orders Undo with note history,
     block.querySelector('.task-title-link').click();
     assert.deepEqual(opened, [firstId, firstId]);
     loseTaskAcknowledgement = true;
-    block.querySelector('input').click();
+    block.querySelector('[role="checkbox"]').click();
     await wait(() => !block.querySelector('.task-retry').hidden);
     assert.equal(ok(await readTask(firstId)).task.completed, true);
     block.querySelector('.task-retry').click();
-    await wait(() => block.querySelector('.task-retry').hidden && block.querySelector('input').checked);
+    await wait(() => block.querySelector('.task-retry').hidden && block.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'true');
     assert.deepEqual(opened, [firstId, firstId]);
 
     assert.equal(workspace.history('view', 'undo'), true);
-    await wait(() => !block.querySelector('input').checked);
+    await wait(() => block.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'false');
     assert.equal(workspace.history('view', 'undo'), true);
     await wait(() => !block.querySelector('.inline-task-title').hidden);
     assert.equal(ok(await readTask(firstId)).title, 'First task');
     assert.equal(workspace.history('view', 'redo'), true);
     await wait(() => block.querySelector('.inline-task-title').hidden);
     assert.equal(workspace.history('view', 'redo'), true);
-    await wait(() => block.querySelector('input').checked);
+    await wait(() => block.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'true');
     assert.deepEqual(opened, [firstId, firstId]);
 
     // A peer authored a task body after conversion. Keep the page visible when
@@ -4794,7 +4808,7 @@ test('inline task editor creates and edits tasks, orders Undo with note history,
       patch: { content: pageContent('First task', 'Foreign task body') },
     }, 'peer'));
     assert.equal(workspace.history('view', 'undo'), true);
-    await wait(() => !block.querySelector('input').checked);
+    await wait(() => block.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'false');
     assert.equal(workspace.history('view', 'undo'), true);
     await wait(() => statuses.includes('The task page changed. Its conversion could not be undone.'));
     const current = ok(await readTask(firstId));

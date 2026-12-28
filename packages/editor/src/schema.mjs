@@ -59,7 +59,9 @@ const nodes = {
     group: 'block',
     content: 'inline*',
     attrs: textAttrs,
-    toDOM: (node) => ['p', bodyDOM(node), 0],
+    // Presentation-only content band: PM still owns the inline children. No
+    // wrapper node/attribute is added to the stored schema or history.
+    toDOM: (node) => ['p', bodyDOM(node), ['span', { class: 'editor-block__text' }, 0]],
     parseDOM: [
       {
         tag: 'p',

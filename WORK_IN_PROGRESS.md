@@ -123,11 +123,12 @@ Permanent authorities remain the existing architecture, product and UX documents
   `dc3ffd0b42f921d492d9c040ff5b5532b75d407c`. The expected-head update refused;
   fetched and fast-forwarded that disjoint change without overwriting staged work.
   Paragraph publication preserved that head; do not restore the earlier parent.
-- Current user scope: implement the proposed initial editor catalogue/common
-  contract with Paragraph and Task, keep this ledger current, and push after
+- Current user scope: apply approved 32px Paragraph/Task geometry, collection
+  selection/marquee styling and the existing shared Checkbox to the editor and
+  both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **initial catalogue published; block appearance/spacing design in discussion**.
+- Phase: **Paragraph/Task geometry and shared Checkbox implemented/source-reviewed; publishing**.
   Paragraph source `6f94a4c3498f7e635974dc21e342c2394f33a63a`, tree
   `04f6b8bdabefafece8348c93f4fd34557bcde03e`, preserves concurrent `dc3ffd0b`.
   Exact 10-path/tree compare and expected-head non-forced publication succeeded;
@@ -153,6 +154,8 @@ Permanent authorities remain the existing architecture, product and UX documents
    Paragraph stories over the actual editor replica; source-review and push.
 2. Reuse the fixture for Task's production NodeView and nested title editor,
    with explicit preview-only controlled states; source-review and push.
+3. Apply the subsequently approved geometry/selection/shared Checkbox slice to
+   production owners and the same catalogues; source-review and push, no tests.
 
 | Impact | Existing owner / preservation | Planned evidence |
 | --- | --- | --- |
@@ -318,8 +321,9 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
 ## Remaining scope and exact continuation
 
 - The initial Paragraph/Task catalogue is complete at source-review scope.
-  Continue defining block appearance under the requirements recorded below;
-  exact proposed geometry is not yet an implemented/accepted style. Heading/
+  User approved the block appearance table and authorised implementation in the
+  editor and both existing catalogues. This slice is implemented/source-reviewed;
+  publish the candidate below, then await the next block/control instruction. Heading/
   list/image/table/divider stories and the mention picker remain separate work.
 - Preserve the deferred task form/view-page designs and all existing pending
   peer/browser/native qualification. Standing no-tests/builds instruction means
@@ -409,28 +413,31 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
 
 - User requests a 32px block height, equal spacing around the rounded block,
   and collection-view selection/marquee colours and styling through Clutter's
-  design system. This is the current design discussion; no editor CSS changed.
+  design system. User subsequently accepted the table and explicitly authorised
+  updating the editor and the existing Paragraph/Task components/catalogues.
 - Source finding: selected editor blocks already use surface-selected-accent.
   The mismatches include 2px accent outlines with inconsistent offsets, absent
   shared radii, hardcoded paragraph/list/task spacing and gutter dimensions.
   Editor marquee has an opaque accent border and literal z-index 6; collection
   marquee uses the shared tint, 35% accent border, radius-xs and z-overlay - 1.
   Do not incorrectly record all editor selection colours as literal values.
-- Proposed geometry, not yet accepted: 32px minimum for an ordinary single-line
+- Approved geometry: 32px minimum for an ordinary single-line
   row (height-xl), 24px content line (lh-md-body) and 4px padding on all sides
   (space-4). Wrapped text, headings and large objects must be allowed to grow;
   a literal fixed height for every block would clip valid content.
-- Proposed rest of layout: radius-lg (10px, as collection list/card), leading
+- Approved rest of layout: radius-lg (10px, as collection list/card), leading
   20px-wide marker/control slot aligned in the 24px first-line band, trailing
   auto-width controls, 8px content/slot gaps and 4px internal control gaps.
-  These are proposals, not new or modified token definitions.
+  Reuse current tokens; do not change token/theme definitions.
 - Reuse collection checked-selection tint without the editor-only thick accent
   frame; keyboard focus and native text selection are separate states. Share
   the marquee presentation recipe without moving semantic editor selection
   into the collection's React selection hook or violating editor -> UI direction.
 - Preserve the existing natural-line-height WebKit caret treatment when turning
-  this layout into CSS; exact equal-padding/line-band implementation still needs
-  review against that accepted behaviour. Do not silently regress it just to
+  this layout into CSS. A render-only paragraph span supplies the inner 24px band,
+  retaining the natural line height plus inner leading compensation, with 4px
+  equal padding on the real paragraph root. Task's existing title host/link supplies
+  the same band, with explicit leading/trailing layout slots. Do not regress it to
   force a numerical line-height. No new library/dependency or renderer selected.
 - Source reviewed: Editor.css and block-marquee/handle presentation, collection
   List/Table/Card checked states, shared marquee.css, Checkbox and its live task
@@ -438,6 +445,87 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
 - Catalogue/handoff source is 56473486. Fetched and fast-forwarded the newer
   disjoint branch checkpoint ebf98a47 before this ledger-only update; preserve
   that work. No tests/builds or runtime checks ran. Diff review only.
-- Next: finish block geometry/style agreement, then implement one owning style
+- Next: publish the reviewed owning style
   change across the relevant real renderers and catalogue states. User's standing
   ledger-maintenance/push/no-tests instruction remains. No merge authorised.
+
+### Geometry implementation impact and evidence plan
+
+Baseline b3088152, fetched origin matches and worktree clean before this slice.
+Preserve ebf98a47's independent native repair and all recorded native limits.
+
+| Impact | Existing owner / implementation | Preservation / planned evidence |
+| --- | --- | --- |
+| Paragraph | schema.toDOM and Editor.css: semantic p with render-only span content hole, 32px minimum, 4px outer inset and 24px natural-line-height band | No node/attribute/codec/root/history migration. Update DOM-text fixtures for the new contentDOM, keeping offset assertions. |
+| Task | taskBlockView layout slots and Editor.css; UI-injected existing Checkbox | User explicitly requests shared Checkbox. Replace native input once through a UI render adapter; preserve task identity, binding/update/open/convert/retry and nested editor. No editor -> UI import or React body. |
+| Selection/marquee | Editor selection rules and existing UI interaction/marquee.css | Same collection checked tint and marquee recipe; retain PM membership and external gutter. UI owns shared non-document overlay paint, with no editor import of UI. |
+| Gutter | existing block-handles positioning plus token CSS | Paragraph/Task first-line alignment follows rendered content bands; retain existing selection/drag gesture owners. |
+| Catalogue/docs | Existing Paragraph/Task stories, pointer specs, architecture/UX/checkpoint/ledger | Add geometry/state/persistence-shape contracts, all UNRUN. No tests/builds/typecheck/lint/boundaries/browser/native execution. Source/diff review only before push. |
+
+Library review: public ProseMirror DOMOutputSpec nested content hole and existing
+table/schema examples support the presentation span without a new NodeView or
+semantic document node. Read installed public stylesheet/default selection paint;
+scope overrides to body blocks. No library fallback/dependency change required.
+
+User reiterates library-first implementation and specifically requires the existing
+Checkbox. Read Checkbox/styles and its live SidebarTaskEntry caller, current
+slash/formatting React adapters, task NodeView and EditorWorkspace injection path.
+Use public React createRoot/render/unmount only inside the UI-owned non-editable
+slot adapter. The replica requires the injected renderer when attachTask is used;
+there is no retained native-input implementation or fallback. Both app and
+Storybook supply the same renderer. PM still owns text, selection and history.
+
+### Geometry and shared Checkbox implementation/source review
+
+- Paragraph and Task now share Editor.css's 32px minimum, equal 4px outer padding,
+  10px radius and existing body-font token. Natural line height remains; a 24px
+  minimum content band has inner leading compensation. Wrapping grows naturally.
+  Paragraph stays a semantic p with one span in its supported toDOM content hole;
+  no custom paragraph NodeView, new stored node/attribute or codec change.
+- Task's leading slot is 20px by 24px, content/slot gaps 8px, trailing auto-width
+  at 24px minimum height and internal gap 4px. Empty trailing chrome is hidden.
+  Both title editor and page-link use the same band. Existing callbacks, task
+  identity, conversion/retry and binding/Core command path remain in place.
+  Retired the inline task h1's inherited page-title minimum height; its host now
+  owns the 24px band, avoiding a second minimum that would enlarge a 32px row.
+- Existing Checkbox is rendered by the UI-owned renderTaskCheckbox adapter and
+  injected by EditorWorkspace and the Storybook host. The editor only calls its
+  update/destroy interface. Removed native input creation, checked writes/change
+  handler and styles; no parallel checkbox or fallback. The shared Checkbox owns
+  its 20px target, 16px glyph, hover/focus, disabled state and checked artwork.
+- Body-block multi-selection and Task NodeSelection now use the existing accent
+  selection tint without the additional thick frame. Keyboard focus remains
+  distinct. Legacy image/divider atomic styling and their component refinement
+  are outside this two-block slice, not silently claimed complete.
+- Retired the separate editor marquee paint rule. Existing UI interaction CSS
+  now owns the identical collection/body marquee recipe (35% accent border,
+  shared tint, 4px radius and z-overlay - 1). App.css already delivers it; editor
+  imports no UI code. PM selection/marquee gesture state and Core stay unchanged.
+- Gutter sizes/gap/radius and drag chrome use existing tokens; handle position
+  reads the rendered first-line band for Paragraph/Task instead of a fixed 14px
+  centre. Other types retain the prior 28px band through the existing token.
+- Extended existing Geometry stories and pointer specs for exact row/inset/slot
+  sizes, wrapping, first-line handle alignment, selection frame removal, shared
+  Checkbox and collection/editor marquee parity. Updated old DOM-range fixtures
+  to target the new span's text, retaining all offsets/assertions. Task integration
+  fixtures now observe the real shared control's aria-checked state, retaining
+  completion/retry/Undo/peer assertions. Added canonical-content/DOM-position
+  mapping contract. All are authored/updated but UNRUN.
+- Updated existing UX/architecture/development/checkpoint authorities. Read live
+  schemas/replica/task/handles/marquee, EditorWorkspace, read-only preview, shared
+  Checkbox/AppIcon and SidebarTaskEntry caller, production controls and current
+  stories/styles. Checked installed public PM defaults and DOMOutputSpec plus
+  public React root lifecycle. No custom library selection/history/editing/drag
+  replacement, private API, framework patch, dependency or token/theme change.
+- Source review traced both injected render callers, NodeView lifecycle, style
+  delivery, canonical JSON/root shape and package directions. git diff --check
+  passes. No tests/builds/lint/typecheck/boundaries/Storybook/browser/native runs.
+  No runtime, accessibility, Core/CLI/MCP recheck, native caret or visual acceptance
+  is inferred. Publishing is explicitly source-reviewed and unqualified.
+- Before publication origin advanced to 3e571ff38d91eb85997b533eb18edb205d4cf6d9
+  (independent traffic-light entrance repair). Safely stashed only this slice,
+  fast-forwarded and reapplied; ledger/architecture merged without conflicts.
+  Source/fixture diffs against the saved slice and the new adapter's blob hash
+  match exactly; newer native source/contracts and evidence remain intact.
+  Publish from that preserved head using [skip ci] and a non-forced expected-head
+  update. No main merge or history rewrite.

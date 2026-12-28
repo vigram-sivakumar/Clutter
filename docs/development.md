@@ -190,6 +190,13 @@ view removal until disposal; it does not recreate content on ordinary edits.
 New task creation, saved title settlement, recurrence, conflict and navigation
 flows must still be verified through the existing app/Core/CLI/MCP paths.
 
+Paragraph and Task's Geometry stories exercise the approved 32px minimum row,
+4px equal padding, 10px radius and 24px content/slot band. Task uses the same
+shared Checkbox adapter as the app. Existing pointer contracts cover wrapped
+slot/handle alignment and collection/editor marquee paint parity. The paragraph
+content span is produced by the real schema, not by the stories. The native-caret
+and saved-model/DOM mapping checks remain separate from layout assertions.
+
 `editorSamples.mjs` contains synthetic document inputs. `editorPreview.mjs` seeds
 an initial Y document with the library conversion and shared root prefix, then
 uses the production browser codec/replica. The fixture is local and disposable;

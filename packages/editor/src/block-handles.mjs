@@ -78,12 +78,22 @@ export function mountBlockHandles(view, canEdit, stopCapturing) {
 
   function positionHandles() {
     const top = layer.getBoundingClientRect().top;
+    const tokens = win.getComputedStyle(layer);
+    const textBand = parseFloat(tokens.getPropertyValue('--lh-md-body'));
+    const otherBand = parseFloat(tokens.getPropertyValue('--height-md'));
     for (const { node, pos } of rows) {
       const element = view.nodeDOM(pos);
       if (!element?.getBoundingClientRect) continue;
       const box = element.getBoundingClientRect();
       const handle = handles.get(node.attrs.blockId);
-      handle.style.top = box.top - top + Math.min(box.height / 2, 14) + 'px';
+      const content = element.querySelector(':scope > .editor-block__text, :scope > .task-block__leading');
+      const band = content?.getBoundingClientRect();
+      // The explicit first-line band survives wrapping and keeps the gutter
+      // centred with task controls. Other block types retain their prior band.
+      const centre = band
+        ? band.top + Math.min(band.height, Number.isFinite(textBand) ? textBand : band.height) / 2
+        : box.top + Math.min(box.height, Number.isFinite(otherBand) ? otherBand : box.height) / 2;
+      handle.style.top = centre - top + 'px';
       handle.setAttribute('data-positioned', '');
     }
   }

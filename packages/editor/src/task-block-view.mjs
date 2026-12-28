@@ -1,14 +1,13 @@
 import { changeTaskBlock } from './task-interactions.mjs';
 import { NodeSelection } from 'prosemirror-state';
 
-export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdit }) {
+export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdit, renderCheckbox }) {
   const document = view.dom.ownerDocument;
   const dom = document.createElement('div');
   dom.className = 'task-block';
   dom.contentEditable = 'false';
-  const checkbox = document.createElement('input');
-  checkbox.type = 'checkbox';
-  checkbox.setAttribute('aria-label', 'Task completion');
+  const leading = document.createElement('div');
+  leading.className = 'task-block__leading';
   const titleHost = document.createElement('div');
   titleHost.className = 'inline-task-title';
   const titleLink = document.createElement('button');
@@ -24,20 +23,30 @@ export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdi
   retry.className = 'task-retry';
   retry.type = 'button';
   retry.textContent = 'Retry task';
-  dom.append(checkbox, titleHost, titleLink, convert, retry);
+  const trailing = document.createElement('div');
+  trailing.className = 'task-block__trailing';
+  trailing.append(convert, retry);
+  dom.append(leading, titleHost, titleLink, trailing);
 
   let snapshot, binding, attaching, destroyed = false, wantsFocus = false;
   const visible = () => !destroyed && dom.isConnected && !dom.closest('[inert]');
+  const checkbox = renderCheckbox({
+    target: leading,
+    onCheckedChange: (completed) => {
+      if (visible() && canEdit?.() !== false) void binding?.update({ completed });
+    },
+  });
   function render() {
     const { task, title } = snapshot ?? {};
-    checkbox.disabled = !task?.active || !!binding?.busy() || canEdit?.() === false;
-    checkbox.checked = !!task?.completed;
+    const disabled = !task?.active || !!binding?.busy() || canEdit?.() === false;
+    checkbox.update({ isChecked: !!task?.completed, disabled });
     titleHost.hidden = !!task?.pageEnabled;
     titleLink.hidden = !task?.pageEnabled;
     titleLink.textContent = title || 'Task';
     convert.hidden = !task?.active || !!task.pageEnabled;
-    convert.disabled = checkbox.disabled;
+    convert.disabled = disabled;
     retry.hidden = !!attaching || (!!binding && !binding.needsRetry());
+    trailing.hidden = convert.hidden && retry.hidden;
     dom.classList.toggle('task-completed', !!task?.completed);
   }
   function focusIfRequested() {
@@ -81,11 +90,6 @@ export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdi
     });
     render();
   }
-  checkbox.addEventListener('change', () => {
-    const completed = checkbox.checked;
-    checkbox.checked = !!snapshot?.task?.completed;
-    void binding?.update({ completed });
-  });
   titleLink.addEventListener('click', () => {
     if (visible()) void open(node.attrs.taskId, view.dom);
   });
@@ -120,6 +124,7 @@ export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdi
     ignoreMutation: () => true,
     destroy() {
       destroyed = true;
+      checkbox.destroy();
       binding?.destroy();
     },
   };

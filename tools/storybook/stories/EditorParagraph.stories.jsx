@@ -37,6 +37,17 @@ export const Editable = {
   },
 };
 export const Empty = { args: { variant: 'empty' } };
+export const Geometry = {
+  play: async ({ canvasElement }) => {
+    const block = () => canvasElement.querySelector('[data-block-id="preview-paragraph"]');
+    await waitFor(() => expect(block()).not.toBeNull());
+    const style = getComputedStyle(block());
+    expect(block().getBoundingClientRect().height).toBeCloseTo(32, 1);
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
+    expect(style.borderRadius).toBe('10px');
+    expect(block().querySelector('.editor-block__text').getBoundingClientRect().height).toBeCloseTo(24, 1);
+  },
+};
 export const Wrapped = { args: { variant: 'wrapped' } };
 export const Formatted = { args: { variant: 'formatted' } };
 export const Indented = { args: { variant: 'indented' } };
