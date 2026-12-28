@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **Daily Note heading and task-period controls implemented; source review/publication pending**.
+- Current phase: **Daily Note heading and task-period controls published; source-reviewed, untested**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -222,8 +222,8 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** finish source review and publish the Daily Note heading and
-Today/Week header controls without test execution. Creation form and view-page designs remain deferred. Task query source
+**Next action:** await the next authorised UI slice or scoped runtime observation.
+Daily Note heading and Today/Week controls are published without test execution. Creation form and view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
 completion-log proposal; do not ask that resolved question again. Shared engine
@@ -1190,3 +1190,23 @@ git diff --check is clean. No test/build/typecheck/lint/boundary/browser/native
 execution was performed; all updated regressions/stories remain unexecuted.
 Source review is not runtime or macOS acceptance. Ready for the authorised push
 with [skip ci], expected-head/non-forced update and exact blob/tree comparison.
+
+
+### Daily heading / period controls publication handoff — 28 December 2026
+
+Source `9c9f10bdd9472bda782743ca3675200a7f01a5c2`, tree
+`786294f62b8cf81ac5da0470664c1041062b27b4`, published from `aa18041f`.
+All22 staged blobs and complete tree matched the reviewed GitHub objects. Compare
+was one commit ahead, zero behind, across exactly those paths. Expected-head,
+non-forced publication and local fetch/fast-forward succeeded; local/remote
+commit/tree matched and the worktree was clean. No merge or history rewrite.
+
+No tests/builds/typecheck/lint/boundaries/browser/native checks ran. The [skip ci]
+source commit had zero Actions runs in the publication read. Regression contracts
+and stories remain unexecuted; prior checks do not qualify these changes. The
+Daily Note date is ordinary UI heading text, internal empty title protection is
+retained, and task period controls use existing shared buttons/icons/dates while
+leaving the view bodies unchanged. Runtime/keyboard/native visuals remain
+unverified. This follow-up edits only the ledger, not production source.
+Preserve all prior task/template/sidebar/native/white-cover work. Task bodies,
+creation form and the paused in-chat preview remain outside this completed slice.
