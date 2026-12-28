@@ -128,8 +128,16 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Task direct-mount/shared-text-band correction implemented/source-reviewed; publishing**.
-  Latest source `983a4cf28cabd0fe787aa70b186e7d62c14ab9a5`, tree
+- Phase: **Task direct-mount/shared-text-band correction published/source-reviewed; visual observation pending**.
+  Latest source `5a3ad77e7b2ad97ca8986d3a5c8b217d81a53f2b`, tree
+  `f2931ebfbfcdafc55081e16493d33cc77d2b9752`, parent `9484655d`.
+  Exact 13-path/tree comparison, expected-head non-forced update, trusted-CA
+  fetch and clean local fast-forward succeeded. Local/origin HEAD/tree match.
+  This final ledger-only handoff records publication; no runtime acceptance.
+  Next: await scoped user observation of inline Task alignment and title editing,
+  or the user's next instruction. The task body remains hidden inline and is
+  available through the task page. No tests/builds or runtime checks ran.
+  Previous geometry/shared Checkbox source `983a4cf28cabd0fe787aa70b186e7d62c14ab9a5`, tree
   `2f2a0d0a658e7e3e6dd19885a4f719fd4bdfabd2`, preserves 3e571ff3 as its parent.
   Exact 19-path/tree compare, expected-head non-forced update, trusted-CA fetch
   and clean local fast-forward succeeded; local/origin source HEAD/tree match.
@@ -633,3 +641,23 @@ plugin, styles and actual Storybook caller before adapting them.
   an expected-head non-forced update. Preserve newer branch work if it arrives;
   no main merge. After publication await the user's scoped observation or next
   instruction; task body must remain hidden inline.
+
+### Correction publication and final handoff
+
+- Published correction `5a3ad77e7b2ad97ca8986d3a5c8b217d81a53f2b` from
+  `9484655d6ca222ac7dfad441b38b0191ce2d2e8b` with [skip ci]. Connected GitHub
+  created the exact staged tree `f2931ebfbfcdafc55081e16493d33cc77d2b9752`;
+  comparison confirmed one commit ahead, zero behind and exactly the reviewed
+  13 paths. Expected-head, non-forced ref update succeeded on
+  `work/structured-ui-shell`. Trusted-CA fetch and local fast-forward succeeded;
+  source local/origin SHA/tree match and working tree was clean.
+- Workspace restart preserved all staged changes. Reconciled origin again
+  before publication; it remained 9484655d. No concurrent work was overwritten.
+- Current user requests resume and progress. Implementation, source review,
+  durable docs and correction publication are complete. This follow-up changes
+  only the ledger and is also published with [skip ci]. No tests, builds,
+  typecheck, lint, boundaries, browser or native checks ran. Updated contracts
+  remain UNRUN; native text alignment/caret/focus are not accepted by this record.
+- No further source change is authorised here. Await the user's scoped
+  observation or next instruction; preserve the title-only inline surface,
+  shared Checkbox and one canonical task document/body/history owner.
