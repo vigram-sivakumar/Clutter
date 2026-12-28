@@ -16,9 +16,11 @@ export function inlineTaskTitle(canEdit, onAction) {
     props: {
       decorations(state) {
         const title = state.doc.firstChild;
-        if (title.content.size) return null;
         return DecorationSet.create(state.doc, [
-          Decoration.node(0, title.nodeSize, { 'data-placeholder': 'Task title' }),
+          Decoration.node(0, title.nodeSize, {
+            class: 'editor-block__text',
+            ...(!title.content.size ? { 'data-placeholder': 'Task title' } : {}),
+          }),
         ]);
       },
       handleKeyDown(view, event) {

@@ -196,6 +196,11 @@ shared Checkbox adapter as the app. Existing pointer contracts cover wrapped
 slot/handle alignment and collection/editor marquee paint parity. The paragraph
 content span is produced by the real schema, not by the stories. The native-caret
 and saved-model/DOM mapping checks remain separate from layout assertions.
+Inline tasks mount the existing slot directly through ProseMirror's supported
+mount option. Geometry checks target the actual title band, not only its outer
+container; the existing pointer case measures the first text range as well as
+the control/handle bands. The body remains hidden inline. These assertions do not
+constitute executed native visual evidence; see the branch ledger.
 
 `editorSamples.mjs` contains synthetic document inputs. `editorPreview.mjs` seeds
 an initial Y document with the library conversion and shared root prefix, then

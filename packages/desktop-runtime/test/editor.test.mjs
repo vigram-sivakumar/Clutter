@@ -4692,7 +4692,12 @@ test('inline task editor creates and edits tasks, orders Undo with note history,
   const mount = EditorSession.prototype.mount;
   t.mock.method(EditorSession.prototype, 'mount', function (target) {
     const view = mount.call(this, target);
-    if (target.classList.contains('inline-task-title')) nestedViews.push(view);
+    if (target.classList.contains('inline-task-title')) {
+      assert.equal(view.dom, target, 'inline view uses the existing slot as its PM root');
+      assert.equal(view.dom.querySelector('.ProseMirror'), null, 'no second editable wrapper');
+      assert(view.dom.querySelector('h1[data-title]').classList.contains('editor-block__text'));
+      nestedViews.push(view);
+    }
     return view;
   });
   const workspace = new EditorWorkspace({

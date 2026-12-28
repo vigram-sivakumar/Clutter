@@ -170,10 +170,10 @@ export function createEditorReplica(
         if (selection instanceof NodeSelection && selection.node.type.name === 'task_block')
           blockViews.get(view.nodeDOM(selection.from))?.focus();
       };
-      view = new EditorView(target, {
+      view = new EditorView(options.inlineTitle ? { mount: target } : target, {
         editable: options.canEdit,
         ...(options.inlineTitle ? {
-          attributes: { class: 'inline-task-editor', 'aria-label': 'Task title' },
+          attributes: { class: 'inline-task-title inline-task-editor', role: 'textbox', 'aria-label': 'Task title' },
         } : {}),
         nodeViews: {
           ...(options.formatDateMention ? { date: (node, parent) => dateNodeView(node, parent, { format: options.formatDateMention, watch: options.watchCalendarDay }) } : {}),

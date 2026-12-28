@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **geometry published; user reports Task text misalignment — investigation, no new code fix**.
+- Phase: **Task direct-mount/shared-text-band correction implemented/source-reviewed; publishing**.
   Latest source `983a4cf28cabd0fe787aa70b186e7d62c14ab9a5`, tree
   `2f2a0d0a658e7e3e6dd19885a4f719fd4bdfabd2`, preserves 3e571ff3 as its parent.
   Exact 19-path/tree compare, expected-head non-forced update, trusted-CA fetch
@@ -576,3 +576,60 @@ Storybook supply the same renderer. PM still owns text, selection and history.
   replica, EditorWorkspace attachment, CSS and public EditorView mounting API.
   No tests/builds/browser/native checks or source edits. Preserve standing
   ledger/push/no-tests instructions; publish this finding as ledger-only.
+
+### Authorised correction — 28 December 2026
+
+User says Proceed after the direct-mount/shared-band proposal and confirms the
+task body must not be shown inline. Baseline 9484655d; origin matches and local
+tree is clean before this slice. No tests/builds/runtime qualification authorised.
+
+| Impact | Existing owner / correction | Preserve / planned evidence |
+| --- | --- | --- |
+| Inline mount | replica mounts existing task-title host via public EditorView {mount: target}; ordinary page mounts unchanged | Keep inline-task-title/inline-task-editor classes, existing context/session lifecycle, native input/focus and library destroy. No custom view/mount fallback. |
+| Text band | Inline-title plugin adds a view-only class to the actual h1; same Editor.css recipe as Paragraph and page-link | Move compensation off outer host, remove conflicting title minimum override, retain natural line height and approved row geometry. No stored node/attribute/body/history changes. |
+| Hidden body | Existing title-only view/CSS and canonical title block+ task document | Keep p/body in document and hidden in inline surface. Full task page retains same owner/content. No task body deletion or second schema. |
+| Catalogue/contracts | Existing Task/Paragraph geometry and pointer fixtures plus retained-task integration cases | Cover direct root identity, shared actual text band, first-line alignment, hidden body, empty/page-link states and unchanged title/body lifecycle. All UNRUN. |
+
+Read installed prosemirror-view constructor/attributes/destroy implementation and
+public EditorView/Decoration docs. Inspect only; no library internals are imported
+or modified. PM's mounted view clears its managed content on destroy and retains
+the supplied container, which the owning task NodeView removes. Re-read live
+EditorSession.mount, EditorWorkspace attachment, Task NodeView, inline-title
+plugin, styles and actual Storybook caller before adapting them.
+
+### Correction implementation and source review
+
+- Replica uses public EditorView {mount: target} only for inline-title views.
+  Existing slot is now the editable root with both layout/editor classes and a
+  textbox role; removed the second editor div. Ordinary page views unchanged.
+  EditorSession/EditorWorkspace still own the same retained contexts and leases;
+  use the library's existing destroy, without manual child removal or remount code.
+- Inline-title plugin applies a node decoration to the actual h1 for filled and
+  empty states. It shares editor-block__text with Paragraph and the page-link.
+  Removed compensation from the mount host and the conflicting h1 zero minimum.
+  Same CSS recipe now owns the actual 24px text band in all three presentations,
+  using natural line height and the existing leading correction. No font change,
+  fixed-height clipping, new wrapper node, stored attribute, body reducer or history.
+- Body is still present in the canonical task document and hidden by a selector
+  scoped to the inline ProseMirror root; full task pages remain unaffected.
+  Checkbox/leading/trailing slots, 32px minimum, outer 4px padding, radius/tokens,
+  completion/open/convert/retry and parent/task identity are unchanged.
+- Existing Task Geometry/Empty/PageLink contracts now assert direct slot/root,
+  actual h1/link band and hidden body. Existing pointer contract checks first
+  text-range centre as well as the outer control/handle bands. Extended retained
+  task integration to assert actual mount identity/no nested PM root. Removed
+  Storybook's duplicate textbox role assignment so it consumes the real renderer.
+  All contracts remain UNRUN; do not claim pixel/native correction is verified.
+- Reviewed view decoration vs stored JSON, CSS specificity, empty/filled/link
+  states, library mounted-container destruction, session release, parent hit
+  testing and existing live callers. PM owns selection, transactions and history;
+  no replacement of library behaviour, internal API use or new dependency.
+  Updated existing UX/architecture/development/checkpoint docs.
+- git diff --check passes. No tests/builds/typecheck/lint/boundaries/browser/native
+  commands ran. Actual user screenshot mismatch has not been reproduced with
+  computed bounds here; browser/font metrics, caret, focus, mount/unmount,
+  accessibility, clipping and saved/peer regressions remain unqualified.
+- Publish this reviewed correction and ledger from 9484655d using [skip ci] and
+  an expected-head non-forced update. Preserve newer branch work if it arrives;
+  no main merge. After publication await the user's scoped observation or next
+  instruction; task body must remain hidden inline.

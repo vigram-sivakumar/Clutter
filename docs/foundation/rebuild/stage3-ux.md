@@ -130,6 +130,10 @@ minimum row, equal 4px padding and 10px radius. Their first-line content band is
 and wrapped content grows. Leading controls occupy 20px by 24px; trailing width
 fits its contents at 24px minimum height. Content/slot gaps are 8px and internal
 slot gaps are 4px. Empty trailing slots take no room. Reuse existing tokens.
+The actual Paragraph text, inline Task title and task page-link share the text-band
+presentation. The inline mount host must not add another vertical-padding layer.
+The inline Task shows its title and controls only; its body is hidden here and
+appears on the full task page, retaining the same task identity/content.
 Task completion uses the existing shared Checkbox, with its 20px interaction
 target and 16px glyph. Keep it separate from the external gutter handle.
 Selected Paragraph/Task surfaces use collection checked-selection tint without

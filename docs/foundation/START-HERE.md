@@ -252,7 +252,9 @@ before adding components or menu actions.
   row, 4px padding, 24px content band and 10px radius. Task mounts the real shared
   Checkbox through UI composition. Selection tint and marquee paint align with
   collections while PM retains selection/history. Natural text line height is
-  preserved. Geometry, DOM mapping and interaction contracts are authored but
+  preserved. Inline tasks now mount their title slot directly and share Paragraph's
+  actual text-band presentation; the body remains hidden inline. Geometry,
+  DOM mapping and interaction contracts are authored but
   unrun; native caret/wrapping and runtime appearance are not yet qualified.
 
 - Title and body share one structured document and ordered context history.

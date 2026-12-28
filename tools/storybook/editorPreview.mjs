@@ -80,7 +80,6 @@ function taskPreviewBindings(samples, readOnly, orderedHistory) {
       await entry.ready;
       if (disposed || !target.isConnected) throw Error('Preview was disposed.');
       const view = entry.replica.mount(target);
-      view.dom.setAttribute('role', 'textbox');
       view.dom.setAttribute('aria-readonly', String(!entry.editable()));
       entry.views.set(view, action);
       entry.renderers.add(render);

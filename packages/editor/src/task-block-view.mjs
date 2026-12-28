@@ -11,7 +11,7 @@ export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdi
   const titleHost = document.createElement('div');
   titleHost.className = 'inline-task-title';
   const titleLink = document.createElement('button');
-  titleLink.className = 'task-title-link';
+  titleLink.className = 'task-title-link editor-block__text';
   titleLink.type = 'button';
   const convert = document.createElement('button');
   convert.className = 'task-convert';

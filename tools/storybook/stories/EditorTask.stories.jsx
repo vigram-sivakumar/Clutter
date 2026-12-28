@@ -38,6 +38,15 @@ export const Geometry = {
     const trailing = block.querySelector('.task-block__trailing');
     expect(getComputedStyle(trailing).columnGap).toBe('4px');
     expect(trailing.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    const titleSlot = block.querySelector('.inline-task-title');
+    expect(titleSlot).toHaveClass('ProseMirror', 'inline-task-editor');
+    expect(titleSlot.querySelector('.ProseMirror')).toBeNull();
+    expect(getComputedStyle(titleSlot).paddingBlockStart).toBe('0px');
+    expect(getComputedStyle(titleSlot).paddingBlockEnd).toBe('0px');
+    const title = titleSlot.querySelector(':scope > h1[data-title]');
+    expect(title).toHaveClass('editor-block__text');
+    expect(title.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    expect(getComputedStyle(titleSlot.querySelector(':scope > p')).display).toBe('none');
   },
 };
 export const Editable = {
@@ -66,7 +75,10 @@ export const Editable = {
 export const Empty = {
   args: { variant: 'empty' },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.inline-task-editor [data-placeholder="Task title"]')).not.toBeNull());
+    const title = () => canvasElement.querySelector('.inline-task-editor [data-placeholder="Task title"]');
+    await waitFor(() => expect(title()).not.toBeNull());
+    expect(title()).toHaveClass('editor-block__text');
+    expect(title().getBoundingClientRect().height).toBeCloseTo(24, 1);
   },
 };
 export const Completed = {
@@ -79,7 +91,10 @@ export const PageLink = {
   args: { variant: 'page' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Pick the apples.' }));
+    const link = await canvas.findByRole('button', { name: 'Pick the apples.' });
+    expect(link).toHaveClass('editor-block__text');
+    expect(link.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    await userEvent.click(link);
     expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible();
   },
 };

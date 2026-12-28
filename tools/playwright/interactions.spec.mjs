@@ -19,9 +19,16 @@ for (const theme of ['light', 'dark']) {
       const content = node.querySelector('.inline-task-title').getBoundingClientRect();
       const trailing = node.querySelector('.task-block__trailing').getBoundingClientRect();
       const handle = node.parentElement.nextElementSibling.querySelector('[data-block-handle="preview-task"]').getBoundingClientRect();
+      const title = node.querySelector('.inline-task-editor > h1[data-title]');
+      const firstText = node.ownerDocument.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode();
+      const range = node.ownerDocument.createRange();
+      range.setStart(firstText, 0);
+      range.setEnd(firstText, 1);
+      const text = range.getBoundingClientRect();
       return { height: node.getBoundingClientRect().height, leadingWidth: leading.width, leadingHeight: leading.height,
         leadingGap: content.left - leading.right, trailingGap: trailing.left - content.right,
-        centre: leading.top + leading.height / 2, handleCentre: handle.top + handle.height / 2 };
+        centre: leading.top + leading.height / 2, handleCentre: handle.top + handle.height / 2,
+        textCentre: text.top + text.height / 2 };
     });
     expect(geometry.height).toBeGreaterThan(32);
     expect(geometry.leadingWidth).toBeCloseTo(20, 1);
@@ -29,6 +36,8 @@ for (const theme of ['light', 'dark']) {
     expect(geometry.leadingGap).toBeCloseTo(8, 1);
     expect(geometry.trailingGap).toBeCloseTo(8, 1);
     expect(geometry.handleCentre).toBeCloseTo(geometry.centre, 1);
+    // Font range bounds may round differently from the 24px control band.
+    expect(Math.abs(geometry.textCentre - geometry.centre)).toBeLessThanOrEqual(1.5);
     await checkbox.click();
     await expect(checkbox).toBeChecked();
     await expect(block).toHaveClass(/task-completed/);

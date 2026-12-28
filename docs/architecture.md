@@ -1457,10 +1457,20 @@ Paragraph/Task layout uses existing height-xl/space-4/radius-lg tokens for a
 inside the semantic paragraph's toDOM content hole provides the 24px minimum
 content band; natural text line height and the existing inner leading correction
 are preserved for WebKit caret behaviour. No node type, stored attribute,
-codec/root schema or history representation changes. Task's existing title
-host/link provides the same content band, alongside 20px by 24px leading and
+codec/root schema or history representation changes. A view-only decoration
+gives the actual inline Task h1 the same text-band class as Paragraph and the
+task page-link, alongside 20px by 24px leading and
 auto-width trailing slots. Gaps are space-8 between content/slots and space-4
 inside slots. Gutter positioning reads those rendered first-line bands.
+
+Inline task views use public EditorView {mount: target}: the existing title slot
+is the ProseMirror root, not a host around another editor div. The slot owns no
+vertical compensation; the actual text band owns its minimum/leading. Ordinary
+page mounts stay unchanged. The canonical task document remains `title block+`;
+only its title is shown inline and every body block stays hidden. Full task pages
+use the same retained task data/history. Library destroy clears the mounted
+container, while the task NodeView owns the container's removal. No new schema,
+custom paragraph NodeView, alternate editable surface or manual teardown path.
 
 The UI-owned renderTaskCheckbox adapter injects the real shared Checkbox into
 the non-editable leading slot, using public React root render/unmount. Replica

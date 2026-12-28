@@ -91,11 +91,12 @@
   border-radius: var(--radius-lg);
 }
 
-/* A 24px single-line band without restoring the WebKit wrapped-caret bug:
-   text keeps natural line-height, with leading compensated INSIDE the band.
-   The surrounding block still has exactly 4px of padding on every side. */
+/* One text-band owner for Paragraph, the actual inline Task h1 and page-link.
+   Keep natural line-height/inner leading for the existing WebKit caret contract.
+   The extra inline selector beats page-title minimum sizing without a second
+   task-specific band recipe. Mount containers own no vertical compensation. */
 .ProseMirror .editor-block__text,
-.task-block :is(.inline-task-title, .task-title-link) {
+.ProseMirror.inline-task-editor > .editor-block__text {
   box-sizing: border-box;
   min-height: var(--lh-md-body);
   padding-block: max(0px, calc((var(--lh-md-body) - 1lh) / 2));
@@ -256,12 +257,11 @@
   padding: 0;
   margin: 0;
 }
-.ProseMirror .inline-task-editor > :not([data-title]) {
+.ProseMirror.inline-task-editor > :not([data-title]) {
   display: none;
 }
-.ProseMirror .inline-task-editor h1[data-title] {
+.ProseMirror.inline-task-editor > h1[data-title] {
   font: inherit;
-  min-height: 0;
   margin: 0;
 }
 .task-title-link,
