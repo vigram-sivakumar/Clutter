@@ -1068,7 +1068,7 @@ Read shared Button/RoundIconButton, OverflowMenu/Body, Overlay, useMenuHandoff,
 PageCover/callers, Confirmation and existing stories/styles before editing.
 Use existing public React composition; no library replacement required.
 
-Status: implemented and source-reviewed; publication authorised. RoundIconButton's optional
+Status: implemented, source-reviewed and published; runtime verification deferred. RoundIconButton's optional
 white appearance uses existing neutral/space/shadow tokens and keeps white
 through hover/focus/press/expanded states; other callers retain defaults.
 OverflowMenu's optional renderTrigger receives its existing ref/events/ARIA;
@@ -1086,8 +1086,10 @@ They are NOT executed. Per recorded standing user instruction, no tests/builds,
 typecheck/lint/boundaries/browser/axe/native checks were run. No verification
 claim inferred from earlier passes. Source review and git diff --check only;
 no runtime/browser/native acceptance or completion gate has passed.
-Publication in progress on work/structured-ui-shell from6f4a2207. Fresh fetch
-confirmed target unchanged. Publish the exact source-reviewed tree with [skip ci]
-and expected-head, non-forced update; no tests/builds/check suites or workflow
-dispatch. Runtime/browser/axe/native verification remains deferred. No merge into
-main or floating-branch deletion is included.
+Published from6f4a2207 on work/structured-ui-shell at 8f366141a0921c0f83393ae119ed7008bd31d6e4.
+The exact11 reviewed blobs and complete tree f166ca6802074817e7753a7051efd2d2b4c2acd2
+matched the local source candidate507a9ef9. Expected-head, non-forced publication
+succeeded; remote commit/tree/parent verified. Commit uses [skip ci]; no tests,
+builds/check suites or workflow dispatch were run. This handoff updates only
+the existing ledger. Next: scoped runtime/browser/axe/native verification when
+authorised. No merge into main or floating-branch deletion is included.
