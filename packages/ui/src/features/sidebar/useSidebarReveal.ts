@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { hasOpenOverlay } from '../../components/overlay/hooks/useOverlayInteractions';
 
-/** The left 20 CSS px of the window admit a pointer reveal when collapsed. */
-export const SIDEBAR_HOVER_WIDTH = 20;
+/** The left 8 CSS px of the window admit a pointer reveal when collapsed. */
+export const SIDEBAR_HOVER_WIDTH = 8;
 
 const HANDLE_SLACK = 12;
 
