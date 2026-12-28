@@ -78,7 +78,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   contract with Paragraph and Task, keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **initial Paragraph/Task catalogue published and source-reviewed; runtime checks unrun**.
+- Phase: **initial catalogue published; block appearance/spacing design in discussion**.
   Paragraph source `6f94a4c3498f7e635974dc21e342c2394f33a63a`, tree
   `04f6b8bdabefafece8348c93f4fd34557bcde03e`, preserves concurrent `dc3ffd0b`.
   Exact 10-path/tree compare and expected-head non-forced publication succeeded;
@@ -268,10 +268,10 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
 
 ## Remaining scope and exact continuation
 
-- After the Task checkpoint is pushed, the authorised initial Paragraph/Task
-  catalogue is complete at source-review scope. Await the user's next block or
-  control instruction. Heading/list/image/table/divider stories, UI redesign and
-  the mention picker are not implemented by these two catalogue steps.
+- The initial Paragraph/Task catalogue is complete at source-review scope.
+  Continue defining block appearance under the requirements recorded below;
+  exact proposed geometry is not yet an implemented/accepted style. Heading/
+  list/image/table/divider stories and the mention picker remain separate work.
 - Preserve the deferred task form/view-page designs and all existing pending
   peer/browser/native qualification. Standing no-tests/builds instruction means
   do not rerun those checks without new authority.
@@ -355,3 +355,40 @@ fullscreen, hover and tiling remain unverified. Do not report the fix as accepte
   git diff --check passes for the follow-up. Push this reviewed handoff from
   61d55902 with [skip ci]; record its own resulting hash in the user response.
   No tests/builds or merge authorised. Next: await the user's next block/control.
+
+## Block appearance and design-system alignment — 28 December 2026
+
+- User requests a 32px block height, equal spacing around the rounded block,
+  and collection-view selection/marquee colours and styling through Clutter's
+  design system. This is the current design discussion; no editor CSS changed.
+- Source finding: selected editor blocks already use surface-selected-accent.
+  The mismatches include 2px accent outlines with inconsistent offsets, absent
+  shared radii, hardcoded paragraph/list/task spacing and gutter dimensions.
+  Editor marquee has an opaque accent border and literal z-index 6; collection
+  marquee uses the shared tint, 35% accent border, radius-xs and z-overlay - 1.
+  Do not incorrectly record all editor selection colours as literal values.
+- Proposed geometry, not yet accepted: 32px minimum for an ordinary single-line
+  row (height-xl), 24px content line (lh-md-body) and 4px padding on all sides
+  (space-4). Wrapped text, headings and large objects must be allowed to grow;
+  a literal fixed height for every block would clip valid content.
+- Proposed rest of layout: radius-lg (10px, as collection list/card), leading
+  20px-wide marker/control slot aligned in the 24px first-line band, trailing
+  auto-width controls, 8px content/slot gaps and 4px internal control gaps.
+  These are proposals, not new or modified token definitions.
+- Reuse collection checked-selection tint without the editor-only thick accent
+  frame; keyboard focus and native text selection are separate states. Share
+  the marquee presentation recipe without moving semantic editor selection
+  into the collection's React selection hook or violating editor -> UI direction.
+- Preserve the existing natural-line-height WebKit caret treatment when turning
+  this layout into CSS; exact equal-padding/line-band implementation still needs
+  review against that accepted behaviour. Do not silently regress it just to
+  force a numerical line-height. No new library/dependency or renderer selected.
+- Source reviewed: Editor.css and block-marquee/handle presentation, collection
+  List/Table/Card checked states, shared marquee.css, Checkbox and its live task
+  sidebar caller, and existing typography/spacing/radius/theme tokens.
+- Catalogue/handoff source is 56473486. Fetched and fast-forwarded the newer
+  disjoint branch checkpoint ebf98a47 before this ledger-only update; preserve
+  that work. No tests/builds or runtime checks ran. Diff review only.
+- Next: finish block geometry/style agreement, then implement one owning style
+  change across the relevant real renderers and catalogue states. User's standing
+  ledger-maintenance/push/no-tests instruction remains. No merge authorised.
