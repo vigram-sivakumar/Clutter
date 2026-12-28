@@ -9,15 +9,19 @@ export function TaskPeriodControls({ period, onPrevious, onCurrent, onNext, disa
   const previous = week ? 'Previous week' : 'Previous day';
   const current = week ? 'Go to this week' : 'Go to today';
   const next = week ? 'Next week' : 'Next day';
-  return <ButtonGroup aria-label={week ? 'Week navigation' : 'Day navigation'}>
-    <Button variant="ghost" size="medium" isIconOnly disabled={disabled} aria-label={previous} title={previous} onClick={onPrevious}>
-      <AppIcon icon="caretLeft" />
-    </Button>
+  return <div className="task-period-controls" role="group" aria-label={week ? 'Week navigation' : 'Day navigation'}>
+    <ButtonGroup>
+      <Button variant="ghost" size="medium" isIconOnly disabled={disabled} aria-label={previous} title={previous} onClick={onPrevious}>
+        <AppIcon icon="caretLeft" />
+      </Button>
+    </ButtonGroup>
     <Button variant="ghost" size="medium" isIconOnly disabled={disabled} aria-label={current} title={current} onClick={onCurrent}>
       <AppIcon icon={week ? 'calendarDots' : 'calendarToday'} />
     </Button>
-    <Button variant="ghost" size="medium" isIconOnly disabled={disabled} aria-label={next} title={next} onClick={onNext}>
-      <AppIcon icon="caretRight" />
-    </Button>
-  </ButtonGroup>;
+    <ButtonGroup>
+      <Button variant="ghost" size="medium" isIconOnly disabled={disabled} aria-label={next} title={next} onClick={onNext}>
+        <AppIcon icon="caretRight" />
+      </Button>
+    </ButtonGroup>
+  </div>;
 }

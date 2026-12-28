@@ -3,8 +3,6 @@ import { useRovingNavigation } from '../../../interaction/useRovingNavigation';
 import { navigateTreeRow } from '../../../interaction/navigateTreeRow';
 import { TreeEntryLeading } from '../../../components/entry/TreeEntryLeading.jsx';
 import { useDateClock } from '../../../components/calendar/dates/dateClock.mjs';
-import { formatTaskDue } from '../../../components/calendar/dates/dateDisplay.mjs';
-import { Checkbox } from '../../../components/checkbox/Checkbox.jsx';
 import { EmptyEntry } from '../../../components/entry/EmptyEntry.jsx';
 import { Entry } from '../../../components/entry/Entry.jsx';
 import { ShowMoreEntry } from '../../../components/entry/ShowMoreEntry.jsx';
@@ -13,6 +11,7 @@ import { AppIcon } from '../../../components/icon/AppIcon.jsx';
 import { IdentityImageContext } from '../../../components/icon/IdentityImageContext';
 import { useResourceIconSource } from '../../../components/icon/useResourceIconSource';
 import { SidebarNavigation } from '../SidebarNavigation';
+import { SidebarTaskEntry } from '../SidebarTaskEntry.jsx';
 import { SidebarSection } from '../SidebarSection';
 import { SidebarView } from '../SidebarView';
 import { useSidebarTasks } from './useSidebarTasks.mjs';
@@ -38,22 +37,6 @@ function NoteLeading({ note, expanded, onExpandToggle, disabled }) {
   </IdentityImageContext.Provider>;
 }
 
-/** Checkbox and page opener are siblings: each has its own native/Entry activation and focus. */
-function TaskRow({ task, sectionId, now, selectedPageId, onOpen, onComplete, isBusy = false, disabled, level = 0 }) {
-  const title = task.title || 'New task';
-  const due = formatTaskDue(task.task.due, now);
-  return <div className="task-row" style={{ '--task-level': level }} data-task-id={task.pageId} aria-busy={isBusy || undefined}>
-    <Checkbox navigationId={`${sectionId}:complete:${task.pageId}`} ariaLabel={`Complete task: ${title}`} disabled={disabled || isBusy || !onComplete}
-      onCheckedChange={() => onComplete(task)} />
-    <Entry navigationId={`${sectionId}:${task.pageId}`} disabled={disabled || isBusy || !onOpen}
-      selected={selectedPageId === task.pageId} onClick={onOpen ? () => onOpen(task) : undefined}
-      hideTrailingOnHover={false}
-      trailing={due && <span className="task__due-date" data-overdue={task.overdue || undefined}>{due}</span>}>
-      <span className="task-title" title={title}>{title}</span>
-    </Entry>
-  </div>;
-}
-
 export function TasksSidebarView({ notes, focusTasks, now, state, setState,
   selectedPageId, selectedViewId, onOpenView, onOpenNote, onOpen, onComplete, onRefresh, isBusy = () => false,
   disabled = false, unavailable = false, actionError }) {
@@ -61,7 +44,7 @@ export function TasksSidebarView({ notes, focusTasks, now, state, setState,
     hiddenCount: Math.max(0, rows.length - groupLimit), showAll: state.showAll[id] === true, capId: `cap:${id}` });
   const toggleLimit = id => setState(value => ({ ...value, showAll: { ...value.showAll, [id]: !value.showAll[id] } }));
   const toggleNote = id => setState(value => ({ ...value, expanded: { ...value.expanded, [id]: !value.expanded?.[id] } }));
-  const taskIds = (rows, id) => rows.flatMap(task => [`${id}:complete:${task.pageId}`, `${id}:${task.pageId}`]);
+  const taskIds = (rows, id) => rows.map(task => `${id}:${task.pageId}`);
   const sections = [
     { id: 'focus', title: 'Focus', read: focusTasks,
       ...capRows([...(focusTasks?.rows ?? [])].sort((a, b) => Number(b.overdue) - Number(a.overdue)), 'focus') },
@@ -90,8 +73,8 @@ export function TasksSidebarView({ notes, focusTasks, now, state, setState,
       if (row) navigateTreeRow({ ...row, key, focus });
     },
   });
-  const renderTask = (task, sectionId, level = 0) => <TaskRow key={task.pageId} task={task} sectionId={sectionId}
-    level={level} now={now} selectedPageId={selectedPageId} onOpen={onOpen} onComplete={onComplete}
+  const renderTask = (task, sectionId, level = 0) => <SidebarTaskEntry key={task.pageId} task={task} navigationId={`${sectionId}:${task.pageId}`}
+    level={level} now={now} selected={selectedPageId === task.pageId} onOpen={onOpen} onComplete={onComplete}
     isBusy={isBusy(task.pageId)} disabled={disabled} />;
   const renderMore = (id, cap, level) => cap.hiddenCount > 0 && <ShowMoreEntry navigationId={cap.capId}
     hiddenCount={cap.hiddenCount} isExpanded={cap.showAll} level={level} onToggle={() => toggleLimit(id)} />;

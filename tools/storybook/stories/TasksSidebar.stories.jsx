@@ -46,8 +46,15 @@ export const Ready = {
     expect(canvas.getByText('Opened note: sample-note')).toBeVisible();
     expect(canvas.getAllByRole('checkbox', { name: 'Complete task: Review navigation' })).toHaveLength(2);
     const title = canvas.getAllByRole('button', { name: 'Review navigation' })[0];
+    expect(title).toHaveClass('entry', 'sidebar-task-entry');
+    expect(title.querySelector('.entry__leading > .checkbox')).not.toBeNull();
+    expect(title.querySelector('.entry__content')).toHaveTextContent('Review navigation');
     title.focus(); await userEvent.keyboard('{Enter}');
     expect(canvas.getByText('Opened task: sample-review')).toBeVisible();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(canvas.getByRole('button', { name: 'Send proposal' })).toHaveFocus();
+    await userEvent.tab();
+    expect(canvas.getByRole('checkbox', { name: 'Complete task: Send proposal' })).toHaveFocus();
     const checkbox = canvas.getAllByRole('checkbox', { name: 'Complete task: Review navigation' })[0];
     checkbox.focus(); await userEvent.keyboard(' ');
     await waitFor(() => expect(canvas.queryAllByRole('checkbox', { name: 'Complete task: Review navigation' })).toHaveLength(0));

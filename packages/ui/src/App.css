@@ -18,6 +18,7 @@
 @import './features/collection/CollectionHeaderActions.css';
 @import './features/collection/CollectionBody.css';
 @import './features/collection/ViewPane.css';
+@import './features/tasks/TaskPeriodControls.css';
 @import './features/collection/CreateCards.css';
 @import './features/collection/NoteCardGrid.css';
 @import './features/collection/CollectionEmptyState.css';

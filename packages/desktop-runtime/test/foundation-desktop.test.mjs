@@ -2406,8 +2406,8 @@ test('bundled startup reveals the static sidebar and restored editor together in
     const todayTasks = panel.querySelector('[data-section=today]').closest('.section');
     const overdueTasks = panel.querySelector('[data-section=overdue]').closest('.section');
     const taskRows = todayTasks.querySelectorAll('[data-entry-row-navigation]');
-    assert.ok(taskRows[0].querySelector('.task__due-date').textContent);
-    assert.equal(taskRows[1].querySelector('.task__due-date'), null);
+    assert.ok(taskRows[0].querySelector('.sidebar-task-entry__due-date').textContent);
+    assert.equal(taskRows[1].querySelector('.sidebar-task-entry__due-date'), null);
     assert.deepEqual(actionLabels(taskRows[0]), ['More actions']);
     await openRowMenu(taskRows[0]);
     assert.deepEqual(previewActions(), ['Edit', 'Show in note', 'Due date', 'Duplicate', 'Delete']);
@@ -2823,7 +2823,7 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.match(styles, /\.app-icon\s*\{/);
   assert.match(styles, /\.count-badge--small\s*\{/);
   assert.match(styles, /\.checkbox\s*\{/);
-  assert.match(styles, /\.task__due-date\s*\{/);
+  assert.match(styles, /\.sidebar-task-entry__due-date\s*\{/);
   // Overlay carets replace the icon for hover/keyboard, but beside carets remain visible.
   assert.match(styles, /\.entry:is\(:hover,\s*:focus-visible,\s*:has\(:focus-visible\)\)\s+\.tree-entry-leading--has-caret:not\(\.tree-entry-leading--beside\)\s+\.tree-entry-leading__caret,/);
   assert.match(styles, /\.entry:where\(\[data-entry-row-navigation\]\):focus\s+\.tree-entry-leading--has-caret:not\(\.tree-entry-leading--beside\)\s+\.tree-entry-leading__caret\s*\{[^}]*opacity:\s*1;[^}]*pointer-events:\s*auto;/);

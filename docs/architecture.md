@@ -444,6 +444,13 @@ replacement settles; it does not render another initial-loading state on each
 save hint. Rows decorate their Core query titles with WindowWorkspace's existing
 live title presentation without changing query heads, ownership or due facts.
 
+Focus and expanded-note tasks use the feature-owned SidebarTaskEntry, composed
+from one Entry with a leading Checkbox and trailing due label. Entry owns the
+entire row's layout, indentation, hover/selection and activation. Its shared
+nested-control guard leaves completion to Checkbox; row controls inherit the
+row's sequential eligibility and focus recovery rather than adding a second
+task navigation identity. The feature supplies existing Core-backed callbacks.
+
 ## Shared recurrence calculation
 
 `DateValue` is Core's single calendar-day/fixed-instant-and-zone value; task due
@@ -1028,9 +1035,10 @@ widget floated to the right of it. The host page passes `titleActions` to
 `PageWithCover` and every page kind receives it. Nothing is reserved when no
 actions are passed.
 
-Today/Week task headers compose TaskPeriodControls from the existing raised
-ButtonGroup and three medium ghost icon Buttons, matching collection Preferences:
-caretLeft, calendarToday/calendarDots (reset), caretRight. ViewPane owns separate
+Today/Week task headers compose TaskPeriodControls from three medium icon Buttons:
+caretLeft and caretRight each have their own raised ButtonGroup, as in collection
+Preferences; calendarToday/calendarDots (reset) is a standalone ghost Button.
+The feature wrapper owns only alignment and the shared button gap. ViewPane owns separate
 local day/week browsing positions per pane. Unset/reset positions follow the
 shared current day; movement reuses date-fns-backed calendar math and the shared
 Sunday-first default week boundary. Headings use the existing date display owner.

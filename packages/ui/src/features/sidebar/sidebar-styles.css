@@ -6,5 +6,5 @@
 @import './SidebarSectionHeader.css';
 @import './SidebarView.css';
 @import './daily-notes/DailyNotesList.css';
-@import './tasks/TasksSidebarView.css';
+@import './SidebarTaskEntry.css';
 @import './tags/TagsSidebarView.css';

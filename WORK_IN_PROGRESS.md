@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  plain Daily Note heading and Today/Week header navigation controls.
+  separate Today/Week header buttons and a unified Entry-based sidebar task row.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,9 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **Daily Note heading and task-period controls published; source-reviewed, untested**.
+- Current phase: **Header/task-row correction source-reviewed; publication authorised, pending**. Clean
+  baseline `be01ec7c` matches the local origin tracking ref; no remote freshness
+  claim. Prior Daily Note/period controls are published, source-reviewed, untested.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -1210,3 +1212,63 @@ leaving the view bodies unchanged. Runtime/keyboard/native visuals remain
 unverified. This follow-up edits only the ledger, not production source.
 Preserve all prior task/template/sidebar/native/white-cover work. Task bodies,
 creation form and the paused in-chat preview remain outside this completed slice.
+
+## Header buttons and sidebar task Entry correction — 28 December 2026
+
+User requests three separate header buttons: each chevron in its own raised
+ButtonGroup, with a standalone ghost current-period button between them. Keep
+existing medium sizing, icons and pane-local previous/current/next callbacks.
+User also requests a task row component analogous to SidebarNoteEntry, using
+Entry with Checkbox in its leading slot, rather than sibling controls. Scope is
+presentation/composition only; no Core/task placement, date semantics or page bodies.
+
+Baseline is clean `be01ec7c` in the active Clutter-tasks checkout on
+`work/structured-ui-shell`; leave the earlier Clutter recovery checkout untouched.
+User subsequently authorised commit/push with no tests. No merge is authorised. Standing no-tests instruction
+from the current task remains: tests, builds, lint, typecheck, boundaries and
+browser/native checks will remain unrun; source/diff review only.
+
+| Surface | Existing owner and change | Preservation / evidence |
+| --- | --- | --- |
+| Today/Week header | TaskPeriodControls composes ButtonGroup/Button; ViewPane owns period state | Three independent surfaces, same callbacks/disabled state; inspect production caller and update existing period contracts. |
+| Focus and note task rows | New SidebarTaskEntry in features/sidebar reuses Entry/Checkbox | One hover/selection/indentation surface; nested native checkbox activates only completion; Entry owns opening; shared row navigation/focus recovery. |
+| CSS delivery | App.css and sidebar-styles.css | Feature CSS registered through existing entries; remove sibling row layout. |
+
+Read root/foundation instructions, architecture mandatory rules, relevant
+task/date UX/contracts and live TaskPeriodControls/ViewPane/TasksSidebarView.
+Read ButtonGroup/Button/Entry/Checkbox/AppIcon, SidebarNoteEntry and existing
+collection/header/sidebar callers; inspected shared activation, row controls,
+roving focus and recovery rather than adding another interaction owner.
+Implementation: TaskPeriodControls now renders separate previous/next raised
+groups with a standalone medium ghost reset button, aligned by the existing
+8px button-gap token. ViewPane's period callbacks, labels and disabled guards
+are unchanged. SidebarTaskEntry replaces the inline TaskRow in both Focus and
+expanded Notes. Entry owns the full surface and level padding; Checkbox is in
+its leading slot and due metadata remains visible in the trailing slot. Removed
+the old sibling-control wrapper/CSS and duplicate checkbox arrow identity; native
+Tab/activation and focus recovery use the existing shared owners.
+
+Registered feature styles through App.css/sidebar-styles.css, reused Entry's
+caption/truncation/spacing rather than copying them, and updated existing
+Page/TasksSidebar stories and collection/sidebar/real-pointer contracts. These
+assertions cover independent button surfaces, nested completion without opening,
+arrow/Tab navigation, whole-row hover and contained checkbox geometry; all UNRUN.
+Durable UX/architecture text describes the authorised composition. No Core,
+editor, storage, command, package dependency or token/theme change.
+
+The later caret report was retracted by the user. Inspected Folder and the
+Tasks NoteLeading caller: both use TreeEntryLeading. The experimental removal
+of its existing crossfade was reverted; TreeEntryLeading JSX/CSS have no diff.
+No claim of reproducing a separate note-caret defect.
+
+Final source review: checked the actual modified/new files, CSS registration,
+shared nested-activation guard and sequential focus inheritance. Retired
+TaskRow/task-row/task__due-date/TasksSidebarView.css references are absent from
+packages/tools. git diff --check passes. No tests/build/typecheck/lint/boundary/
+browser/native commands ran; UI paint, accessibility and interactions remain
+unverified at runtime. User now requests publication without tests. Connected
+GitHub confirms branch HEAD remains `be01ec7c`; shell fetch failed certificate
+validation. Publish through the connected writer, retaining certificate checks,
+the exact staged tree, a single parent and an expected-head non-forced update.
+Use [skip ci]; do not execute tests or builds. Next: publish and verify the remote
+commit/tree and local checkout, then record the result.

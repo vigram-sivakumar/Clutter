@@ -96,6 +96,7 @@ test('live sidebar groups open tasks across the Space, distinguishes failure and
     const rows = Array.from({length:13}, (_, i) => ({pageId:'b-task-' + i,title:'Task ' + i,kind:'task',head:'h',sequence:1,
       task:{active:true,completed:false,pageEnabled:true,noteId:'b',blockId:'slot-'+i},dueToday:true,overdue:false}));
     window.failNotes = true; window.focusRows = []; window.requests = []; window.openedNotes = [];
+    window.openedTasks = []; window.completedTasks = [];
     window.readResolvers = []; window.holdReads = false; window.draftTitle = null;
     const listeners = new Set(); let version = 0;
     const inbox = {...rows[0], pageId:'inbox-task', title:'Inbox task', task:{...rows[0].task,noteId:null,blockId:null}};
@@ -108,6 +109,8 @@ test('live sidebar groups open tasks across the Space, distinguishes failure and
     const pages = [{pageId:'a',kind:'note',title:'Apple'},{pageId:'b',kind:'note',title:'Banana'}, {pageId:'b-task-0',kind:'task',title:'Task 0'}, {pageId:'inbox',kind:'task',title:'Inbox task'}];
     const metadata = [{pageId:'a',status:'active'}, {pageId:'b',status:'active',icon:{type:'emoji',emoji:'🍌'}}];
     const workspace = {client,spaceId:'s',pages,subscribe:callback=>{listeners.add(callback);return()=>listeners.delete(callback);},snapshot:()=>version,canNavigate:true,open:async id=>window.openedNotes.push(id),
+      openSidebarTask:async task=>window.openedTasks.push(task.pageId),
+      changeSidebarTask:async task=>window.completedTasks.push(task.pageId),
       presentPageSummary:task=>window.draftTitle && task.pageId==='b-task-0' ? {...task,title:window.draftTitle} : task};
     const root = createRoot(document.querySelector('#root'));
     function Host({id}) { const [local, setLocal] = React.useState({collapsed:{},showAll:{},expanded:{}}); return <LiveTasksSidebarView workspace={workspace} pages={pages} pageMetadata={metadata} selectedPageId={id}
@@ -138,21 +141,33 @@ test('live sidebar groups open tasks across the Space, distinguishes failure and
     await wait(() => dom.window.openedNotes[0] === 'b');
     assert.equal(doc.querySelector('[data-note-tasks="b"]'), null, 'opening a note does not expand it');
     doc.querySelector('[aria-label="Expand Banana"]').click();
-    await wait(() => doc.querySelectorAll('[data-note-tasks="b"] .task-row').length === 10);
+    await wait(() => doc.querySelectorAll('[data-note-tasks="b"] .sidebar-task-entry').length === 10);
+    const taskEntry = doc.querySelector('[data-note-tasks="b"] [data-task-id="b-task-0"]');
+    assert.ok(taskEntry.classList.contains('entry'), 'the task surface is Entry itself');
+    const complete = taskEntry.querySelector('.entry__leading > .checkbox');
+    assert.ok(complete, 'the checkbox belongs to the Entry leading slot');
+    assert.equal(complete.hasAttribute('data-roving-navigation-item'), false, 'the checkbox shares the row navigation identity');
+    assert.equal(taskEntry.style.getPropertyValue('--tree-level'), '1');
+    complete.click();
+    await wait(() => dom.window.completedTasks.length === 1);
+    assert.equal(dom.window.completedTasks[0], 'b-task-0');
+    assert.equal(dom.window.openedTasks.length, 0, 'nested completion never opens the task page');
+    taskEntry.click();
+    await wait(() => dom.window.openedTasks[0] === 'b-task-0');
     assert.match(doc.querySelector('[data-note-tasks="b"]').textContent, /3 more/);
     assert.equal(dom.window.openedNotes.length, 1, 'the leading caret does not open the note');
     assert.ok(doc.querySelector('[data-note-id="b"] .entry__leading .tree-entry-leading__caret button'), 'disclosure uses the shared leading icon slot');
     doc.querySelector('[data-note-tasks="b"] .show-more-entry').click();
-    await wait(() => doc.querySelectorAll('[data-note-tasks="b"] .task-row').length === 13);
+    await wait(() => doc.querySelectorAll('[data-note-tasks="b"] .sidebar-task-entry').length === 13);
     dom.window.enableFocus();
-    await wait(() => doc.querySelectorAll('[data-task-section="focus"] .task-row').length === 1);
+    await wait(() => doc.querySelectorAll('[data-task-section="focus"] .sidebar-task-entry').length === 1);
     assert.equal(doc.querySelectorAll('[data-roving-navigation-item="note:b:b-task-0"]').length, 1);
     assert.equal(doc.querySelectorAll('[data-roving-navigation-item="focus:b-task-0"]').length, 1);
     dom.window.holdReads = true;
     dom.window.focusRows = [];
     dom.window.hint({pageIds:['b-task-0'],sequence:3});
     await wait(() => dom.window.readResolvers.length === 2);
-    assert.equal(doc.querySelectorAll('[data-task-section="focus"] .task-row').length, 1, 'accepted rows stay during refresh');
+    assert.equal(doc.querySelectorAll('[data-task-section="focus"] .sidebar-task-entry').length, 1, 'accepted rows stay during refresh');
     dom.window.holdReads = false;
     for(const resolve of dom.window.readResolvers.splice(0)) resolve();
     await wait(() => doc.querySelector('[data-task-section="focus"]').textContent.includes('You’re all clear for today'));

@@ -331,9 +331,10 @@ page. This adds Week to the earlier four-item navigation. All view-page layouts
 are deferred; the user authorised live sidebar wiring after the example. Separate Upcoming and a
 manually curated Focus list are not included.
 
-Header controls approved 28 December 2026: Today and Week have one existing raised
-ButtonGroup in the title actions slot, with medium ghost icon buttons for previous,
-current/reset and next. Today moves one day; Week moves one week using the calendar's
+Header controls corrected 28 December 2026: Today and Week have three separate
+medium icon buttons in the title actions slot. Previous and next each sit in
+their own raised ButtonGroup; the middle current/reset button is standalone
+ghost, with no enclosing raised surface. Today moves one day; Week moves one week using the calendar's
 existing week-start convention. The middle icons are calendarToday and calendarDots;
 Week also uses calendarDots in the sidebar. The heading identifies the selected
 day or week. These are pane-local browsing controls, not task date edits or note
@@ -362,6 +363,11 @@ not a Notes-only filter. Templates stay editable; copies in regular/Daily Notes
 become live tasks under the normal rules.
 
 Both sections are collapsible; expanded note tasks reuse the shared capped list.
+Each task uses SidebarTaskEntry: one shared Entry with Checkbox in its leading
+slot, the title in its content and due date in its trailing slot. Entry owns
+row spacing, indentation, hover/selection and opening; the nested checkbox keeps
+its own native activation and never opens the task. Row arrows navigate tasks;
+Tab also reaches their checkboxes through the shared row-control behaviour.
 Task titles open the same task page and checkboxes complete that task through Core.
 A task may appear in Focus and under its note, with both reflecting accepted state.
 Empty Notes says “No notes with open tasks”; empty Focus says “You’re all clear

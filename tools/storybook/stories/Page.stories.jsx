@@ -59,7 +59,17 @@ const periodStory = (viewId, unit, reset, icon) => ({
     const heading = () => canvas.getByRole('heading', { level: 1 }).textContent;
     const current = heading();
     const body = canvasElement.querySelector('.collection-body').innerHTML;
-    expect(canvas.getByRole('button', { name: reset }).querySelector(`[data-icon="${icon}"]`)).not.toBeNull();
+    const controls = canvas.getByRole('group', { name: unit === 'week' ? 'Week navigation' : 'Day navigation' });
+    const previous = canvas.getByRole('button', { name: `Previous ${unit}` });
+    const currentButton = canvas.getByRole('button', { name: reset });
+    const next = canvas.getByRole('button', { name: `Next ${unit}` });
+    expect(controls.querySelectorAll('.button-group--raised')).toHaveLength(2);
+    expect(previous.parentElement).toHaveClass('button-group--raised');
+    expect(next.parentElement).toHaveClass('button-group--raised');
+    expect(previous.parentElement).not.toBe(next.parentElement);
+    expect(currentButton.parentElement).toBe(controls);
+    expect(currentButton).toHaveClass('button--ghost');
+    expect(currentButton.querySelector(`[data-icon="${icon}"]`)).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: `Previous ${unit}` }));
     expect(heading()).not.toBe(current);
     await userEvent.click(canvas.getByRole('button', { name: reset }));

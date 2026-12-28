@@ -307,15 +307,23 @@ for (const theme of ['light', 'dark']) {
     expect(await openStory(page, 'features-tasks-sidebar--ready', { theme })).toEqual([]);
     const row = page.locator('[data-task-section="focus"] [data-task-id="sample-proposal"]');
     const checkbox = row.getByRole('checkbox');
-    const opener = row.getByRole('button', { name: 'Send proposal' });
-    const due = row.locator('.task__due-date');
+    const opener = row;
+    await expect(opener).toHaveClass(/entry-interactive/);
+    await expect(row.locator('.entry__leading > .checkbox')).toHaveCount(1);
+    const due = row.locator('.sidebar-task-entry__due-date');
     const before = await due.boundingBox();
     await opener.hover(); await settled(page);
     await expect(due).toBeVisible();
     expect(await due.boundingBox()).toEqual(before);
     expect(await due.locator('..').evaluate(node => getComputedStyle(node).opacity)).toBe('1');
+    // The entire row, including the checkbox slot, paints one hover surface.
+    await checkbox.hover(); await settled(page);
+    expect(await row.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     const checkBounds = await checkbox.boundingBox(), openBounds = await opener.boundingBox();
-    expect(checkBounds.x + checkBounds.width).toBeLessThanOrEqual(openBounds.x);
+    expect(checkBounds.x).toBeGreaterThanOrEqual(openBounds.x);
+    expect(checkBounds.x + checkBounds.width).toBeLessThanOrEqual(openBounds.x + openBounds.width);
+    expect(checkBounds.y).toBeGreaterThanOrEqual(openBounds.y);
+    expect(checkBounds.y + checkBounds.height).toBeLessThanOrEqual(openBounds.y + openBounds.height);
     expect(openBounds.height).toBe(28);
     await checkbox.click();
     await expect(row).toHaveCount(0);

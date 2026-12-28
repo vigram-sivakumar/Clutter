@@ -1,0 +1,5 @@
+.task-period-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--btn-gap-lg);
+}

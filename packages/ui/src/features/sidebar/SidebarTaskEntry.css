@@ -1,0 +1,7 @@
+.sidebar-task-entry__due-date {
+  text-align: right;
+}
+
+.sidebar-task-entry__due-date[data-overdue] {
+  color: var(--foreground-danger);
+}

@@ -391,7 +391,17 @@ test('system views are title only, an unknown view is not found, and every sideb
     for (const [id, unit, reset, icon] of [['task-today','day','Go to today','calendarToday'], ['task-week','week','Go to this week','calendarDots']]) {
       dom.window.pane(id);
       await wait(() => button('Previous ' + unit));
-      assert.ok(button(reset).closest('.button-group--raised'));
+      const controls = button(reset).closest('.task-period-controls');
+      assert.ok(controls);
+      assert.equal(controls.querySelectorAll('.button-group--raised').length, 2);
+      assert.equal(button(reset).parentElement, controls);
+      assert.equal(button(reset).closest('.button-group--raised'), null);
+      assert.ok(button(reset).classList.contains('button--ghost'));
+      const previousGroup = button('Previous ' + unit).parentElement;
+      const nextGroup = button('Next ' + unit).parentElement;
+      assert.ok(previousGroup.classList.contains('button-group--raised'));
+      assert.ok(nextGroup.classList.contains('button-group--raised'));
+      assert.notEqual(previousGroup, nextGroup);
       assert.ok(button(reset).querySelector('[data-icon="' + icon + '"]'));
       const current = heading(), originalBody = doc.querySelector('.collection-body').innerHTML;
       button('Previous ' + unit).click();
