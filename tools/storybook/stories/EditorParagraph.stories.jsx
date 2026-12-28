@@ -45,7 +45,10 @@ export const Geometry = {
     expect(block().getBoundingClientRect().height).toBeCloseTo(32, 1);
     expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
     expect(style.borderRadius).toBe('10px');
-    expect(block().querySelector('.editor-block__text').getBoundingClientRect().height).toBeCloseTo(24, 1);
+    const content = block().querySelector(':scope > .editor-block__content');
+    expect(content).not.toBeNull();
+    expect(content.querySelector(':scope > .editor-block__text').getBoundingClientRect().height).toBeCloseTo(24, 1);
+    expect(content.querySelector('.editor-block__details')).toBeNull();
   },
 };
 export const Wrapped = { args: { variant: 'wrapped' } };

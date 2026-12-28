@@ -106,6 +106,28 @@
   display: block;
 }
 
+/* Shared content column: text first, optional non-editable details beneath it.
+   Paragraph uses semantic spans; Task uses a div around its existing PM root. */
+.ProseMirror .editor-block__content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-4);
+}
+.ProseMirror .editor-block__details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  color: var(--foreground-tertiary);
+}
+.ProseMirror .editor-block__details:empty {
+  display: none;
+}
+
 .ProseMirror .list-block {
   position: relative;
   padding-left: 1.5rem;
@@ -236,8 +258,8 @@
 .task-block [hidden] {
   display: none;
 }
-.task-block__leading,
-.task-block__trailing {
+.editor-block__leading,
+.editor-block__trailing {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -245,12 +267,8 @@
   min-height: var(--space-24);
   gap: var(--space-4);
 }
-.task-block__leading {
+.editor-block__leading {
   width: var(--space-20);
-}
-.task-block .inline-task-title {
-  flex: 1;
-  min-width: 0;
 }
 .editor-content .task-block .inline-task-editor {
   min-height: 0;
@@ -264,35 +282,18 @@
   font: inherit;
   margin: 0;
 }
-.task-title-link,
-.task-convert,
-.task-retry {
+.task-title-link {
   color: inherit;
   font: inherit;
   background: transparent;
   border: 0;
   padding-inline: 0;
   cursor: pointer;
-}
-.task-title-link {
-  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: left;
 }
-.task-convert,
-.task-retry {
-  min-width: var(--icon-wrapper);
-  min-height: var(--icon-wrapper);
-  border-radius: var(--radius-xs);
-  padding: 0 var(--space-4);
-}
-.task-convert {
-  width: var(--icon-wrapper);
-  font-size: var(--icon-md);
-  padding: 0;
-}
-.task-block :is(.task-convert, .task-retry, .task-title-link):focus-visible {
+.task-title-link:focus-visible {
   outline: var(--space-2) solid var(--border-accent);
   outline-offset: var(--space-2);
 }

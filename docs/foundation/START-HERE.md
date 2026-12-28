@@ -256,6 +256,12 @@ before adding components or menu actions.
   actual text-band presentation; the body remains hidden inline. Geometry,
   DOM mapping and interaction contracts are authored but
   unrun; native caret/wrapping and runtime appearance are not yet qualified.
+  Paragraph/Task now share a text-and-optional-details content column; Task's
+  reusable UI details/actions use the existing Progress and filled round button.
+  Catalogue examples show 12px progress with no empty gap and both arrowRight /
+  paragraph-lines icons via Boolean hasContent. Counts/content detection are not
+  wired to Core; live composition supplies no sample metadata. Due dates remain
+  the next separate design slice. New catalogue/integration assertions are UNRUN.
 
 - Title and body share one structured document and ordered context history.
   Paragraphs, headings, lists, separators, inline tasks, images, and preset

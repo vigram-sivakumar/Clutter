@@ -132,8 +132,20 @@ fits its contents at 24px minimum height. Content/slot gaps are 8px and internal
 slot gaps are 4px. Empty trailing slots take no room. Reuse existing tokens.
 The actual Paragraph text, inline Task title and task page-link share the text-band
 presentation. The inline mount host must not add another vertical-padding layer.
-The inline Task shows its title and controls only; its body is hidden here and
+The inline Task shows its title and presentation controls/details; its body is hidden here and
 appears on the full task page, retaining the same task identity/content.
+Paragraph and Task share a content column: text/title followed by optional
+details, with leading/trailing slots beside it. Details align with the text,
+use 12px caption tokens and a 4px gap above; empty details take no space.
+Paragraph keeps semantic p/span markup with no empty leading/trailing/details
+containers. Task's non-editable details initially show caller-supplied completion
+progress using the existing filled Progress component; only catalogue examples
+supply values in this slice. No semantic subtasks or Core count wiring.
+The trailing task-page action uses the shared filled RoundIconButton, 20px with
+a 12px glyph. Its Boolean hasContent presentation prop selects arrowRight when
+false and the existing paragraph-lines description icon when true. Storybook
+shows both states; live body/content derivation is deferred, as are due dates.
+Existing conversion/open/retry semantics remain with their established owners.
 Task completion uses the existing shared Checkbox, with its 20px interaction
 target and 16px glyph. Keep it separate from the external gutter handle.
 Selected Paragraph/Task surfaces use collection checked-selection tint without

@@ -1453,9 +1453,14 @@ do not introduce a universal React editable block or a saved wrapper node.
 ProseMirror/Yjs retains editable content, selection and context history.
 
 Paragraph/Task layout uses existing height-xl/space-4/radius-lg tokens for a
-32px minimum row with equal 4px padding and 10px corners. A render-only span
-inside the semantic paragraph's toDOM content hole provides the 24px minimum
-content band; natural text line height and the existing inner leading correction
+32px minimum row with equal 4px padding and 10px corners. A shared
+editor-block__content column holds text followed by optional details, beside
+leading/trailing slots when present. Paragraph uses semantic spans through the
+public toDOM content hole; Task uses a div around its existing title view/link
+and optional non-editable editor-block__details slot. Empty details take no space;
+the content column has a space-4 gap and details use text-ui-caption/lh-ui-caption
+(12px text). No empty slot wrappers are required for Paragraph. The actual
+editor-block__text band has a 24px minimum; natural line height/leading correction
 are preserved for WebKit caret behaviour. No node type, stored attribute,
 codec/root schema or history representation changes. A view-only decoration
 gives the actual inline Task h1 the same text-band class as Paragraph and the
@@ -1467,7 +1472,8 @@ Inline task views use public EditorView {mount: target}: the existing title slot
 is the ProseMirror root, not a host around another editor div. The slot owns no
 vertical compensation; the actual text band owns its minimum/leading. Ordinary
 page mounts stay unchanged. The canonical task document remains `title block+`;
-only its title is shown inline and every body block stays hidden. Full task pages
+only its title and separate presentation controls/details are shown inline;
+every body block stays hidden. Full task pages
 use the same retained task data/history. Library destroy clears the mounted
 container, while the task NodeView owns the container's removal. No new schema,
 custom paragraph NodeView, alternate editable surface or manual teardown path.
@@ -1478,6 +1484,19 @@ composition requires that renderer when task attachment is supplied; the app
 and Storybook supply the same adapter, with no native-input fallback. Editor
 never imports React/UI or copies the Checkbox's styles, state or glyph.
 Accepted task state and completion intent retain their existing binding/Core path.
+
+The parallel UI-owned renderTaskControls adapter renders TaskBlockDetails and
+TaskBlockActions into the NodeView's details/trailing slots. It reuses Progress
+and the shared filled RoundIconButton, default xs (20px) with a 12px icon.
+TaskBlockActions has a Boolean hasContent presentation prop: false uses
+arrowRight, true uses the existing paragraph-lines description icon. It does not
+derive body content. The action invokes the same existing conversion/open
+callbacks; retry remains with the existing binding. No new Core operation.
+Progress counts and hasContent are explicitly caller-supplied presentation:
+Storybook supplies synthetic examples, while current live composition supplies
+neither progress counts nor a content-derived flag. No Core wiring, inferred
+semantic subtasks, body copy or fake progress is introduced. Later due-date or
+content/progress wiring needs its own approved slice. PM never imports UI/React.
 
 Paragraph/Task and body-block multi-selection use surface-selected-accent without
 the additional block outline. Other atomic renderer refinements remain outside

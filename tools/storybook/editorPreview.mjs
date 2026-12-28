@@ -8,6 +8,7 @@ import {
 import { renderSlashMenu } from '../../packages/ui/src/slash-menu.mjs';
 import { renderFormattingToolbar } from '../../packages/ui/src/formatting-toolbar.mjs';
 import { renderTaskCheckbox } from '../../packages/ui/src/features/tasks/renderTaskCheckbox.mjs';
+import { renderTaskControls } from '../../packages/ui/src/features/tasks/renderTaskControls.mjs';
 
 // Initial synthetic import only. Use the real schema, shared envelope prefix and
 // library conversion, then hand the root to the unmodified production browser codec.
@@ -125,7 +126,7 @@ function taskPreviewBindings(samples, readOnly, orderedHistory) {
 
 /** Mount the actual editable replica and shared controls into a story-owned host. */
 export function mountEditorPreview(target, {
-  sample, readOnly = false, selected = false, onStatus = () => {}, onOpen = () => {},
+  sample, readOnly = false, selected = false, hasContent = false, onStatus = () => {}, onOpen = () => {},
 }) {
   let disposed = false, replica, view;
   const orderedHistory = sample.tasks ? new OrderedHistory() : undefined;
@@ -151,7 +152,12 @@ export function mountEditorPreview(target, {
       renderSlashMenu,
       renderFormattingToolbar,
       onInsertionError: onStatus,
-      ...(tasks ? { attachTask: (options) => tasks.attach(options), openTask: onOpen, renderTaskCheckbox } : {}),
+      ...(tasks ? {
+        attachTask: (options) => tasks.attach(options), openTask: onOpen, renderTaskCheckbox,
+        renderTaskControls: (options) => renderTaskControls({
+          ...options, ...sample.tasks[options.taskId]?.presentation, hasContent,
+        }),
+      } : {}),
     });
     view = replica.mount(surface);
     view.dom.setAttribute('role', tasks ? 'group' : 'textbox');

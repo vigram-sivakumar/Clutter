@@ -34,7 +34,8 @@ export const paragraphSamples = Object.freeze({
   ]),
 });
 
-const taskSample = ({ text = 'Pick the apples.', state = {}, mode = 'ready', indented = false } = {}) => {
+const taskSample = ({ text = 'Pick the apples.', state = {}, mode = 'ready', indented = false,
+  progress } = {}) => {
   const blockId = 'preview-task';
   const pageId = 'preview-task-page';
   const before = indented ? [paragraph('Orchard jobs', { blockId: 'preview-parent' })] : [];
@@ -49,13 +50,19 @@ const taskSample = ({ text = 'Pick the apples.', state = {}, mode = 'ready', ind
         content: pageContent(text).value,
         state: { ...initialInboxTaskState(), noteId: 'preview-note', blockId, pageEnabled: false, ...state },
         mode,
+        // Presentation examples only: not stored in the synthetic task root,
+        // queried from Core or inferred from body content.
+        presentation: { progress },
       },
     },
   };
 };
 
 export const taskSamples = Object.freeze({
-  filled: taskSample(),
+  filled: taskSample({ progress: { value: 1, max: 2 } }),
+  withoutDetails: taskSample(),
+  progressEmpty: taskSample({ progress: { value: 0, max: 2 } }),
+  progressComplete: taskSample({ progress: { value: 2, max: 2 } }),
   empty: taskSample({ text: '' }),
   completed: taskSample({ state: { completed: true } }),
   page: taskSample({ state: { pageEnabled: true } }),

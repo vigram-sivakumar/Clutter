@@ -86,7 +86,7 @@ export function mountBlockHandles(view, canEdit, stopCapturing) {
       if (!element?.getBoundingClientRect) continue;
       const box = element.getBoundingClientRect();
       const handle = handles.get(node.attrs.blockId);
-      const content = element.querySelector(':scope > .editor-block__text, :scope > .task-block__leading');
+      const content = element.querySelector(':scope > .editor-block__content > .editor-block__text, :scope > .editor-block__leading');
       const band = content?.getBoundingClientRect();
       // The explicit first-line band survives wrapping and keeps the gutter
       // centred with task controls. Other block types retain their prior band.

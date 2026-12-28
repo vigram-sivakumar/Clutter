@@ -6,11 +6,12 @@ import '../../../packages/ui/src/App.css';
 
 export default {
   title: 'Editor/Task',
-  args: { variant: 'filled', readOnly: false, selected: false, width: 640 },
+  args: { variant: 'filled', readOnly: false, selected: false, hasContent: false, width: 640 },
   argTypes: {
     variant: { control: 'select', options: Object.keys(taskSamples) },
     readOnly: { control: 'boolean' },
     selected: { control: 'boolean' },
+    hasContent: { control: 'boolean', description: 'Presentation only: use the paragraph icon for a task page with content.' },
     width: { control: { type: 'range', min: 280, max: 900, step: 20 } },
   },
   render: ({ variant, ...args }) => <EditorStage {...args} sample={taskSamples[variant]} />,
@@ -21,6 +22,7 @@ export default {
 
 export const Filled = {};
 export const Geometry = {
+  args: { variant: 'withoutDetails' },
   play: async ({ canvasElement }) => {
     const checkbox = await within(canvasElement).findByRole('checkbox', { name: 'Task completion' });
     await waitFor(() => expect(checkbox).toBeEnabled());
@@ -39,6 +41,10 @@ export const Geometry = {
     expect(getComputedStyle(trailing).columnGap).toBe('4px');
     expect(trailing.getBoundingClientRect().height).toBeCloseTo(24, 1);
     const titleSlot = block.querySelector('.inline-task-title');
+    const content = block.querySelector(':scope > .editor-block__content');
+    expect(titleSlot.parentElement).toBe(content);
+    expect(content.querySelector(':scope > .editor-block__details')).not.toBeNull();
+    expect(getComputedStyle(content.querySelector('.editor-block__details')).display).toBe('none');
     expect(titleSlot).toHaveClass('ProseMirror', 'inline-task-editor');
     expect(titleSlot.querySelector('.ProseMirror')).toBeNull();
     expect(getComputedStyle(titleSlot).paddingBlockStart).toBe('0px');
@@ -66,7 +72,7 @@ export const Editable = {
     expect(canvasElement.querySelector('.task-block')).toHaveClass('task-completed');
     await userEvent.click(checkbox);
     await waitFor(() => expect(checkbox).not.toBeChecked());
-    await userEvent.click(canvas.getByRole('button', { name: 'Convert to task page' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Open task page' }));
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Pick the apples.' })).toBeVisible());
     expect(canvasElement.querySelector('.task-block')).toHaveAttribute('data-task-id', 'preview-task-page');
     expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible();
@@ -96,6 +102,54 @@ export const PageLink = {
     expect(link.getBoundingClientRect().height).toBeCloseTo(24, 1);
     await userEvent.click(link);
     expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible();
+  },
+};
+export const CompletionProgress = {
+  play: async ({ canvasElement }) => {
+    const progress = await within(canvasElement).findByRole('progressbar', { name: 'Tasks completed' });
+    await waitFor(() => expect(within(canvasElement).getByRole('checkbox', { name: 'Task completion' })).toBeEnabled());
+    expect(progress).toHaveAttribute('aria-valuenow', '1');
+    expect(progress).toHaveAttribute('aria-valuemax', '2');
+    expect(progress).toHaveTextContent('1/2');
+    expect(getComputedStyle(progress).fontSize).toBe('12px');
+    const details = progress.parentElement;
+    const content = details.parentElement;
+    const title = content.querySelector('.inline-task-title');
+    expect(content).toHaveClass('editor-block__content');
+    expect(details).toHaveClass('editor-block__details');
+    expect(details.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 1);
+    expect(details.getBoundingClientRect().top - title.getBoundingClientRect().bottom).toBeCloseTo(4, 1);
+    // The body is still hidden. This below-title row is presentation only.
+    expect(getComputedStyle(title.querySelector(':scope > p')).display).toBe('none');
+  },
+};
+export const CompletionNotStarted = { args: { variant: 'progressEmpty' } };
+export const CompletionFinished = { args: { variant: 'progressComplete' } };
+export const WithoutDetails = { args: { variant: 'withoutDetails' } };
+export const OpenWithoutContent = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = await canvas.findByRole('button', { name: 'Open task page' });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(button).toHaveClass('round-icon-button', 'button--filled');
+    expect(button.querySelector('[data-icon="arrowRight"]')).not.toBeNull();
+    expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
+    expect(getComputedStyle(button).borderRadius).toBe('50%');
+    await userEvent.click(button);
+    await waitFor(() => expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible());
+  },
+};
+export const OpenWithContent = {
+  args: { hasContent: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = await canvas.findByRole('button', { name: 'Open task page' });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(button).toHaveClass('round-icon-button', 'button--filled');
+    expect(button.querySelector('[data-icon="description"]')).not.toBeNull();
+    expect(button.querySelector('[data-icon="arrowRight"]')).toBeNull();
+    await userEvent.click(button);
+    await waitFor(() => expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible());
   },
 };
 export const Wrapped = { args: { variant: 'wrapped', width: 320 } };

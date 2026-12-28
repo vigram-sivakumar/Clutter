@@ -128,7 +128,10 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Task direct-mount/shared-text-band correction published/source-reviewed; visual observation pending**.
+- Phase: **Shared block content/details and sample Task presentation implemented/source-reviewed; publishing**.
+  New baseline `0be34c24d090a21715593f242b697a63ab5f6471`; fetched origin matches,
+  working tree clean before this slice. User authorises implementation, catalogue
+  updates and push, with no tests/builds. No Core progress/content wiring.
   Latest source `5a3ad77e7b2ad97ca8986d3a5c8b217d81a53f2b`, tree
   `f2931ebfbfcdafc55081e16493d33cc77d2b9752`, parent `9484655d`.
   Exact 13-path/tree comparison, expected-head non-forced update, trusted-CA
@@ -661,3 +664,88 @@ plugin, styles and actual Storybook caller before adapting them.
 - No further source change is authorised here. Await the user's scoped
   observation or next instruction; preserve the title-only inline surface,
   shared Checkbox and one canonical task document/body/history owner.
+
+## Shared content/details and Task presentation — 28 December 2026
+
+- User approves a content column containing title/text followed by optional
+  details, beside leading/trailing slots; apply the shared presentation contract
+  to Paragraph and Task without forcing identical DOM on unrelated block types.
+  Details use 12px caption text and a 4px vertical gap; empty details take no room.
+  Task body remains hidden inline. No new stored node, schema attribute or history.
+- Add sample completion progress using existing Progress; no Core query/count,
+  semantic subtasks, inferred body count, due-date/repeat UI or persistence work.
+  Add a Boolean hasContent presentation prop for the page button: arrowRight
+  when false, existing paragraph-lines (description) icon when true. Show both
+  states and progress/empty details in the real editor Storybook catalogue.
+- Source finding: WelcomeScreen's small arrow badge is bespoke CSS, not the
+  shared RoundIconButton. Use the existing named, filled RoundIconButton (20px,
+  12px glyph) and arrowRight for this task, retaining the shared button states.
+  Do not copy welcome scaling/paint or change onboarding outside this scope.
+- Existing task convert/open/retry callbacks retain their established owner;
+  new component presentation props are supplied only by synthetic previews.
+  Live app receives no invented progress/content values and no new Core operation.
+
+| Impact | Owner / implementation | Preservation / evidence |
+| --- | --- | --- |
+| Shared content column | Editor.css; paragraph's public toDOM content hole and Task NodeView | Shared editor-block__content/text/details layout; paragraph semantic p/span and actual inline title root retained; no universal React editable block. |
+| First-line gutter | Existing block-handles rendered-band lookup | Follow content-column text band for Paragraph and existing leading band for Task; no new drag/selection owner. |
+| Non-editable controls | UI task feature renderer injected into Task NodeView like the existing Checkbox | Reuse Progress and RoundIconButton/AppIcon; sample progress/hasContent separate from accepted task state. Library roots own render/unmount; PM owns editable title. |
+| Open action | Existing Task binding update(convert:page) and open callbacks | Replace custom arrow button chrome, retain current conversion/open/retry identity and guards; no new command or write path. |
+| Catalogue | Existing real-replica Task/Paragraph stories, sample adapter and existing integration assertions | Cover content nesting, below-title alignment, no empty gap, 12px progress, arrow/paragraph icons, read-only/loading/retry. All UNRUN. |
+
+- Read root/rulebook, mandatory architecture review, UX/checkpoint/development,
+  product contracts and implementation plan. Read Button, RoundIconButton, AppIcon,
+  Progress, Checkbox, welcome badge, their real callers and App.css registration;
+  task NodeView/replica, EditorWorkspace composition, paragraph schema, external
+  handles and actual catalogue mount/sample owners. Reviewed public PM nested
+  DOMOutputSpec/content-hole and NodeView APIs. New layout uses those existing
+  mechanisms; no custom paragraph NodeView, library replacement or dependency.
+- Next: implement the approved presentation slice; source-review and diff-check,
+  update durable authorities and publish exact reviewed tree with [skip ci] and
+  expected-head non-forced update. Tests/builds/runtime checks remain UNRUN.
+
+### Implementation/source review checkpoint
+
+- Paragraph's public toDOM now renders p > span.editor-block__content >
+  span.editor-block__text; Task groups its unchanged editable root/page-link
+  and non-editable details in the same content-column class. Shared slot classes
+  own leading/trailing geometry. Paragraph has no empty control/details wrappers.
+  Details hide via :empty; content gap is space-4, captions use the 12px token.
+  Existing first-line handle owner follows Paragraph's nested text band and
+  Task's leading band. Selection/radius/outer padding/natural text height stay
+  with their existing rules. No new stored node/attribute/JSON or paragraph NodeView.
+- UI feature components TaskBlockDetails and TaskBlockActions reuse the actual
+  Progress and RoundIconButton/Button/AppIcon. renderTaskControls injects two
+  non-editable UI roots into PM-owned slots using the established Checkbox
+  adapter lifecycle. App and Storybook supply it; replica requires it when
+  attachTask exists. No fallback glyph/button copy, UI import in editor, new
+  dependency, token/theme change, private API or custom editable renderer.
+- Existing task convert/open/retry callbacks retain their binding/context
+  owners. The trailing button is now named Open task page and remains available
+  on a converted task to invoke the existing open callback. Read-only inline
+  conversion stays disabled; converted page navigation remains available.
+  Superseded native button construction/custom styles were removed, not layered.
+- Progress (0/2, 1/2, 2/2) is synthetic presentation only. TaskBlockActions'
+  Boolean hasContent defaults false; stories expose that Boolean and both
+  arrowRight/paragraph-lines examples. Live composition supplies no new counts
+  or body-derived flag. Due dates/recurrence UI and real content/progress wiring
+  remain future work. Canonical task body remains present and hidden inline.
+- Existing Task/Paragraph catalogue contracts now cover nested content, empty
+  details/no gap, aligned 4px metadata separation, 12px Progress and filled 20px
+  page-button/icon variants. Existing editor/React integration selectors follow
+  the deeper paragraph band without changing caret/history/save expectations;
+  actual-task case still checks conversion/Undo/retry and now asserts no live
+  sample progress. All contracts remain UNRUN. Story option changes recreate
+  only the synthetic fixture; ordinary edits remain in their retained replica.
+- Reviewed all live attachTask compositions, new component imports, App.css
+  delivery declarations, CSS visibility/specificity, async attach/disposal,
+  hidden body, first-line handle lookup, sample-vs-stored metadata and existing
+  Core/session call path. No Core, CLI/MCP, storage or native source changes;
+  their existing operation semantics are preserved by source review only.
+- Updated architecture, Stage 3 UX, development catalogue and checkpoint docs.
+  git diff --check passes. No tests/builds/typecheck/lint/boundary/browser/native
+  checks ran. Runtime delivery, exact native geometry/caret/focus/accessibility
+  and retained save/history behaviour are not requalified by this source review.
+- Next: publish the reviewed slice and this ledger with [skip ci], expected-head
+  non-forced branch update, fetch/readback and final ledger-only handoff. Do not
+  merge main or begin due-date work; await the user's next instruction afterwards.

@@ -36,6 +36,8 @@ export function createEditorReplica(
 ) {
   if (options.attachTask && typeof options.renderTaskCheckbox !== 'function')
     throw new Error('TASK_CHECKBOX_RENDERER_REQUIRED');
+  if (options.attachTask && typeof options.renderTaskControls !== 'function')
+    throw new Error('TASK_CONTROLS_RENDERER_REQUIRED');
   const { read, projection } = options.codec;
   const kind = (k) => (k === 'note' ? 'notes' : 'tasks');
   const doc = read(checkout),
@@ -194,6 +196,7 @@ export function createEditorReplica(
                 nextId: nextBlockId,
                 canEdit: options.canEdit,
                 renderCheckbox: options.renderTaskCheckbox,
+                renderControls: options.renderTaskControls,
               });
               blockViews.set(block.dom, block);
               return block;

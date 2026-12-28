@@ -46,7 +46,7 @@ export function OverlayStage({ height = 320, children }) {
 }
 
 /** Real editor fixture. Only the frame/status belongs to Storybook, never block markup. */
-export function EditorStage({ sample, readOnly = false, selected = false, width = 640 }) {
+export function EditorStage({ sample, readOnly = false, selected = false, width = 640, hasContent = false }) {
   const target = useRef(null);
   const [state, setState] = useState('loading');
   const [error, setError] = useState('');
@@ -57,7 +57,7 @@ export function EditorStage({ sample, readOnly = false, selected = false, width 
     setError('');
     setOpened('');
     const preview = mountEditorPreview(target.current, {
-      sample, readOnly, selected,
+      sample, readOnly, selected, hasContent,
       onStatus: (message) => { if (current) setError(message); },
       onOpen: (taskId) => { if (current) setOpened('Requested preview task: ' + taskId); },
     });
@@ -67,7 +67,7 @@ export function EditorStage({ sample, readOnly = false, selected = false, width 
       if (current) { setState('error'); setError(failure.message); }
     });
     return () => { current = false; preview.destroy(); };
-  }, [sample, readOnly, selected]);
+  }, [sample, readOnly, selected, hasContent]);
   return (
     <section aria-label="Editor preview" data-editor-preview={state}
       style={{ width: '100%', maxWidth: width, padding: 'var(--space-32)', boxSizing: 'border-box' }}>

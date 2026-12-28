@@ -182,7 +182,13 @@ The toolbar changes the theme; story controls change the sample, width and modes
 
 Task uses the production task NodeView and a real nested task-title replica,
 with filled, empty, completed, page-link, wrapped, indented, selected, busy,
-loading, retry, inactive and read-only samples. Completion/conversion callbacks
+loading, retry, inactive and read-only samples. CompletionProgress,
+CompletionNotStarted and CompletionFinished show sample counts through the
+existing Progress; WithoutDetails/Geometry show no metadata gap and a 32px row.
+OpenWithoutContent and OpenWithContent show the filled circular task-page button
+with arrowRight and paragraph-lines icons. The Boolean hasContent story control
+changes presentation only, never the task document or accepted state.
+Completion/conversion callbacks
 change controlled preview metadata and opening reports an ID; these are not
 Core operations or persistence tests. Titles use the real PM/Y history and the
 note's shared ordered-history object. The fixture retains title replicas across
@@ -194,7 +200,14 @@ Paragraph and Task's Geometry stories exercise the approved 32px minimum row,
 4px equal padding, 10px radius and 24px content/slot band. Task uses the same
 shared Checkbox adapter as the app. Existing pointer contracts cover wrapped
 slot/handle alignment and collection/editor marquee paint parity. The paragraph
-content span is produced by the real schema, not by the stories. The native-caret
+content column/text span are produced by the real schema, not by the stories.
+The Task NodeView places its actual title root/link and optional details inside
+the same content-column layout. Details are non-editable, aligned under the
+title with a 4px gap, and inherit the 12px caption tokens. UI-owned TaskBlockDetails
+and TaskBlockActions reuse Progress and RoundIconButton through the injected
+renderTaskControls adapter (both app and preview supply it). Only preview samples
+supply progress and hasContent; there is no Core count/content wiring or due UI.
+Existing production conversion/open/retry callbacks are preserved. The native-caret
 and saved-model/DOM mapping checks remain separate from layout assertions.
 Inline tasks mount the existing slot directly through ProseMirror's supported
 mount option. Geometry checks target the actual title band, not only its outer
