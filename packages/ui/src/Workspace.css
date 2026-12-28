@@ -37,7 +37,7 @@
   flex-basis: 0px;
 }
 .workspace[data-sidebar-collapsed='true'] {
-  --sidebar-panel-inset: 5px;
+  --sidebar-panel-inset: var(--space-6);
 }
 .workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot > .sidebar {
   transform: translateX(calc(-100% - var(--sidebar-panel-inset)));
@@ -82,13 +82,13 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  margin: var(--space-6);
+  margin: var(--space-8);
   margin-left: var(--space-0);
   transition: margin-left var(--layout-transition-duration)
     var(--sidebar-slide-easing);
 }
 .workspace[data-sidebar-collapsed='true'] > .page-area {
-  margin-left: var(--space-6);
+  margin-left: var(--space-8);
 }
 .native-window-shell .page-area {
   /* The Page topbar owns dragging over the Page so its controls receive clicks. */
@@ -97,11 +97,11 @@
 }
 .window-tabs-bar {
   /* The tab strip occupies real layout space, just like the sidebar and cover.
-     Its 28px entries have 6px block padding; the 6px gutter collapses with it. */
-  flex: 0 0 calc(var(--height-md) + 2 * var(--space-6));
+     Its 28px entries have 4px block padding; the 8px gap below collapses with it. */
+  flex: 0 0 calc(var(--height-md) + 2 * var(--space-4));
   min-block-size: 0;
   overflow: clip;
-  margin-block-end: var(--space-6);
+  margin-block-end: var(--space-8);
   transition:
     flex-basis var(--layout-transition-duration)
       var(--layout-transition-expand-easing),

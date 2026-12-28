@@ -39,7 +39,7 @@ export function useTabStripReveal(ownerDocument: Document, enabled: boolean) {
       if (event.pointerType === 'touch' || event.buttons !== 0 || hasOpenOverlay()) return;
       const { clientX: x, clientY: y } = event;
       // While hidden, ordinary editor pointer moves have no geometry to read.
-      if (y < 0 || (!showing && y >= hoverHeight) || !overPage(x)) {
+      if ((!showing && y >= hoverHeight) || !overPage(x)) {
         show(false);
         return;
       }

@@ -48,7 +48,7 @@ export function useSidebarReveal(
         if (!hasFocusInside()) show(false);
         return;
       }
-      if (x >= 0 && x < SIDEBAR_HOVER_WIDTH) {
+      if (x < SIDEBAR_HOVER_WIDTH) {
         show(true);
         return;
       }
@@ -76,7 +76,7 @@ export function useSidebarReveal(
       const header = sidebarSlot.current?.querySelector('.sidebar__header')?.getBoundingClientRect();
       const overHeader = showing && header && event.clientX >= 0 &&
         event.clientX <= header.right && event.clientY >= 0 && event.clientY <= header.bottom;
-      show(Boolean(overHeader || hasFocusInside()));
+      show(Boolean(event.clientX <= SIDEBAR_HOVER_WIDTH || overHeader || hasFocusInside()));
     };
 
     const onBlur = () => show(false);

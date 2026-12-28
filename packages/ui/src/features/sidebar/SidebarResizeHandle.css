@@ -34,6 +34,12 @@
   cursor: e-resize;
 }
 
+/* Collapsed and not floating: no handle at all. Hover-to-float is handled by the document listener, not this element. */
+.workspace[data-sidebar-collapsed='true']:not([data-sidebar-floating])
+  > .sidebar-resize-handle {
+  display: none;
+}
+
 .workspace[data-sidebar-collapsed='true']
   > .sidebar-resize-handle
   .sidebar-resize-handle__bar {
@@ -43,7 +49,7 @@
 
 .workspace[data-sidebar-collapsed='true'][data-sidebar-floating]
   > .sidebar-resize-handle {
-  inset-inline-start: calc(var(--workspace-sidebar-width) + 5px);
+  inset-inline-start: calc(var(--workspace-sidebar-width) + var(--sidebar-panel-inset));
   inline-size: var(--space-12);
   z-index: 5;
   cursor: col-resize;
