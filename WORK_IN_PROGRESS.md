@@ -28,7 +28,14 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **Filled Progress implemented and source-reviewed; publication pending**.
+- Current phase: **Filled Progress published, source-reviewed; runtime checks unrun**.
+  Source `37af20b77774dbb81d8abd1d59e74aa02bab730c`, tree
+  `09c080f6df8e04a443b1776087325fb268a02a86`, is published from `6264e258`.
+  All 16 reviewed paths and the complete staged tree matched GitHub; comparison
+  was one commit ahead/zero behind and expected-head non-forced update succeeded.
+  Trusted-CA fetch and local fast-forward succeeded; HEAD/origin/tree matched
+  and the worktree was clean. No tests/builds ran. This follow-up changes only
+  the ledger to record that evidence; no production edits or merge.
   Starting HEAD is `6264e258`, fetched and fast-forwarded from `4aab9dc9` while
   retaining this ledger's uncommitted preview record. Preserve the user's newer
   breadcrumb/cover/page-edge and floating-sidebar/window-tab commits `bf425d9d`
@@ -231,8 +238,8 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** implement the approved reusable filled Progress, replace note
-disclosures with SidebarNoteEntry progress, source-review and push without tests.
+**Next action:** await the next authorised slice or scoped visual review. The
+reusable filled Progress and non-expandable note entries are published without tests.
 Creation form and view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
@@ -1361,6 +1368,8 @@ search and package directions. No Core, schema, CLI/MCP, editor, document/histor
 tokens/themes or unrelated native/chrome changes. git diff --check passes.
 No tests/build/lint/typecheck/boundary/browser/native execution; all new/updated
 contracts are UNRUN. Source review is not runtime or accessibility qualification.
-Latest fetch confirms HEAD and origin remain `6264e258`; preserve both newer
-user commits. Next: publish the exact reviewed tree with a single parent,
-expected-head non-forced update and [skip ci], then synchronise the checkout.
+Publication completed as `37af20b7`, exact tree and remote/local evidence recorded
+above. Both newer user commits are retained in its ancestry. [skip ci] was included;
+no local tests/build/lint/typecheck/boundary/browser/native checks ran. Updated
+contracts/stories remain UNRUN; visual/accessibility acceptance is outstanding.
+Next: await the user's next instruction; no further implementation or merge implied.
