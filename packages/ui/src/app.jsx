@@ -85,8 +85,8 @@ const presentedPageSummaries = (m) => m.presentedPages;
 const canGoBack = (m) => m.canNavigate && m.navigation.canTravel(-1);
 const canGoForward = (m) => m.canNavigate && m.navigation.canTravel(1);
 const savedSpaces = (m) => m.spaces;
-const savedFolders = (m) => m.folders;
-const savedFolderRecords = (m) => m.folderRecords;
+const presentedFolderSummaries = (m) => m.presentedFolders;
+const presentedFolderRecords = (m) => m.presentedFolderRecords;
 const savedResourceMetadata = (m) => m.resourceMetadata;
 const savedPageMetadata = (m) => m.pageMetadata;
 const savedCollectionViews = (m) => m.collectionViews;
@@ -303,8 +303,8 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
   const viewId = useModel(model, activeViewId);
   const pages = useModel(model, presentedPageSummaries);
   const spaces = useModel(model, savedSpaces);
-  const folders = useModel(model, savedFolders);
-  const folderRecords = useModel(model, savedFolderRecords);
+  const folders = useModel(model, presentedFolderSummaries);
+  const folderRecords = useModel(model, presentedFolderRecords);
   const resourceMetadata = useModel(model, savedResourceMetadata);
   const collectionViews = useModel(model, savedCollectionViews);
   useModel(model, descriptionState);
@@ -641,7 +641,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
                   ? <WorkspaceSidebar
                       leadingControl={sidebarControl}
                       spaceName={model.spaceName ?? spaceName} spaceId={model.spaceId}
-                      spaces={spaces} folders={folders} templateFolders={model.templateFolders} templateViews={model.templateViews}
+                      spaces={spaces} folders={folders} templateFolders={model.presentedTemplateFolders} templateViews={model.templateViews}
                       templateFolderActions={itemActions && { newSubfolder: itemActions.newSubfolder, moveFolder: itemActions.moveFolder,
                         sort: (id, key) => runResourceMenuChange(toast, () => model.setCollectionSort(id, key, 'templates'), 'folder'),
                         newTemplate: id => runResourceMenuChange(toast, () => model.create(id, undefined, 'template'), 'note') }}
@@ -791,7 +791,7 @@ function App({ model, onStartupPhase, ownerDocument, titlebarOverlay, sidebar, s
 const Panels = memo(function Panels({ model, focusReady, heading, onNewFolder, itemActions }) {
   const collectionViews = useModel(model, savedCollectionViews);
   useModel(model, navigation);
-  const allFolders = useModel(model, savedFolderRecords);
+  const allFolders = useModel(model, presentedFolderRecords);
   const templateViews = useModel(model, savedTemplateViews);
   const unsortedViews = useModel(model, savedUnsortedViews);
   // Every folder record has its area: Notes folders and Templates folders are separate trees.

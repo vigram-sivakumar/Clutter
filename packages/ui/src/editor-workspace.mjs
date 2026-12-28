@@ -83,11 +83,12 @@ export class EditorWorkspace {
         nextId,
         createReplica: (root, onLocal) => {
           let acceptedSequence = root.sequence;
-          const publishAccepted = (projection, checkout) => {
+          const publishAccepted = (projection, checkout, title) => {
             acceptedSequence = checkout.sequence;
             const ownerChanged = !inline && this.ownerNoteId !== projection.task?.noteId;
             if (!inline) this.ownerNoteId = projection.task?.noteId;
-            this.onAccepted(projectPageSummary(checkout, projection), projection.task?.active !== false, ownerChanged);
+            this.onAccepted(projectPageSummary(checkout, projection), projection.task?.active !== false,
+              ownerChanged, title);
           };
           const publish = (projection) => {
             if (inline) {
@@ -109,10 +110,11 @@ export class EditorWorkspace {
             renderFormattingToolbar,
             onProjection: publish,
             onAcceptedProjection: (projection, checkout) => {
-              publishAccepted(projection, checkout);
+              const current = replica.projection();
+              publishAccepted(projection, checkout, current.title);
               // Rebase may leave unsaved local title content. It is presentation,
               // never a replacement for the accepted summary.
-              publish(replica.projection());
+              publish(current);
             },
             ...(!inline ? {
               requestImage: (document) => this.requestImage(document),
@@ -150,7 +152,7 @@ export class EditorWorkspace {
           // Initial checkout and subsequent accepted rebases share one summary
           // projection; local/recovered drafts never advance its head.
           const initial = replica.projection();
-          publishAccepted(initial, root);
+          publishAccepted(initial, root, initial.title);
           publish(initial);
           return replica;
         },

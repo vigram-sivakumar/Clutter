@@ -435,8 +435,14 @@ transient Notes groups join task.noteId to the existing page/metadata projection
 exclude Inbox placement and use the shared name sorter/date presentation. They
 do not depend on the active page. Note opening stays with WindowWorkspace; task
 completion/conversion stays with the retained EditorWorkspace command queue.
-Sibling note opener/caret controls delegate hierarchy keys and focus to existing
+The note's TreeEntryLeading disclosure replaces its leading identity on hover/focus,
+matching Folder. It stops row activation and retains note/Daily Note identities;
+the row and its named caret delegate hierarchy keys and focus to existing
 shared navigation; no new body, membership index or semantic history owner.
+Revalidation preserves a successful read, including an empty Focus, until its
+replacement settles; it does not render another initial-loading state on each
+save hint. Rows decorate their Core query titles with WindowWorkspace's existing
+live title presentation without changing query heads, ownership or due facts.
 
 ## Shared recurrence calculation
 
@@ -982,6 +988,17 @@ rebases using the same Core summary projection as page.list. The exact root's
 title, cover, head and sequence advance together, and late reads cannot
 replace newer accepted summaries. Local and recovered draft titles decorate
 the tab/sidebar presentation only; they do not mutate the accepted index.
+An accepted index read may arrive before its retained editor rebases. That
+editor's live title stays visible until the rebase publishes its accepted base
+and current title together, including text typed beyond an in-flight save.
+Task summaries still enter discovery only through Core page.list. Folder reads
+and local update receipts likewise cannot replace a newer accepted metadata
+revision, in either Notes or Templates; receipt replay is not a new projection.
+While a folder rename is admitted, its existing resourceWrites entry supplies
+the display name across the page, sidebar and tabs. Canonical folder records and
+expected revisions remain unchanged until acceptance; refusal removes that
+presentation and an uncertain write retains its original retry identity. There
+is no second draft-name store or persistence path.
 The active note cover is read from that index, not a separate cover map. An
 accepted cover mutation reuses a sufficiently recent index projection or
 reads current state once, regardless of its input provider, so a replaced

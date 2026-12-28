@@ -9,7 +9,7 @@ Permanent authorities remain the existing product, architecture and UX documents
 - Authorised 26 December 2026; resumed 27 December (IST): capture the agreed
   Tasks design, compact this ledger, **publish the plan first**, then complete
   step 1 audit and the subsequent authorised Core slices. Current action is
-  the global exclusion of template-owned tasks from discovery.
+  task Notes leading-caret parity and task/resource-title flicker root causes.
 - Branch: `work/structured-ui-shell`. Task starting baseline:
   `8e816c1874d26645c4914aa797c6061711fab1e4`. Connected GitHub and recovered
   local checkout agree. Working tree was clean before this ledger edit.
@@ -28,7 +28,7 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **global template-task discovery exclusion published; source-reviewed, untested**.
+- Current phase: **sidebar caret and edit-projection fixes implemented; source review/publication pending**.
   Due Core is published at `92f80301ac163d0282f3d7a99f480dd2e18c296e`, starting
   from clean `a44dd956a74d6612bc6f932b7aefda81c3cccd4f`. Task movement is published
   at `078aa4da093258420566fb0037739d84788d6260`, based on
@@ -63,7 +63,7 @@ Below navigation:
   Core facts and overdue-first presentation.
 - **Notes** follows Focus and lists only notes with open tasks in the current
   Space, independent of the active page. Each note has its own title/icon and
-  starts collapsed; title opens the note, a separate caret expands tasks.
+  starts collapsed; title opens the note, the shared leading hover/focus caret expands tasks.
 - Completing the last open task removes its note from this section. Inbox tasks
   remain outside Notes. Both presentations act on the same task identity.
 - No separate Upcoming, saved views, projects or manual Focus feature is implied.
@@ -222,9 +222,8 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** await the next authorised task UI/design slice. Template
-exclusion is published; no test or rebuild was run. Creation form and view-page
-designs remain deferred. Task query source
+**Next action:** finish source review and publish the caret/refresh/title fixes
+without running tests. Creation form and view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
 `c4dcccec8ecea6bdc103111ca26deefa654f5ff4` is published. User explicitly removed the repeat Undo and
 completion-log proposal; do not ask that resolved question again. Shared engine
@@ -787,7 +786,8 @@ for stable equal-title ordering. Removed the active-page/owner-note read depende
 so notes stay listed on note, task, Inbox and collection navigation. Completion
 of a last open task removes the accepted group; no local completion state.
 
-The note opener and trailing caret are sibling controls, as with task checkboxes,
+At that checkpoint the note opener and trailing caret were siblings (superseded
+by the shared leading-caret correction on 28 December), as with task checkboxes,
 so there is no interactive button inside another interactive button. Expansion
 is window-local UI state; arrow hierarchy policy and focus remain with existing
 navigateTreeRow/useRovingNavigation. Caret's optional navigationId follows the
@@ -941,3 +941,88 @@ No browser/native/full-suite acceptance claim. Preserve current gutter-based tab
 trigger (6px); sidebar edge20px/inset5px and shared320ms motion are retained.
 Native compile, alignment, green-button hover/tiling, interrupted motion, resize/
 scale/fullscreen remain unverified. Next action is that scoped macOS check.
+
+
+## Sidebar caret and editing flicker — 28 December 2026
+
+User reports trailing note carets should instead replace each note icon in the
+leading slot on hover/focus, matching Folder. Investigate task-edit refresh
+flashes (including empty Focus and Notes) and old titles briefly returning when
+editing folder/note page titles. Fix existing owners, not per-view delays or
+duplicate state. Baseline 47f9788e fetched/fast-forwarded cleanly; preserve the
+new floating-sidebar/native integration and the global template exclusion.
+Standing push/no-tests instruction remains. The in-chat visual example is paused
+for this correction; its temporary scratch files are ignored, not product edits.
+
+Trace TreeEntryLeading/Folder and live task rows; task read invalidation and
+loading presentation; accepted/editor draft title handoff; folder title controls
+and refresh ordering. Update the existing regression contracts/docs without
+running tests/builds/typecheck/lint/boundaries/browser checks. Next action: finish
+root-cause source tracing, record findings, then change the shared owners.
+
+
+### Source findings and implementation
+
+- Task refresh changed a previously successful empty Focus to loading for every
+  invalidation, briefly replacing its real empty message with Loading tasks.
+  useSidebarTasks now preserves the accepted ready projection during revalidation;
+  first load, changed Space, failure and cancellation keep their existing meanings.
+- Task rows rendered only query titles, ignoring live retained title decoration.
+  Both Focus and expanded Notes now share WindowWorkspace.presentPageSummary and
+  the accepted presentation join; commands retain the query head/task/due facts.
+- setAcceptedPages pruned live title decoration as soon as an index sequence
+  advanced, even if the retained editor had not rebased. onAccepted published a
+  saved prefix before its current replica title. Retained contexts now keep that
+  presentation until rebase; EditorWorkspace passes the current title with its
+  accepted summary for one window notification. Future accepted task title bases
+  can wait for page.list admission without injecting task discovery membership.
+  Unowned old contexts still cannot overwrite newer accepted summaries.
+- Folder receipts blindly replaced displayed records, including a valid older
+  exact retry after a newer peer revision; Templates did not get the immediate
+  receipt projection. Folder rename input also lived only in its DOM until the
+  response, so remount/navigation could expose the old record during the write.
+  The existing resourceWrites entry now supplies one stable pending display name
+  to page/sidebar/tab subscribers; raw names/revisions and command guards remain
+  canonical. It clears on refusal, accepts the receipt together, and retains
+  unknown-outcome retry identity without a second draft store.
+  Folder lists/receipts now preserve newer revisions in both
+  areas and update the existing active/Trash/union projection together. This is
+  a source-level rollback path; native observation of the reported flash remains
+  unverified, rather than claimed reproduced.
+- Tasks Notes now uses TreeEntryLeading exactly as Folder: icon-to-caret hover/
+  keyboard-focus replacement, stopped row activation, named navigation identity,
+  disabled state and preserved miniature note/Daily Note/emoji/image. Removed
+  the trailing caret and its obsolete wrapper CSS.
+
+Read TreeEntryLeading/Caret/AppIcon/Entry/rowNavigation and Folder, NotesSidebarList,
+SidebarNoteEntry, task callers/stories before changing composition. Read live
+EditorWorkspace/replica/EditorSession publication, WindowWorkspace accepted reads,
+FolderPane/CollectionPage/EditableText and their real callers. Reused PM/Yjs and
+existing React hook/subscription/lifecycle APIs; no replacement gesture, save,
+writer, timer, fade, Core rule, schema, native adapter or theme/token change.
+
+Updated the existing task sidebar and navigation regression contracts for held
+refreshes, empty-state stability, current title in both sections, leading caret
+activation, index-before-rebase/atomic title publication, hidden task admission
+and stale folder receipts/reads. Stories and durable architecture/UX are updated.
+These contracts are NOT executed. No tests/builds/typecheck/lint/boundaries/browser/
+native checks run under the standing instruction; source/diff review only.
+Floating-sidebar integration and global template exclusion remain intact.
+Next: finish source/diff review, publish with [skip ci] and record exact handoff.
+
+
+### Final source review — caret/title correction
+
+Source diff/reference review completed on the uncommitted candidate. Kept one
+existing TreeEntryLeading hover/focus/activation owner and one WindowWorkspace
+title-presentation owner. Task heads/guards, Core template exclusion, bodies,
+PM/Yjs history, resource receipt/retry/close handling and the floating/native
+sidebar integration are unchanged. App page/sidebar/tab selectors now share the
+same pending folder-name presentation; stable snapshots are cached from existing
+accepted records and resourceWrites entries, not another write/draft store.
+Known refusals restore the accepted name; older receipts/reads cannot regress it.
+Updated held-read/title/leading-caret and pending-name refusal contracts and
+stories, without execution. git diff --check is clean; no tests, builds, typecheck,
+lint, boundaries or browser/native checks run. Source review does not establish
+that the user's specific macOS flash was reproduced or visually eliminated.
+Next: publish this exact reviewed candidate with [skip ci], then record handoff.

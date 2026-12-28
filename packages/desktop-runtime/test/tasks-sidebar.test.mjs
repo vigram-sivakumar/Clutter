@@ -96,15 +96,19 @@ test('live sidebar groups open tasks across the Space, distinguishes failure and
     const rows = Array.from({length:13}, (_, i) => ({pageId:'b-task-' + i,title:'Task ' + i,kind:'task',head:'h',sequence:1,
       task:{active:true,completed:false,pageEnabled:true,noteId:'b',blockId:'slot-'+i},dueToday:true,overdue:false}));
     window.failNotes = true; window.focusRows = []; window.requests = []; window.openedNotes = [];
+    window.readResolvers = []; window.holdReads = false; window.draftTitle = null;
+    const listeners = new Set(); let version = 0;
     const inbox = {...rows[0], pageId:'inbox-task', title:'Inbox task', task:{...rows[0].task,noteId:null,blockId:null}};
     const client = { subscribe(callback) { window.hint = callback; return () => {}; }, async execute(c) {
       window.requests.push(c);
+      if(window.holdReads) await new Promise(resolve => window.readResolvers.push(resolve));
       if(c.filter.type === 'all' && window.failNotes) return {ok:false,error:{code:'READ_FAILED'}};
       return {ok:true,value:{tasks:c.filter.type === 'focus' ? window.focusRows : [...rows,inbox],context:{now:c.now,timeZone:c.timeZone}}};
     }};
     const pages = [{pageId:'a',kind:'note',title:'Apple'},{pageId:'b',kind:'note',title:'Banana'}, {pageId:'b-task-0',kind:'task',title:'Task 0'}, {pageId:'inbox',kind:'task',title:'Inbox task'}];
     const metadata = [{pageId:'a',status:'active'}, {pageId:'b',status:'active',icon:{type:'emoji',emoji:'🍌'}}];
-    const workspace = {client,spaceId:'s',pages,subscribe:()=>()=>{},snapshot:()=>0,canNavigate:true,open:async id=>window.openedNotes.push(id)};
+    const workspace = {client,spaceId:'s',pages,subscribe:callback=>{listeners.add(callback);return()=>listeners.delete(callback);},snapshot:()=>version,canNavigate:true,open:async id=>window.openedNotes.push(id),
+      presentPageSummary:task=>window.draftTitle && task.pageId==='b-task-0' ? {...task,title:window.draftTitle} : task};
     const root = createRoot(document.querySelector('#root'));
     function Host({id}) { const [local, setLocal] = React.useState({collapsed:{},showAll:{},expanded:{}}); return <LiveTasksSidebarView workspace={workspace} pages={pages} pageMetadata={metadata} selectedPageId={id}
       state={local} setState={setLocal} onOpenView={()=>{}} />; }
@@ -112,6 +116,7 @@ test('live sidebar groups open tasks across the Space, distinguishes failure and
     window.dispose = () => root.unmount();
     window.enableFocus = () => { window.focusRows = [rows[0]]; window.hint({pageIds:['b-task-0'],sequence:2}); };
     window.clearNotes = () => { rows.length = 0; window.focusRows = []; window.hint({pageIds:['b-task-0'],sequence:3}); };
+    window.typeTitle = title => { window.draftTitle = title; version++; for(const callback of listeners) callback(); };
     window.render('a');
   ` }, bundle: true, write: false, outdir: '/sidebar-test', format: 'iife', platform: 'browser' });
   const errors = [], console = new VirtualConsole(); console.on('jsdomError', error => errors.push(error.message));
@@ -129,18 +134,45 @@ test('live sidebar groups open tasks across the Space, distinguishes failure and
     assert.equal(doc.querySelector('[data-note-id="a"]'), null, 'a note with no open tasks is absent');
     assert.equal(doc.querySelector('[data-note-id="inbox"]'), null, 'Inbox tasks do not become a note group');
     assert.equal(doc.querySelector('[data-note-tasks="b"]'), null, 'notes start collapsed');
-    doc.querySelector('[data-note-id="b"] .entry').click();
+    doc.querySelector('[data-note-id="b"]').click();
     await wait(() => dom.window.openedNotes[0] === 'b');
     assert.equal(doc.querySelector('[data-note-tasks="b"]'), null, 'opening a note does not expand it');
     doc.querySelector('[aria-label="Expand Banana"]').click();
     await wait(() => doc.querySelectorAll('[data-note-tasks="b"] .task-row').length === 10);
     assert.match(doc.querySelector('[data-note-tasks="b"]').textContent, /3 more/);
+    assert.equal(dom.window.openedNotes.length, 1, 'the leading caret does not open the note');
+    assert.ok(doc.querySelector('[data-note-id="b"] .entry__leading .tree-entry-leading__caret button'), 'disclosure uses the shared leading icon slot');
     doc.querySelector('[data-note-tasks="b"] .show-more-entry').click();
     await wait(() => doc.querySelectorAll('[data-note-tasks="b"] .task-row').length === 13);
     dom.window.enableFocus();
     await wait(() => doc.querySelectorAll('[data-task-section="focus"] .task-row').length === 1);
     assert.equal(doc.querySelectorAll('[data-roving-navigation-item="note:b:b-task-0"]').length, 1);
     assert.equal(doc.querySelectorAll('[data-roving-navigation-item="focus:b-task-0"]').length, 1);
+    dom.window.holdReads = true;
+    dom.window.focusRows = [];
+    dom.window.hint({pageIds:['b-task-0'],sequence:3});
+    await wait(() => dom.window.readResolvers.length === 2);
+    assert.equal(doc.querySelectorAll('[data-task-section="focus"] .task-row').length, 1, 'accepted rows stay during refresh');
+    dom.window.holdReads = false;
+    for(const resolve of dom.window.readResolvers.splice(0)) resolve();
+    await wait(() => doc.querySelector('[data-task-section="focus"]').textContent.includes('You’re all clear for today'));
+    const flashes = [];
+    const observer = new dom.window.MutationObserver(() => flashes.push(doc.querySelector('[data-task-section="focus"]').textContent));
+    observer.observe(doc.querySelector('[data-task-section="focus"]'), {subtree:true,childList:true,characterData:true});
+    dom.window.holdReads = true;
+    dom.window.hint({pageIds:['b-task-0'],sequence:4});
+    await wait(() => dom.window.readResolvers.length === 2);
+    dom.window.typeTitle('Typing continues');
+    await wait(() => doc.querySelector('[data-note-tasks="b"]').textContent.includes('Typing continues'));
+    assert.equal(doc.querySelector('[data-task-section="focus"]').textContent.includes('Loading tasks'), false);
+    dom.window.holdReads = false;
+    for(const resolve of dom.window.readResolvers.splice(0)) resolve();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    observer.disconnect();
+    assert.ok(flashes.every(text => !text.includes('Loading tasks')), 'an accepted empty Focus does not flash loading');
+    assert.ok(doc.querySelector('[data-note-tasks="b"]').textContent.includes('Typing continues'), 'an old query title cannot replace the live title');
+    dom.window.enableFocus();
+    await wait(() => doc.querySelector('[data-task-section="focus"]').textContent.includes('Typing continues'));
     for(const pageId of ['b-task-0','inbox',null]) {
       dom.window.render(pageId);
       await new Promise(resolve => setTimeout(resolve, 20));

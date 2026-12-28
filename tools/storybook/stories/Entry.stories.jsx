@@ -51,6 +51,8 @@ export const TreeLevels = {
       <Entry level={1} onClick={() => {}} leading={<TreeEntryLeading icon="folder" itemType="folder" caretPlacement="beside" isEmpty />}>Inline caret (empty, disabled)</Entry>
       <Entry level={1} onClick={() => {}} leading={<TreeEntryLeading icon="note" itemType="note" hasCaret={false} />}>Note (no caret)</Entry>
       <Entry level={1} onClick={() => {}} leading={<TreeEntryLeading emoji="🍎" itemType="note" hasCaret={false} />}>Emoji identity</Entry>
+      <Entry onClick={() => {}} leading={<TreeEntryLeading icon="note" noteId="sample-note" itemType="Product review" />}>Note with tasks</Entry>
+      <Entry onClick={() => {}} leading={<TreeEntryLeading icon="calendarToday" day={27} itemType="Daily Note" disabled />}>Daily Note, disabled disclosure</Entry>
     </Frame>
   ),
 };

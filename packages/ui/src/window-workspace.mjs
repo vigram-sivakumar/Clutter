@@ -203,19 +203,46 @@ export class WindowWorkspace {
     this.pages = pages;
     if (this.draftTitles.size) {
       const revisions = new Map(pages.map(page => [page.pageId, page.sequence]));
-      const retained = [...this.draftTitles].filter(([id, draft]) => revisions.get(id) === draft.sequence);
+      const retained = [...this.draftTitles].filter(([id, draft]) => revisions.has(id) &&
+        (draft.sequence >= revisions.get(id) || this.hasRetainedTitle(id)));
       if (retained.length !== this.draftTitles.size) this.draftTitles = new Map(retained);
     }
     this.changed();
   }
-  acceptPageSummary(summary, active = true) {
+  hasRetainedTitle(pageId) {
+    for (const editor of this.editors.values()) {
+      if (editor.pageId === pageId && editor.contexts.size) return true;
+      for (const inline of editor.inlineTasks.values()) if (inline.taskId === pageId) return true;
+    }
+    return false;
+  }
+  acceptPageSummary(summary, active = true, title) {
     const previous = this.pages.find(page => page.pageId === summary.pageId);
     if (previous && (previous.sequence > summary.sequence ||
         (previous.sequence === summary.sequence && previous.head !== summary.head))) return;
+    // Publish the accepted base and the retained replica's current title in one
+    // window notification. A save may acknowledge an older prefix while typing
+    // has already continued, or reach the index before the editor rebases.
+    let titleChanged = false;
+    if (title !== undefined) {
+      const base = summary.kind === 'task' ? previous : summary;
+      const draft = this.draftTitles.get(summary.pageId);
+      if (!draft || draft.sequence <= summary.sequence) {
+        const next = base?.sequence === summary.sequence && base.title === title
+          ? undefined : { title, sequence: summary.sequence };
+        if (stable(draft) !== stable(next)) {
+          this.draftTitles = new Map(this.draftTitles);
+          if (next) this.draftTitles.set(summary.pageId, next);
+          else this.draftTitles.delete(summary.pageId);
+          titleChanged = true;
+        }
+      }
+    }
     // Task discovery membership belongs to Core, including template ownership.
     // Retained editing can still read a blueprint task, but cannot publish it
     // straight into the index consumed by other views.
     if (summary.kind === 'task' && active) {
+      if (titleChanged) this.changed();
       void this.list().catch(() => this.notify('Could not refresh tasks. Try again.'));
       return;
     }
@@ -223,17 +250,21 @@ export class WindowWorkspace {
       if (!previous) return;
       this.setAcceptedPages(this.pages.filter(page => page.pageId !== summary.pageId));
     } else {
-      if (previous && stable(previous) === stable(summary)) return;
+      if (previous && stable(previous) === stable(summary)) {
+        if (titleChanged) this.changed();
+        return;
+      }
       this.setAcceptedPages(previous ? this.pages.map(page => page === previous ? summary : page) : [...this.pages, summary]);
     }
   }
-  /** Live titles are presentation only, and may only decorate their accepted base.
-   * The gallery and guarded commands keep consuming the unmodified summaries. */
+  /** Live titles decorate presentation, never saved heads or command guards.
+   * A retained context stays authoritative until its accepted rebase publishes. */
   setDraftTitle(pageId, title, sequence) {
     const page = this.pages.find(page => page.pageId === pageId);
-    if (!page || page.sequence !== sequence) return;
+    if (!page || page.sequence > sequence) return;
     const previous = this.draftTitles.get(pageId);
-    if (title === page.title) {
+    if (previous && previous.sequence > sequence) return;
+    if (title === page.title && page.sequence === sequence) {
       if (!previous) return;
       this.draftTitles = new Map(this.draftTitles);
       this.draftTitles.delete(pageId);
@@ -243,13 +274,15 @@ export class WindowWorkspace {
     }
     this.changed();
   }
+  presentPageSummary(page) {
+    const draft = this.draftTitles.get(page.pageId);
+    return draft && (draft.sequence >= page.sequence || this.hasRetainedTitle(page.pageId)) && draft.title !== page.title
+      ? { ...page, title: draft.title } : page;
+  }
   get presentedPages() {
     const cached = this.pagePresentation;
     if (cached?.pages === this.pages && cached.drafts === this.draftTitles) return cached.value;
-    const value = this.draftTitles.size ? this.pages.map(page => {
-      const draft = this.draftTitles.get(page.pageId);
-      return draft?.sequence === page.sequence ? { ...page, title: draft.title } : page;
-    }) : this.pages;
+    const value = this.draftTitles.size ? this.pages.map(page => this.presentPageSummary(page)) : this.pages;
     this.pagePresentation = { pages: this.pages, drafts: this.draftTitles, value };
     return value;
   }
@@ -850,8 +883,13 @@ export class WindowWorkspace {
     })));
     if (!result.ok || !templates.ok || version !== this.folderListVersion) return;
     // Each list holds the folders of its own area (a folder's area is part of the record).
-    const notesList = result.value.folders.filter(folder => folder.area === 'notes');
-    const templatesList = templates.value.folders.filter(folder => folder.area === 'templates');
+    const current = new Map(this.folderRecords.map(folder => [folder.folderId, folder]));
+    const records = [...result.value.folders, ...templates.value.folders].map(folder => {
+      const previous = current.get(folder.folderId);
+      return previous && previous.revision > folder.revision ? previous : folder;
+    });
+    const notesList = records.filter(folder => folder.area === 'notes');
+    const templatesList = records.filter(folder => folder.area === 'templates');
     const active = notesList.filter(folder => folder.status !== 'trashed');
     const trashed = notesList.filter(folder => folder.status === 'trashed');
     const templateActive = templatesList.filter(folder => folder.status !== 'trashed');
@@ -869,6 +907,32 @@ export class WindowWorkspace {
     this.trashedFolders = trashed;
     this.folderRecords = [...active, ...trashed, ...this.templateFolders, ...this.trashedTemplateFolders];
   }
+  /** Reuse the admitted rename's pending value for display until its receipt
+   * settles. Raw folders/revisions remain the command and persistence inputs. */
+  get folderTitlePresentation() {
+    const renames = [...this.resourceWrites.values()].filter(entry =>
+      entry.input.method === 'folder.update' && entry.input.patch.name !== undefined);
+    const cached = this.folderPresentation;
+    if (cached?.records === this.folderRecords && cached.renames.length === renames.length &&
+        cached.renames.every((entry, index) => entry === renames[index])) return cached.value;
+    const pending = new Map(renames.map(entry => [entry.input.folderId, entry.input]));
+    const project = records => {
+      let changed = false;
+      const rows = records.map(folder => {
+        const edit = pending.get(folder.folderId);
+        if (!edit || edit.expectedRevision !== folder.revision || edit.patch.name.trim() === folder.name) return folder;
+        changed = true;
+        return { ...folder, name: edit.patch.name.trim() };
+      });
+      return changed ? rows : records;
+    };
+    const value = { records: project(this.folderRecords), notes: project(this.folders), templates: project(this.templateFolders) };
+    this.folderPresentation = { records: this.folderRecords, renames, value };
+    return value;
+  }
+  get presentedFolderRecords() { return this.folderTitlePresentation.records; }
+  get presentedFolders() { return this.folderTitlePresentation.notes; }
+  get presentedTemplateFolders() { return this.folderTitlePresentation.templates; }
   duplicateFolder(folderId, expectedRevision) {
     return this.duplicateResource('folder', folderId, expectedRevision);
   }
@@ -1088,13 +1152,17 @@ export class WindowWorkspace {
       const command = parseCommand({ ...input, operationId: operationId ?? this.nextId() });
       entry = { input, command };
       this.resourceWrites.set(target, entry);
+      if (input.method === 'folder.update' && input.patch.name !== undefined) this.changed();
     }
     const pending = entry;
     pending.promise = (async () => {
       const result = await this.client.execute(pending.command);
       if (!result.ok) {
         if (result.error.code === 'OUTCOME_UNKNOWN') pending.uncertain = true;
-        if (!pending.uncertain) this.resourceWrites.delete(target);
+        if (!pending.uncertain) {
+          this.resourceWrites.delete(target);
+          if (input.method === 'folder.update' && input.patch.name !== undefined) this.changed();
+        }
         if (result.error.code === 'CONFLICT') {
           if (input.method === 'page.metadata.update' || input.method === 'page.update') await this.refreshPageMetadata().catch(() => {});
           else await Promise.all([this.refreshFolders(), this.refreshResourceState()]);
@@ -1151,7 +1219,12 @@ export class WindowWorkspace {
       }
       ++this.folderListVersion;
       if (input.method === 'folder.update') {
-        this.setFolders(this.folders.map(current => current.folderId === folderId ? saved : current));
+        // Exact operation replay can return an older receipt after a newer
+        // peer edit. Never roll a displayed title/metadata revision backwards.
+        const replace = current => current.folderId === folderId && current.revision < saved.revision ? saved : current;
+        this.templateFolders = this.templateFolders.map(replace);
+        this.trashedTemplateFolders = this.trashedTemplateFolders.map(replace);
+        this.setFolders(this.folders.map(replace), this.trashedFolders.map(replace));
         this.changed();
       }
       await Promise.all([this.refreshFolders().catch(() => {}), this.refreshResourceState().catch(() => {})]);
@@ -1618,8 +1691,8 @@ export class WindowWorkspace {
         },
         onTaskChanged: (taskId, { title }, sequence) => this.setDraftTitle(taskId, title, sequence),
         onStatus: (status) => this.notify(status),
-        onAccepted: (summary, active, ownerChanged) => {
-          this.acceptPageSummary(summary, active);
+        onAccepted: (summary, active, ownerChanged, title) => {
+          this.acceptPageSummary(summary, active, title);
           // The list may already contain this head before the retained editor rebases its task ownership.
           if (ownerChanged) {
             this.editors.get(pageId)?.setReadOnly(this.metadataFor(this.ownerNoteId(pageId) ?? pageId)?.status === 'trashed');

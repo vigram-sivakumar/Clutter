@@ -28,7 +28,10 @@ export function useSidebarTasks({ workspace, pages, pageMetadata, now, timeZone 
     const context = { now: new Date(now).toISOString(), timeZone };
     for (const [section, filter] of [['focus', { type: 'focus' }], ['notes', { type: 'all' }]]) {
       const key = spaceId;
-      setState(previous => ({ ...previous, [section]: { key, status: 'loading', rows: previous[section]?.key === key ? previous[section].rows : [] } }));
+      // Revalidation is not an initial load. Keep an accepted empty state (and
+      // accepted rows) visible until the replacement read actually settles.
+      setState(previous => ({ ...previous, [section]: previous[section]?.key === key && previous[section].status === 'ready'
+        ? previous[section] : { key, status: 'loading', rows: [] } }));
       readSidebarTasks(client, spaceId, filter, context, () => current).then(rows => {
         if (current) setState(previous => ({ ...previous, [section]: { key, status: 'ready', rows } }));
       }).catch(error => {

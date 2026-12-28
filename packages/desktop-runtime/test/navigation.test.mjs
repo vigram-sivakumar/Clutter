@@ -1283,3 +1283,87 @@ test('accepted task editing cannot bypass Core discovery membership', async () =
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(model.pages, [live], 'ordinary tasks are admitted by the canonical list');
 });
+
+test('title presentation survives index-before-rebase and publishes a save with the current draft atomically', () => {
+  const titles = [];
+  const model = unitWindow({ client: client(), spaceId: 's', windowId: 'w', nextId: ids(),
+    changed: () => titles.push(model.presentedPages[0]?.title) });
+  const first = { pageId: 'note', kind: 'note', title: 'Old title', head: 'a'.repeat(64), sequence: 1 };
+  model.acceptPageSummary(first);
+  // Retained contexts, rather than an unowned display cache, keep live edits.
+  model.editor('note').contexts.set('retained', {});
+  model.setDraftTitle('note', 'Typing continues', 1);
+  const saved = { ...first, title: 'Typing', head: 'b'.repeat(64), sequence: 2 };
+  titles.length = 0;
+  model.setAcceptedPages([saved]);
+  assert.equal(model.presentedPages[0].title, 'Typing continues');
+  model.acceptPageSummary(saved, true, 'Typing continues');
+  assert.ok(titles.every(title => title === 'Typing continues'), 'the acknowledged prefix is never published between live titles');
+  assert.equal(model.pages[0].title, 'Typing', 'saved values are not changed by presentation');
+  model.acceptPageSummary({ ...saved, title: 'Peer plus local', head: 'c'.repeat(64), sequence: 3 }, true, 'Peer plus local');
+  assert.equal(model.presentedPages[0].title, 'Peer plus local', 'the accepted rebase releases the previous draft');
+});
+
+test('task title presentation can advance before the Core discovery index without admitting a hidden task', async () => {
+  let finishList;
+  const model = unitWindow({ client: { execute: () => new Promise(resolve => { finishList = resolve; }) },
+    spaceId: 's', windowId: 'w', nextId: ids() });
+  const task = { pageId: 'task', kind: 'task', title: 'Old', head: 'a'.repeat(64), sequence: 1 };
+  model.setAcceptedPages([task]);
+  model.editor('task').contexts.set('retained', {});
+  model.setDraftTitle('task', 'New title', 1);
+  model.acceptPageSummary({ ...task, title: 'New', head: 'b'.repeat(64), sequence: 2 }, true, 'New title');
+  assert.equal(model.pages[0].sequence, 1, 'an editor projection cannot admit discovery membership');
+  assert.equal(model.presentedPages[0].title, 'New title');
+  finishList({ ok: true, value: { pages: [] } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(model.pages, [], 'Core may remove the task from discovery');
+  assert.equal(model.draftTitles.has('task'), false);
+});
+
+test('folder title receipts and refreshes cannot roll back a newer accepted revision in either area', async () => {
+  for (const area of ['notes', 'templates']) {
+    const latest = { folderId: 'f', spaceId: 's', name: 'Latest name', area, parentFolderId: null, revision: 3, status: 'active' };
+    const older = { ...latest, name: 'Old name', revision: 2 };
+    const names = [];
+    const model = unitWindow({ client: { execute: async command => ({ ok: true, value: command.method === 'folder.update'
+      ? { ...older, operationId: command.operationId } : command.method === 'folder.list'
+        ? { folders: command.area === area ? [older] : [] } : {} }) },
+      spaceId: 's', windowId: 'w', nextId: ids(), changed: () => names.push(model.folderRecords[0]?.name) });
+    model.templateFolders = area === 'templates' ? [latest] : []; model.setFolders(area === 'notes' ? [latest] : []);
+    // An old exact retry is a valid receipt, not permission to republish old data.
+    await model.updateFolder('f', 1, { name: 'Old name' });
+    assert.equal(model.folderRecords[0].name, 'Latest name');
+    assert.ok(names.every(name => name === 'Latest name'));
+    assert.equal(model.folderRecords[0].revision, 3);
+  }
+});
+
+test('a pending folder rename has one stable display value while raw metadata waits for its receipt', async () => {
+  let finish, pendingCommand;
+  const first = { folderId: 'f', spaceId: 's', name: 'Before', area: 'notes', parentFolderId: null, revision: 1, status: 'active' };
+  const saved = { ...first, name: 'After', revision: 2 };
+  const model = unitWindow({ client: { execute: command => command.method === 'folder.update'
+    ? new Promise(resolve => { finish = resolve; pendingCommand = command; }) : Promise.resolve({ ok: true, value: command.method === 'folder.list'
+      ? { folders: command.area === 'notes' ? [saved] : [] } : {} }) }, spaceId: 's', windowId: 'w', nextId: ids() });
+  model.setFolders([first]);
+  const change = model.updateFolder('f', 1, { name: 'After' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(model.folders[0].name, 'Before', 'pending input never mutates canonical metadata');
+  assert.equal(model.presentedFolders[0].name, 'After');
+  assert.equal(model.presentedFolderRecords[0].name, 'After');
+  assert.equal(model.presentedFolderRecords[0].revision, 1);
+  assert.equal(model.presentedFolderRecords, model.presentedFolderRecords, 'subscription snapshots stay referentially stable');
+  finish({ ok: true, value: { ...saved, operationId: pendingCommand.operationId } });
+  await change;
+  assert.equal(model.folders[0].name, 'After');
+  assert.equal(model.presentedFolders[0].name, 'After');
+  assert.equal(model.resourceWrites.size, 0);
+  const refusal = model.updateFolder('f', 2, { name: 'Refused' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(model.presentedFolders[0].name, 'Refused');
+  finish({ ok: false, error: { code: 'READ_ONLY' } });
+  await assert.rejects(refusal, /Could not save/);
+  assert.equal(model.presentedFolders[0].name, 'After', 'refusal releases pending presentation to the accepted name');
+  assert.equal(model.resourceWrites.size, 0);
+});

@@ -1,7 +1,7 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { useRovingNavigation } from '../../../interaction/useRovingNavigation';
 import { navigateTreeRow } from '../../../interaction/navigateTreeRow';
-import { Caret } from '../../../components/caret/Caret.jsx';
+import { TreeEntryLeading } from '../../../components/entry/TreeEntryLeading.jsx';
 import { useDateClock } from '../../../components/calendar/dates/dateClock.mjs';
 import { formatTaskDue } from '../../../components/calendar/dates/dateDisplay.mjs';
 import { Checkbox } from '../../../components/checkbox/Checkbox.jsx';
@@ -27,12 +27,14 @@ const shortcuts = [
 ];
 const groupLimit = 10;
 
-function NoteLeading({ note }) {
+function NoteLeading({ note, expanded, onExpandToggle, disabled }) {
   const image = useResourceIconSource(note.icon, { kind: 'page-icon', pageId: note.pageId });
   return <IdentityImageContext.Provider value={() => image}>
-    <AppIcon icon={note.role === 'daily-note' ? 'calendarToday' : note.role === 'template' ? 'template' : 'note'}
+    <TreeEntryLeading icon={note.role === 'daily-note' ? 'calendarToday' : 'note'}
       noteId={note.pageId} day={note.day ? Number(note.day.slice(-2)) : undefined}
-      emoji={note.icon?.emoji} iconImage={note.icon?.hash ?? note.icon?.src} />
+      emoji={note.icon?.emoji} iconImage={note.icon?.hash ?? note.icon?.src}
+      itemType={note.title} caretNavigationId={`caret:note:${note.pageId}`}
+      isExpanded={expanded} onExpandToggle={onExpandToggle} disabled={disabled} />
   </IdentityImageContext.Provider>;
 }
 
@@ -113,14 +115,12 @@ export function TasksSidebarView({ notes, focusTasks, now, state, setState,
             const rowId = `note:${note.pageId}`, expanded = state.expanded?.[note.pageId] === true;
             const children = capRows(note.tasks, rowId);
             return <React.Fragment key={note.pageId}>
-              <div className="task-note-row" data-note-id={note.pageId}>
-                <Entry navigationId={rowId} leading={<NoteLeading note={note} />} selected={selectedPageId === note.pageId}
-                  disabled={disabled || !onOpenNote} onClick={onOpenNote ? () => onOpenNote(note) : undefined}>
-                  <span className="sidebar__note-title" title={note.title}>{note.title}</span>
-                </Entry>
-                <Caret navigationId={`caret:${rowId}`} disabled={disabled} isExpanded={expanded} aria-expanded={expanded}
-                  aria-label={`${expanded ? 'Collapse' : 'Expand'} ${note.title}`} onClick={() => toggleNote(note.pageId)} />
-              </div>
+              <Entry data-note-id={note.pageId} navigationId={rowId}
+                leading={<NoteLeading note={note} expanded={expanded} disabled={disabled} onExpandToggle={() => toggleNote(note.pageId)} />}
+                selected={selectedPageId === note.pageId}
+                disabled={disabled || !onOpenNote} onClick={onOpenNote ? () => onOpenNote(note) : undefined}>
+                <span className="sidebar__note-title" title={note.title}>{note.title}</span>
+              </Entry>
               {expanded && <div data-note-tasks={note.pageId}>
                 {children.rows.map(task => renderTask(task, rowId, 1))}
                 {renderMore(rowId, children, 1)}
@@ -140,7 +140,16 @@ export function LiveTasksSidebarView({ workspace, pages, pageMetadata, selectedP
   const now = new Date(time);
   const reads = useSidebarTasks({ workspace, pages: workspace.pages, pageMetadata,
     now: time, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-  const notes = { ...reads.notes, rows: taskNoteGroups(reads.notes.rows, pages, pageMetadata, now) };
+  // Titles are presentation only. Query heads, ownership and due facts remain
+  // the Core read's values for command guards and discovery membership.
+  const titles = new Map(pages.map(page => [page.pageId, page]));
+  const present = task => {
+    const page = titles.get(task.pageId);
+    const summary = page && page.sequence >= task.sequence ? { ...task, title: page.title } : task;
+    return workspace.presentPageSummary(summary);
+  };
+  const notes = { ...reads.notes, rows: taskNoteGroups(reads.notes.rows.map(present), pages, pageMetadata, now) };
+  const focusTasks = { ...reads.focus, rows: reads.focus.rows.map(present) };
   const [actionError, setActionError] = useState(null);
   function run(task, change) {
     setActionError(null);
@@ -149,7 +158,7 @@ export function LiveTasksSidebarView({ workspace, pages, pageMetadata, selectedP
       setActionError({ message: error.message, retry: error.retryChange ? () => run(task, error.retryChange) : error.uncertain ? () => run(task, change) : undefined });
     });
   }
-  return <TasksSidebarView {...props} notes={notes} focusTasks={reads.focus} now={now}
+  return <TasksSidebarView {...props} notes={notes} focusTasks={focusTasks} now={now}
     selectedPageId={selectedPageId} disabled={!workspace.canNavigate}
     onOpenNote={note => run(note, () => workspace.open(note.pageId))}
     onOpen={task => run(task, () => workspace.openSidebarTask(task))}

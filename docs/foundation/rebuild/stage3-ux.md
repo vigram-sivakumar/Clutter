@@ -336,7 +336,9 @@ Core's overdue facts putting overdue first. The following **Notes** section list
 only notes in the current Space containing open tasks. This replaces the earlier
 active-note section (confirmed 27 December 2026). Notes remain listed across page
 navigation. Each row shows its own title/icon/emoji/image; clicking its title opens
-the note, while its separate caret expands/collapses the tasks. Notes start
+the note. Its caret replaces the icon in the leading slot on hover/keyboard
+focus, using the same TreeEntryLeading control as folders; the caret alone
+expands/collapses tasks without opening the note (corrected 28 December 2026). Notes start
 collapsed, ordered by the shared name sort. A last open task completing removes
 its note from the section; repeating tasks stay while incomplete. Inbox tasks are
 excluded from Notes and may still appear in Focus. Tasks owned by template notes

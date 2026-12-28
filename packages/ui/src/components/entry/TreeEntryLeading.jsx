@@ -6,10 +6,14 @@ export function TreeEntryLeading({
   itemType,
   emoji,
   iconImage,
+  noteId,
+  day,
   isEmpty = false,
   hasCaret = true,
   isExpanded = false,
   onExpandToggle,
+  caretNavigationId,
+  disabled = false,
   caretPlacement = 'overlay',
 }) {
   // An entry may still be marked expanded after its last child disappears.
@@ -22,7 +26,8 @@ export function TreeEntryLeading({
       {hasCaret && (
         <span className="tree-entry-leading__caret">
           <Caret
-            disabled={isEmpty}
+            navigationId={caretNavigationId}
+            disabled={disabled || isEmpty}
             isExpanded={visualIsExpanded}
             variant="tree"
             aria-label={`${visualIsExpanded ? 'Collapse' : 'Expand'} ${itemType}`}
@@ -40,6 +45,8 @@ export function TreeEntryLeading({
         icon={icon}
         emoji={emoji}
         iconImage={iconImage}
+        noteId={noteId}
+        day={day}
       />
     </span>
   );

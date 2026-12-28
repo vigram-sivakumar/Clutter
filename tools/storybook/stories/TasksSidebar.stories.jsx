@@ -42,6 +42,8 @@ export const Ready = {
     expect(canvas.getByText('Opened note: sample-note')).toBeVisible();
     expect(canvasElement.querySelector('[data-note-tasks]')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Expand Product review' }));
+    expect(canvasElement.querySelector('[data-note-id="sample-note"] .entry__leading .tree-entry-leading__caret')).not.toBeNull();
+    expect(canvas.getByText('Opened note: sample-note')).toBeVisible();
     expect(canvas.getAllByRole('checkbox', { name: 'Complete task: Review navigation' })).toHaveLength(2);
     const title = canvas.getAllByRole('button', { name: 'Review navigation' })[0];
     title.focus(); await userEvent.keyboard('{Enter}');
