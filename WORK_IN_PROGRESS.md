@@ -29,7 +29,14 @@ Permanent authorities remain the existing product, architecture and UX documents
   Six blobs and complete tree matched the local staged snapshot; compare was
   exactly one commit ahead, expected-head non-forced update succeeded and local
   checkout fast-forwarded cleanly to that remote commit.
-- Current phase: **Traffic-light motion correction implemented and source-reviewed; publication pending**.
+- Current phase: **Traffic-light motion correction published, source-reviewed; native acceptance pending**.
+  Source `0757ef6bd8b8696b472d71fbb4eeaea2a980b9c6`, tree
+  `62f2d5c4c74b3dbc73583a47e82932cc19376f32`, published from `445b80f8`.
+  Exact 12-path scope and complete staged tree matched GitHub; comparison was
+  one commit ahead/zero behind. Expected-head non-forced update, trusted-CA fetch
+  and local fast-forward succeeded; local/remote HEAD/tree matched and worktree
+  was clean. No tests/builds or macOS visual/input checks ran. This follow-up is
+  ledger-only; all implementation and regression contracts remain unexecuted.
   Current HEAD/origin is `445b80f8`, confirmed by fetch; starting worktree clean.
   No production source changes, tests/builds or native reproduction for this inquiry.
   Filled Progress remains published, source-reviewed; runtime checks unrun.
@@ -242,8 +249,9 @@ sidebar wiring are published. Graphical creation/date/repeat controls and task
 view-page layouts remain deferred. Live unavailable states must remain honest;
 no sample data treated as real tasks. Notifications remain excluded.
 
-**Next action:** publish the reviewed reveal/pin/resize correction without tests/builds,
-then synchronise the checkout. The
+**Next action:** await the user's scoped macOS observation after a native rebuild
+with `npm run desktop -- --new`, or the next instruction. Source is pushed; no
+further implementation, testing or merge is implied. The
 reusable filled Progress and non-expandable note entries remain published without tests.
 Creation form and view-page designs remain deferred. Task query source
 `e7e0f1859773291a26e4c9eaa04f26e4945da5af` is published. Repeat source
@@ -1517,5 +1525,8 @@ git diff --check passes. No tests/builds/typecheck/lint/boundary/browser/native
 commands ran. macOS compilation, actual onset/velocity, live resizing, quick
 reversal, tracking/tiling/fullscreen and reduced-motion paint remain unverified.
 This is source-reviewed implementation, not native qualification or user acceptance.
-Latest fetch keeps HEAD/origin at `445b80f8`; next is the authorised exact-tree,
-single-parent, expected-head non-forced publication with [skip ci].
+Published as `0757ef6b` with [skip ci], preserving `445b80f8` as its single parent;
+exact tree/scope and clean local/remote synchronisation recorded above. No runtime
+qualification is claimed. Native rebuild is required; the existing running native
+host cannot use the changed bridge/module. Next: await scoped native observations
+or the user's next instruction. No source work remains uncommitted for this slice.
