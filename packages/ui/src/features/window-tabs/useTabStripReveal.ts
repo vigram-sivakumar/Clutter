@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { hasOpenOverlay } from '../../components/overlay/hooks/useOverlayInteractions';
 
-/** The top 32 CSS px of the window's page region admit a pointer reveal. */
-export const TAB_STRIP_HOVER_HEIGHT = 32;
+/** The top 8 CSS px of the window's page region admit a pointer reveal. */
+export const TAB_STRIP_HOVER_HEIGHT = 8;
 
 /**
  * Temporary hover state only: the saved auto-hide preference stays with the

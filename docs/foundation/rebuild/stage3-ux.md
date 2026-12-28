@@ -44,12 +44,24 @@
 - The per-window Auto hide tabs setting keeps tabs permanently visible when
   off. When on, the tab strip and its gutter take no layout space until
   revealed, expanding the page and cover exactly as sidebar/cover collapse.
-- A 32px top-edge hover region over the page shows tabs. Moving through the
+- An 8px top-edge hover region over the page shows tabs. Moving through the
   open tabs and page topbar keeps them shown; moving below the topbar or out
   of the page region hides them. Keyboard focus and a tab menu keep the
   strip visible. No pointer polling outside the window is needed.
 - Use the shared sidebar/cover layout transition, retaining the approved
   tab geometry, fixed chrome and reduced-motion behaviour.
+
+### Floating sidebar — 27 December 2026
+
+The collapsed sidebar reveals temporarily at its existing 20px left edge.
+Pinning keeps the visible floating panel and docks it in place; it must not
+leave the screen and reappear behind an expanding page. The page makes room
+using the existing spacer. Native macOS traffic lights slide with the panel
+and align vertically to its controls; retain the genuine system buttons and
+hover/tiling behaviour. Use shared motion tokens and respect reduced motion.
+The float retains the existing 5px inset; pinned controls retain the 12px top
+offset. Window tab hover is 8px; it must not activate through the floating panel.
+Native observation is still required; these are approved targets, not a pass.
 
 ### Window tab interaction — 26 December 2026
 

@@ -198,16 +198,10 @@ Neutrals    charcoal / gray
   );
 
   /* Elevation and surface finish (boundary remains independent). */
-  --shadow-sm:
-    0 0 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.04),
-    0 3px 6px rgba(0, 0, 0, 0.055);
-  --shadow-md:
-    0 0 6px rgba(0, 0, 0, 0.045), 0 2px 6px rgba(0, 0, 0, 0.045),
-    0 8px 16px rgba(0, 0, 0, 0.065);
-  --shadow-lg:
-    0 0 12px rgba(0, 0, 0, 0.04), 0 4px 10px rgba(0, 0, 0, 0.06),
-    0 16px 32px rgba(0, 0, 0, 0.08);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.025), 0 3px 6px rgba(0, 0, 0, 0.035);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.025), 0 8px 16px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05);
   --shadow-doc:
-    0 0 4px rgba(0, 0, 0, 0.04), 0px 3px 6px -4px rgba(0, 0, 0, 0.055),
-    0px 8px 16px -10px rgba(0, 0, 0, 0.04);
+    0px 3px 6px -4px rgba(0, 0, 0, 0.035),
+    0px 8px 16px -10px rgba(0, 0, 0, 0.025);
 }

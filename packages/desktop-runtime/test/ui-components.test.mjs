@@ -483,7 +483,7 @@ test('a checked overflow menu action exposes its boolean state and uses the shar
   } finally { dom.window.close(); }
 });
 
-test('auto-hide tabs reveal at the 32px page edge and stay open through the topbar', async () => {
+test('auto-hide tabs reveal at the 8px page edge and stay open through the topbar', async () => {
   const output = await build({
     stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
       import React, { useState, useEffect } from 'react';
@@ -520,21 +520,21 @@ test('auto-hide tabs reveal at the 32px page edge and stay open through the topb
     }));
     const settle = async () => new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(shown(), false);
-    pointer(300, 32); await settle(); assert.equal(shown(), false, '32px is outside the hover region');
+    pointer(300, 8); await settle(); assert.equal(shown(), false, '8px is outside the hover region');
     pointer(100, 10); await settle(); assert.equal(shown(), false, 'sidebar does not trigger');
-    pointer(300, 31, 'pointermove', { buttons: 1 }); await settle(); assert.equal(shown(), false, 'no reveal during a drag');
-    pointer(300, 31); await wait(shown);
+    pointer(300, 7, 'pointermove', { buttons: 1 }); await settle(); assert.equal(shown(), false, 'no reveal during a drag');
+    pointer(300, 7); await wait(shown);
     pointer(300, 70); await settle(); assert.equal(shown(), true, 'topbar keeps tabs revealed');
     pointer(300, 92); await settle(); assert.equal(shown(), true, 'through the actual topbar edge');
     pointer(300, 93); await wait(() => !shown());
     pointer(300, -1, 'pointerout'); await wait(shown);
     pointer(100, 20); await wait(() => !shown());
-    pointer(300, 10); await wait(shown);
+    pointer(300, 7); await wait(shown);
     window.dispatchEvent(new window.Event('blur')); await wait(() => !shown());
     window.enableAutoHide(false); await wait(shown);
-    pointer(300, 100); await settle(); assert.equal(shown(), true, 'disabled auto-hide stays shown');
-    window.enableAutoHide(true); await wait(() => !shown());
-    pointer(300, 10); await wait(shown);
+    pointer(300, 70); await settle(); assert.equal(shown(), true, 'disabled auto-hide stays shown');
+    window.enableAutoHide(true); await wait(() => !shown()); await settle();
+    pointer(300, 7); await wait(shown);
   } finally { dom.window.close(); }
 });
 
@@ -1478,4 +1478,49 @@ test('a sidebar state saved before Recent existed still loads, with Recent open'
   assert.deepEqual(parseSidebarState({ ...rest, sections: { favorites: true, recent: false, folders: true } }).sections, { favorites: true, recent: false, folders: true });
   assert.throws(() => parseSidebarState({ ...rest, sections: { favorites: true, folders: true, extra: true } }), /INVALID_SIDEBAR_STATE/);
   assert.equal(sections.recent, true);
+});
+
+test('floating sidebar keeps native-header exits open and docks the same panel', async () => {
+  const output = await build({
+    stdin: { resolveDir: resolve('packages/ui/src'), loader: 'jsx', contents: `
+      import React, {useRef,useState} from 'react';
+      import {createRoot} from 'react-dom/client';
+      import {useSidebarReveal} from './features/sidebar/useSidebarReveal';
+      import {Sidebar} from './features/sidebar/Sidebar.jsx';
+      import {SidebarToggle} from './features/sidebar/SidebarToggle.jsx';
+      function Example(){
+        const slot=useRef(null),[pinned,pin]=useState(false);
+        const floating=useSidebarReveal(document,!pinned,slot);
+        return <div className="workspace" data-sidebar-collapsed={!pinned} data-sidebar-floating={floating?'':undefined}>
+          <div className="workspace__sidebar-slot" ref={slot} inert={pinned||floating?undefined:''}>
+            <Sidebar controls={<SidebarToggle visible={pinned} onToggle={()=>pin(!pinned)} sidebarId="sidebar"/>}/>
+          </div></div>;
+      }
+      createRoot(document.querySelector('#root')).render(<Example/>);
+    ` }, bundle: true, write: false, format: 'iife', platform: 'browser',
+  });
+  const dom = new JSDOM('<div id="root"></div>', {runScripts:'outside-only',pretendToBeVisual:true});
+  try {
+    const {window}=dom,doc=window.document;
+    window.eval(output.outputFiles[0].text);
+    const wait=async check=>{for(let n=0;n<100&&!check();n++)await new Promise(resolve=>setTimeout(resolve,5));assert.ok(check());};
+    await wait(()=>doc.querySelector('.sidebar'));
+    await new Promise(resolve=>setTimeout(resolve,30));
+    const workspace=doc.querySelector('.workspace'),panel=doc.querySelector('.sidebar');
+    panel.getBoundingClientRect=()=>({left:5,right:285,top:5,bottom:600});
+    doc.querySelector('.sidebar__header').getBoundingClientRect=()=>({right:285,bottom:57});
+    const float=()=>workspace.hasAttribute('data-sidebar-floating');
+    const pointer=(x,y,type='pointermove',extra={})=>doc.dispatchEvent(new window.PointerEvent(type,{bubbles:true,pointerType:'mouse',clientX:x,clientY:y,...extra}));
+    pointer(2,100,'pointermove',{buttons:1});
+    await new Promise(resolve=>setTimeout(resolve,20));assert.equal(float(),false,'text selection does not reveal');
+    pointer(2,100);await wait(float);
+    assert.equal(doc.querySelector('.workspace__sidebar-slot').hasAttribute('inert'),false);
+    pointer(36,26,'pointerout');await new Promise(resolve=>setTimeout(resolve,20));assert.equal(float(),true,'enter native buttons');
+    pointer(900,100,'pointerout');await wait(()=>!float());
+    pointer(2,100);await wait(float);
+    panel.querySelector('button').click();
+    await wait(()=>workspace.dataset.sidebarCollapsed==='false');
+    assert.equal(doc.querySelector('.sidebar'),panel);
+    pointer(900,200);assert.equal(workspace.dataset.sidebarCollapsed,'false','docked persists');
+  } finally {dom.window.close();}
 });

@@ -4,9 +4,7 @@
     50vw
   );
   --sidebar-slide-easing: var(--layout-transition-expand-easing);
-  /* Hover float: enters with ease-out and leaves a little faster, both well under 300ms. */
-  --sidebar-float-easing: cubic-bezier(0.23, 1, 0.32, 1);
-  --sidebar-float-duration: 240ms;
+  --sidebar-panel-inset: 0px;
   display: flex;
   height: 100%;
   position: relative;
@@ -20,34 +18,37 @@
   transition: flex-basis var(--layout-transition-duration)
     var(--sidebar-slide-easing);
 }
+/* One stable panel layer. Only the spacer changes width when docking. */
 .workspace__sidebar-slot > .sidebar {
+  position: absolute;
+  inset-block: var(--sidebar-panel-inset);
+  inset-inline-start: var(--sidebar-panel-inset);
+  height: auto;
   width: var(--workspace-sidebar-width);
-  transition: transform var(--layout-transition-duration)
-    var(--sidebar-slide-easing);
+  z-index: 4;
+  transform: translateX(0);
+  transition:
+    transform var(--layout-transition-duration) var(--sidebar-slide-easing),
+    inset-inline-start var(--layout-transition-duration) var(--sidebar-slide-easing),
+    inset-block-start var(--layout-transition-duration) var(--sidebar-slide-easing),
+    inset-block-end var(--layout-transition-duration) var(--sidebar-slide-easing);
 }
 .workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot {
   flex-basis: 0px;
 }
-/* Collapsed, the sidebar leaves the page flow and rests just past the left edge.
-   Hovering the edge slides it over the page; leaving slides it back out. */
+.workspace[data-sidebar-collapsed='true'] {
+  --sidebar-panel-inset: 5px;
+}
 .workspace[data-sidebar-collapsed='true'] > .workspace__sidebar-slot > .sidebar {
-  position: absolute;
-  inset-block: 5px;
-  inset-inline-start: 5px;
-  height: auto;
-  z-index: 4;
-  transform: translateX(calc(-100% - 5px));
+  transform: translateX(calc(-100% - var(--sidebar-panel-inset)));
   pointer-events: none;
-  transition:
-    transform var(--sidebar-float-duration) var(--sidebar-float-easing),
-    box-shadow var(--sidebar-float-duration) var(--sidebar-float-easing);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-lg);
 }
 .workspace[data-sidebar-collapsed='true'][data-sidebar-floating]
   > .workspace__sidebar-slot > .sidebar {
-  transform: none;
+  transform: translateX(0);
   pointer-events: auto;
-  border-radius: var(--radius-xl);
-  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-lg);
 }
 .workspace:has(> .sidebar-resize-handle[data-resizing])
   > .workspace__sidebar-slot {
@@ -131,7 +132,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .window-tabs-bar,
-  .workspace__sidebar-slot {
+  .workspace__sidebar-slot,
+  .page-area {
     transition: none;
   }
   /* No sliding: the float appears and disappears in place. */

@@ -1,3 +1,4 @@
+import { observeTrafficLights } from './traffic-lights.mjs';
 import { CoreClient, mediaReferencePath } from '@clutter/core';
 import { createWorkspace, mountWelcome } from '@clutter/ui/app';
 const config = globalThis.__clutterHost;
@@ -23,6 +24,11 @@ const client = new CoreClient(async (command) => {
   return r.json();
 });
 const target = document.querySelector('#app');
+if (config.titlebarOverlay) {
+  const stop = observeTrafficLights(target, globalThis.__clutterSetTrafficLights);
+  Object.defineProperty(globalThis, '__clutterSyncTrafficLights', { value: stop.refresh });
+  addEventListener('pagehide', stop, { once: true });
+}
 const onStartupPhase = (event) => globalThis.__clutterHostEvent?.({ event });
 let welcomeRoot;
 let model;

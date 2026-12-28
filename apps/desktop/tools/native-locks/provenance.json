@@ -4,8 +4,8 @@
   "files": {
     "native-tools.package.json": "0e171da9b78e6bf61a2cd60af0bdc1a116fdd97428797dc373e0ef9b8ede3eac",
     "native-tools.package-lock.json": "2c3314e3cc3fabb27e8a4a3f08ce874c2f3ef76898e88b826459cc7dcdf97522",
-    "Cargo.toml": "1272c4bb1624893c58cf254cabbf9048492f28ec5a5b59d2e548c9d8c0ca3382",
-    "Cargo.lock": "34a256f71e45fcf44c027e72cba31a9e6ad9a2d8cd978814660e056205889c1a"
+    "Cargo.toml": "bf9b5e2717e45ad4837d7850f16de22879070065989547fd4e4212bb4d720da4",
+    "Cargo.lock": "5277989965599a030105f35f4408e22529db0ab0a28f182632cb57070b46bc25"
   },
   "origin": {
     "sourceRun": "2026-11-16T10-35-45-751Z-5b4941c3",
@@ -19,6 +19,10 @@
     {
       "date": "2026-12-17",
       "scope": "Approved macOS termination adapter; direct objc2 0.6.5 / objc2-app-kit 0.3.2 pins reuse existing locked packages. No registry version changes."
+    },
+    {
+      "date": "2026-12-27",
+      "scope": "Native sidebar animation uses existing locked objc2-foundation 0.3.2 NSGeometry types directly. Root dependency edge added; package versions/checksums unchanged. Native compilation pending."
     }
   ]
 }

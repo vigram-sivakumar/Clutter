@@ -281,23 +281,49 @@ fn is_cover_download(
 }
 
 #[cfg(target_os = "macos")]
-fn set_traffic_lights_visible(window: &tauri::WebviewWindow, visible: bool) {
-    use objc2::msg_send;
-    use objc2::runtime::AnyObject;
-    if let Ok(ns_window) = window.ns_window() {
-        let ns_window = ns_window as *mut AnyObject;
-        if ns_window.is_null() {
-            return;
+fn position_traffic_lights(window: &tauri::WebviewWindow, x: f64, y: f64, duration: f64, curve: [f32; 4]) {
+    use objc2::{class, msg_send};
+    use objc2::runtime::{AnyObject, Bool, MessageReceiver, Sel};
+    use objc2_foundation::{NSPoint, NSRect};
+    // Called on AppKit's main thread. Keep the actual NSWindow buttons in their
+    // original hierarchy so tracking, accessibility and system tiling survive.
+    // macOS owns the transient fullscreen titlebar and its native buttons.
+    if window.is_fullscreen().unwrap_or(false) { return; }
+    let Ok(handle) = window.ns_window() else { return };
+    let native = handle as *mut AnyObject;
+    if native.is_null() { return; }
+    unsafe {
+        let content: *mut AnyObject = msg_send![native, contentView];
+        let close: *mut AnyObject = msg_send![native, standardWindowButton: 0usize];
+        let minimize: *mut AnyObject = msg_send![native, standardWindowButton: 1usize];
+        let zoom: *mut AnyObject = msg_send![native, standardWindowButton: 2usize];
+        if content.is_null() || close.is_null() || minimize.is_null() || zoom.is_null() { return; }
+        let bounds: NSRect = msg_send![content, bounds];
+        let flipped: Bool = msg_send![content, isFlipped];
+        let first: NSRect = msg_send![close, frame];
+        let second: NSRect = msg_send![minimize, frame];
+        let spacing = second.origin.x - first.origin.x;
+        let _: () = msg_send![class!(NSAnimationContext), beginGrouping];
+        let context: *mut AnyObject = msg_send![class!(NSAnimationContext), currentContext];
+        let _: () = msg_send![context, setDuration: duration];
+        // The ObjC selector has three unnamed arguments, which msg_send!'s
+        // named-argument syntax cannot express. Use its public receiver API.
+        let timing: *mut AnyObject = class!(CAMediaTimingFunction).send_message(
+            Sel::register(c"functionWithControlPoints::::"),
+            (curve[0], curve[1], curve[2], curve[3]),
+        );
+        let _: () = msg_send![context, setTimingFunction: timing];
+        for (index, button) in [close, minimize, zoom].into_iter().enumerate() {
+            let frame: NSRect = msg_send![button, frame];
+            let parent: *mut AnyObject = msg_send![button, superview];
+            let centre = NSPoint::new(bounds.origin.x + x + index as f64 * spacing + frame.size.width / 2.0,
+                bounds.origin.y + if flipped.as_bool() { y } else { bounds.size.height - y });
+            let point: NSPoint = msg_send![parent, convertPoint: centre, fromView: content];
+            let origin = NSPoint::new(point.x - frame.size.width / 2.0, point.y - frame.size.height / 2.0);
+            let animator: *mut AnyObject = msg_send![button, animator];
+            let _: () = msg_send![animator, setFrameOrigin: origin];
         }
-        let hidden = !visible;
-        for kind in 0usize..3usize {
-            unsafe {
-                let button: *mut AnyObject = msg_send![ns_window, standardWindowButton: kind];
-                if !button.is_null() {
-                    let _: () = msg_send![button, setHidden: hidden];
-                }
-            }
-        }
+        let _: () = msg_send![class!(NSAnimationContext), endGrouping];
     }
 }
 
@@ -353,8 +379,8 @@ fn create_window(
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        // Fixed across tab states: tao positions the 12px buttons with center at y - 6,
-        // so y = 32 centers them at 26px (12px sidebar top padding + 14px half of 28px controls).
+        // The desktop presentation adapter aligns the real buttons after layout,
+        // including resize/reveal. Do not rely on a creation-only inset.
         .traffic_light_position(tauri::LogicalPosition::new(16., 32.));
     let built = builder
         .on_download(move |webview, event| match event {
@@ -403,12 +429,19 @@ fn create_window(
                                 }
                                 #[cfg(target_os = "macos")]
                                 Some("traffic-lights") => {
-                                    let visible = message["visible"].as_bool().unwrap_or(true);
-                                    if let Some(window) = handle.get_webview_window(&nav_label) {
-                                        let win = window.clone();
-                                        let _ = window.run_on_main_thread(move || {
-                                            set_traffic_lights_visible(&win, visible);
-                                        });
+                                    let values = (message["x"].as_f64(), message["y"].as_f64(), message["duration"].as_f64(), message["curve"].as_array());
+                                    if let (Some(x), Some(y), Some(duration), Some(points)) = values {
+                                        if x.is_finite() && y.is_finite() && x.abs() <= 10000.0 && y.abs() <= 10000.0 &&
+                                            duration.is_finite() && (0.0..=1.0).contains(&duration) && points.len() == 4 {
+                                            let curve: Option<Vec<f32>> = points.iter().map(|v| v.as_f64()
+                                                .filter(|v| v.is_finite() && (0.0..=1.0).contains(v)).map(|v| v as f32)).collect();
+                                            if let (Some(curve), Some(window)) = (curve, handle.get_webview_window(&nav_label)) {
+                                                let win = window.clone();
+                                                let _ = window.run_on_main_thread(move || {
+                                                    position_traffic_lights(&win, x, y, duration, [curve[0], curve[1], curve[2], curve[3]]);
+                                                });
+                                            }
+                                        }
                                     }
                                 }
                                 #[cfg(target_os = "macos")]
@@ -459,6 +492,10 @@ fn create_window(
     let close_window = window.clone();
     let close_label = label.clone();
     window.on_window_event(move |event| {
+        #[cfg(target_os = "macos")]
+        if matches!(event, tauri::WindowEvent::Focused(true) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+            let _ = close_window.eval("globalThis.__clutterSyncTrafficLights?.();");
+        }
         if let tauri::WindowEvent::Destroyed = event {
             close_windows.lock().unwrap().guards.remove(&close_label);
         }

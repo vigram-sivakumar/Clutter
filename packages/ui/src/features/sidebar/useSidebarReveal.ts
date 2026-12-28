@@ -37,7 +37,7 @@ export function useSidebarReveal(
       Boolean(ownerDocument.querySelector('.sidebar-resize-handle[data-resizing]'));
     const hasFocusInside = () => {
       const active = ownerDocument.activeElement;
-      return Boolean(active && sidebarSlot.current?.contains(active));
+      return Boolean(active?.matches(':focus-visible') && sidebarSlot.current?.contains(active));
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -48,7 +48,7 @@ export function useSidebarReveal(
         if (!hasFocusInside()) show(false);
         return;
       }
-      if (x < SIDEBAR_HOVER_WIDTH) {
+      if (x >= 0 && x < SIDEBAR_HOVER_WIDTH) {
         show(true);
         return;
       }
@@ -71,11 +71,12 @@ export function useSidebarReveal(
         return;
       }
       if (event.buttons !== 0 && !isDraggingItem()) return;
-      if (event.clientX <= SIDEBAR_HOVER_WIDTH || hasFocusInside()) {
-        show(true);
-      } else {
-        show(false);
-      }
+      // Native titlebar buttons live above the WebView. Entering their
+      // region is a pointerout, not an exit from the application window.
+      const header = sidebarSlot.current?.querySelector('.sidebar__header')?.getBoundingClientRect();
+      const overHeader = showing && header && event.clientX >= 0 &&
+        event.clientX <= header.right && event.clientY >= 0 && event.clientY <= header.bottom;
+      show(Boolean(overHeader || hasFocusInside()));
     };
 
     const onBlur = () => show(false);

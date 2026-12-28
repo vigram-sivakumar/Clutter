@@ -1112,7 +1112,7 @@ margin. Hidden and revealed page tops are therefore 6px and 52px respectively.
 The window's saved `autoHideTabs` preference belongs to WindowWorkspace and
 its existing layout checkpoint. When off, tabs stay visible. When on,
 `useTabStripReveal` owns temporary pointer reveal only, listening to in-window
-pointer events while the workspace has tabs. The top 32 CSS px of the page
+pointer events while the workspace has tabs. The top 8 CSS px of the page
 area admit a hover; once shown, the strip, intervening gutter and actual
 page topbar form the keep-open region. Moving below the topbar or outside
 the page region closes it; a fast upward exit may reveal from the exit event
@@ -1122,13 +1122,27 @@ retain their anchor geometry; hover does not move the layout behind them. No nat
 proximity thread, global callback, timer, invisible hit surface or additional
 persistent state is required. Reduced motion disables the layout transition.
 
-Sidebar controls and toggle stay at the fixed 12px top offset in both states,
-with 28px controls. The collapsed-sidebar tab strip keeps the native traffic
-lights and sidebar toggle clear using the existing sidebar inset. The macOS
-traffic lights are fixed at `traffic_light_position(16, 28)` in
-`apps/desktop/src-tauri/src/main.rs`; they do not move with tab visibility.
-Prior browser geometry checks applied to the earlier layout; the new
-implementation needs browser and native acceptance.
+Sidebar controls start at 12px when pinned. The collapsed sidebar temporarily
+floats with its existing 5px inset; pinning keeps that same panel mounted and
+in place while the existing flex spacer grows beside it. Workspace.css owns
+one absolute panel layer and uses the shared sidebar/cover motion tokens in
+both modes. Hidden panels are inert; a separate collapsed toggle remains
+available to keyboard/touch users. Temporary reveal stays in useSidebarReveal;
+only visibility and width use the existing WindowWorkspace saved state.
+Native-header pointer exits retain the floating panel; real window exit or
+blur dismisses it, with existing overlay, keyboard focus and resize holds.
+
+The desktop web composition observes this declared sidebar geometry/state and
+sends one bounded target per change through the existing nonce/window-scoped
+bootstrap bridge. Shared React does not call native globals. Rust uses public
+NSWindow standard buttons, NSView coordinate conversion and NSAnimationContext
+with the shared CSS duration/curve. Buttons retain their original hierarchy;
+no replacement buttons, framework class mutation, native product-state owner,
+global cursor polling or JavaScript per-frame IPC is introduced. Window resize
+reapplies alignment from the actual controls centre; fullscreen chrome remains
+system-owned. The creation inset is only an initial position. macOS compilation,
+tracking/tiling, resize, rapid reversal and fullscreen presentation remain pending
+native qualification; Linux/browser tests cannot establish those behaviours.
 
 ## Stable surfaces and scoped operations (56)
 

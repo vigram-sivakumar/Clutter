@@ -36,7 +36,7 @@ test('native setup works with only checked-in dependency inputs in a relocated f
     assert.equal(result.source, 'checked-in-native-locks');
     assert.equal(
       result.cargoSha256,
-      '34a256f71e45fcf44c027e72cba31a9e6ad9a2d8cd978814660e056205889c1a'
+      '5277989965599a030105f35f4408e22529db0ab0a28f182632cb57070b46bc25'
     );
     assert.equal(
       result.npmSha256,
