@@ -76,8 +76,15 @@ the fixed bundle retains its checked resources and integrity verification.
 
 The shared native window builder uses 1020x920 initial and 600x500 minimum
 dimensions. macOS uses a decorated Overlay titlebar with hidden title and
-fixed traffic lights at x16, y28, set by `traffic_light_position` in
-`apps/desktop/src-tauri/src/main.rs`. Sidebar controls and toggle remain fixed.
+the original system traffic lights positioned by the existing desktop sidebar
+motion adapter (`apps/desktop/web/traffic-lights.mjs` and
+`apps/desktop/src-tauri/src/macos_traffic_lights.rs`). The builder does not install
+a competing traffic-light inset. Fully collapsed controls are explicitly hidden
+and parked inside the window after their exit settles. Public AppKit resize
+notifications refresh the cached motion inside the native tracking loop. System
+recording/sharing indicators remain system-owned; their anchoring and live resize
+still require observation in a rebuilt macOS app. See the
+[window top layout](architecture.md#window-top-layout).
 The Page has a 6px outer gutter; the 40px tab strip and its 6px bottom gutter
 collapse in real flex layout when auto-hide is on and the pointer is away.
 The in-window hover region follows the page’s 6px outer gutter; it and the

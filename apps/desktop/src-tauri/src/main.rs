@@ -440,7 +440,9 @@ fn create_window(
     let close_label = label.clone();
     window.on_window_event(move |event| {
         #[cfg(target_os = "macos")]
-        if matches!(event, tauri::WindowEvent::Focused(true) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+        // Resize is observed synchronously in the native tracking loop by the
+        // traffic-light adapter; do not replay delayed Tauri resize deliveries.
+        if matches!(event, tauri::WindowEvent::Focused(true) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
             macos_traffic_lights::refresh(&close_window);
         }
         if let tauri::WindowEvent::Destroyed = event {

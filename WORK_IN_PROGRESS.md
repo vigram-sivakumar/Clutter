@@ -1,8 +1,67 @@
-# Work in progress — Editor block design and retained task work
+# Work in progress — Native sidebar resize repair and retained editor work
 
 Temporary branch-local handover under [AGENTS.md](AGENTS.md) and the
 [ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover).
 Permanent authorities remain the existing architecture, product and UX documents.
+
+## Native sidebar resize repair — 28 December 2026 (IST)
+
+- Current user report: collapsed traffic lights reappear throughout live window
+  resize and disappear on release; a macOS recording/sharing indicator follows
+  their off-window position. User prefers no other native indicators if public
+  APIs support that. This repair is independent of the retained editor work below.
+- Reviewed published baseline: `6f94a4c3498f7e635974dc21e342c2394f33a63a`
+  on `work/structured-ui-shell`. The cloud task checkout named below is not on
+  this Mac. Historical local checkouts are unchanged. Shell GitHub DNS failed;
+  current source and branch identity were read through connected GitHub.
+  Review copies are in the current task workspace under `work/Clutter-native-review`;
+  that directory is a partial source review, not a runnable full checkout.
+- Reconciled newer editor handoff `564734862ba43227161ade6aab2b9c5d1efa1d80`.
+  Native sources/architecture were unchanged; retained its Task/editor catalogue
+  ledger and development changes. This repair is based on its complete tree.
+- Phase: implemented and source-reviewed; native validation pending. Follow standing
+  no-tests/builds direction and preserve unrelated Paragraph/Task work.
+- Owners read: desktop traffic-lights observer, scoped bootstrap, main native
+  event wiring, macos_traffic_lights and sibling termination adapter; live
+  Workspace.css sidebar transform and existing window-host contracts.
+- Source finding: collapsed x is negative. Native code animates actual standard
+  button frames there without setting NSView.hidden. Tauri Resized delivery is
+  the only resize hook; deferred delivery can repair the position after native
+  tracking instead of protecting it during tracking. The reported indicator
+  movement is consistent with off-window button anchors, but its private
+  positioning implementation has not been verified.
+- Implemented repair: explicitly hide a fully off-window settled group and park its
+  frames at an in-window anchor; retain actual CSS-timed entrance/exit motion.
+  Observe public window resize/end-resize/fullscreen-exit notifications directly
+  with a window-scoped owned NSObject, calling the same native presentation owner.
+  Do not replace the Tauri delegate or standard controls or move their parent.
+  Position the reveal start pose while still hidden before unhiding. The cached
+  accepted plan/spacing remains one native owner. Stop replaying delayed Tauri
+  Resized deliveries; focus/scale still refresh the same owner. Window destruction
+  explicitly unregisters its notification observer before releasing the handle.
+  Existing parse/sequence/fullscreen/elapsed-curve logic and original hierarchy
+  are retained. No per-frame IPC, timer, delegate proxy or dependency added.
+- API review: installed Tao0.37.3 layout/resize source, objc2 0.6.5 public class
+  examples and existing termination adapter; Apple's NSView.hidden and
+  NSWindow resize notifications. No supported selective hide API for the system
+  recording/sharing indicators was found. Do not manipulate private system views.
+- Added a native unit contract covering settled hidden, ongoing exit, partial
+  visibility, floating reveal and pinned states; UNRUN. This does not prove native
+  paint or system-indicator anchoring. Updated existing architecture and corrected
+  stale development text which still named the removed builder position writer.
+- Verification: source/diff inspection only; no whitespace diagnostics from
+  `git diff --no-index --check` for the exact five candidate files. No tests, builds, typecheck,
+  lint, boundary, browser or native execution. Native compilation, live resize,
+  recording/sharing anchors, reveal/reversal and fullscreen remain unverified.
+- Delivery: the enclosing repair commit is based on the reconciled tree named
+  above; publish its exact five paths by non-forced expected-head update with
+  [skip ci]. No merge or release/native qualification is implied.
+- Next action: a full native rebuild (`npm run desktop -- --new`) is required
+  before the user reviews
+  collapse/recording/live resize, floating reveal/pin/reversal and fullscreen.
+  Frame parking occurs after exit settles; system indicators may still follow
+  AppKit's moving frames during the brief transition. No suppression or guarantee
+  about Apple's private indicator placement is claimed.
 
 ## Current objective, Git and authority — 28 December 2026 (IST)
 

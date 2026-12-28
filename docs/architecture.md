@@ -1302,14 +1302,23 @@ and subdivides the same cubic for the remaining animator segment, rather than
 restarting its full duration/curve. Browser and native do not run new easing
 drivers or per-frame synchronisation loops. Buttons retain their original hierarchy;
 no replacement buttons, framework class mutation, native product-state owner,
-global cursor polling or JavaScript per-frame IPC is introduced. A native-only
-scalar state caches the latest accepted sequence/plan and original button spacing.
-Focus/resize/scale events reapply that same phase directly on AppKit main, with
-no WebView round trip or zero-duration override of an active motion. Unchanged
+global cursor polling or JavaScript per-frame IPC is introduced. Native-only
+presentation state caches the latest accepted sequence/plan, original button
+spacing and an in-window anchor. A fully off-window settled group is explicitly
+hidden with NSView.hidden and its frames are parked at that anchor; negative
+coordinates alone are not visibility state. The exit remains animated until it
+settles, and the initial reveal pose is positioned before unhiding. An owned,
+window-scoped NSObject observes public resize, live-resize-end and fullscreen-exit
+notifications synchronously inside AppKit's tracking loop. It invokes the same
+presentation owner without replacing the framework delegate. Destruction removes
+the observer. System recording/sharing indicators remain system-owned; the app
+does not enumerate, hide or reposition private system views. Focus/scale and
+native resize notifications reapply the same phase, with no WebView round trip
+or zero-duration override of an active motion. Unchanged
 WebView geometry sends no duplicate request. The builder's custom traffic-light
 inset is removed so it cannot compete with this owner; no-op settled frame writes
 are skipped. Fullscreen chrome stays system-owned; cached plans can settle after
-exit, and window destruction drops the scalar state. Native build fingerprints
+exit, and window destruction drops the presentation state. Native build fingerprints
 include the adapter module. macOS compilation,
 tracking/tiling, resize, rapid reversal and fullscreen presentation remain pending
 native qualification; Linux/browser tests cannot establish those behaviours.
