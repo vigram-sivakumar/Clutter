@@ -469,6 +469,15 @@ placement together and opens **the created task page**, irrespective of its
 location; it never opens Inbox or the destination note instead. Existing window
 navigation intent and uncertain-operation guards remain authoritative.
 
+Scheduling component direction — approved 29 December 2026: keep Calendar
+visible while editing optional time below a divider. Add time opens suggestions
+in 15-minute intervals while permitting any valid typed HH:mm time. Clearing
+time restores date-only. Repeat opens a replacement view within the same panel
+with Back: none, daily, weekly, fortnightly, weekdays, monthly, yearly and custom
+interval/weekdays/ending fields. Labels derive from the selected day. Choosing
+a date or repeat stages the draft; one main Done applies all fields together.
+The Storybook composition uses sample state only; task/Core wiring is deferred.
+
 Tasks have one independent page identity/body. A task block is its sole note
 placement, not a separate editable copy of its title/body/completion. Inbox tasks
 start page-ready. Enabling/opening a block's page preserves task identity; the

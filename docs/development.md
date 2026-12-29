@@ -171,6 +171,36 @@ declared as exact test dependencies at the runtime workspace. Package lock
 entries for actual desktop composition and runtime entry points are not
 removed solely because an import scan misses them.
 
+### Scheduling picker catalogue
+
+Components/Schedule picker/Playground renders the reusable SchedulePicker
+with the actual Calendar, Entry, Input and Button controls. With time and repeat
+starts with both fields populated; In popover uses the shared modal Overlay.
+No date demonstrates the disabled optional fields before choosing a day.
+Use the catalogue theme toolbar to compare light and dark.
+
+The component holds a disposable draft: selecting a date keeps it open; optional
+24-hour time accepts any valid HH:mm value, with 96 suggestions at 15-minute
+intervals. Clearing time returns to date-only. Repeat replaces the calendar view
+inside the same surface, with Back/Escape; presets follow the selected date.
+Repeat every… edits interval, weekly days and never/count/date ending fields.
+Monthly/yearly choices use the approved previous-valid-day rule. Use repeat
+stages a custom rule; only the main Done emits the date/time/rule together.
+Dismissal discards the draft. The caller mounts a fresh draft for each opening.
+
+The time suggestions reuse useMenuKeyboard and MenuItem, with native text-field
+validation. Overlay/OverlayBackContext and Menu.onBack own layered dismissal;
+no separate global key or outside-click listeners. The component emits local
+wall-time input, not a stored DateValue. Core still owns recurrence calculations
+and any future command admission/time-zone conversion. Existing Daily Note
+callers remain date-only Calendar compositions. Story state is synthetic; no
+task, Core command, persistence or notification integration is implied.
+
+Interaction contracts are authored in SchedulePicker.stories.jsx for atomic
+application, invalid/custom time, suggestion keys, custom repeat, disabled
+undated fields and Escape/discard/focus. They and all runtime/visual/accessibility
+checks remain UNRUN for the 29 December 2026 preview, at the user's instruction.
+
 ### Design tokens
 
 The global roles in tokens.css use text-page/lh-page/ls-page for document/page

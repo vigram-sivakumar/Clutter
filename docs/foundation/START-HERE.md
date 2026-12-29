@@ -120,6 +120,12 @@ task nesting was introduced. The live Task card/sidebar remain unavailable.
 
 ## Current UI work
 
+Components/Schedule picker now previews the reusable Calendar composition with
+optional time, 15-minute suggestions and repeat presets/custom rules. It uses
+local draft state and the existing controls/overlay/keyboard owners; Done emits
+one combined value. It is not connected to tasks or persistence. See the
+[catalogue scope and unrun contracts](../development.md#scheduling-picker-catalogue).
+
 The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a
 portable Core, and SQLite with immutable media. The active UI work uses the
 familiar Clutter design around the existing block editor.

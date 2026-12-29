@@ -502,6 +502,16 @@ Graphical picker/sidebar discovery and wiring remain subsequent work.
 
 ## Shared date presentation
 
+The reusable UI SchedulePicker composes Calendar with an optional local wall-time
+field and repeat-rule inputs. Its draft applies only with Done; the caller owns
+the Overlay lifetime and receives {date, time, repeat} input. Time suggestions
+reuse the shared menu keyboard owner; native fields own editing/validation and
+Overlay owns dismissal/focus. Repeat menus use the existing back-action slot.
+Custom rule validation reuses Core's public parser; no recurrence calculation,
+time-zone conversion, command, storage or task state is added to shared controls.
+Daily Note callers continue to use the date-only Calendar. The current catalogue
+is a component preview with synthetic state, not graphical task scheduling wiring.
+
 The existing calendar date helpers in `packages/ui/src/components/calendar/dates/`
 own UI date presentation. `dateDisplay.mjs` is the only formatter for collection
 timestamps, Daily Note titles, date atoms, task due labels and ordinal create-card badges;

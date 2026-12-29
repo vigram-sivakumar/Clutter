@@ -1,8 +1,53 @@
-# Work in progress — Native sidebar resize repair and retained editor work
+# Work in progress — Scheduling picker preview and retained editor work
 
 Temporary branch-local handover under [AGENTS.md](AGENTS.md) and the
 [ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover).
 Permanent authorities remain the existing architecture, product and UX documents.
+
+## Scheduling picker — 29 December 2026
+
+- Objective: reusable Calendar composition in Storybook, using local draft state;
+  no task/Core commands, time-zone conversion, persistence or recurrence engine.
+  User approved keeping Calendar visible, a divider, editable optional time with
+  15-minute suggestions, repeat presets/custom controls and a single Done action.
+- Git: work/structured-ui-shell; clean starting HEAD/origin
+  `52f6756b1cf6759044f2824a16cfc81ff92993ad`. Fetched and fast-forwarded
+  concurrent task-action swap correction from 745bc57b; preserve both task files.
+- Phase: implemented and source-reviewed; publication pending. Existing Calendar/DailyNoteNavControls, Input/Search,
+  Entry, Button/RoundIconButton, Menu/MenuItem/useMenuKeyboard/menuContext,
+  Overlay/OverlayBackContext, PickerList and date helpers read with callers.
+  Existing useMenuKeyboard input adapter owns suggestion navigation (same direct
+  hook/context composition as PickerList); Overlay owns dismissal/focus and
+  Menu.onBack/OverlayBackContext own replacement-view Escape. Native input
+  validation and date-fns/display helpers retain their existing responsibilities.
+- Implemented: shared schedule-picker component, CSS registered in App.css and
+  Components/Schedule picker stories. Calendar stays visible with an optional
+  HH:mm field and an expandable six-row suggestion list (96 quarter-hour values).
+  Typed times are not restricted to that list; native pattern validation gates
+  Done. Clear time returns date-only; No date clears all three draft fields.
+  Repeat presets derive weekday/month/ordinal labels through existing date
+  helpers; custom fields reuse Core's public rule parser, not its command client.
+  Back/Escape return within the same panel, and only main Done emits the draft.
+  Custom ending UI currently offers date-only until values; no timed-until editor.
+- Source ownership review: no package/dependency/token/Core/editor/native/schema/
+  history changes, document mirrors, global listeners, new keyboard algorithm or
+  legacy port. Existing DailyNoteNavControls/DailyNotesView remain date-only.
+  No task/Core command wiring, persistence, notification or time-zone conversion.
+  Existing concurrent task-action files are unchanged. Durable ownership/scope
+  recorded in architecture, development, START-HERE and stage3-ux.
+- Story contracts authored (UNRUN): date/time/repeat apply together, custom typed
+  time, invalid/clear time, shared menu keys, custom repeat validation/ending,
+  disabled fields before date selection, layered Escape, focus return and
+  outside-click discard/reopen. Playground is the main visual review entry;
+  WithTimeAndRepeat and InPopover demonstrate the composed states.
+- Verification: user forbids tests/builds/lint/typecheck/boundary/browser/native
+  checks. Author applicable story contracts as UNRUN; source and diff review only.
+  git diff --check and git diff --cached --check have no diagnostics on the
+  twelve-path candidate. Source review includes dependency direction, imports,
+  App.css delivery, native field constraints, menu/back/focus ownership, isolated
+  sample state and preserved concurrent files. No executable check ran.
+  No visual/runtime acceptance claim. Next: publish the exact reviewed candidate
+  with [skip ci] and expected-head/non-forced branch update; fetch/read back.
 
 ## Traffic-light entrance hand-off — 28 December 2026 (IST)
 

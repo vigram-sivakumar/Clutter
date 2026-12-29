@@ -30,6 +30,7 @@
 @import './components/calendar/CalendarWeek.css';
 @import './components/calendar/CalendarMonth.css';
 @import './components/calendar/CalendarWeekdays.css';
+@import './components/schedule-picker/SchedulePicker.css';
 @import './components/icon/AppIcon.css';
 @import './components/icon/NoteCard.css';
 @import './components/icon/AppThumbnail.css';
