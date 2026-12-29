@@ -13,14 +13,20 @@ for (const theme of ['light', 'dark']) {
       await settled(page);
       await expect(button).toHaveCSS('opacity', hasContent ? '1' : '0');
       await expect(button).not.toHaveClass(/round-icon-button--foreground/);
-      await expect(button.locator('[data-icon="' + (hasContent ? 'description' : 'arrowRight') + '"]')).toHaveCount(1);
+      await expect(button.locator(hasContent ? '.note-card' : '[data-icon="arrowRight"]')).toHaveCount(1);
       await expect(button).toHaveCSS('height', '20px');
       await expect(button).toHaveCSS('width', '20px');
-      await expect(button.locator('svg')).toHaveAttribute('width', '16');
-      await expect(button.locator('svg')).toHaveAttribute('height', '16');
+      if (hasContent) {
+        await expect(button.locator('.note-card')).toHaveAttribute('viewBox', '0 0 17 20');
+        await expect(button.locator('.note-card')).toHaveCSS('height', '20px');
+        await expect(button.locator('.note-card rect')).toHaveCount(2);
+      } else {
+        await expect(button.locator('svg')).toHaveAttribute('width', '16');
+        await expect(button.locator('svg')).toHaveAttribute('height', '16');
+      }
       const paint = await button.evaluate(node => {
         const reference = node.ownerDocument.createElement('span');
-        reference.className = 'button button--filled';
+        reference.className = 'button button--ghost';
         node.append(reference);
         const result = { rest: getComputedStyle(reference).backgroundColor, restGlyph: getComputedStyle(reference).color };
         reference.style.backgroundColor = 'var(--foreground-primary)';
@@ -43,6 +49,7 @@ for (const theme of ['light', 'dark']) {
       await expect(button).toHaveCSS('color', paint.glyph);
       await expect(button.locator('[data-icon="arrowRight"]')).toHaveCount(1);
       await expect(button.locator('[data-icon="description"]')).toHaveCount(0);
+      await expect(button.locator('.note-card')).toHaveCount(0);
       await expect(button).toHaveCSS('opacity', '0.75');
       expect(await title.boundingBox()).toEqual(before);
       await button.hover();
@@ -50,7 +57,7 @@ for (const theme of ['light', 'dark']) {
       await page.mouse.move(1, 1);
       await expect(button).toHaveCSS('opacity', hasContent ? '1' : '0');
       await expect(button).toHaveCSS('background-color', paint.rest);
-      await expect(button.locator('[data-icon="' + (hasContent ? 'description' : 'arrowRight') + '"]')).toHaveCount(1);
+      await expect(button.locator(hasContent ? '.note-card' : '[data-icon="arrowRight"]')).toHaveCount(1);
       expect(await title.boundingBox()).toEqual(before);
       await title.focus();
       await page.keyboard.press('Tab');

@@ -155,18 +155,21 @@ Paragraph keeps semantic p/span markup with no empty leading/trailing/details
 containers. Task's non-editable details initially show caller-supplied completion
 progress using the existing filled Progress component; only catalogue examples
 supply values in this slice. No semantic subtasks or Core count wiring.
-The trailing task-page action uses one shared RoundIconButton at xs (20px)
-with AppIcon's default 16px glyph. The slot retains at least 24px width AND height, with centred
+The trailing task-page action uses one shared Button at xs (20px). At rest it
+renders the existing NoteCard variant="task" at its default 20px height; reveal
+uses AppIcon's default 16px arrow and existing round foreground styles. The
+slot retains at least 24px width AND height, with centred
 contents and reserved geometry even when the button is concealed. At rest,
-show the description icon with the existing normal filled Button style only
-when Boolean hasContent is true;
-otherwise conceal the action. Hover anywhere on the task replaces description
+show the task NoteCard with its own page surface and no added circular fill only
+when Boolean hasContent is true; otherwise conceal the action.
+Hover anywhere on the task replaces the card
 with the foreground arrow. Keyboard focus reveals the same arrow using shared
 input modality; preserve one action/Tab stop and its DOM during the swap.
 The arrow keeps foreground-primary fill and inverse surface-primary glyph,
 opacity-high (75%) becoming fully opaque on button hover/focus. The experimental
-secondary-foreground description treatment is removed; reuse Button's filled
-recipe rather than copying CSS. Retry uses xs height with
+secondary-foreground description treatment is removed. The resting description
+button is replaced by the actual shared task NoteCard, not copied icon artwork.
+Retry uses xs height with
 intrinsic label width. Storybook supplies both hasContent states; live body
 derivation remains deferred, as are due dates.
 Existing conversion/open/retry semantics remain with their established owners.

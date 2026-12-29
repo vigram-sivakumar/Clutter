@@ -11,7 +11,7 @@ export default {
     variant: { control: 'select', options: Object.keys(taskSamples) },
     readOnly: { control: 'boolean' },
     selected: { control: 'boolean' },
-    hasContent: { control: 'boolean', description: 'Presentation only: use the paragraph icon for a task page with content.' },
+    hasContent: { control: 'boolean', description: 'Presentation only: show the task NoteCard at rest for a task page with content.' },
     width: { control: { type: 'range', min: 280, max: 900, step: 20 } },
   },
   render: ({ variant, ...args }) => <EditorStage {...args} sample={taskSamples[variant]} />,
@@ -161,7 +161,7 @@ export const OpenWithoutContent = {
     const canvas = within(canvasElement);
     const button = await canvas.findByRole('button', { name: 'Open task page' });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(button).toHaveClass('round-icon-button', 'button--filled', 'task-open--concealed');
+    expect(button).toHaveClass('round-icon-button', 'button--ghost', 'task-open--concealed');
     expect(button).not.toHaveClass('round-icon-button--foreground');
     expect(button.querySelector('[data-icon="arrowRight"]')).not.toBeNull();
     expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
@@ -180,10 +180,12 @@ export const OpenWithContent = {
     const canvas = within(canvasElement);
     const button = await canvas.findByRole('button', { name: 'Open task page' });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(button).toHaveClass('round-icon-button', 'button--filled');
+    expect(button).toHaveClass('round-icon-button', 'button--ghost');
     expect(button).not.toHaveClass('round-icon-button--foreground');
     expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
-    expect(button.querySelector('[data-icon="description"]')).not.toBeNull();
+    expect(button.querySelector('.note-card')).not.toBeNull();
+    expect(button.querySelector('.note-card')).toHaveAttribute('viewBox', '0 0 17 20');
+    expect(button.querySelector('.note-card').getBoundingClientRect().height).toBeCloseTo(20, 1);
     expect(button.querySelector('[data-icon="arrowRight"]')).toBeNull();
     await userEvent.click(button);
     await waitFor(() => expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible());

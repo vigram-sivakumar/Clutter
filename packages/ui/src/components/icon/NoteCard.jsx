@@ -30,7 +30,7 @@ const TEMPLATE_LINES = [[4, 12.5, 9], [4, 15, 6]];
  * A miniature page that stands for one note with no icon of its own. It is decoration drawn from the note's ID, not a preview of
  * its text. It has its own surface and colours, so it is not system icon artwork; `AppIcon` draws it when it is given a `noteId`.
  * A template (`variant="template"`) is the same page with the fixed template drawing instead of ID-based lines.
- * A task (`variant="task"`) is a solid checkbox in the tertiary tone over two lines. Storybook only for now; no app code uses it.
+ * A task (`variant="task"`) is a solid checkbox in the tertiary tone over two lines, used by resting task-page actions.
  */
 export function NoteCard({ noteId, variant = 'note', day }) {
   if (variant === 'task') {

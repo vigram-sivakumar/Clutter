@@ -41,7 +41,7 @@ export const Comparison = {
     const progress = canvas.getByRole('progressbar', { name: 'Tasks completed' });
     expect(progress).toHaveTextContent('1/2');
     expect(task.contains(progress)).toBe(true);
-    expect(canvas.getByRole('button', { name: 'Open task page' }).querySelector('[data-icon="description"]')).not.toBeNull();
+    expect(canvas.getByRole('button', { name: 'Open task page' }).querySelector('.note-card')).not.toBeNull();
     expect(editor.nextElementSibling).toHaveClass('block-handle-layer');
     expect(editor.querySelector('[data-block-handle]')).toBeNull();
   },

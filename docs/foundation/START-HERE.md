@@ -276,19 +276,20 @@ before adding components or menu actions.
   unrun; native caret/wrapping and runtime appearance are not yet qualified.
   Paragraph/Task now share a text-and-optional-details content column; Task's
   reusable UI details/actions use the existing Progress and filled round button.
-  Catalogue examples show 12px progress with no empty gap and both arrowRight /
-  paragraph-lines icons via Boolean hasContent. Task titles remain editable inline
+  Catalogue examples show 12px progress with no empty gap and arrowRight /
+  task NoteCard visuals via Boolean hasContent. Task titles remain editable inline
   after page conversion, even with body content; the body stays hidden and the
   trailing control opens the page. Existing title-only/read-only and converted
   structural exit guards remain. The obsolete title-link renderer is retired.
-  Trailing open controls use one xs RoundIconButton (20px/default 16px glyph) centred in
-  a minimum 24px by 24px slot. At rest only hasContent shows a normal filled
-  description, directly reusing Button.css; task-row hover switches to the
+  Trailing open controls use one shared xs Button (20px) centred in
+  a minimum 24px by 24px slot. At rest only hasContent shows the existing
+  NoteCard task variant with its own miniature-page surface; task-row hover switches to the
   foreground arrow. The secondary-foreground experiment is retired. Keyboard
   focus reveals the same arrow. Empty resting controls retain geometry while
   transparent/non-pointer-interactive. Foreground arrow uses primary-foreground
   fill and inverse surface-primary glyph at 75% opacity until button hover/focus.
-  Its existing opacity transition remains. RoundIconButton uses
+  The arrow reuses existing round foreground CSS; its opacity transition remains.
+  Resting NoteCard has no extra circular fill. RoundIconButton uses
   AppIcon's default 16px glyph at every size; its old xs 12px override is removed.
   One button retains its focus/Tab stop during icon changes. Existing Checkbox
   size and shared row geometry remain unchanged. These source changes and updated

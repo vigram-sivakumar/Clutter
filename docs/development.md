@@ -211,16 +211,17 @@ loading, retry, inactive and read-only samples. CompletionProgress,
 CompletionNotStarted and CompletionFinished show sample counts through the
 existing Progress; WithoutDetails/Geometry show no metadata gap and a 30px row.
 OpenWithoutContent and OpenWithContent show the xs (20px/default 16px glyph) task action.
-At rest only a task with hasContent shows its description using the existing
-normal filled Button style directly;
+At rest only a task with hasContent shows the actual shared NoteCard task variant
+at its default 20px height, without another filled circle;
 hover anywhere on the row replaces that with the foreground arrow. Without
 content the resting action is transparent/non-pointer-interactive, with its
-20px box and 24px-minimum slot reserved. One RoundIconButton retains the same
+20px box and 24px-minimum slot reserved. One shared Button retains the same
 DOM/Tab stop through swaps. Keyboard focus reveals its arrow through shared
 input modality. The arrow keeps foreground-primary fill, surface-primary inverse
 glyph and opacity-high (75%); button hover/focus brings it to 100%. The additional
 secondary-foreground appearance and colour-transition extension are removed.
-Description inherits Button.css's filled recipe without copying it.
+TaskBlockActions composes Button/AppIcon/NoteCard and reuses existing round
+foreground CSS classes for the arrow. No RoundIconButton API or drawing changes.
 RoundIconButton delegates all icon
 sizes to AppIcon's 16px default; the old xs-specific 12px constant is removed.
 Components/Button/ForegroundRoundIcon covers both glyphs and disabled state;
@@ -268,7 +269,7 @@ content column/text span are produced by the real schema, not by the stories.
 The Task NodeView places its actual title root and optional details inside
 the same content-column layout. Details are non-editable, aligned under the
 title with a 4px gap, and inherit the 12px caption tokens. UI-owned TaskBlockDetails
-and TaskBlockActions reuse Progress and RoundIconButton through the injected
+and TaskBlockActions reuse Progress, Button, AppIcon and task NoteCard through the injected
 renderTaskControls adapter (both app and preview supply it). Only preview samples
 supply progress and hasContent; there is no Core count/content wiring or due UI.
 Existing production conversion/open/retry callbacks are preserved. The native-caret

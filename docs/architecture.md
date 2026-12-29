@@ -1523,13 +1523,14 @@ Accepted task state and completion intent retain their existing binding/Core pat
 
 The parallel UI-owned renderTaskControls adapter renders TaskBlockDetails and
 TaskBlockActions into the NodeView's details/trailing slots. It reuses Progress
-and one shared RoundIconButton at xs (20px) with AppIcon's default 16px icon,
-centred within the
-unchanged 24px minimum width/height trailing slot. At pointer rest, hasContent
-shows the paragraph-lines description using the existing default filled Button
-recipe directly; without
+and one shared Button action at xs (20px), centred within the unchanged 24px
+minimum width/height trailing slot. At pointer rest, hasContent shows the existing
+NoteCard variant="task" directly: its 20px-high miniature page owns its surface,
+checkbox and shadow, without another filled circle. The Button uses ghost paint
+for that resting visual; without
 content the action is concealed but its geometry is reserved. Hover anywhere
-on the task row replaces description with arrowRight in foreground appearance.
+on the task row replaces the card with AppIcon arrowRight at its default 16px,
+reusing the existing round-icon-button/foreground CSS classes unchanged.
 Keyboard focus uses the existing input-modality owner to reveal the same arrow.
 There is one button and one Tab stop; changing icon/appearance retains its DOM
 and focus. The UI adapter observes native pointer/focus/key events on its owning
@@ -1539,9 +1540,10 @@ Retry uses xs height with intrinsic label width. hasContent remains a Boolean
 presentation input; this slice does not derive body content. Revealed foreground
 fill uses foreground-primary with the surface-primary inverse glyph, at
 opacity-high (75%) until button hover/focus (100%). Its existing opacity
-transition is retained. The experimental foreground-secondary API/style/story
-and shared colour-transition extension are retired by user direction; description
-does not copy Button.css or introduce another fill recipe. RoundIconButton no longer overrides xs
+transition is retained. No new RoundIconButton prop or copied SVG/paint recipe
+is introduced: Button accepts the custom resting NoteCard content while the
+same DOM action retains the existing round-arrow styling. The experimental
+secondary-foreground recipe remains retired. RoundIconButton no longer overrides xs
 icons to 12px: all its sizes use AppIcon's existing default. Disabled state keeps
 shared Button behavior.
 Default/white image appearances and brand Primary are unchanged. The action

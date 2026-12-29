@@ -128,7 +128,40 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Filled description restored and 72px trailing clearance published/source-reviewed; runtime review pending — 29 December 2026**.
+- Phase: **Resting task NoteCard presentation implemented/source-reviewed; publication pending — 29 December 2026**.
+  Starting clean local/fetched head e05702a613168abec3169cf88b49082706f46395.
+  User replaces the resting description icon button with the existing NoteCard
+  task variant. That shared miniature page owns its surface, shadow and checkbox;
+  render it directly at rest without another filled circle. Keep hasContent
+  gating, hover/keyboard arrow, one opening action/Tab stop, 20px action box,
+  24px slot minima and 72px content-to-slot clearance. No Core/body wiring.
+  Compose the existing Button with NoteCard/task at rest and AppIcon/arrowRight
+  on reveal, reusing RoundIconButton's existing shape/foreground CSS classes for
+  the arrow. Retain one Button DOM node through the swap; do not add shared
+  RoundIconButton props or duplicate its paint recipe. Shared component source/
+  styles and current live caller/Icons story are the design authority.
+  Implementation/source review: TaskBlockActions composes existing Button with
+  NoteCard/task and ghost rest paint, AppIcon/arrowRight and existing round
+  foreground classes on reveal. No new shared prop, copied SVG, fallback icon
+  or second button/Tab stop. NoteCard drawing/CSS and shared Button/RoundIconButton
+  files are unchanged; only NoteCard's stale Storybook-only comment is corrected.
+  Read NoteCard source/styles and Icons story usage, AppIcon/defaults,
+  Button/RoundIconButton and TaskBlockActions/adapter composition, existing
+  NodeView slot owners, App.css registration and relevant architecture rules.
+  NoteCard owns its 17:20 aspect ratio and default 20px height; arrow stays16px.
+  Existing Task and Comparison stories now assert the actual note-card output;
+  pointer contracts cover card-to-arrow and return in both themes, existing
+  geometry/paint and one retained action. All are UNRUN. Permanent UX,
+  architecture, development and checkpoint docs agree with the new visual.
+  `git diff --check` is clean. No schema, PM/plugin/selection/history, Core/
+  persistence, native, dependency or import-boundary direction change. Hover/
+  keyboard adapter, body flag, 72px clearance and 24px minima remain unchanged.
+  No tests, Storybook play/build, app build, lint, typecheck, boundary, browser
+  or native checks ran; actual paint/focus/caret acceptance remains pending.
+  Next: publish the exact ten reviewed paths using expected-parent non-forced
+  update, then fetch/read back. No merge is authorised.
+
+- Previous checkpoint: **Filled description restored and 72px trailing clearance published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting clean local/fetched head ec3bfbd0c1b2284e65195cdf0db7c637946ea953.
   User explicitly reverses the secondary-foreground description treatment:
   description should reuse existing normal filled Button styling; arrow keeps
