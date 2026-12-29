@@ -128,16 +128,22 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Comparison story published; 4px block radius implemented/source-reviewed, publishing — 29 December 2026**.
+- Phase: **Comparison story and 4px block radius published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting baseline `b6200ceca6b5290e0d631d6875818f9ecd7dea33` matches
   fetched origin and the worktree is clean. User asks how selection is painted
   and requests one additional story showing exactly these two block types in
   one mixed document, not a catalogue of all states. Standing push/no-tests
   direction remains in effect. No selection architecture or production styling change.
+  Later radius steering changes only the existing shared block/selection radius.
+  Current source `4dab1e3a3b069c5bc64159806955d84cfe87134b`, tree
+  `3424a139fadfe1ff2417dac2059955913d1525ca`, preserves comparison `b7a6622b`.
+  Source publication/readback succeeded and the tree was clean. Next: await
+  component review or the user's next instruction; no due-date/Core wiring or
+  selection redesign. Final handoff is ledger-only; runtime checks remain UNRUN.
   New baseline `0be34c24d090a21715593f242b697a63ab5f6471`; fetched origin matches,
   working tree clean before this slice. User authorises implementation, catalogue
   updates and push, with no tests/builds. No Core progress/content wiring.
-  Latest source `bacd22beb9ba770ad9059498958aee5d84ea7e16`, tree
+  Previous task-presentation source `bacd22beb9ba770ad9059498958aee5d84ea7e16`, tree
   `d4040b84bccc9aba1b3f2186bded910de75fcb07`, parent `0be34c24`.
   Exact 21-path/tree comparison, expected-head non-forced publication and clean
   fetch/fast-forward succeeded. No tests/builds or runtime checks ran.
@@ -874,3 +880,20 @@ plugin, styles and actual Storybook caller before adapting them.
 - Publish this reviewed nine-path slice from b7a6622b with [skip ci] and an
   expected-head non-forced update. Final ledger-only handoff follows source
   readback; then await review or next instruction. Native appearance unverified.
+
+### Comparison/radius final handoff
+
+- Published radius correction `4dab1e3a3b069c5bc64159806955d84cfe87134b`
+  from comparison `b7a6622b` with [skip ci] on work/structured-ui-shell. Connected
+  GitHub created the exact staged tree `3424a139fadfe1ff2417dac2059955913d1525ca`;
+  comparison confirmed exactly nine reviewed paths, one ahead/zero behind.
+  Expected-head non-forced ref update and trusted-CA fetch/local fast-forward
+  succeeded. Local/origin source SHA/tree match; working tree was clean.
+- One comparison story and the requested 4px block/selection radius are complete
+  at implementation/source-review scope. This final follow-up changes only the
+  ledger and also uses [skip ci]. No tests/builds/typecheck/lint/boundaries/browser
+  or native checks ran; story assertions remain UNRUN. No visual/input/native,
+  accessibility or saved-data acceptance is inferred from publication.
+- Next: user can review Editor/Blocks/Comparison (one Paragraph + one Task,
+  initially selected, sample 1/2 progress). Await review or next instruction.
+  No new selection layer, due dates, Core counts/content or other state variants.
