@@ -210,12 +210,17 @@ with filled, empty, completed, task-page, wrapped, indented, selected, busy,
 loading, retry, inactive and read-only samples. CompletionProgress,
 CompletionNotStarted and CompletionFinished show sample counts through the
 existing Progress; WithoutDetails/Geometry show no metadata gap and a 30px row.
-OpenWithoutContent and OpenWithContent show the 24px foreground circular task-page
-button with existing arrowRight and paragraph-lines glyphs at 16px. Its reusable
-RoundIconButton foreground appearance uses foreground-primary fill,
-surface-primary inverse glyph and opacity-high (75%) at rest, 100% on hover/focus.
+OpenWithoutContent and OpenWithContent show the xs (20px/12px glyph) task action.
+At rest only a task with hasContent shows its normal filled description button;
+hover anywhere on the row replaces that with the foreground arrow. Without
+content the resting action is transparent/non-pointer-interactive, with its
+20px box and 24px-minimum slot reserved. One RoundIconButton retains the same
+DOM/Tab stop through swaps. Keyboard focus reveals its arrow through shared
+input modality. Foreground appearance uses foreground-primary fill,
+surface-primary inverse glyph and opacity-high (75%), 100% on button hover/focus.
 Components/Button/ForegroundRoundIcon covers both glyphs and disabled state;
-the existing pointer spec covers actual hover/focus paint in both themes (UNRUN).
+the existing pointer spec covers actual hover/focus paint and both task content
+states, reserved slot geometry and unchanged text position in both themes (UNRUN).
 The Boolean hasContent story control
 changes presentation only, never the task document or accepted state.
 Completion/conversion callbacks
@@ -238,7 +243,8 @@ space-4 and radius-xs; outer padding derives from (minimum height - slot size)/2
 The leading slot is 24px square; trailing has the same minimum dimensions and
 grows for additional controls. Children stay centred; the row stays aligned to
 its first line. There is no extra content/slot gap. Checkbox targets remain
-20px; trailing round buttons now fill the 24px slot.
+20px; trailing actions are also 20px, centred inside a slot with both minimum
+dimensions explicitly 24px. Retry retains intrinsic label width at xs height.
 Numbered-list alignment and list rendering
 are outside this slice. Selected blocks use
 that same radius-xs token, including both mixed-comparison blocks. Task uses the same

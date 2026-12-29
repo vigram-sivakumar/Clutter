@@ -153,14 +153,17 @@ Paragraph keeps semantic p/span markup with no empty leading/trailing/details
 containers. Task's non-editable details initially show caller-supplied completion
 progress using the existing filled Progress component; only catalogue examples
 supply values in this slice. No semantic subtasks or Core count wiring.
-The trailing task-page action uses the shared RoundIconButton at small (24px)
-with a 16px glyph and foreground appearance. Fill uses foreground-primary and
-the inverse glyph uses surface-primary. Reuse opacity-high (75%) at rest and
-full opacity on hover/keyboard focus, retaining the existing disabled state.
-Retry uses the same 24px height with intrinsic label width. The button's Boolean
-hasContent presentation prop selects arrowRight when
-false and the existing paragraph-lines description icon when true. Storybook
-shows both states; live body/content derivation is deferred, as are due dates.
+The trailing task-page action uses one shared RoundIconButton at xs (20px)
+with a 12px glyph. The slot retains at least 24px width AND height, with centred
+contents and reserved geometry even when the button is concealed. At rest,
+show the normal filled description icon only when Boolean hasContent is true;
+otherwise conceal the action. Hover anywhere on the task replaces description
+with the foreground arrow. Keyboard focus reveals the same arrow using shared
+input modality; preserve one action/Tab stop and its DOM during the swap.
+Foreground fill/glyph use foreground-primary/surface-primary and opacity-high
+(75%), becoming fully opaque on button hover/focus. Retry uses xs height with
+intrinsic label width. Storybook supplies both hasContent states; live body
+derivation remains deferred, as are due dates.
 Existing conversion/open/retry semantics remain with their established owners.
 Task completion uses the existing shared Checkbox, with its 20px interaction
 target and 16px glyph. Keep it separate from the external gutter handle.

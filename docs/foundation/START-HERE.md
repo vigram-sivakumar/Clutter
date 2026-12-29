@@ -279,9 +279,13 @@ before adding components or menu actions.
   after page conversion, even with body content; the body stays hidden and the
   trailing control opens the page. Existing title-only/read-only and converted
   structural exit guards remain. The obsolete title-link renderer is retired.
-  Trailing open controls now use the reusable foreground RoundIconButton at
-  24px with 16px glyphs, primary-foreground fill and inverse surface-primary
-  glyph, 75% opacity at rest and full opacity on hover/focus. Existing Checkbox
+  Trailing open controls use one xs RoundIconButton (20px/12px glyph) centred in
+  a minimum 24px by 24px slot. At rest only hasContent shows a normal filled
+  description; task-row hover replaces it with the foreground arrow. Keyboard
+  focus reveals the same arrow. Empty resting controls retain geometry while
+  transparent/non-pointer-interactive. Foreground arrow uses primary-foreground
+  fill and inverse surface-primary glyph, 75% opacity until button hover/focus.
+  One button retains its focus/Tab stop during icon changes. Existing Checkbox
   size and shared row geometry remain unchanged. These source changes and updated
   catalogue/integration/pointer contracts are not runtime-qualified.
   Counts/content detection are not

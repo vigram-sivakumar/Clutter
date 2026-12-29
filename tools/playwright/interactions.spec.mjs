@@ -2,6 +2,45 @@ import { test, expect } from '@playwright/test';
 import { openStory } from './storyHarness.mjs';
 
 for (const theme of ['light', 'dark']) {
+  for (const hasContent of [false, true]) {
+    test('task trailing action swaps on row hover without moving content · ' + theme + ' · content ' + hasContent, async ({ page }) => {
+      const story = hasContent ? 'editor-task--open-with-content' : 'editor-task--open-without-content';
+      expect(await openStory(page, story, { theme })).toEqual([]);
+      const block = page.locator('.task-block[data-block-id="preview-task"]');
+      const title = block.getByRole('textbox', { name: 'Task title' });
+      const button = block.getByRole('button', { name: 'Open task page' });
+      await page.locator('body').click({ position: { x: 1, y: 1 } });
+      await settled(page);
+      await expect(button).toHaveCSS('opacity', hasContent ? '1' : '0');
+      await expect(button).not.toHaveClass(/round-icon-button--foreground/);
+      await expect(button.locator('[data-icon="' + (hasContent ? 'description' : 'arrowRight') + '"]')).toHaveCount(1);
+      await expect(button).toHaveCSS('height', '20px');
+      await expect(button).toHaveCSS('width', '20px');
+      const trailing = block.locator('.task-block__trailing');
+      await expect(trailing).toHaveCSS('min-width', '24px');
+      await expect(trailing).toHaveCSS('min-height', '24px');
+      const before = await title.boundingBox();
+      await title.hover();
+      await expect(button).toHaveClass(/round-icon-button--foreground/);
+      await expect(button.locator('[data-icon="arrowRight"]')).toHaveCount(1);
+      await expect(button.locator('[data-icon="description"]')).toHaveCount(0);
+      await expect(button).toHaveCSS('opacity', '0.75');
+      expect(await title.boundingBox()).toEqual(before);
+      await button.hover();
+      await expect(button).toHaveCSS('opacity', '1');
+      await page.mouse.move(1, 1);
+      await expect(button).toHaveCSS('opacity', hasContent ? '1' : '0');
+      await expect(button.locator('[data-icon="' + (hasContent ? 'description' : 'arrowRight') + '"]')).toHaveCount(1);
+      expect(await title.boundingBox()).toEqual(before);
+      await title.focus();
+      await page.keyboard.press('Tab');
+      await expect(button).toBeFocused();
+      await expect(button).toHaveClass(/round-icon-button--foreground/);
+      await expect(button).toHaveCSS('opacity', '1');
+      expect(await block.getByRole('button', { name: 'Open task page' }).count()).toBe(1);
+    });
+  }
+
   test('editor Task shares the external gutter and keeps checkbox interaction separate in ' + theme, async ({ page }) => {
     expect(await openStory(page, 'editor-task--wrapped', { theme })).toEqual([]);
     const block = page.locator('.task-block[data-block-id="preview-task"]');

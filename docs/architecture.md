@@ -1519,16 +1519,22 @@ Accepted task state and completion intent retain their existing binding/Core pat
 
 The parallel UI-owned renderTaskControls adapter renders TaskBlockDetails and
 TaskBlockActions into the NodeView's details/trailing slots. It reuses Progress
-and the shared RoundIconButton at small (24px) with a 16px icon. Its reusable
-foreground appearance uses foreground-primary fill and surface-primary inverse
-glyph, opacity-high (75%) at rest and 100% on hover, keyboard focus, active or
-expanded states. Disabled controls retain Button's disabled opacity. This is
-inverse paint, not a transparent SVG cutout. Existing default and white image
-appearances stay unchanged, as does Button's brand-coloured Primary variant.
-The task Retry control uses small (24px height) with intrinsic label width.
-TaskBlockActions has a Boolean hasContent presentation prop: false uses
-arrowRight, true uses the existing paragraph-lines description icon. It does not
-derive body content. The action invokes the same existing conversion/open
+and one shared RoundIconButton at xs (20px) with a 12px icon, centred within the
+unchanged 24px minimum width/height trailing slot. At pointer rest, hasContent
+shows the paragraph-lines description with normal filled appearance; without
+content the action is concealed but its geometry is reserved. Hover anywhere
+on the task row replaces description with arrowRight in foreground appearance.
+Keyboard focus uses the existing input-modality owner to reveal the same arrow.
+There is one button and one Tab stop; changing icon/appearance retains its DOM
+and focus. The UI adapter observes native pointer/focus/key events on its owning
+row, renders only controls and removes those listeners on disposal. Concealed
+empty actions are transparent and non-pointer-interactive, keyboard reachable.
+Retry uses xs height with intrinsic label width. hasContent remains a Boolean
+presentation input; this slice does not derive body content. Foreground fill
+uses foreground-primary and inverse glyph surface-primary, opacity-high (75%)
+until button hover/focus (100%). Disabled state keeps shared Button behavior.
+Default/white image appearances and brand Primary are unchanged. The action
+invokes the same existing conversion/open
 callbacks; retry remains with the existing binding. No new Core operation.
 Progress counts and hasContent are explicitly caller-supplied presentation:
 Storybook supplies synthetic examples, while current live composition supplies

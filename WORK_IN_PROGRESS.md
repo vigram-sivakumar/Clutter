@@ -128,7 +128,45 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Inline task-page editing and foreground trailing controls published/source-reviewed; runtime review pending — 29 December 2026**.
+- Phase: **Task trailing hover/rest behaviour implemented/source-reviewed; publication pending — 29 December 2026**.
+  Starting local/fetched head fb3114800b6ecf146b1a1d8c9c3fa6da6deabfd3,
+  clean before this slice. User revises controls to Xsmall (20px/12px glyph):
+  hover anywhere on a task shows the foreground arrow; at rest show a normal
+  filled description only when caller-supplied hasContent is true. Never show
+  both. Keep trailing minimum width AND height at 24px; centre the button and
+  reserve the slot while concealed. Existing component-only hasContent scope
+  remains: do not add Core/body discovery wiring in this presentation slice.
+  Reuse one RoundIconButton, changing its existing icon/appearance props through
+  UI-owned renderTaskControls. Native pointer/focus events observe the owning
+  task row; no mirrored document or PM selection/gesture changes. Keyboard
+  focus also reveals the arrow, through existing input-modality tracking. One
+  action/Tab stop retains focus while the icon switches. Resting empty actions
+  are transparent/non-pointer-interactive, but keyboard reachable. No timers.
+  Implementation/source review: TaskBlockActions reuses one xs RoundIconButton;
+  reveal chooses arrow/foreground and rest chooses description/default only
+  when hasContent. Retry height also returns to xs. renderTaskControls owns
+  row-local native pointer/focus/key observation and uses existing
+  getLastInputModality; listener removal and root disposal share its existing
+  destroy path. No custom focus movement, selection or gesture handler.
+  Feature-owned TaskBlockActions.css conceals only the empty resting action;
+  App.css imports it for live and catalogue. Editor.css already reserves both
+  24px slot minima and is unchanged; Geometry now explicitly asserts them.
+  Source/usage read: TaskBlockActions, renderTaskControls, Button and
+  RoundIconButton/CSS, existing node-view slots, shared inputModality and its
+  SelectableLeading/Entry consumers, App.css and story/pointer callers. No
+  schema, Core, persistence, task title/body binding, PM/plugin, native or
+  dependency changes. Shared button styles/tokens remain unchanged.
+  Updated existing Storybook contracts for 20px/rest appearance and keyboard
+  activation; pointer contracts cover both content flags/themes, full-row hover,
+  button hover, leave, keyboard focus, one action and unchanged title geometry.
+  Those contracts are UNRUN. Permanent presentation/UX/development/checkpoint
+  docs now record the revised rule. `git diff --check` is clean. No tests,
+  Storybook play/build, app build, lint, typecheck, boundaries, browser or native
+  execution. Native hover/focus/caret and live body detection remain unqualified.
+  Next: stage the exact eleven intended paths, compare the candidate tree and
+  publish with expected-parent/non-forced ref update, then fetch/read back.
+
+- Previous checkpoint: **Inline task-page editing and foreground trailing controls published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting local/fetched head `53c317d8faa1cfead6fe7469cbc377d5a76f2ff8`,
   worktree clean. User approves retaining inline title editing after task-page
   conversion, with the trailing action opening the page and the task body hidden
