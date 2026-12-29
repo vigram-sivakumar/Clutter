@@ -13,7 +13,8 @@ Permanent authorities remain the existing architecture, product and UX documents
   text/calendar glyphs, equal visible end padding and a square icon-only control.
 - Git: work/structured-ui-shell, clean local/origin starting
   `c904974bd5a635c305857e59c60b24c1d480378f`; fetched latest before editing.
-- Phase: implemented and source-reviewed; publication pending. Existing xs Button size is 20px, sufficient for a 12px
+- Phase: published and source-reviewed; runtime/visual acceptance pending.
+  Existing xs Button size is 20px, sufficient for a 12px
   slot plus 4px each side. No new Button/RoundIconButton size API is necessary.
 - Owners read: TaskBlockDetails/renderTaskControls and the PM NodeView details
   slot; actual editor sample/Storybook host; Progress, Button, AppIcon, Overlay
@@ -56,8 +57,16 @@ Permanent authorities remain the existing architecture, product and UX documents
   git diff --check and staged git diff --cached --check have no whitespace
   diagnostics across the nineteen-path candidate. Runtime/native qualification
   remains pending; this implementation does not claim a visual pass.
-- Next: stage/review the exact candidate and publish with [skip ci], expected-head
-  non-forced update, then fetch/read back and record the source checkpoint.
+- Published source `fcb18a8fac6253963cd9452422862e24fe7eed0b` from c904974b
+  with [skip ci]. Remote tree exactly matches staged
+  `4465ea3c3df360f66a7a056b64274ca047ada18e`; comparison confirmed nineteen
+  reviewed paths, one ahead/zero behind. Expected-head non-forced branch update,
+  trusted-CA fetch and local fast-forward succeeded. Local/origin source SHA/tree
+  match and the worktree was clean. This follow-up changes only this ledger.
+- Next: review Editor/Task/CompletionProgress, ScheduleDate, ScheduleWithTime,
+  RepeatingSchedule and Components/Schedule pill in the user's catalogue. The
+  requested component slice is delivered; no Core wiring or executable checks
+  have been added to the authorised scope. All authored contracts remain UNRUN.
 
 ## Scheduling picker final-design cleanup — 29 December 2026
 
