@@ -257,9 +257,13 @@ before adding components or menu actions.
   selecting both real block surfaces, with sample Task progress. It is a single
   composition, not another state matrix; its play assertions remain UNRUN.
 
-- Paragraph/Task presentation now uses the approved token-based 32px minimum
-  row, 4px padding, 24px content band and 4px radius (radius-xs, including block
-  selection, per 29 December correction). Task mounts the real shared
+- Paragraph/Task presentation now uses the approved global editor-block aliases:
+  30px minimum row (height-lg), derived equal 3px outer padding, 24px content
+  band and leading/trailing slots, 4px horizontal content-column inset,
+  zero extra content/slot gap and 4px radius (radius-xs, including selection).
+  Controls stay centred inside their slots; numbered-list alignment and
+  unrefined list rendering remain unchanged. The superseded Storybook optical
+  padding override is removed. Task mounts the real shared
   Checkbox through UI composition. Selection tint and marquee paint align with
   collections while PM retains selection/history. The user-approved 29 December
   trial now uses fixed 24px Paragraph/Task line height with zero internal vertical

@@ -85,10 +85,10 @@
    block, not selection-only overhangs or margins. Larger content grows naturally. */
 .ProseMirror :is(p[data-indent], .task-block) {
   box-sizing: border-box;
-  min-height: var(--height-xl);
-  padding: var(--space-4);
+  min-height: var(--editor-block-min-height);
+  padding: var(--editor-block-padding);
   margin-block: 0;
-  border-radius: var(--radius-xs);
+  border-radius: var(--editor-block-radius);
 }
 
 /* User-approved fixed line-height trial for Paragraph, inline Task h1 and link.
@@ -113,6 +113,7 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  padding-inline: var(--editor-block-text-inset);
   gap: var(--space-4);
 }
 .ProseMirror .editor-block__details {
@@ -253,7 +254,7 @@
 .ProseMirror .task-block {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-8);
+  gap: var(--space-0);
 }
 .task-block [hidden] {
   display: none;
@@ -264,11 +265,12 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  min-height: var(--space-24);
+  min-width: var(--editor-block-slot-size);
+  min-height: var(--editor-block-slot-size);
   gap: var(--space-4);
 }
 .editor-block__leading {
-  width: var(--space-20);
+  width: var(--editor-block-slot-size);
 }
 .editor-content .task-block .inline-task-editor {
   min-height: 0;

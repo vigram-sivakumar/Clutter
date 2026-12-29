@@ -197,11 +197,9 @@ selected through the existing block-selection API; the selected control removes
 that initial selection for comparison. Width and the shared light/dark toolbar
 are available. This comparison adds a preview-only space-8 (8px) gap between
 the two top-level body blocks; production editor spacing is unchanged.
-The Optical padding control starts on and previews 4px vertical / 8px horizontal
-outer padding using a story-only class. Turning it off restores the current
-4px padding on every side. It updates the frame class without recreating the
-editor; fonts, line height, actual components and sample state stay the same.
-This is a proposal for review, not a production block-padding change.
+The comparison now renders the approved production 30px block structure.
+The superseded Optical padding control and its story-only override are removed;
+the same production tokens/CSS now supply geometry in the app and every story.
 Selection paints the real outer block surface, so the Task's
 leading checkbox, content/details and trailing action share one selected region.
 This story uses the same EditorStage, schema, NodeView and production controls;
@@ -211,7 +209,7 @@ Task uses the production task NodeView and a real nested task-title replica,
 with filled, empty, completed, page-link, wrapped, indented, selected, busy,
 loading, retry, inactive and read-only samples. CompletionProgress,
 CompletionNotStarted and CompletionFinished show sample counts through the
-existing Progress; WithoutDetails/Geometry show no metadata gap and a 32px row.
+existing Progress; WithoutDetails/Geometry show no metadata gap and a 30px row.
 OpenWithoutContent and OpenWithContent show the filled circular task-page button
 with arrowRight and paragraph-lines icons. The Boolean hasContent story control
 changes presentation only, never the task document or accepted state.
@@ -223,8 +221,15 @@ view removal until disposal; it does not recreate content on ordinary edits.
 New task creation, saved title settlement, recurrence, conflict and navigation
 flows must still be verified through the existing app/Core/CLI/MCP paths.
 
-Paragraph and Task's Geometry stories exercise the approved 32px minimum row,
-4px equal padding, 4px radius and 24px content/slot band. Selected blocks use
+Paragraph and Task's Geometry stories exercise the approved 30px minimum row,
+equal 3px outer padding, 4px horizontal content-column inset, 4px radius and
+24px text line/slot band. Global editor-block roles alias height-lg, space-24,
+space-4 and radius-xs; outer padding derives from (minimum height - slot size)/2.
+The leading slot is 24px square; trailing has the same minimum dimensions and
+grows for additional controls. Children stay centred; the row stays aligned to
+its first line. There is no extra content/slot gap. Existing 20px Checkbox and
+round-button targets are unchanged. Numbered-list alignment and list rendering
+are outside this slice. Selected blocks use
 that same radius-xs token, including both mixed-comparison blocks. Task uses the same
 shared Checkbox adapter as the app. The approved 29 December trial sets actual
 Paragraph/Task title/page-link line height to lh-page-body (24px), with zero

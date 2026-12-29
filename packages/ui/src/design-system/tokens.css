@@ -134,6 +134,15 @@
   /* Editor indentation */
   --editor-indent: 28px;
 
+  /* Shared Paragraph/Task frame. Padding follows the minimum row and slot band. */
+  --editor-block-min-height: var(--height-lg);
+  --editor-block-slot-size: var(--space-24);
+  --editor-block-padding: calc(
+    (var(--editor-block-min-height) - var(--editor-block-slot-size)) / 2
+  );
+  --editor-block-text-inset: var(--space-4);
+  --editor-block-radius: var(--radius-xs);
+
   /* Text decoration */
   --text-underline-offset: 20%;
   --text-underline-thickness: 0.05em;

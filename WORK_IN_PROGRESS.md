@@ -123,12 +123,54 @@ Permanent authorities remain the existing architecture, product and UX documents
   `dc3ffd0b42f921d492d9c040ff5b5532b75d407c`. The expected-head update refused;
   fetched and fast-forwarded that disjoint change without overwriting staged work.
   Paragraph publication preserved that head; do not restore the earlier parent.
-- Current user scope: apply approved 32px Paragraph/Task geometry, collection
+- Current user scope: apply approved 30px Paragraph/Task geometry, collection
   selection/marquee styling and the existing shared Checkbox to the editor and
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Exact-component optical-padding Storybook preview published/source-reviewed; user review pending — 29 December 2026**.
+- Phase: **Approved 30px block structure implemented/source-reviewed; publication pending — 29 December 2026**.
+  Starting local/fetched head `d129b1c3ed70d589e0d4cb0f6801c94d11a8cc2e`,
+  clean before this slice. User accepts the chat's 30px proposal and explicitly
+  authorises applying padding/height/radius/slot sizing and pushing. Keep slot
+  children centred; leave numbered-list alignment and unrefined list rendering
+  unchanged. No tests/builds/typecheck/lint/boundaries/runtime checks will run.
+  Approved structure: height-lg (30px) minimum, 24px content line and slots,
+  equal outer padding derived as (30 - 24) / 2 (3px), radius-xs (4px),
+  4px horizontal content-column inset and no extra content/slot gap. Controls
+  keep their existing 20px targets and 16px/12px glyphs. Slots stay top-aligned
+  with the first line; children are centred within their slots.
+  Impact/owners: global editor-block aliases in UI tokens; Paragraph/schema and
+  Task/NodeView consume the shared editor CSS without new DOM or attributes;
+  existing Storybook Geometry/Comparison contracts and permanent geometry docs
+  must agree. Remove the superseded preview-only Optical padding override.
+  Preserve PM/Yjs selection/history, Checkbox internals, task details/Core,
+  lists, native/sidebar work, dependency and package boundaries.
+  Implementation: five global editor-block aliases reuse existing height-lg,
+  space-24/space-4/radius-xs and derive outer padding; the existing Editor.css
+  consumes them for both real block types. The shared content column supplies
+  its horizontal inset, slots centre children and trailing can grow for retry.
+  Removed the obsolete Optical padding Storybook control/class override; retained
+  the Comparison-only 8px sibling gap. Updated existing Geometry and pointer
+  assertions for the deliberate 30px/3px/24px/inset change; all are UNRUN.
+  Permanent architecture, Stage 3 UX, development and START-HERE now agree.
+  Source review: existing schema content hole, Task NodeView and block-handle
+  first-line positioning remain unchanged; App.css imports production tokens
+  and the editor stylesheet for both live UI and Storybook. Pinned PM CSS has
+  no row geometry API to replace: this is application presentation only, with
+  no custom PM interaction, schema, model, selection, history or Core changes.
+  Checkbox/round button dimensions and internals stay unchanged. Reviewed final
+  CSS and story callers; no alternate block renderer, list-marker change,
+  native code, dependency/import or write-path change. No boundary or runtime
+  acceptance is claimed from this review. Previous native caret risks remain.
+  Verification: `git diff --check` passes after removing the obsolete override's
+  trailing blank line. Exact source diff reviewed across the twelve intended
+  paths. `git diff --exit-code` confirms schema, Task NodeView, gutter positioning,
+  Checkbox/button sources and theme.css are unchanged. No tests, Storybook play,
+  app/Storybook builds, lint, typecheck, boundaries, browser or native checks ran.
+  Next: publish the reviewed tree with a non-forced expected HEAD update and
+  read back the published tree. User/native review remains pending.
+
+- Previous checkpoint: **Exact-component optical-padding Storybook preview published/source-reviewed — 29 December 2026**.
   New baseline 98b65760 matches the clean checkout and published branch before
   this slice. User requests an example matching the actual blocks to review
   proposed 4px vertical / 8px horizontal padding. This authorises a preview,

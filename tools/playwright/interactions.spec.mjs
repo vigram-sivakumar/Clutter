@@ -30,11 +30,11 @@ for (const theme of ['light', 'dark']) {
         centre: leading.top + leading.height / 2, handleCentre: handle.top + handle.height / 2,
         textCentre: text.top + text.height / 2 };
     });
-    expect(geometry.height).toBeGreaterThan(32);
-    expect(geometry.leadingWidth).toBeCloseTo(20, 1);
+    expect(geometry.height).toBeGreaterThan(30);
+    expect(geometry.leadingWidth).toBeCloseTo(24, 1);
     expect(geometry.leadingHeight).toBeCloseTo(24, 1);
-    expect(geometry.leadingGap).toBeCloseTo(8, 1);
-    expect(geometry.trailingGap).toBeCloseTo(8, 1);
+    expect(geometry.leadingGap).toBeCloseTo(4, 1);
+    expect(geometry.trailingGap).toBeCloseTo(4, 1);
     expect(geometry.handleCentre).toBeCloseTo(geometry.centre, 1);
     // Font range bounds may round differently from the 24px control band.
     expect(Math.abs(geometry.textCentre - geometry.centre)).toBeLessThanOrEqual(1.5);

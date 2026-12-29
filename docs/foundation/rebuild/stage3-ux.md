@@ -124,17 +124,24 @@ the real editor in isolated fixtures. Themes, width, selection, read-only and
 type-specific states must be reviewable without changing their product owners.
 See [block presentation and catalogue](../../architecture.md#shared-editor-block-presentation-and-catalogue).
 
-Approved block geometry (28 December 2026): Paragraph and Task have a 32px
-minimum row, equal 4px padding and 4px radius (radius-xs, corrected by user on
-29 December 2026, including block selection). Their first-line content band is
-24px. User-approved trial on 29 December 2026 sets Paragraph/Task text line
+Approved block geometry (29 December 2026): Paragraph and Task have a 30px
+minimum row (height-lg), equal 3px outer padding derived from the 30px row and
+24px slots, and 4px radius (radius-xs, including block selection). Global
+editor-block aliases own this geometry. The content column has a 4px inset on
+both horizontal sides, with no additional gap to adjacent slots. The Paragraph
+text edge and the Task checkbox's visible square start 7px inside their frames;
+font side bearings remain font-dependent. This replaces the earlier 32px/4px
+frame and preview-only 4px/8px proposal. Their first-line content band is 24px.
+User-approved trial on 29 December 2026 sets Paragraph/Task text line
 height to 24px (lh-page-body) and removes internal vertical compensation;
-outer padding stays 4px and wrapped content grows at that fixed line spacing.
+wrapped content grows at that fixed line spacing.
 The prior natural-line-height WebKit treatment remains for other headings/lists;
 native wrapped-caret behaviour for this trial is not yet qualified.
-Leading controls occupy 20px by 24px; trailing width
-fits its contents at 24px minimum height. Content/slot gaps are 8px and internal
-slot gaps are 4px. Empty trailing slots take no room. Reuse existing tokens.
+Leading slots are 24px square; trailing slots have 24px minimum width/height
+and grow for multiple controls. Children remain centred in both slots, while
+the slots align with the first text line. Internal slot gaps are 4px. Empty
+trailing slots take no room. Numbered-list alignment and current list rendering
+are unchanged in this slice; no list alignment experiment is authorised.
 The actual Paragraph text, inline Task title and task page-link share the text-band
 presentation. The inline mount host must not add another vertical-padding layer.
 The inline Task shows its title and presentation controls/details; its body is hidden here and

@@ -1460,14 +1460,19 @@ Semantic text markup and rich NodeViews need not have identical internal DOM;
 do not introduce a universal React editable block or a saved wrapper node.
 ProseMirror/Yjs retains editable content, selection and context history.
 
-Paragraph/Task layout uses existing height-xl/space-4/radius-xs tokens for a
-32px minimum row with equal 4px padding and 4px corners (user correction,
-29 December 2026). Body-block selection uses the same radius-xs. A shared
+Paragraph/Task layout uses the global editor-block roles in UI tokens.css:
+minimum height aliases height-lg (30px), slot size aliases space-24, padding is
+derived as (minimum height - slot size) / 2 (3px equally on every side),
+text inset aliases space-4 and radius aliases radius-xs (4px). This is the
+user-approved 29 December 2026 structure, superseding the 32px/4px frame and
+the preview-only optical-padding alternative. Body-block selection retains
+the same radius-xs. A shared
 editor-block__content column holds text followed by optional details, beside
 leading/trailing slots when present. Paragraph uses semantic spans through the
 public toDOM content hole; Task uses a div around its existing title view/link
 and optional non-editable editor-block__details slot. Empty details take no space;
-the content column has a space-4 gap and details use text-ui-caption/lh-ui-caption
+the content column has a space-4 horizontal inset on both sides and a space-4
+gap above details. Details use text-ui-caption/lh-ui-caption
 (12px text). No empty slot wrappers are required for Paragraph. The actual
 editor-block__text band has a 24px minimum and, in the user-approved trial of
 29 December 2026, fixed lh-page-body line height (24px) with zero internal
@@ -1477,9 +1482,16 @@ Native wrapped-caret behaviour is not yet qualified for this trial.
 No node type, stored attribute,
 codec/root schema or history representation changes. A view-only decoration
 gives the actual inline Task h1 the same text-band class as Paragraph and the
-task page-link, alongside 20px by 24px leading and
-auto-width trailing slots. Gaps are space-8 between content/slots and space-4
-inside slots. Gutter positioning reads those rendered first-line bands.
+task page-link, alongside a 24px square leading slot and a trailing slot with
+24px minimum width/height (it grows for multiple controls). Both centre their
+children. Keep the row aligned to its first line; wrapping/details grow downward.
+There is no extra content/slot gap: the text column's horizontal inset supplies
+clearance. Internal slot gaps remain space-4. The unchanged 20px Checkbox target
+centres its 16px glyph inside the 24px slot, so its visible first-line inset is
+7px, matching the Paragraph text column's edge before font side bearings.
+Do not infer identical optical bounds for every glyph. Numbered-list alignment,
+bullet/list markup and unrefined heading/list treatment remain unchanged.
+Gutter positioning reads the same rendered first-line bands.
 
 Inline task views use public EditorView {mount: target}: the existing title slot
 is the ProseMirror root, not a host around another editor div. The slot owns no
