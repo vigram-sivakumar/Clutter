@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Default icon sizing and consistent inverse task controls implemented/source-reviewed; publication pending — 29 December 2026**.
+- Phase: **Default icon sizing and consistent inverse task controls published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting clean local/fetched head 13b3972d9e3b1cda514e00f310fc6e0915d966f1.
   User requests the default icon size instead of the xs-specific 12px override.
   Use AppIcon's existing 16px default in RoundIconButton, preserving button size;
@@ -161,8 +161,17 @@ Permanent authorities remain the existing architecture, product and UX documents
   empty action. All are UNRUN. Permanent presentation/UX/checkpoint docs agree.
   `git diff --check` is clean; no tests, play/build, typecheck, lint, boundaries,
   browser or native checks ran. Native size/transition acceptance remains pending.
-  Next: publish the exact reviewed twelve-path candidate with expected-parent,
-  non-forced branch update, then fetch/read back. No merge is authorised.
+  Publication: source `2a480ea1adf48ce41dccf4270f5d6f2642891f5f`, tree
+  `df669ffce308b07f4884abf23625a66ec98ad5bd`, parent 13b3972d. Connected
+  GitHub creation matched the staged tree, with compare one ahead/zero behind
+  and exactly twelve paths. Expected-parent non-forced update succeeded;
+  trusted-CA fetch/local fast-forward read back matching HEAD/origin/tree and
+  a clean worktree. Commit uses [skip ci]. Final handoff is ledger-only; no
+  automated or native size/transition acceptance is implied.
+  Next: await user review or next scoped instruction. Both task stories and
+  Button/RoundIcon/ForegroundRoundIcon show the revised defaults/appearances.
+  Live body flags remain deferred; the previous title/caret/runtime limitations
+  retain their recorded scope. No merge or new manual campaign is authorised.
 
 - Previous checkpoint: **Task trailing hover/rest behaviour published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting local/fetched head fb3114800b6ecf146b1a1d8c9c3fa6da6deabfd3,
