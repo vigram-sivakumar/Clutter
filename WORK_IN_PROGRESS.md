@@ -128,11 +128,15 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Exact-component optical-padding Storybook preview implemented/source-reviewed; publishing — 29 December 2026**.
+- Phase: **Exact-component optical-padding Storybook preview published/source-reviewed; user review pending — 29 December 2026**.
   New baseline 98b65760 matches the clean checkout and published branch before
   this slice. User requests an example matching the actual blocks to review
   proposed 4px vertical / 8px horizontal padding. This authorises a preview,
   not a production padding change. Standing no-tests/push direction applies.
+  Current source `3da052f43921cf5961dc1ad7973a03a2c2c1d805`, tree
+  `038008a44b8de4d8c22ae200dc9ab9ecdc54f5e8`, published/read back cleanly.
+  Next: review Optical padding in the existing Comparison story or await next
+  instruction. This final handoff is ledger-only; no screenshot was produced.
   Starting baseline 772e6019 matches fetched origin and clean worktree. User
   approves trying fixed 24px line height after discussing the source-recorded
   WebKit wrapped-caret workaround. This authorises superseding that treatment
@@ -1182,3 +1186,20 @@ plugin, styles and actual Storybook caller before adapting them.
   establish visual correctness. No inline screenshot/export is being delivered.
 - Next: publish exact four-path candidate from 98b65760 with [skip ci] and
   expected-head non-forced update; fetch/readback and final ledger handoff.
+
+### Optical-padding example publication and handoff
+
+- Published `3da052f43921cf5961dc1ad7973a03a2c2c1d805` from 98b65760
+  on work/structured-ui-shell with [skip ci]. Connected GitHub created the exact
+  staged tree `038008a44b8de4d8c22ae200dc9ab9ecdc54f5e8`; comparison confirmed
+  exactly four reviewed paths and one ahead/zero behind. Expected-head non-forced
+  update, trusted-CA fetch and local fast-forward succeeded; local/origin source
+  SHA/tree matched and the working tree was clean.
+- The source-reviewed exact-component example is delivered in the existing
+  Editor/Blocks/Comparison. Optical padding starts on (4px block / 8px inline);
+  off restores current product padding. Shared app/editor styles remain unchanged.
+- No screenshot or standalone finished visual was captured. Temporary preview
+  rendering/packaging attempts failed as recorded above; they were not tests or
+  app/native acceptance. No test runner, Storybook play or application build ran.
+  This final follow-up changes only the ledger. Await user review/next instruction;
+  no global padding adoption, due-date or Core wiring is implied.
