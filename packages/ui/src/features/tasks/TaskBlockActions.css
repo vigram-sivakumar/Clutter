@@ -1,3 +1,9 @@
+/* Swap cleanly between the resting description button and the revealed arrow
+   without Button's 160ms background-color/color transition blending them. */
+.button.task-open {
+  transition: none;
+}
+
 /* Reserve the same action box and one keyboard target when the empty task rests. */
 .button.task-open--concealed {
   opacity: 0;
