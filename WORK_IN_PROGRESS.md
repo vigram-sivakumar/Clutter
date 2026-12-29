@@ -13,7 +13,8 @@ Permanent authorities remain the existing architecture, product and UX documents
 - Git: work/structured-ui-shell; clean starting HEAD/origin
   `52f6756b1cf6759044f2824a16cfc81ff92993ad`. Fetched and fast-forwarded
   concurrent task-action swap correction from 745bc57b; preserve both task files.
-- Phase: implemented and source-reviewed; publication pending. Existing Calendar/DailyNoteNavControls, Input/Search,
+- Phase: published and source-reviewed; runtime/visual acceptance pending.
+  Existing Calendar/DailyNoteNavControls, Input/Search,
   Entry, Button/RoundIconButton, Menu/MenuItem/useMenuKeyboard/menuContext,
   Overlay/OverlayBackContext, PickerList and date helpers read with callers.
   Existing useMenuKeyboard input adapter owns suggestion navigation (same direct
@@ -46,8 +47,16 @@ Permanent authorities remain the existing architecture, product and UX documents
   twelve-path candidate. Source review includes dependency direction, imports,
   App.css delivery, native field constraints, menu/back/focus ownership, isolated
   sample state and preserved concurrent files. No executable check ran.
-  No visual/runtime acceptance claim. Next: publish the exact reviewed candidate
-  with [skip ci] and expected-head/non-forced branch update; fetch/read back.
+  No visual/runtime acceptance claim.
+- Published source `415d255de4790845b552a76e307e506596de044e` from 52f6756b
+  with [skip ci]. GitHub created the exact staged tree
+  `aa2b3cdaf2f2b0f772ae4e8cb4e636d1ad957112`; comparison confirmed exactly
+  twelve reviewed paths, one ahead/zero behind. Expected-head non-forced update,
+  trusted-CA fetch and local fast-forward succeeded. Local/origin source SHA/tree
+  match and the worktree was clean. This follow-up changes only this ledger.
+- Next: user review in Components/Schedule picker/Playground (and InPopover),
+  then refine the component appearance/experience. No further task wiring or
+  verification run is authorised by this preview; all checks remain UNRUN.
 
 ## Traffic-light entrance hand-off — 28 December 2026 (IST)
 
