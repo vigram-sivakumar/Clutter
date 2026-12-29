@@ -13,7 +13,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   all schedule fields. Enter is optional. Keep complete custom times supported.
 - Git: work/structured-ui-shell, clean local/origin starting af10c5e975cafb3d8318bf36215b9848682a2625;
   latest fetch found no concurrent commits. Prior schedule-pill scope retained.
-- Phase: implemented and source-reviewed; publication pending.
+- Phase: published and source-reviewed; runtime/visual qualification pending.
   Read current ScheduleTimeMenu and SchedulePicker caller,
   Input, Menu/MenuItem/MenuGroupTitle, RoundIconButton and live usages; public
   selected/preferred-active props, native validity and shared keyboard guard.
@@ -47,8 +47,15 @@ Permanent authorities remain the existing architecture, product and UX documents
   git diff --check and staged git diff --cached --check have no diagnostics on
   the nine-path candidate. Fresh origin fetch still matches af10c5e9. No runtime,
   focus/caret or visual pass is claimed.
-- Next: stage/review the exact candidate and publish with [skip ci] and an
-  expected-head/non-forced update; fetch/read back and record publication.
+- Published source `721f7e198d33b0f879b96d5ee6c3bb0e6e19733b` from af10c5e9
+  with [skip ci]. GitHub created exact staged tree
+  `271f71f3a24c4cd22be391165a4f9c3fc9183cbe`; comparison confirmed exactly
+  nine reviewed paths, one ahead/zero behind. Expected-head non-forced branch
+  update, trusted-CA fetch and local fast-forward succeeded. Local/origin source
+  SHA/tree match and the worktree was clean. This follow-up edits only the ledger.
+- Next: user review in Components/Schedule picker/Playground, LivePresetMatching
+  and LiveShorthandAndClear. The approved source change is delivered; all story,
+  accessibility, build, native and executable checks remain UNRUN as instructed.
 
 ## Task details schedule pill — 29 December 2026
 
