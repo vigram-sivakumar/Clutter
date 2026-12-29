@@ -20,18 +20,13 @@ export function SchedulePill({ value = {}, onChange, disabled = false }) {
 
   return <>
     <span className={`schedule-pill schedule-pill--${dated ? 'dated' : 'empty'}`}>
-      <Button className="schedule-pill__trigger" size="xs" variant="filled"
-        isIconOnly={!dated} disabled={disabled}
-        leading={dated ? <AppIcon icon="calendar" size={12} /> : undefined}
+      <Button className="schedule-pill__trigger" size="xs" variant="ghost"
+        isIconOnly={!dated} isActive={open} disabled={disabled}
+        leading={dated ? <AppIcon icon={value.repeat ? 'repeat' : 'calendarDots'} size={12} /> : undefined}
         aria-label={dated ? `Reschedule: ${label}` : 'Schedule task'} title={dated ? label : 'Schedule task'}
         aria-haspopup="dialog" aria-expanded={open} onClick={openPicker}>
-        {dated ? <span className="schedule-pill__label">{label}</span> : <AppIcon icon="calendar" size={12} />}
+        {dated ? <span className="schedule-pill__label">{label}</span> : <AppIcon icon="calendarDots" size={12} />}
       </Button>
-      {dated && value.repeat && <Button size="xs" variant="filled" isIconOnly disabled={disabled}
-        aria-label="Repeats" title="Edit repeating schedule" aria-haspopup="dialog" aria-expanded={open}
-        onClick={openPicker}>
-        <AppIcon icon="refresh" size={12} />
-      </Button>}
     </span>
     <Overlay modal open={open} onClose={() => setOpen(false)} anchorRef={anchor} returnFocusRef={anchor}
       aria-label="Schedule task" side="bottom" alignment="start">

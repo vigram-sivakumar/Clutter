@@ -15,7 +15,6 @@ export function schedulePresets(day) {
   const ordinal = formatOrdinalDay(date);
   const shortMonthDay = `${formatDate(day, 'monthShort')} ${date.getDate()}`;
   return [
-    { id: 'none', label: 'Never', rule: undefined },
     { id: 'daily', label: 'Every day', rule: { frequency: 'daily', interval: 1 } },
     { id: 'weekly', label: `Every ${weekday}`, rule: { frequency: 'weekly', interval: 1, weekdays } },
     { id: 'fortnightly', label: `Every 2 weeks on ${weekday}`, rule: { frequency: 'weekly', interval: 2, weekdays } },

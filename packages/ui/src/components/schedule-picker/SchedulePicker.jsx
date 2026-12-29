@@ -56,10 +56,10 @@ export function SchedulePicker({ initialValue = {}, onApply, weekStart }) {
             ? <Button size="xs" isIconOnly aria-label="Clear time" onClick={event => { event.stopPropagation(); setTime(''); }}><AppIcon icon="dismiss" /></Button>
             : <AppIcon icon="caretRight" />}
           disabled={!day} aria-haspopup="menu" aria-expanded={false}
-          onClick={() => setView('time')}>
+          onClick={() => { if (!time) setTime('09:00'); setView('time'); }}>
           <span className="schedule-picker__row-label">{time ? `Time ${time}` : 'Time'}</span>
         </Entry>
-        <Entry ref={repeatTrigger} leading={<AppIcon icon="refresh" />} hideTrailingOnHover={false}
+        <Entry ref={repeatTrigger} leading={<AppIcon icon="repeat" />} hideTrailingOnHover={false}
           trailing={repeat
             ? <Button size="xs" isIconOnly aria-label="Clear repeat" onClick={event => { event.stopPropagation(); setRepeat(undefined); }}><AppIcon icon="dismiss" /></Button>
             : <AppIcon icon="caretRight" />}

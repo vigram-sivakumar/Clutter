@@ -21,7 +21,7 @@ export const Empty = {
     expect(getComputedStyle(button).paddingInlineStart).toBe('4px');
     expect(getComputedStyle(button).paddingInlineEnd).toBe('4px');
     expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(button).toHaveClass('button--filled', 'button--xs');
+    expect(button).toHaveClass('button--ghost', 'button--xs');
   },
 };
 export const DateOnly = { render: () => <Example initialValue={{ date: '2026-12-29' }} /> };
@@ -30,8 +30,9 @@ export const Repeating = {
   render: () => <Example initialValue={{ date: '2026-12-29', time: '09:10', repeat: { frequency: 'daily', interval: 1 } }} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByRole('button', { name: 'Repeats' })).toHaveClass('button--filled', 'button--xs');
     const button = canvas.getByRole('button', { name: /^Reschedule:/ });
+    expect(button).toHaveClass('button--ghost', 'button--xs');
+    expect(button.querySelector('[data-icon="repeat"]')).not.toBeNull();
     expect(getComputedStyle(button).fontSize).toBe('12px');
     expect(button.querySelector('svg')).toHaveAttribute('width', '12');
     expect(getComputedStyle(button).paddingInlineStart).toBe(getComputedStyle(button).paddingInlineEnd);

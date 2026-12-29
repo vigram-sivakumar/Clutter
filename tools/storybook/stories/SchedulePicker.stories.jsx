@@ -65,7 +65,9 @@ export const DraftAppliesTogether = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /December 30, 2026/ }));
     await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Time' }), '09:10{Enter}');
+    const time = canvas.getByRole('textbox', { name: 'Time' });
+    await userEvent.clear(time);
+    await userEvent.type(time, '09:10{Enter}');
     expect(canvas.getByRole('grid')).toBeVisible();
     expect(canvas.getByRole('button', { name: /^Time 09:10/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Repeat never' }));
@@ -84,6 +86,7 @@ export const TimeSuggestionsAndValidation = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
     const time = canvas.getByRole('textbox', { name: 'Time' });
+    await userEvent.clear(time);
     await userEvent.type(time, '25:70{Enter}');
     expect(time).toHaveAttribute('aria-invalid', 'true');
     expect(canvas.getByRole('alert')).toHaveTextContent('Use a time such as 09:10.');
@@ -108,9 +111,9 @@ export const TimeKeyboard = {
     const canvas = within(canvasElement);
     canvas.getByRole('button', { name: 'Time' }).focus();
     await userEvent.keyboard('{Enter}');
-    const menu = canvas.getByRole('menu', { name: 'Time options' });
-    expect(menu).toHaveFocus();
-    await userEvent.keyboard('{Home}{ArrowDown}{Enter}');
+    // The input owns focus so typing extends the prefilled 09:00; arrows move the menu's highlight.
+    expect(canvas.getByRole('textbox', { name: 'Time' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
     expect(canvas.getByRole('button', { name: /^Time 00:00/ })).toHaveFocus();
     expect(canvas.getByRole('grid')).toBeVisible();
   },
@@ -122,6 +125,7 @@ export const LivePresetMatching = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
     const input = canvas.getByRole('textbox', { name: 'Time' });
+    await userEvent.clear(input);
     await userEvent.type(input, '09');
     expect(input).toHaveValue('09');
     expect(canvas.getByRole('menuitem', { name: '09:00' })).toHaveClass('entry-selected');
@@ -170,7 +174,7 @@ export const LiveShorthandAndClear = {
     await userEvent.type(input, '0');
     expect(input).toHaveValue('9:20');
     expect(canvas.getByRole('menuitem', { name: '09:20' })).toHaveClass('entry-selected');
-    await userEvent.click(canvas.getByRole('button', { name: 'Clear time' }));
+    await userEvent.clear(input);
     expect(input).toHaveValue('');
     expect(input).toHaveFocus();
     expect(canvas.getByRole('menuitem', { name: 'No time' })).toHaveClass('entry-selected');
@@ -256,6 +260,7 @@ export const EscapeAndDiscard = {
     await userEvent.keyboard('{Escape}');
     expect(within(dialog).getByRole('grid')).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Time' }));
+    await userEvent.clear(within(dialog).getByRole('textbox', { name: 'Time' }));
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Time' }), '10:10');
     await userEvent.keyboard('{Escape}');
     expect(within(dialog).getByRole('grid')).toBeVisible();
@@ -266,7 +271,8 @@ export const EscapeAndDiscard = {
     await userEvent.keyboard('{Enter}');
     const reopened = await screen.findByRole('dialog', { name: 'Schedule' });
     await userEvent.click(within(reopened).getByRole('button', { name: 'Time' }));
-    expect(within(reopened).getByRole('textbox', { name: 'Time' })).toHaveValue('');
+    // Opening Time on a timeless draft prefills 09:00; the discarded draft never kept a time.
+    expect(within(reopened).getByRole('textbox', { name: 'Time' })).toHaveValue('09:00');
     await userEvent.keyboard('{Escape}{Escape}');
   },
 };
@@ -278,6 +284,7 @@ export const OutsideClickDiscards = {
     await userEvent.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Schedule' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Time' }));
+    await userEvent.clear(within(dialog).getByRole('textbox', { name: 'Time' }));
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Time' }), '10:10{Enter}');
     await userEvent.click(document.elementFromPoint(4, 4));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schedule' })).toBeNull());

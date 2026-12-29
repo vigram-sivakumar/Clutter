@@ -184,7 +184,9 @@ open; Time and Repeat replace Calendar within the same surface. ScheduleTimeMenu
 offers No time, the selected time first and 96 quarter-hour choices. Typing selects
 live: 9/09 selects 09:00; 09:1 selects 09:15; 09:3 selects 09:30; 09:4 selects
 09:45. Raw text/focus remain unchanged and the matching selected row scrolls
-into view. Clearing removes time immediately. Unmatched/incomplete input keeps
+into view. Opening Time on an unset draft stages 09:00 and puts the caret at the end
+of the input. The input has no clear button; clearing its text or the Time row's
+dismiss removes time immediately. Unmatched/incomplete input keeps
 the previous choice; complete valid custom times remain supported. Back keeps
 the live picker draft; preset click or optional Enter returns to Calendar.
 Only main Done applies that draft outside the picker. ScheduleRepeatMenu

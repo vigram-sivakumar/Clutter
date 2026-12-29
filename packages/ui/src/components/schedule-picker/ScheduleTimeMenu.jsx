@@ -3,7 +3,6 @@ import { Menu } from '../menu/Menu';
 import { MenuGroupTitle } from '../menu/MenuGroupTitle';
 import { MenuItem } from '../menu/MenuItem';
 import { Input } from '../input/Input.jsx';
-import { RoundIconButton } from '../button/RoundIconButton';
 import { AppIcon } from '../icon/AppIcon.jsx';
 import { InlineMessage } from '../inline-message/InlineMessage.jsx';
 import { allowsInputCommand } from '../../interaction/keyboardEvent';
@@ -15,6 +14,8 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const edited = useRef(false);
+  // After an arrow key, Enter activates the highlighted row; after typing, it commits the draft.
+  const browsing = useRef(false);
   const [draft, setDraft] = useState(value ?? '');
   const [touched, setTouched] = useState(false);
   const [valid, setValid] = useState(true);
@@ -24,6 +25,13 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
   useLayoutEffect(() => {
     setValid(inputRef.current.validity.valid && resolveTimeInput(draft) !== undefined);
   }, [draft]);
+
+  // The input owns focus with the caret at the end, so typing extends the prefilled time.
+  useEffect(() => {
+    const input = inputRef.current;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  }, []);
 
   // Place the selected state at the top of the list, followed by the remaining 15-minute slots.
   const orderedTimes = value ? [value, ...timePresets.filter(t => t !== value)] : timePresets;
@@ -42,6 +50,7 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
   function updateDraft(event) {
     const next = event.currentTarget.value;
     edited.current = true;
+    browsing.current = false;
     setDraft(next);
     setTouched(false);
     if (event.nativeEvent.isComposing || !event.currentTarget.validity.valid) return;
@@ -54,14 +63,6 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
     onBack();
   }
 
-  function clearTime() {
-    edited.current = true;
-    setDraft('');
-    setTouched(false);
-    onChange('');
-    inputRef.current.focus({ preventScroll: true });
-  }
-
   function commitDraft() {
     const match = inputRef.current.validity.valid ? resolveTimeInput(draft) : undefined;
     if (match === undefined) {
@@ -72,7 +73,7 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
   }
 
   return <Menu className="schedule-picker__submenu" aria-label="Time options" onBack={onBack}
-    preferredActiveId={selectedId}>
+    autoFocus={false} preferredActiveId={selectedId}>
     <MenuGroupTitle onDismiss={onBack} dismissLabel="Back to calendar">Time</MenuGroupTitle>
     <div className="menu__divider" role="separator" />
     <div className="schedule-picker__time-input-row">
@@ -81,12 +82,13 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
         title="24-hour time, for example 9 or 09:10" autoComplete="off" spellCheck={false}
         aria-controls={`${id}-options`} aria-activedescendant={selectedId}
         aria-invalid={!valid || undefined} aria-describedby={!valid && touched ? `${id}-error` : undefined}
-        trailing={draft ? <RoundIconButton icon="dismiss" aria-label="Clear time" onClick={clearTime} /> : undefined}
         onChange={updateDraft} onCompositionEnd={updateDraft}
         onBlur={() => setTouched(true)}
         onKeyDown={event => {
-          if (event.key === 'Enter' && allowsInputCommand(event)) {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') browsing.current = true;
+          if (event.key === 'Enter' && allowsInputCommand(event) && !browsing.current) {
             event.preventDefault();
+            event.stopPropagation();
             commitDraft();
           }
         }} />

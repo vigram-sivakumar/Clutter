@@ -23,13 +23,13 @@ const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 export function ScheduleRepeatMenu({ day, value, onChange, onBack }) {
   const id = useId();
   const presets = schedulePresets(day);
-  const selected = presets.find(preset => sameRepeatRule(preset.rule, value));
+  const selected = value ? presets.find(preset => sameRepeatRule(preset.rule, value)) : undefined;
   const isCustomSelected = Boolean(value && !selected);
   const [customOpen, setCustomOpen] = useState(isCustomSelected);
   const [unitOpen, setUnitOpen] = useState(false);
   const [interval, setInterval] = useState(String(value?.interval ?? 1));
   const [frequency, setFrequency] = useState(value?.frequency ?? 'weekly');
-  const [weekdays, setWeekdays] = useState(value?.weekdays ?? presets[2].rule.weekdays);
+  const [weekdays, setWeekdays] = useState(value?.weekdays ?? presets.find(preset => preset.id === 'weekly').rule.weekdays);
 
   const candidate = {
     frequency,
@@ -43,7 +43,7 @@ export function ScheduleRepeatMenu({ day, value, onChange, onBack }) {
   const unitLabel = REPEAT_UNITS.find(unit => unit.value === frequency)?.label ?? 'Week';
 
   return <Menu className="schedule-picker__submenu" aria-label="Repeat options" onBack={onBack}
-    preferredActiveId={selected ? `${id}-${selected.id}` : `${id}-custom`}>
+    preferredActiveId={selected ? `${id}-${selected.id}` : isCustomSelected ? `${id}-custom` : undefined}>
     <MenuGroupTitle onDismiss={onBack} dismissLabel="Back to calendar">Repeat</MenuGroupTitle>
     <div className="menu__divider" role="separator" />
     {presets.map(preset => <MenuItem key={preset.id} id={`${id}-${preset.id}`} hideTrailingOnHover={false}

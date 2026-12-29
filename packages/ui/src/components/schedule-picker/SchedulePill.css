@@ -9,12 +9,6 @@
   color: var(--foreground-tertiary);
 }
 
-/* Only the wrapper owns this container fill, matching breadcrumb-parent hover.
-   Every child uses Button's existing filled variant and native hover recipe. */
-.schedule-pill--dated {
-  background: var(--surface-hover);
-}
-
 .schedule-pill > .button {
   min-inline-size: var(--height-xs);
   max-inline-size: 100%;

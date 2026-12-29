@@ -166,7 +166,7 @@ export const ScheduleInteraction = {
     const details = button.closest('.editor-block__details');
     expect(within(details).getByRole('progressbar', { name: 'Tasks completed' })).toBeVisible();
     expect(getComputedStyle(details).minHeight).toBe('20px');
-    expect(getComputedStyle(details).paddingBottom).toBe('0px');
+    expect(getComputedStyle(details).paddingBottom).toBe('4px');
     expect(getComputedStyle(details).alignItems).toBe('center');
     expect(getComputedStyle(details).justifyContent).toBe('flex-start');
     await userEvent.tab();

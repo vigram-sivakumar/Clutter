@@ -104,6 +104,7 @@ import Question from './svg/question.jsx';
 import QuickNote from './svg/quick-note.jsx';
 import Portrait from './svg/portrait.jsx';
 import Refresh from './svg/refresh.jsx';
+import Repeat from './svg/repeat.jsx';
 import Restore from './svg/restore.jsx';
 import RightSidebar from './svg/right-sidebar.jsx';
 import Settings from './svg/settings.jsx';
@@ -245,6 +246,7 @@ export const iconRegistry = {
   quickNote: QuickNote,
   portrait: Portrait,
   refresh: Refresh,
+  repeat: Repeat,
   restore: Restore,
   rightSidebar: RightSidebar,
   settings: Settings,
