@@ -11,18 +11,21 @@ Permanent decisions remain in the linked architecture/product/UX records.
   Paragraph/Heading/List/Task blocks. Update the actual Storybook Comparison
   to include all three headings, remove its manual spacing override, and show
   individual heading examples. Keep the ledger concise and push when done.
-- Phase: implemented and source-reviewed; publication pending. No tests, builds, typecheck, lint, boundary checks,
+- Phase: published and source-reviewed; runtime acceptance pending. No tests, builds, typecheck, lint, boundary checks,
   Storybook plays, browser or native checks may run under standing instruction.
   Source/Git/whitespace review and publication are authorised. No merge/release.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks.
-  Branch: work/structured-ui-shell. Starting/latest published baseline:
+  Branch: work/structured-ui-shell. Starting baseline:
   342bc5afe80af4f3030ab4e1e64a041606db11e5, source change 0daa9831.
-  Latest origin fetch matches. The restored af10c5e9 checkout had only our stale
+  The restored af10c5e9 checkout had only our stale
   live-time ledger plan dirty; saved it to /tmp/clutter-heading-spacing-superseded-ledger.md
   and fast-forwarded to the published baseline. No user source was discarded.
-- Current uncommitted work: 13 reviewed paths covering tokens, Editor.css,
-  shared creation definitions, catalogue samples/stories, existing editor
-  contracts and durable docs, plus this cleaned ledger.
+- Published source: a25df5fe6138d2bba7d9b5b8801b9567a7c77227;
+  tree 8ccff3ed0142a2fb73f0a1ba53600e979e55db01. Exact staged/remote tree
+  matched; compare confirmed 13 reviewed paths, one ahead/zero behind. Expected-
+  head non-forced update, trusted-CA fetch and local fast-forward succeeded;
+  HEAD/origin/tree matched with a clean checkout. This follow-up records only
+  the publication in the ledger; no implementation remains uncommitted.
 
 ## Approved decisions and boundaries
 
@@ -113,6 +116,9 @@ Permanent decisions remain in the linked architecture/product/UX records.
   No tests/builds/typecheck/lint/boundary/Storybook play/browser/native checks ran.
 - Interactive caret/click-in-gap, Arrow navigation, wrapped/nested selection,
   gutter/drag and native paint acceptance remain pending; do not claim a pass.
-- Next: stage the exact reviewed 13-path candidate, run staged whitespace review,
-  publish with [skip ci] and expected-head non-forced update, fetch/read back
-  matching source/tree and record the publication without restoring old history.
+- git diff --cached --check also passed for the published candidate. Commit uses
+  [skip ci]; publication is not runtime/native qualification or merge approval.
+- Next: user review of Editor/Blocks/Comparison and Editor/Heading/Heading1,
+  Heading2, Heading3 and Spacing. Requested source work is delivered; await
+  observations/next instruction. No relationship-specific gaps or other blocks
+  should be implemented without their own approved scope.
