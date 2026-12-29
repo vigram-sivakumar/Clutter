@@ -128,11 +128,15 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **24px Paragraph/Task line-height trial implemented/source-reviewed; publishing — 29 December 2026**.
+- Phase: **24px Paragraph/Task line-height trial published/source-reviewed; user/native observation pending — 29 December 2026**.
   Starting baseline 772e6019 matches fetched origin and clean worktree. User
   approves trying fixed 24px line height after discussing the source-recorded
   WebKit wrapped-caret workaround. This authorises superseding that treatment
   for the refined Paragraph/Task text band, not a native acceptance claim.
+  Current source `6ce68ad75818c03367802e87e16650493c5ae54d`, tree
+  `c0907b2f5012d09837ea7b03d3c9327336794849`, published/read back cleanly.
+  Next: await scoped spacing/wrapped-caret observation or next instruction.
+  Final handoff is ledger-only. No tests/builds/runtime checks ran.
   New baseline c1744d92 matches fetched origin and clean worktree. User asks
   for a gap between the blocks in Storybook. Apply an 8px space-8 gap only to
   Editor/Blocks/Comparison; no production editor layout/token change. Standing
@@ -1111,3 +1115,19 @@ plugin, styles and actual Storybook caller before adapting them.
   is claimed; visual/native caret/focus/wrapping remain unqualified.
 - Next: publish exact eight-path candidate from 772e6019 with [skip ci] and
   expected-head non-forced update, then fetch/readback and ledger-only handoff.
+
+### Fixed line-height publication and final handoff
+
+- Published `6ce68ad75818c03367802e87e16650493c5ae54d` from 772e6019
+  with [skip ci] on work/structured-ui-shell. Connected GitHub created exact
+  staged tree `c0907b2f5012d09837ea7b03d3c9327336794849`; comparison
+  confirmed one ahead/zero behind and exactly eight reviewed paths. Expected-head
+  non-forced update and trusted-CA fetch/local fast-forward succeeded;
+  local/origin source SHA/tree match and working tree was clean.
+- Shared Paragraph/inline Task title/page-link now use the 24px token line
+  height and zero inner compensation. Row/slots/font sizes/metadata/selection
+  and preview gap remain as recorded. This follow-up changes only the ledger.
+- No tests/builds/typecheck/lint/boundaries/browser/native checks ran; updated
+  story assertions remain UNRUN. The approved trial is implemented/source-reviewed,
+  not native-qualified or accepted. Await spacing/wrapped-caret observation or
+  the user's next instruction; no further geometry, due-date or Core work.
