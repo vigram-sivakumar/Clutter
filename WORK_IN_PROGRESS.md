@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Filled description restored and 72px trailing clearance implemented/source-reviewed; publication pending — 29 December 2026**.
+- Phase: **Filled description restored and 72px trailing clearance published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting clean local/fetched head ec3bfbd0c1b2284e65195cdf0db7c637946ea953.
   User explicitly reverses the secondary-foreground description treatment:
   description should reuse existing normal filled Button styling; arrow keeps
@@ -159,8 +159,17 @@ Permanent authorities remain the existing architecture, product and UX documents
   `git diff --check` is clean. No tests, app/Storybook builds, play functions,
   lint, typecheck, boundaries, browser or native commands ran. Native appearance,
   wrapping and earlier runtime limitations remain unqualified.
-  Next: publish the exact fourteen reviewed paths via expected-parent non-forced
-  update and fetch/read back. No merge is authorised.
+  Publication: source `66cc7825de291109b78f787bf0098fab0201c670`, tree
+  `d1591b1ef4c1f7f9c52ea665e22e314626afda31`, parent ec3bfbd0. Connected
+  GitHub tree matches staged source; compare one ahead/zero behind, exactly
+  fourteen reviewed paths. Expected-parent non-forced ref update succeeded;
+  trusted-CA fetch/local fast-forward read back matching HEAD/origin/tree and
+  a clean worktree. Commit uses [skip ci]. This final handoff is ledger-only;
+  no automated or native acceptance is implied.
+  Next: await user review/next scoped instruction. Geometry and pointer contracts
+  record 72px total clearance and normal resting fill; wrapping/hover/caret
+  checks remain UNRUN and live body flags remain deferred. No merge or new
+  manual qualification campaign is authorised.
 
 - Previous checkpoint: **Default icon sizing and consistent inverse task controls published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting clean local/fetched head 13b3972d9e3b1cda514e00f310fc6e0915d966f1.
