@@ -46,7 +46,7 @@ export function OverlayStage({ height = 320, children }) {
 }
 
 /** Real editor fixture. Only the frame/status belongs to Storybook, never block markup. */
-export function EditorStage({ sample, readOnly = false, selected = false, width = 640, hasContent = false }) {
+export function EditorStage({ sample, readOnly = false, selected = false, width = 640, hasContent = false, className }) {
   const target = useRef(null);
   const [state, setState] = useState('loading');
   const [error, setError] = useState('');
@@ -69,7 +69,7 @@ export function EditorStage({ sample, readOnly = false, selected = false, width 
     return () => { current = false; preview.destroy(); };
   }, [sample, readOnly, selected, hasContent]);
   return (
-    <section aria-label="Editor preview" data-editor-preview={state}
+    <section className={className} aria-label="Editor preview" data-editor-preview={state}
       style={{ width: '100%', maxWidth: width, padding: 'var(--space-32)', boxSizing: 'border-box' }}>
       <p style={label}>Local preview — edits are not saved to a Space.</p>
       {sample.tasks && <p style={label}>Task controls use sample state. Opening a task reports its ID here.</p>}

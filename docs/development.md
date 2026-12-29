@@ -195,7 +195,9 @@ Editor/Blocks/Comparison is one mixed document with exactly one wrapped Paragrap
 and one Task with sample progress, not a matrix of their variants. Both start
 selected through the existing block-selection API; the selected control removes
 that initial selection for comparison. Width and the shared light/dark toolbar
-are available. Selection paints the real outer block surface, so the Task's
+are available. This comparison adds a preview-only space-8 (8px) gap between
+the two top-level body blocks; production editor spacing is unchanged.
+Selection paints the real outer block surface, so the Task's
 leading checkbox, content/details and trailing action share one selected region.
 This story uses the same EditorStage, schema, NodeView and production controls;
 it adds no copied block markup, selection layer or Core wiring.

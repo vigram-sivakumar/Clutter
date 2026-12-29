@@ -11,7 +11,7 @@ export default {
     selected: { control: 'boolean', description: 'Compare the same two blocks with or without block selection.' },
     width: { control: { type: 'range', min: 320, max: 1000, step: 20 } },
   },
-  render: (args) => <EditorStage {...args} hasContent sample={blockComparisonSample} />,
+  render: (args) => <EditorStage {...args} className="editor-block-comparison" hasContent sample={blockComparisonSample} />,
 };
 
 // Exactly one composition: one Paragraph and one Task in the same editor.

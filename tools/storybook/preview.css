@@ -10,3 +10,9 @@ body {
   min-height: 100%;
   overflow: auto;
 }
+
+/* Compare the two block surfaces with breathing room in this story only.
+   Exclude the document title and nested Task editor from sibling spacing. */
+.editor-block-comparison .editor-surface > .ProseMirror > [data-block-id]:not([data-title]) + [data-block-id]:not([data-title]) {
+  margin-block-start: var(--space-8);
+}

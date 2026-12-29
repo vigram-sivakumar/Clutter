@@ -128,7 +128,11 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Old Markdown token retirement published/source-reviewed; runtime review pending — 29 December 2026**.
+- Phase: **Comparison story spacing implemented/source-reviewed; publishing — 29 December 2026**.
+  New baseline c1744d92 matches fetched origin and clean worktree. User asks
+  for a gap between the blocks in Storybook. Apply an 8px space-8 gap only to
+  Editor/Blocks/Comparison; no production editor layout/token change. Standing
+  ledger/push/no-tests/builds direction remains in effect.
   Baseline now `a370ea6dee5af82ac0dc53bb140c4b8f1fa11637`; fetched/reviewed
   its separate PageBreadcrumb caret change and fast-forwarded cleanly from
   6c9868e2 before this slice. Preserve that independent change. User explicitly
@@ -996,3 +1000,39 @@ plugin, styles and actual Storybook caller before adapting them.
   Ten obsolete Markdown tokens and the obsolete italic preference override are
   removed; 27 roles renamed without aliases. Theme/medium-size roles and the
   intentional heading scale remain intact. No further broad token purge authorised.
+
+## Comparison story spacing — 29 December 2026
+
+- User requests space between the two blocks in the comparison story. Use
+  existing space-8 (8px), scoped to a comparison wrapper in Storybook preview.css.
+  Select only consecutive top-level body block siblings; exclude the hidden
+  document title and nested Task title/body so their internal geometry stays.
+- Owners read: EditorStage source and actual EditorBlocks caller; preview.css
+  imported by preview.jsx, current block margin rule/token, development catalogue,
+  block architecture/checkpoint/UX and standing working rules. This is authorised
+  story presentation scaffolding, not a new block renderer or product default.
+- Scope/evidence: one wrapper class and scoped margin rule, documented in the
+  existing catalogue entry. Keep the same two samples, real renderer, selection,
+  details and external handles. No library/API/Core/history/token changes and
+  no added test for this small presentation-only change. Source/diff review only;
+  tests/builds/typecheck/lint/boundaries/browser/native checks remain UNRUN.
+- Next: implement and source-review/diff-check; push with [skip ci] using the
+  expected-head non-forced update, record readback in final ledger handoff.
+
+### Comparison spacing implementation/source review
+
+- EditorStage passes an optional className to its existing section; Comparison
+  supplies editor-block-comparison. No extra wrapper, editable markup, fixture
+  lifecycle or sample change. Other stories omit this class and are unaffected.
+- Storybook preview.css, already imported by preview.jsx, adds space-8 margin
+  only between consecutive top-level non-title blocks under that class. It
+  outranks the production margin reset for this preview and excludes hidden
+  title/nested Task body. Selection/slot/details geometry and production CSS stay.
+- Updated the existing development catalogue entry to distinguish preview gap
+  from product spacing. Reviewed selector scope, existing token, CSS import,
+  optional helper prop and the unchanged real renderer/handles. No package,
+  Core, persistence, history, tokens or library integration change.
+- git diff --check passes. No new tests authored for this small preview change;
+  no tests/builds/typecheck/lint/boundaries/browser/native checks ran. Exact visual
+  presentation remains unverified. Publish the five reviewed paths with [skip ci]
+  from c1744d92 using expected-head non-forced update, then ledger-only handoff.
