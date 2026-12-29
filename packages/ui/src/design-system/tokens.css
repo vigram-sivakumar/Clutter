@@ -141,6 +141,7 @@
     (var(--editor-block-min-height) - var(--editor-block-slot-size)) / 2
   );
   --editor-block-text-inset: var(--space-4);
+  --editor-block-trailing-gap: calc(var(--space-64) + var(--space-8));
   --editor-block-radius: var(--radius-xs);
 
   /* Text decoration */

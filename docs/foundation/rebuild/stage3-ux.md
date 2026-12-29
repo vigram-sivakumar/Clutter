@@ -128,7 +128,9 @@ Approved block geometry (29 December 2026): Paragraph and Task have a 30px
 minimum row (height-lg), equal 3px outer padding derived from the 30px row and
 24px slots, and 4px radius (radius-xs, including block selection). Global
 editor-block aliases own this geometry. The content column has a 4px inset on
-both horizontal sides, with no additional gap to adjacent slots. The Paragraph
+both horizontal sides. Leading spacing stays unchanged; total text-column to
+trailing-slot clearance is now 72px (space-64 + space-8), using a 68px trailing
+margin plus the existing 4px text inset, without a new DOM wrapper. The Paragraph
 text edge and the Task checkbox's visible square start 7px inside their frames;
 font side bearings remain font-dependent. This replaces the earlier 32px/4px
 frame and preview-only 4px/8px proposal. Their first-line content band is 24px.
@@ -156,15 +158,15 @@ supply values in this slice. No semantic subtasks or Core count wiring.
 The trailing task-page action uses one shared RoundIconButton at xs (20px)
 with AppIcon's default 16px glyph. The slot retains at least 24px width AND height, with centred
 contents and reserved geometry even when the button is concealed. At rest,
-show the description icon in a foreground-secondary filled circle with an
-inverse surface-primary glyph only when Boolean hasContent is true;
+show the description icon with the existing normal filled Button style only
+when Boolean hasContent is true;
 otherwise conceal the action. Hover anywhere on the task replaces description
 with the foreground arrow. Keyboard focus reveals the same arrow using shared
 input modality; preserve one action/Tab stop and its DOM during the swap.
-Hover fill changes to foreground-primary, retaining the same inverse glyph
-treatment. Both use opacity-high (75%), becoming fully opaque on button
-hover/focus, with shared colour/opacity transitions. This supersedes the earlier
-normal-filled/rest versus foreground/hover polarity change. Retry uses xs height with
+The arrow keeps foreground-primary fill and inverse surface-primary glyph,
+opacity-high (75%) becoming fully opaque on button hover/focus. The experimental
+secondary-foreground description treatment is removed; reuse Button's filled
+recipe rather than copying CSS. Retry uses xs height with
 intrinsic label width. Storybook supplies both hasContent states; live body
 derivation remains deferred, as are due dates.
 Existing conversion/open/retry semantics remain with their established owners.

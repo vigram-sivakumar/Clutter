@@ -272,6 +272,10 @@
 .editor-block__leading {
   width: var(--editor-block-slot-size);
 }
+.editor-block__trailing {
+  /* Total text-column clearance includes the content's existing inline inset. */
+  margin-inline-start: calc(var(--editor-block-trailing-gap) - var(--editor-block-text-inset));
+}
 .editor-content .task-block .inline-task-editor {
   min-height: 0;
   padding: 0;

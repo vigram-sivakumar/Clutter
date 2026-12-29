@@ -211,19 +211,20 @@ loading, retry, inactive and read-only samples. CompletionProgress,
 CompletionNotStarted and CompletionFinished show sample counts through the
 existing Progress; WithoutDetails/Geometry show no metadata gap and a 30px row.
 OpenWithoutContent and OpenWithContent show the xs (20px/default 16px glyph) task action.
-At rest only a task with hasContent shows its description in an inverse circle
-filled with foreground-secondary;
+At rest only a task with hasContent shows its description using the existing
+normal filled Button style directly;
 hover anywhere on the row replaces that with the foreground arrow. Without
 content the resting action is transparent/non-pointer-interactive, with its
 20px box and 24px-minimum slot reserved. One RoundIconButton retains the same
 DOM/Tab stop through swaps. Keyboard focus reveals its arrow through shared
-input modality. Hover uses foreground-primary fill, with the same surface-primary
-inverse glyph and opacity-high (75%) as the resting secondary-foreground circle;
-button hover/focus brings either to 100%. Shared colour/opacity transitions keep
-the fill treatment consistent across swaps. RoundIconButton delegates all icon
+input modality. The arrow keeps foreground-primary fill, surface-primary inverse
+glyph and opacity-high (75%); button hover/focus brings it to 100%. The additional
+secondary-foreground appearance and colour-transition extension are removed.
+Description inherits Button.css's filled recipe without copying it.
+RoundIconButton delegates all icon
 sizes to AppIcon's 16px default; the old xs-specific 12px constant is removed.
-Components/Button/ForegroundRoundIcon covers both glyphs, the secondary-foreground
-appearance and disabled state; RoundIcon checks the common default icon size.
+Components/Button/ForegroundRoundIcon covers both glyphs and disabled state;
+RoundIcon checks the common default icon size.
 The existing pointer spec covers actual hover/focus paint and both task content
 states, reserved slot geometry and unchanged text position in both themes (UNRUN).
 The Boolean hasContent story control
@@ -247,7 +248,10 @@ equal 3px outer padding, 4px horizontal content-column inset, 4px radius and
 space-4 and radius-xs; outer padding derives from (minimum height - slot size)/2.
 The leading slot is 24px square; trailing has the same minimum dimensions and
 grows for additional controls. Children stay centred; the row stays aligned to
-its first line. There is no extra content/slot gap. Checkbox targets remain
+its first line. Leading spacing is unchanged. The new editor-block-trailing-gap
+role defines 72px clearance from the inner text-column edge to the trailing
+slot (space-64 + space-8). A 68px inline-start margin plus the existing 4px text
+inset supplies it in the existing flex row, without another wrapper. Checkbox targets remain
 20px; trailing actions are also 20px, centred inside a slot with both minimum
 dimensions explicitly 24px. Retry retains intrinsic label width at xs height.
 Numbered-list alignment and list rendering

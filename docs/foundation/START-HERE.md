@@ -260,7 +260,9 @@ before adding components or menu actions.
 - Paragraph/Task presentation now uses the approved global editor-block aliases:
   30px minimum row (height-lg), derived equal 3px outer padding, 24px content
   band and leading/trailing slots, 4px horizontal content-column inset,
-  zero extra content/slot gap and 4px radius (radius-xs, including selection).
+  4px radius (radius-xs, including selection) and unchanged leading gap. Total
+  content-to-trailing clearance is 72px through editor-block-trailing-gap;
+  a derived 68px margin combines with the 4px text inset in the same flex row.
   Controls stay centred inside their slots; numbered-list alignment and
   unrefined list rendering remain unchanged. The superseded Storybook optical
   padding override is removed. Task mounts the real shared
@@ -280,13 +282,13 @@ before adding components or menu actions.
   trailing control opens the page. Existing title-only/read-only and converted
   structural exit guards remain. The obsolete title-link renderer is retired.
   Trailing open controls use one xs RoundIconButton (20px/default 16px glyph) centred in
-  a minimum 24px by 24px slot. At rest only hasContent shows an inverse description
-  in a foreground-secondary circle; task-row hover switches to the primary-
-  foreground arrow with the same inverse treatment. Keyboard
+  a minimum 24px by 24px slot. At rest only hasContent shows a normal filled
+  description, directly reusing Button.css; task-row hover switches to the
+  foreground arrow. The secondary-foreground experiment is retired. Keyboard
   focus reveals the same arrow. Empty resting controls retain geometry while
   transparent/non-pointer-interactive. Foreground arrow uses primary-foreground
-  fill and inverse surface-primary glyph. Both states use 75% opacity until
-  button hover/focus and share colour/opacity transitions. RoundIconButton uses
+  fill and inverse surface-primary glyph at 75% opacity until button hover/focus.
+  Its existing opacity transition remains. RoundIconButton uses
   AppIcon's default 16px glyph at every size; its old xs 12px override is removed.
   One button retains its focus/Tab stop during icon changes. Existing Checkbox
   size and shared row geometry remain unchanged. These source changes and updated

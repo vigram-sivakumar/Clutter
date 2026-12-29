@@ -122,7 +122,6 @@ export const ForegroundRoundIcon = {
     <Section title="Primary foreground circular control · 24px">
       <Case name="Arrow"><RoundIconButton icon="arrowRight" size="small" appearance="foreground" aria-label="Open task" /></Case>
       <Case name="Paragraph"><RoundIconButton icon="description" size="small" appearance="foreground" aria-label="Open task with content" /></Case>
-      <Case name="Secondary foreground · Xsmall"><RoundIconButton icon="description" size="xs" appearance="foreground-secondary" aria-label="Task content at rest" /></Case>
       <Case name="Disabled"><RoundIconButton icon="arrowRight" size="small" appearance="foreground" aria-label="Unavailable task" disabled /></Case>
     </Section>
   ),

@@ -1487,8 +1487,12 @@ gives the actual inline Task h1 the same text-band class as Paragraph,
 alongside a 24px square leading slot and a trailing slot with
 24px minimum width/height (it grows for multiple controls). Both centre their
 children. Keep the row aligned to its first line; wrapping/details grow downward.
-There is no extra content/slot gap: the text column's horizontal inset supplies
-clearance. Internal slot gaps remain space-4. The unchanged 20px Checkbox target
+Leading clearance stays at the content column's 4px horizontal inset. The global
+editor-block-trailing-gap role is space-64 + space-8 (72px total clearance from
+the text column's inner edge to the trailing slot). Its inline-start margin is
+derived as total gap minus the existing 4px text inset (68px). The same flex row
+and content column remain; no wrapper is added around leading/content. Internal
+slot gaps remain space-4. The unchanged 20px Checkbox target
 centres its 16px glyph inside the 24px slot, so its visible first-line inset is
 7px, matching the Paragraph text column's edge before font side bearings.
 Do not infer identical optical bounds for every glyph. Numbered-list alignment,
@@ -1522,8 +1526,8 @@ TaskBlockActions into the NodeView's details/trailing slots. It reuses Progress
 and one shared RoundIconButton at xs (20px) with AppIcon's default 16px icon,
 centred within the
 unchanged 24px minimum width/height trailing slot. At pointer rest, hasContent
-shows the paragraph-lines description with foreground-secondary circular fill
-and surface-primary inverse glyph; without
+shows the paragraph-lines description using the existing default filled Button
+recipe directly; without
 content the action is concealed but its geometry is reserved. Hover anywhere
 on the task row replaces description with arrowRight in foreground appearance.
 Keyboard focus uses the existing input-modality owner to reveal the same arrow.
@@ -1533,10 +1537,11 @@ row, renders only controls and removes those listeners on disposal. Concealed
 empty actions are transparent and non-pointer-interactive, keyboard reachable.
 Retry uses xs height with intrinsic label width. hasContent remains a Boolean
 presentation input; this slice does not derive body content. Revealed foreground
-fill uses foreground-primary, keeping the same surface-primary inverse glyph.
-Both inverse appearances use opacity-high (75%) until button hover/focus (100%),
-with the same shared colour/opacity transition. The prior polarity change and
-opacity step on row hover are retired. RoundIconButton no longer overrides xs
+fill uses foreground-primary with the surface-primary inverse glyph, at
+opacity-high (75%) until button hover/focus (100%). Its existing opacity
+transition is retained. The experimental foreground-secondary API/style/story
+and shared colour-transition extension are retired by user direction; description
+does not copy Button.css or introduce another fill recipe. RoundIconButton no longer overrides xs
 icons to 12px: all its sizes use AppIcon's existing default. Disabled state keeps
 shared Button behavior.
 Default/white image appearances and brand Primary are unchanged. The action

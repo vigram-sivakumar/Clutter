@@ -10,21 +10,12 @@
   color: var(--surface-primary);
 }
 
-.button.round-icon-button--foreground-secondary,
-.button.round-icon-button--foreground-secondary:not(:disabled):is(:hover, :focus-visible, :active, [aria-expanded='true'], :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
-  background: var(--foreground-secondary);
-  color: var(--surface-primary);
-}
-
-.button:is(.round-icon-button--foreground, .round-icon-button--foreground-secondary):not(:disabled) {
+.button.round-icon-button--foreground:not(:disabled) {
   opacity: var(--opacity-high);
-  transition:
-    background-color var(--duration-interaction) var(--easing-interaction),
-    color var(--duration-interaction) var(--easing-interaction),
-    opacity var(--duration-interaction) var(--easing-interaction);
+  transition: opacity var(--duration-interaction) var(--easing-interaction);
 }
 
-.button:is(.round-icon-button--foreground, .round-icon-button--foreground-secondary):not(:disabled):is(:hover, :focus-visible, :active, [aria-expanded='true'], :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+.button.round-icon-button--foreground:not(:disabled):is(:hover, :focus-visible, :active, [aria-expanded='true'], :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
   opacity: 1;
 }
 

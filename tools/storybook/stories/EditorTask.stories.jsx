@@ -46,11 +46,13 @@ export const Geometry = {
     expect(trailing.getBoundingClientRect().width).toBeCloseTo(24, 1);
     expect(getComputedStyle(trailing).minWidth).toBe('24px');
     expect(getComputedStyle(trailing).minHeight).toBe('24px');
+    expect(getComputedStyle(trailing).marginInlineStart).toBe('68px');
     expect(getComputedStyle(trailing).alignItems).toBe('center');
     expect(getComputedStyle(trailing).justifyContent).toBe('center');
     const titleSlot = block.querySelector('.inline-task-title');
     const content = block.querySelector(':scope > .editor-block__content');
     expect([getComputedStyle(content).paddingInlineStart, getComputedStyle(content).paddingInlineEnd]).toEqual(['4px', '4px']);
+    expect(trailing.getBoundingClientRect().left - titleSlot.getBoundingClientRect().right).toBeCloseTo(72, 1);
     expect(titleSlot.parentElement).toBe(content);
     expect(content.querySelector(':scope > .editor-block__details')).not.toBeNull();
     expect(getComputedStyle(content.querySelector('.editor-block__details')).display).toBe('none');
@@ -159,7 +161,7 @@ export const OpenWithoutContent = {
     const canvas = within(canvasElement);
     const button = await canvas.findByRole('button', { name: 'Open task page' });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(button).toHaveClass('round-icon-button', 'button--filled', 'round-icon-button--foreground-secondary', 'task-open--concealed');
+    expect(button).toHaveClass('round-icon-button', 'button--filled', 'task-open--concealed');
     expect(button).not.toHaveClass('round-icon-button--foreground');
     expect(button.querySelector('[data-icon="arrowRight"]')).not.toBeNull();
     expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
@@ -178,7 +180,7 @@ export const OpenWithContent = {
     const canvas = within(canvasElement);
     const button = await canvas.findByRole('button', { name: 'Open task page' });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(button).toHaveClass('round-icon-button', 'button--filled', 'round-icon-button--foreground-secondary');
+    expect(button).toHaveClass('round-icon-button', 'button--filled');
     expect(button).not.toHaveClass('round-icon-button--foreground');
     expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
     expect(button.querySelector('[data-icon="description"]')).not.toBeNull();

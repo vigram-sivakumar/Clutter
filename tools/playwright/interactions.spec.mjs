@@ -11,8 +11,8 @@ for (const theme of ['light', 'dark']) {
       const button = block.getByRole('button', { name: 'Open task page' });
       await page.locator('body').click({ position: { x: 1, y: 1 } });
       await settled(page);
-      await expect(button).toHaveCSS('opacity', hasContent ? '0.75' : '0');
-      await expect(button).toHaveClass(/round-icon-button--foreground-secondary/);
+      await expect(button).toHaveCSS('opacity', hasContent ? '1' : '0');
+      await expect(button).not.toHaveClass(/round-icon-button--foreground/);
       await expect(button.locator('[data-icon="' + (hasContent ? 'description' : 'arrowRight') + '"]')).toHaveCount(1);
       await expect(button).toHaveCSS('height', '20px');
       await expect(button).toHaveCSS('width', '20px');
@@ -20,23 +20,25 @@ for (const theme of ['light', 'dark']) {
       await expect(button.locator('svg')).toHaveAttribute('height', '16');
       const paint = await button.evaluate(node => {
         const reference = node.ownerDocument.createElement('span');
-        reference.style.color = 'var(--surface-primary)';
-        reference.style.backgroundColor = 'var(--foreground-secondary)';
+        reference.className = 'button button--filled';
         node.append(reference);
-        const result = { rest: getComputedStyle(reference).backgroundColor, glyph: getComputedStyle(reference).color };
+        const result = { rest: getComputedStyle(reference).backgroundColor, restGlyph: getComputedStyle(reference).color };
         reference.style.backgroundColor = 'var(--foreground-primary)';
+        reference.style.color = 'var(--surface-primary)';
         result.revealed = getComputedStyle(reference).backgroundColor;
+        result.glyph = getComputedStyle(reference).color;
         reference.remove();
         return result;
       });
       await expect(button).toHaveCSS('background-color', paint.rest);
-      await expect(button).toHaveCSS('color', paint.glyph);
+      await expect(button).toHaveCSS('color', paint.restGlyph);
       const trailing = block.locator('.task-block__trailing');
       await expect(trailing).toHaveCSS('min-width', '24px');
       await expect(trailing).toHaveCSS('min-height', '24px');
+      await expect(trailing).toHaveCSS('margin-inline-start', '68px');
       const before = await title.boundingBox();
       await title.hover();
-      await expect(button).not.toHaveClass(/round-icon-button--foreground-secondary/);
+      await expect(button).toHaveClass(/round-icon-button--foreground/);
       await expect(button).toHaveCSS('background-color', paint.revealed);
       await expect(button).toHaveCSS('color', paint.glyph);
       await expect(button.locator('[data-icon="arrowRight"]')).toHaveCount(1);
@@ -46,7 +48,7 @@ for (const theme of ['light', 'dark']) {
       await button.hover();
       await expect(button).toHaveCSS('opacity', '1');
       await page.mouse.move(1, 1);
-      await expect(button).toHaveCSS('opacity', hasContent ? '0.75' : '0');
+      await expect(button).toHaveCSS('opacity', hasContent ? '1' : '0');
       await expect(button).toHaveCSS('background-color', paint.rest);
       await expect(button.locator('[data-icon="' + (hasContent ? 'description' : 'arrowRight') + '"]')).toHaveCount(1);
       expect(await title.boundingBox()).toEqual(before);
@@ -54,7 +56,6 @@ for (const theme of ['light', 'dark']) {
       await page.keyboard.press('Tab');
       await expect(button).toBeFocused();
       await expect(button).toHaveClass(/round-icon-button--foreground/);
-      await expect(button).not.toHaveClass(/round-icon-button--foreground-secondary/);
       await expect(button.locator('[data-icon="arrowRight"]')).toHaveCount(1);
       await expect(button).toHaveCSS('opacity', '1');
       expect(await block.getByRole('button', { name: 'Open task page' }).count()).toBe(1);
@@ -93,7 +94,7 @@ for (const theme of ['light', 'dark']) {
     expect(geometry.leadingWidth).toBeCloseTo(24, 1);
     expect(geometry.leadingHeight).toBeCloseTo(24, 1);
     expect(geometry.leadingGap).toBeCloseTo(4, 1);
-    expect(geometry.trailingGap).toBeCloseTo(4, 1);
+    expect(geometry.trailingGap).toBeCloseTo(72, 1);
     expect(geometry.handleCentre).toBeCloseTo(geometry.centre, 1);
     // Font range bounds may round differently from the 24px control band.
     expect(Math.abs(geometry.textCentre - geometry.centre)).toBeLessThanOrEqual(1.5);

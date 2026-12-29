@@ -128,7 +128,41 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Default icon sizing and consistent inverse task controls published/source-reviewed; runtime review pending — 29 December 2026**.
+- Phase: **Filled description restored and 72px trailing clearance implemented/source-reviewed; publication pending — 29 December 2026**.
+  Starting clean local/fetched head ec3bfbd0c1b2284e65195cdf0db7c637946ea953.
+  User explicitly reverses the secondary-foreground description treatment:
+  description should reuse existing normal filled Button styling; arrow keeps
+  foreground appearance, 16px default icon and 20px size. Remove the newly added
+  foreground-secondary shared API/CSS/story instead of copying Button's recipe.
+  User selects 72px total content-edge-to-trailing-slot clearance in response to
+  the spacing question. Existing content inset contributes 4px, so trailing
+  margin contributes 68px; express the total role as space-64 + space-8 and
+  derive margin from it. Preserve leading spacing and minimum 24px slot width/
+  height. No extra leading/content DOM wrapper is needed in the existing flex row.
+  Keep one button, hover/focus/hasContent scope, editable task titles and Core
+  unchanged. Update existing source contracts, docs and ledger; push without tests.
+  Implementation: resting TaskBlockActions selects the existing default filled
+  appearance; RoundIconButton's secondary API/CSS/catalogue case and added colour
+  transitions are removed. Foreground arrow paint/opacity and default 16px icons
+  remain. Button.jsx/Button.css are not copied or changed. Rest conceal returns
+  to its simple feature selector. Global editor-block-trailing-gap aliases 64+8;
+  existing editor-block__trailing derives its 68px margin from total minus inset.
+  No JSX/schema/NodeView DOM change; the content column still flexes between
+  existing slots and the trailing minimum remains 24px in both directions.
+  Source review covers RoundIconButton/Button and task actions/callers, existing
+  schema/NodeView flex structure, token/Editor.css import path and Storybook/
+  pointer contracts. No alternate renderer, hover/focus owner, Core/CLI/MCP,
+  task model/history/body wiring, native code, dependency or package change.
+  Existing contracts now assert 68px margin/72px inner-column clearance and
+  normal Button-derived resting paint with foreground arrow on hover/focus;
+  they remain UNRUN. Permanent architecture/UX/development/checkpoint docs agree.
+  `git diff --check` is clean. No tests, app/Storybook builds, play functions,
+  lint, typecheck, boundaries, browser or native commands ran. Native appearance,
+  wrapping and earlier runtime limitations remain unqualified.
+  Next: publish the exact fourteen reviewed paths via expected-parent non-forced
+  update and fetch/read back. No merge is authorised.
+
+- Previous checkpoint: **Default icon sizing and consistent inverse task controls published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting clean local/fetched head 13b3972d9e3b1cda514e00f310fc6e0915d966f1.
   User requests the default icon size instead of the xs-specific 12px override.
   Use AppIcon's existing 16px default in RoundIconButton, preserving button size;

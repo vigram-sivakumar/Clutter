@@ -13,8 +13,8 @@ type RoundIconButtonProps = Omit<
   icon: SystemIcon;
   /** `xs` (20px) by default. */
   size?: ButtonProps['size'];
-  /** White image control, or primary/secondary foreground fill with an inverse glyph. */
-  appearance?: 'default' | 'white' | 'foreground' | 'foreground-secondary';
+  /** White image control, or a primary-foreground fill with an inverse glyph. */
+  appearance?: 'default' | 'white' | 'foreground';
   /** An icon alone has no text, so its name is required. */
   'aria-label': string;
 };
