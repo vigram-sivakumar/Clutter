@@ -1,5 +1,5 @@
 /* Reserve the same action box and one keyboard target when the empty task rests. */
-.button.task-open--concealed {
+.task-block .button.task-open.task-open--concealed {
   opacity: 0;
   pointer-events: none;
 }

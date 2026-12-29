@@ -159,10 +159,11 @@ export const OpenWithoutContent = {
     const canvas = within(canvasElement);
     const button = await canvas.findByRole('button', { name: 'Open task page' });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(button).toHaveClass('round-icon-button', 'button--filled', 'task-open--concealed');
+    expect(button).toHaveClass('round-icon-button', 'button--filled', 'round-icon-button--foreground-secondary', 'task-open--concealed');
     expect(button).not.toHaveClass('round-icon-button--foreground');
     expect(button.querySelector('[data-icon="arrowRight"]')).not.toBeNull();
     expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
+    expect(button.querySelector('svg')).toHaveAttribute('width', '16');
     expect(getComputedStyle(button).borderRadius).toBe('50%');
     await userEvent.tab();
     button.focus();
@@ -177,7 +178,7 @@ export const OpenWithContent = {
     const canvas = within(canvasElement);
     const button = await canvas.findByRole('button', { name: 'Open task page' });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(button).toHaveClass('round-icon-button', 'button--filled');
+    expect(button).toHaveClass('round-icon-button', 'button--filled', 'round-icon-button--foreground-secondary');
     expect(button).not.toHaveClass('round-icon-button--foreground');
     expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
     expect(button.querySelector('[data-icon="description"]')).not.toBeNull();

@@ -210,16 +210,21 @@ with filled, empty, completed, task-page, wrapped, indented, selected, busy,
 loading, retry, inactive and read-only samples. CompletionProgress,
 CompletionNotStarted and CompletionFinished show sample counts through the
 existing Progress; WithoutDetails/Geometry show no metadata gap and a 30px row.
-OpenWithoutContent and OpenWithContent show the xs (20px/12px glyph) task action.
-At rest only a task with hasContent shows its normal filled description button;
+OpenWithoutContent and OpenWithContent show the xs (20px/default 16px glyph) task action.
+At rest only a task with hasContent shows its description in an inverse circle
+filled with foreground-secondary;
 hover anywhere on the row replaces that with the foreground arrow. Without
 content the resting action is transparent/non-pointer-interactive, with its
 20px box and 24px-minimum slot reserved. One RoundIconButton retains the same
 DOM/Tab stop through swaps. Keyboard focus reveals its arrow through shared
-input modality. Foreground appearance uses foreground-primary fill,
-surface-primary inverse glyph and opacity-high (75%), 100% on button hover/focus.
-Components/Button/ForegroundRoundIcon covers both glyphs and disabled state;
-the existing pointer spec covers actual hover/focus paint and both task content
+input modality. Hover uses foreground-primary fill, with the same surface-primary
+inverse glyph and opacity-high (75%) as the resting secondary-foreground circle;
+button hover/focus brings either to 100%. Shared colour/opacity transitions keep
+the fill treatment consistent across swaps. RoundIconButton delegates all icon
+sizes to AppIcon's 16px default; the old xs-specific 12px constant is removed.
+Components/Button/ForegroundRoundIcon covers both glyphs, the secondary-foreground
+appearance and disabled state; RoundIcon checks the common default icon size.
+The existing pointer spec covers actual hover/focus paint and both task content
 states, reserved slot geometry and unchanged text position in both themes (UNRUN).
 The Boolean hasContent story control
 changes presentation only, never the task document or accepted state.

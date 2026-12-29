@@ -154,14 +154,17 @@ containers. Task's non-editable details initially show caller-supplied completio
 progress using the existing filled Progress component; only catalogue examples
 supply values in this slice. No semantic subtasks or Core count wiring.
 The trailing task-page action uses one shared RoundIconButton at xs (20px)
-with a 12px glyph. The slot retains at least 24px width AND height, with centred
+with AppIcon's default 16px glyph. The slot retains at least 24px width AND height, with centred
 contents and reserved geometry even when the button is concealed. At rest,
-show the normal filled description icon only when Boolean hasContent is true;
+show the description icon in a foreground-secondary filled circle with an
+inverse surface-primary glyph only when Boolean hasContent is true;
 otherwise conceal the action. Hover anywhere on the task replaces description
 with the foreground arrow. Keyboard focus reveals the same arrow using shared
 input modality; preserve one action/Tab stop and its DOM during the swap.
-Foreground fill/glyph use foreground-primary/surface-primary and opacity-high
-(75%), becoming fully opaque on button hover/focus. Retry uses xs height with
+Hover fill changes to foreground-primary, retaining the same inverse glyph
+treatment. Both use opacity-high (75%), becoming fully opaque on button
+hover/focus, with shared colour/opacity transitions. This supersedes the earlier
+normal-filled/rest versus foreground/hover polarity change. Retry uses xs height with
 intrinsic label width. Storybook supplies both hasContent states; live body
 derivation remains deferred, as are due dates.
 Existing conversion/open/retry semantics remain with their established owners.

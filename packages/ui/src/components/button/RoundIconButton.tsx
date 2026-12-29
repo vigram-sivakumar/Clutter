@@ -13,8 +13,8 @@ type RoundIconButtonProps = Omit<
   icon: SystemIcon;
   /** `xs` (20px) by default. */
   size?: ButtonProps['size'];
-  /** White image control, or a primary-foreground fill with an inverse glyph. */
-  appearance?: 'default' | 'white' | 'foreground';
+  /** White image control, or primary/secondary foreground fill with an inverse glyph. */
+  appearance?: 'default' | 'white' | 'foreground' | 'foreground-secondary';
   /** An icon alone has no text, so its name is required. */
   'aria-label': string;
 };
@@ -25,9 +25,6 @@ type RoundIconButtonProps = Omit<
  * `interaction` is not offered: the subtle interaction hides the fill on hover, which is the opposite of what
  * this button is for.
  */
-/** The icon drawn in the xs button: smaller than the 16px every other button uses, so it sits well inside 20px. */
-const XS_ICON_SIZE = 12;
-
 export const RoundIconButton = forwardRef<HTMLButtonElement, RoundIconButtonProps>(
   function RoundIconButton({ icon, className, size = 'xs', appearance = 'default', ...props }, ref) {
     return (
@@ -41,7 +38,7 @@ export const RoundIconButton = forwardRef<HTMLButtonElement, RoundIconButtonProp
           .join(' ')}
         {...props}
       >
-        <AppIcon icon={icon} size={size === 'xs' ? XS_ICON_SIZE : undefined} />
+        <AppIcon icon={icon} />
       </Button>
     );
   }

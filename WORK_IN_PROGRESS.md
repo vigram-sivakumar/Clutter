@@ -128,7 +128,43 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Task trailing hover/rest behaviour published/source-reviewed; runtime review pending — 29 December 2026**.
+- Phase: **Default icon sizing and consistent inverse task controls implemented/source-reviewed; publication pending — 29 December 2026**.
+  Starting clean local/fetched head 13b3972d9e3b1cda514e00f310fc6e0915d966f1.
+  User requests the default icon size instead of the xs-specific 12px override.
+  Use AppIcon's existing 16px default in RoundIconButton, preserving button size;
+  all xs RoundIconButton consumers now share that default rather than a second
+  glyph-size rule. Larger sizes already use it. Reviewed search/cover callers.
+  User explicitly approves the async design choice: keep both states inverse
+  glyphs in filled circles, resting fill foreground-secondary (the description's
+  old glyph colour), row-hover fill foreground-primary. Keep surface-primary
+  inverse glyph, both at opacity-high (75%) until button hover/focus reaches100%.
+  Add a reusable foreground-secondary appearance; share colour/opacity transition
+  rules with foreground. Task body flag, hover/keyboard owner, one action/focus,
+  reserved 24px minima, 20px button, title editing and Core remain unchanged.
+  Source finding: the prior row swap changed the glyph, fill polarity and opacity
+  (normal filled description at 100% to foreground arrow at 75%) together. The
+  approved recipe keeps inverse treatment/75% in both states and transitions
+  the fill secondary-to-primary with the existing duration/easing tokens. This
+  is source analysis, not captured native evidence of perceived smoothness.
+  Removed XS_ICON_SIZE; RoundIconButton now renders AppIcon without size override.
+  Added reusable foreground-secondary appearance and shared colour/opacity
+  transition; TaskBlockActions selects it at rest. Strengthened feature-owned
+  conceal specificity to keep empty resting controls transparent despite the
+  new inverse-opacity recipe. One button/Tab stop and 24px slot geometry remain.
+  Read owners/callers: RoundIconButton/Button and AppIcon/defaults, task actions/
+  adapter and feature stylesheet, Search/cover existing callers, token/theme
+  values, existing catalogue and pointer contracts. Shared appearance ownership
+  remains with RoundIconButton; no feature copy of its fill recipe, new token,
+  dependency, editor/Core/session/history/native change or body derivation.
+  Updated existing RoundIcon/ForegroundRoundIcon/Task stories and pointer checks
+  for 16px glyphs, both token fills/inverse colour, stable opacity and hidden
+  empty action. All are UNRUN. Permanent presentation/UX/checkpoint docs agree.
+  `git diff --check` is clean; no tests, play/build, typecheck, lint, boundaries,
+  browser or native checks ran. Native size/transition acceptance remains pending.
+  Next: publish the exact reviewed twelve-path candidate with expected-parent,
+  non-forced branch update, then fetch/read back. No merge is authorised.
+
+- Previous checkpoint: **Task trailing hover/rest behaviour published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting local/fetched head fb3114800b6ecf146b1a1d8c9c3fa6da6deabfd3,
   clean before this slice. User revises controls to Xsmall (20px/12px glyph):
   hover anywhere on a task shows the foreground arrow; at rest show a normal

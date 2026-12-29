@@ -1519,9 +1519,11 @@ Accepted task state and completion intent retain their existing binding/Core pat
 
 The parallel UI-owned renderTaskControls adapter renders TaskBlockDetails and
 TaskBlockActions into the NodeView's details/trailing slots. It reuses Progress
-and one shared RoundIconButton at xs (20px) with a 12px icon, centred within the
+and one shared RoundIconButton at xs (20px) with AppIcon's default 16px icon,
+centred within the
 unchanged 24px minimum width/height trailing slot. At pointer rest, hasContent
-shows the paragraph-lines description with normal filled appearance; without
+shows the paragraph-lines description with foreground-secondary circular fill
+and surface-primary inverse glyph; without
 content the action is concealed but its geometry is reserved. Hover anywhere
 on the task row replaces description with arrowRight in foreground appearance.
 Keyboard focus uses the existing input-modality owner to reveal the same arrow.
@@ -1530,9 +1532,13 @@ and focus. The UI adapter observes native pointer/focus/key events on its owning
 row, renders only controls and removes those listeners on disposal. Concealed
 empty actions are transparent and non-pointer-interactive, keyboard reachable.
 Retry uses xs height with intrinsic label width. hasContent remains a Boolean
-presentation input; this slice does not derive body content. Foreground fill
-uses foreground-primary and inverse glyph surface-primary, opacity-high (75%)
-until button hover/focus (100%). Disabled state keeps shared Button behavior.
+presentation input; this slice does not derive body content. Revealed foreground
+fill uses foreground-primary, keeping the same surface-primary inverse glyph.
+Both inverse appearances use opacity-high (75%) until button hover/focus (100%),
+with the same shared colour/opacity transition. The prior polarity change and
+opacity step on row hover are retired. RoundIconButton no longer overrides xs
+icons to 12px: all its sizes use AppIcon's existing default. Disabled state keeps
+shared Button behavior.
 Default/white image appearances and brand Primary are unchanged. The action
 invokes the same existing conversion/open
 callbacks; retry remains with the existing binding. No new Core operation.

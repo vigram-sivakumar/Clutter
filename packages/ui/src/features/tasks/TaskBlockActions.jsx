@@ -8,7 +8,7 @@ export function TaskBlockActions({
 }) {
   return <>
     <RoundIconButton className={['task-open', !isRevealed && !hasContent && 'task-open--concealed'].filter(Boolean).join(' ')}
-      size="xs" appearance={isRevealed ? 'foreground' : 'default'}
+      size="xs" appearance={isRevealed ? 'foreground' : 'foreground-secondary'}
       icon={isRevealed || !hasContent ? 'arrowRight' : 'description'}
       aria-label="Open task page" title="Open task page" disabled={disabled}
       hidden={!showOpen} onClick={onOpen} />
