@@ -3,10 +3,9 @@ import { Calendar } from '../calendar/Calendar.jsx';
 import { Button } from '../button/Button.jsx';
 import { Entry } from '../entry/Entry.jsx';
 import { AppIcon } from '../icon/AppIcon.jsx';
-import { formatDateDisplay } from '../calendar/dates/dateDisplay.mjs';
-import { ScheduleTimeField } from './ScheduleTimeField.jsx';
-import { ScheduleRepeatEditor, ScheduleRepeatMenu } from './ScheduleRepeatEditor.jsx';
-import { repeatLabel } from './schedulePresets.mjs';
+import { ScheduleTimeMenu } from './ScheduleTimeField.jsx';
+import { ScheduleRepeatMenu } from './ScheduleRepeatEditor.jsx';
+import { repeatSentence } from './schedulePresets.mjs';
 
 /**
  * A disposable scheduling draft. Mount inside the shared Overlay; dismissing
@@ -19,50 +18,63 @@ export function SchedulePicker({ initialValue = {}, onApply, weekStart }) {
   const [day, setDay] = useState(initialValue.date);
   const [time, setTime] = useState(initialValue.date ? initialValue.time ?? '' : '');
   const [repeat, setRepeat] = useState(initialValue.date ? initialValue.repeat : undefined);
-  const [timeValid, setTimeValid] = useState(true);
   const [mode, setMode] = useState('month');
   const [view, setView] = useState('calendar');
+  const timeTrigger = useRef(null);
   const repeatTrigger = useRef(null);
-  const returnToRepeat = useRef(false);
+  const returnFocusTarget = useRef(null);
+
   useLayoutEffect(() => {
-    if (view === 'calendar' && returnToRepeat.current) {
-      returnToRepeat.current = false;
-      repeatTrigger.current?.focus({ preventScroll: true });
+    if (view === 'calendar' && returnFocusTarget.current) {
+      const target = returnFocusTarget.current;
+      returnFocusTarget.current = null;
+      target.current?.focus({ preventScroll: true });
     }
   }, [view]);
-  function backToCalendar() {
-    returnToRepeat.current = true;
+
+  function backToCalendar(targetRef) {
+    returnFocusTarget.current = targetRef;
     setView('calendar');
+  }
+  function chooseTime(nextTime) {
+    setTime(nextTime);
+    backToCalendar(timeTrigger);
   }
   function chooseRepeat(rule) {
     setRepeat(rule);
-    backToCalendar();
+    backToCalendar(repeatTrigger);
   }
 
   return <div className="schedule-picker">
-    {view === 'repeat' ? <ScheduleRepeatMenu day={day} value={repeat} onChange={chooseRepeat}
-      onBack={backToCalendar} onCustom={() => setView('custom')} />
-      : view === 'custom' ? <ScheduleRepeatEditor day={day} value={repeat}
-        onChange={chooseRepeat} onBack={() => setView('repeat')} />
+    {view === 'time' ? <ScheduleTimeMenu value={time} onChange={chooseTime} onBack={() => backToCalendar(timeTrigger)} />
+      : view === 'repeat' ? <ScheduleRepeatMenu day={day} value={repeat} onChange={chooseRepeat}
+        onBack={() => backToCalendar(repeatTrigger)} />
       : <>
         <div className="schedule-picker__calendar">
           <Calendar mode={mode} onModeChange={setMode} weekStart={weekStart} selectedDate={day}
             onSelectedDateChange={setDay} />
         </div>
         <div className="menu__divider" role="separator" />
-        <ScheduleTimeField value={time} onChange={setTime} disabled={!day} onValidityChange={setTimeValid} />
-        <Entry ref={repeatTrigger} leading={<AppIcon icon="refresh" />} hideTrailingOnHover={false}
-          trailing={<AppIcon icon="caretRight" />} disabled={!day} aria-haspopup="menu" aria-expanded={false}
-          onClick={() => setView('repeat')}>
-          <span className="schedule-picker__repeat-label">{repeat ? repeatLabel(day, repeat) : 'Repeat…'}</span>
+        <Entry ref={timeTrigger} leading={<AppIcon icon="clock" />} hideTrailingOnHover={false}
+          trailing={time
+            ? <Button size="xs" isIconOnly aria-label="Clear time" onClick={event => { event.stopPropagation(); setTime(''); }}><AppIcon icon="dismiss" /></Button>
+            : <AppIcon icon="caretRight" />}
+          disabled={!day} aria-haspopup="menu" aria-expanded={false}
+          onClick={() => setView('time')}>
+          <span className="schedule-picker__repeat-label">{time ? `Time ${time}` : 'Time'}</span>
         </Entry>
-        <div className="schedule-picker__summary" aria-live="polite">
-          {day ? formatDateDisplay(day) : 'Choose a date to add time or repeat.'}
-        </div>
+        <Entry ref={repeatTrigger} leading={<AppIcon icon="refresh" />} hideTrailingOnHover={false}
+          trailing={repeat
+            ? <Button size="xs" isIconOnly aria-label="Clear repeat" onClick={event => { event.stopPropagation(); setRepeat(undefined); }}><AppIcon icon="dismiss" /></Button>
+            : <AppIcon icon="caretRight" />}
+          disabled={!day} aria-haspopup="menu" aria-expanded={false}
+          onClick={() => setView('repeat')}>
+          <span className="schedule-picker__repeat-label">{repeatSentence(day, repeat)}</span>
+        </Entry>
         <div className="menu__divider" role="separator" />
         <div className="schedule-picker__footer">
-          {day && <Button size="small" onClick={() => { setDay(undefined); setTime(''); setRepeat(undefined); setTimeValid(true); }}>No date</Button>}
-          <Button size="large" variant="filled" disabled={!timeValid} onClick={() => onApply(day
+          <Button size="large" variant="outline" onClick={() => { setDay(undefined); setTime(''); setRepeat(undefined); }}>Clear</Button>
+          <Button size="large" variant="filled" onClick={() => onApply(day
             ? { date: day, ...(time ? { time } : {}), ...(repeat ? { repeat } : {}) } : {})}>Done</Button>
         </div>
       </>}

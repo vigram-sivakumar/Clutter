@@ -52,7 +52,7 @@ export const NoDate = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(canvas.getByRole('textbox', { name: 'Time' })).toBeDisabled();
-    expect(canvas.getByRole('button', { name: 'Repeat…' })).toHaveAttribute('aria-disabled', 'true');
+    expect(canvas.getByRole('button', { name: 'Repeat never' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No date');
   },
@@ -67,8 +67,8 @@ export const DraftAppliesTogether = {
     const time = canvas.getByRole('textbox', { name: 'Time' });
     await userEvent.type(time, '09:10');
     expect(canvas.getByRole('grid')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Repeat…' }));
-    await userEvent.click(canvas.getByRole('menuitem', { name: 'Monthly on the 30th' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Repeat never' }));
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Every month on the 30th' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No schedule applied yet.');
     expect(canvas.getByRole('textbox', { name: 'Time' })).toHaveValue('09:10');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
@@ -118,8 +118,8 @@ export const CustomRepeat = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Repeat…' }));
-    await userEvent.click(canvas.getByRole('menuitem', { name: 'Repeat every…' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Repeat never' }));
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Custom' }));
     await userEvent.clear(canvas.getByRole('spinbutton', { name: 'Repeat interval' }));
     expect(canvas.getByRole('button', { name: 'Use repeat' })).toBeDisabled();
     await userEvent.type(canvas.getByRole('spinbutton', { name: 'Repeat interval' }), '2');
@@ -145,7 +145,7 @@ export const EscapeAndDiscard = {
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const dialog = await screen.findByRole('dialog', { name: 'Schedule' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat…' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat never' }));
     await userEvent.keyboard('{Escape}');
     expect(within(dialog).getByRole('grid')).toBeVisible();
     const time = within(dialog).getByRole('textbox', { name: 'Time' });

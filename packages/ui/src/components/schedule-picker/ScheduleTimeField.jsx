@@ -1,102 +1,71 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { Menu } from '../menu/Menu';
+import { MenuGroupTitle } from '../menu/MenuGroupTitle';
 import { MenuItem } from '../menu/MenuItem';
-import { MenuContext, useMenuContext } from '../menu/menuContext';
-import { useMenuKeyboard } from '../menu/useMenuKeyboard';
-import { useOverlayBackAction } from '../overlay/OverlayBackContext';
-import { Entry } from '../entry/Entry.jsx';
 import { Input } from '../input/Input.jsx';
-import { Button } from '../button/Button.jsx';
+import { RoundIconButton } from '../button/RoundIconButton';
 import { AppIcon } from '../icon/AppIcon.jsx';
 import { InlineMessage } from '../inline-message/InlineMessage.jsx';
 
-const times = Array.from({ length: 96 }, (_, index) =>
+const TIMES = Array.from({ length: 96 }, (_, index) =>
   `${String(Math.floor(index / 4)).padStart(2, '0')}:${String((index % 4) * 15).padStart(2, '0')}`);
 
-function TimeContents({ value, disabled, onChange, onValidityChange, open, setOpen, keyboard }) {
-  const { activeId, setActiveId } = useMenuContext();
-  const id = useId();
-  const field = useRef(null);
-  const list = useRef(null);
-  const [touched, setTouched] = useState(false);
-  const [valid, setValid] = useState(true);
-  useEffect(() => {
-    const isValid = field.current?.validity.valid ?? true;
-    setValid(isValid);
-    onValidityChange(isValid);
-  }, [value, disabled, onValidityChange]);
-  // Scroll the existing menu's active row; the shared menu owns keys/activation.
-  // With no active row, initially browse around the entered/current wall time.
-  useEffect(() => {
-    if (!open) return;
-    const now = new Date();
-    const nearby = value || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const nearest = times.find(time => time >= nearby) ?? times.at(-1);
-    const target = Array.from(list.current?.children ?? []).find(row => row.id === (activeId ?? `${id}-${nearest}`));
-    if (target && list.current) {
-      const top = target.offsetTop;
-      if (top < list.current.scrollTop || top + target.offsetHeight > list.current.scrollTop + list.current.clientHeight)
-        list.current.scrollTop = top;
-    }
-  }, [open, activeId, id, value]);
+const TIME_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
-  function choose(time) {
-    onChange(time);
-    setValid(true);
-    onValidityChange(true);
-    setOpen(false);
-    setActiveId(undefined);
+export function ScheduleTimeMenu({ value, onChange, onBack }) {
+  const id = useId();
+  const listRef = useRef(null);
+  const [draft, setDraft] = useState(value ?? '');
+  const [touched, setTouched] = useState(false);
+  const valid = draft === '' || TIME_PATTERN.test(draft);
+
+  // Place the selected state at the top of the list, followed by the remaining 15-minute slots.
+  const orderedTimes = value ? [value, ...TIMES.filter(t => t !== value)] : TIMES;
+
+  useEffect(() => {
+    if (value || !listRef.current) return;
+    const now = new Date();
+    const nearby = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const nearest = TIMES.find(t => t >= nearby) ?? TIMES.at(-1);
+    const target = Array.from(listRef.current.children).find(row => row.id === `${id}-${nearest}`);
+    if (target) listRef.current.scrollTop = target.offsetTop;
+  }, [id, value]);
+
+  function commitDraft() {
+    if (!valid) {
+      setTouched(true);
+      return;
+    }
+    onChange(draft);
   }
 
-  return <>
-    <Entry hideTrailingOnHover={false} leading={<AppIcon icon="clock" />} trailing={
-      <div className="schedule-picker__time-controls">
-        <Input ref={field} className="schedule-picker__time-input" aria-label="Time" placeholder="Add time"
-          value={value} disabled={disabled} type="text" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxLength={5}
-          title="24-hour time, for example 09:10" autoComplete="off" spellCheck={false}
-          aria-controls={open ? `${id}-times` : undefined}
-          aria-activedescendant={open ? activeId : undefined} aria-invalid={!valid || undefined}
-          aria-describedby={!valid && touched ? `${id}-error` : undefined}
-          onKeyDown={event => {
-            // The same input adapter as Search/PickerList, preserving text-editing keys.
-            keyboard.handleInputKeyDown(event);
-          }}
-          trailing={<Button size="xs" isIconOnly disabled={disabled} aria-label="Time suggestions"
-            aria-haspopup="menu" aria-expanded={open} aria-controls={open ? `${id}-times` : undefined}
-            onMouseDown={event => event.preventDefault()}
-            onClick={() => { field.current?.focus(); setOpen(!open); }}><AppIcon icon="caretDown" /></Button>}
-          onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
-          onChange={event => {
-            const isValid = event.currentTarget.validity.valid;
-            setValid(isValid);
-            onValidityChange(isValid);
-            onChange(event.currentTarget.value);
-            setActiveId(undefined);
-            setOpen(true);
-          }} onBlur={() => setTouched(true)} />
-        {value && <Button size="xs" isIconOnly aria-label="Clear time" disabled={disabled}
-          onClick={() => choose('')}><AppIcon icon="dismiss" /></Button>}
-      </div>
-    }>Time</Entry>
-    {!valid && touched && <InlineMessage id={`${id}-error`} className="schedule-picker__error">Use a time such as 09:10.</InlineMessage>}
-    {open && <div id={`${id}-times`} role="menu" ref={list} className="schedule-picker__time-options" aria-label="15-minute suggestions">
-      {times.map(time => <MenuItem key={time} id={`${id}-${time}`} hideTrailingOnHover={false}
-        trailing={value === time ? <AppIcon icon="check" /> : undefined}
-        onClick={() => choose(time)}>{time}</MenuItem>)}
-    </div>}
-  </>;
-}
-
-/** Native text validation and the existing Menu input adapter; no second keyboard implementation. */
-export function ScheduleTimeField({ value, disabled, onChange, onValidityChange }) {
-  const [open, setOpen] = useState(false);
-  const menuRef = useRef(null);
-  const keyboard = useMenuKeyboard(menuRef);
-  useOverlayBackAction(open ? () => setOpen(false) : undefined);
-  return <MenuContext.Provider value={keyboard}><div ref={menuRef} {...keyboard.listProps} className="schedule-picker__time-menu"
-    onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-    }}>
-    <TimeContents value={value} disabled={disabled} onChange={onChange} onValidityChange={onValidityChange}
-      open={open} setOpen={setOpen} keyboard={keyboard} />
-  </div></MenuContext.Provider>;
+  return <Menu className="schedule-picker__repeat-menu" aria-label="Time options" onBack={onBack}
+    preferredActiveId={value ? `${id}-${value}` : `${id}-none`}>
+    <MenuGroupTitle onDismiss={onBack} dismissLabel="Back to calendar">Time</MenuGroupTitle>
+    <div className="menu__divider" role="separator" />
+    <div className="schedule-picker__time-input-row">
+      <Input hasBorder={false} className="schedule-picker__time-input" aria-label="Time" placeholder="Add time (e.g. 09:30)"
+        value={draft} type="text" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxLength={5}
+        title="24-hour time, for example 09:10" autoComplete="off" spellCheck={false}
+        aria-invalid={!valid || undefined} aria-describedby={!valid && touched ? `${id}-error` : undefined}
+        trailing={draft ? <RoundIconButton icon="dismiss" aria-label="Clear time" onClick={() => { setDraft(''); setTouched(false); }} /> : undefined}
+        onChange={event => { setDraft(event.target.value); setTouched(false); }}
+        onBlur={() => setTouched(true)}
+        onKeyDown={event => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            commitDraft();
+          }
+        }} />
+      {!valid && touched && <InlineMessage id={`${id}-error`} className="schedule-picker__error">Use a time such as 09:10.</InlineMessage>}
+    </div>
+    <div ref={listRef} className="schedule-picker__time-options">
+      <MenuItem id={`${id}-none`} hideTrailingOnHover={false}
+        leading={<AppIcon icon="tick" className={!value ? undefined : 'schedule-picker__tick--hidden'} />}
+        onClick={() => onChange('')}>No time</MenuItem>
+      {orderedTimes.map(time => <MenuItem key={time} id={`${id}-${time}`} hideTrailingOnHover={false}
+        leading={<AppIcon icon="tick" className={value === time ? undefined : 'schedule-picker__tick--hidden'} />}
+        onClick={() => onChange(time)}>{time}</MenuItem>)}
+    </div>
+  </Menu>;
 }
