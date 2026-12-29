@@ -128,11 +128,14 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Comparison story spacing implemented/source-reviewed; publishing — 29 December 2026**.
+- Phase: **Comparison story spacing published/source-reviewed; runtime review pending — 29 December 2026**.
   New baseline c1744d92 matches fetched origin and clean worktree. User asks
   for a gap between the blocks in Storybook. Apply an 8px space-8 gap only to
   Editor/Blocks/Comparison; no production editor layout/token change. Standing
   ledger/push/no-tests/builds direction remains in effect.
+  Current source `40f2b0b46beb2acd802f55f2f59f8f39094486ea`, tree
+  `e9a4c5b60eead12c6a8099b033fa206afd390369`, published/read back cleanly.
+  Next: await review or next instruction. Final handoff is ledger-only.
   Baseline now `a370ea6dee5af82ac0dc53bb140c4b8f1fa11637`; fetched/reviewed
   its separate PageBreadcrumb caret change and fast-forwarded cleanly from
   6c9868e2 before this slice. Preserve that independent change. User explicitly
@@ -1036,3 +1039,15 @@ plugin, styles and actual Storybook caller before adapting them.
   no tests/builds/typecheck/lint/boundaries/browser/native checks ran. Exact visual
   presentation remains unverified. Publish the five reviewed paths with [skip ci]
   from c1744d92 using expected-head non-forced update, then ledger-only handoff.
+
+### Comparison spacing publication
+
+- Published `40f2b0b46beb2acd802f55f2f59f8f39094486ea` from c1744d92
+  with [skip ci] on work/structured-ui-shell. Connected GitHub created exact
+  staged tree `e9a4c5b60eead12c6a8099b033fa206afd390369`; comparison
+  confirmed one ahead/zero behind and exactly five reviewed paths. Expected-head
+  non-forced update, trusted-CA fetch and local fast-forward succeeded;
+  local/origin source SHA/tree match and working tree was clean.
+- Final follow-up is ledger-only. No tests/builds or runtime checks ran; no
+  visual acceptance is claimed. Await review of the 8px comparison-story gap
+  or next instruction. Production spacing and all other stories remain unchanged.
