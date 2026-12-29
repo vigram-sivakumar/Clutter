@@ -1726,3 +1726,16 @@ plugin, styles and actual Storybook caller before adapting them.
   needs runtime reproduction. No new task data/persistence/Core wiring.
 - Next: publish the reviewed candidate from ddeffea5 with [skip ci], using an
   expected-head non-forced update; fetch/read back source and record handoff.
+
+### Conditional reveal publication and handoff
+
+- Published bc8a22753c2cd29669d573baca7bf34e5409f837 from ddeffea5 on
+  work/structured-ui-shell with [skip ci]. Remote tree exactly matched staged
+  0d50e183366aa8c81db00e5206745348d9911621; compare confirmed exactly four
+  reviewed paths, one ahead/zero behind. Expected-head non-forced update,
+  trusted-CA fetch and local fast-forward succeeded; HEAD/origin/tree matched
+  with a clean checkout. This final follow-up changes only the ledger.
+- Conditional time reveal is implemented and source-reviewed, not runtime
+  qualified. All new keyboard/scroll contracts remain UNRUN; no tests/builds
+  or browser/native checks ran. Cmd+A has no identified source blocker and
+  remains pending browser reproduction. No custom select-all workaround added.
