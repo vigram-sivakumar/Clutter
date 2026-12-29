@@ -258,38 +258,37 @@ read-only and narrow-width states. The Reorderable story exposes actual gutter
 hover, selection and dragging for the existing real-pointer interaction spec.
 The toolbar changes the theme; story controls change the sample, width and modes.
 
-Editor/Blocks/Comparison is one mixed document with exactly one wrapped Paragraph
-and one Task with sample progress, not a matrix of their variants. Both start
-selected through the existing block-selection API; the selected control removes
-that initial selection for comparison. Width and the shared light/dark toolbar
-are available. This comparison adds a preview-only space-8 (8px) gap between
-the two top-level body blocks; production editor spacing is unchanged.
-The comparison now renders the approved production 30px block structure.
-The superseded Optical padding control and its story-only override are removed;
-the same production tokens/CSS now supply geometry in the app and every story.
-Selection paints the real outer block surface, so the Task's
-leading checkbox, content/details and trailing action share one selected region.
-This story uses the same EditorStage, schema, NodeView and production controls;
-it adds no copied block markup, selection layer or Core wiring.
+Editor/Blocks/Comparison is one twelve-block document with all three headings,
+Paragraphs, bulleted parent/child, a numbered pair and Task with sample progress.
+Only the wrapped Paragraph and Task start selected through the existing block-
+selection API; the selected control removes that initial selection. Width and
+the shared light/dark toolbar remain. The former Mixed composition is folded
+into Comparison. The manual 8px story gap and comparison class are removed.
+All spacing comes from production Editor.css: default 4px, H1/H2/H3 entry
+24/20/16px and heading exit 8px. One top margin on the following block resolves
+each boundary, with zero bottom margins and no first-body or nested-task gap.
+The page title keeps its separate clearance. Selection paints the actual block
+surface and excludes the gap; Task controls/details share that surface.
+There are no copied blocks, spacer nodes, alternate selection or Core wiring.
 
-Editor/Heading/Playground adds level 1–6 controls with filled, empty and wrapped
-samples, width/read-only/selection controls and the existing global heading
-typography tokens. Editable uses the real editor/history. Editor/List/Bulleted
+Editor/Heading/Heading1, Heading2 and Heading3 expose the three variants directly;
+Playground provides level 1–3, filled/empty/wrapped, width/read-only/selection
+controls. Typography uses existing tokens at 26/32, 22/28 and 18/24px. Spacing
+shows adjacent headings and the first-body rule; Editable uses real history.
+The creation catalogue uses the same three levels. Stored higher-level headings
+remain readable without a content rewrite. Editor/List/Bulleted
 and Numbered use the same flat list schema and existing numbering plugin, with
 empty, wrapped, nested and twelve-item samples available through controls.
 Markers stay centred in the shared 24px leading slot, outside editable text.
 
-Editor/Blocks/Mixed adds one seven-block composition: Heading, Paragraph,
-bulleted parent/child, two numbered items and Task with sample progress. Only
-Paragraph/Task start selected; the common selected control clears that initial
-state. It shares Comparison's preview-only 8px sibling gap. Comparison remains
-the original two-block page. No state matrix or copied HTML is added.
 Paragraph/Heading/List share a toDOM content spec and the real editor-block row
 class with Task: 30px minimum, 3px padding, 4px radius and 4px content inset.
 List text uses the 24px band; headings use their per-level line heights, so
 larger headings grow naturally. External handles read the actual first line.
-Authored heading/list DOM mapping, HTML roundtrip/history and Storybook
-structure/geometry contracts remain UNRUN under the no-tests instruction.
+The five global gap roles alias existing space primitives; nested lists use the
+common gap until a relationship-specific rule is approved. Authored heading/list
+DOM mapping, HTML roundtrip/history, three-level slash menu and Storybook
+typography/margin/geometry contracts remain UNRUN under the no-tests instruction.
 
 Task uses the production task NodeView and a real nested task-title replica,
 with filled, empty, completed, task-page, wrapped, indented, selected, busy,

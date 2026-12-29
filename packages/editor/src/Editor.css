@@ -99,6 +99,25 @@
   border-radius: var(--editor-block-radius);
 }
 
+/* Direct body siblings own one top margin; the title and nested task editor
+   never contribute a body gap. Entry rules come last, so adjacent headings
+   use the next heading's gap rather than adding an exit gap. */
+.ProseMirror:not(.inline-task-editor) > :where([data-block-id]:not([data-title])) + .editor-block {
+  margin-block-start: var(--editor-block-gap);
+}
+.ProseMirror:not(.inline-task-editor) > :where(h1.editor-block, h2.editor-block, h3.editor-block) + .editor-block {
+  margin-block-start: var(--editor-heading-gap-after);
+}
+.ProseMirror:not(.inline-task-editor) > :where([data-block-id]:not([data-title])) + h1.editor-block {
+  margin-block-start: var(--editor-heading-1-gap-before);
+}
+.ProseMirror:not(.inline-task-editor) > :where([data-block-id]:not([data-title])) + h2.editor-block {
+  margin-block-start: var(--editor-heading-2-gap-before);
+}
+.ProseMirror:not(.inline-task-editor) > :where([data-block-id]:not([data-title])) + h3.editor-block {
+  margin-block-start: var(--editor-heading-3-gap-before);
+}
+
 /* Text blocks share the fixed band; headings use their existing level tokens.
    The actual text band owns line spacing; outer block padding owns clearance.
    The inline selector beats both page-title sizing and its later font reset.

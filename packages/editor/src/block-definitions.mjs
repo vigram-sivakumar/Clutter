@@ -19,7 +19,7 @@ const specs = [
     attrs: {},
     insertion: textPolicy,
   },
-  ...[1, 2, 3, 4, 5, 6].map((level) => ({
+  ...[1, 2, 3].map((level) => ({
     id: 'heading-' + level,
     label: 'Heading ' + level,
     terms: ['heading ' + level, 'heading' + level, 'h' + level],

@@ -1468,8 +1468,9 @@ Global document/page typography uses text-page/lh-page/ls-page roles in
 UI design-system/tokens.css. Editor indentation uses editor-indent; shared
 link decoration uses text-underline-offset/thickness. The old Markdown-named
 roles and unused Markdown marker/block-selection/overhang tokens were retired
-with user approval on 29 December 2026, with no compatibility aliases. Current
-typography values and the full intentional page heading scale are preserved.
+with user approval on 29 December 2026, with no compatibility aliases. That
+namespace retirement preserved typography values and heading roles; the current
+approved three-heading scale is described below.
 Medium-size tokens such as radius-md/height-md are unrelated and remain intact.
 
 Body blocks share identity, indentation, selection presentation and the existing
@@ -1501,6 +1502,11 @@ vertical padding. This supersedes natural line height/leading compensation for
 Paragraph/Task initially. The next text-block slice extends that band to lists;
 headings use existing text-page-heading/lh-page-heading/ls-page-heading level
 tokens, growing beyond the 30px minimum when their line height requires it.
+The creation catalogue offers H1–H3: 26/32px, 22/28px and 18/24px respectively
+(font size/line height). One existing heading node and its level supply those
+three variants; no separate editable renderer is introduced. Existing H4–H6
+documents/schema acceptance remain intact without automatic content conversion;
+their reserved typography roles are retained.
 The old heading/list natural-line compensation and positional list-marker CSS
 are retired. Root editor-block class owns the common flex row without adding
 stored wrapper nodes, attributes, custom text NodeViews or React editors.
@@ -1528,6 +1534,21 @@ counter or saved numbering. Flat list graph, insertion and keyboard semantics
 remain unchanged. Gutter positioning reads the rendered band's actual line
 height, including the heading scale, while preserving the existing fallback
 for blocks without a text band.
+
+Shared body spacing is owned by Editor.css and five global design-system roles:
+editor-block-gap (space-4), editor-heading-1/2/3-gap-before (space-24/20/16)
+and editor-heading-gap-after (space-8). The following refined body block owns
+one margin-block-start; bottom margin stays zero. Ordinary Paragraph/Heading/
+List/Task boundaries use 4px. Heading exit uses 8px; entering H1/H2/H3 replaces
+that/default with 24/20/16px, including adjacent headings. First body blocks,
+document titles and nested inline task editors are excluded from these sibling
+rules; page-title clearance keeps its existing owner. Spacing stays outside the
+selected surface and does not add internal padding, wrapper/spacer nodes,
+widgets, stored attributes or a JavaScript pixel resolver. Nested lists retain
+the common gap and existing horizontal indentation until relationship-specific
+spacing is approved. The same production CSS supplies app, read-only body
+rendering and Storybook; there is no catalogue-only inter-block gap override.
+Unrefined media/table/divider layout is outside this spacing slice.
 
 Inline task views use public EditorView {mount: target}: the existing title slot
 is the ProseMirror root, not a host around another editor div. The slot owns no

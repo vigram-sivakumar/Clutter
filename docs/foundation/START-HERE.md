@@ -269,14 +269,18 @@ before adding components or menu actions.
   documents and explicitly controlled task sample metadata. Its new
   play and real-pointer contracts are unrun under the user's no-tests/builds
   instruction; source review alone does not qualify visual/input behaviour.
-  Editor/Blocks/Comparison adds one mixed Paragraph/Task document, initially
-  selecting both real block surfaces, with sample Task progress. It is a single
-  composition, not another state matrix; its play assertions remain UNRUN.
+  Editor/Blocks/Comparison is one twelve-block composition including H1–H3,
+  Paragraphs, nested bullets, a numbered pair and Task with sample progress.
+  Only Paragraph/Task start selected; it is not a state matrix. The old Mixed
+  page is consolidated into Comparison. No manual story gap remains.
   Editor/Heading and Editor/List now cover the next text-block slice through
   real schema rendering: shared row/content structure, existing level typography
-  tokens and centred 24px list markers. Editor/Blocks/Mixed is one seven-block
-  composition including the existing Paragraph/Task, with an 8px preview sibling
-  gap. The original Comparison remains. External handles use actual first-line
+  tokens and centred 24px list markers. Heading creation/catalogue offers three
+  variants at 26/32, 22/28 and 18/24px; existing H4–H6 documents remain readable.
+  All refined blocks use shared production top margins: default 4px, heading
+  entry 24/20/16px and heading exit 8px. The next block owns one gap; bottom/first-
+  body margins are zero and nested task editors/title clearance stay separate.
+  Five global gap tokens alias existing primitives. External handles use actual first-line
   height. New DOM mapping/HTML roundtrip/history and catalogue contracts are
   authored but UNRUN; runtime/native caret and marker visuals remain pending.
 

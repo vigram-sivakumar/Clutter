@@ -41,7 +41,7 @@ const textBlock = (type, blockId, text, attrs = {}) => ({
 });
 
 export const headingSamples = Object.freeze(Object.fromEntries(
-  [1, 2, 3, 4, 5, 6].map(level => {
+  [1, 2, 3].map(level => {
     const variants = {
       filled: 'Plan the orchard',
       empty: '',
@@ -54,6 +54,16 @@ export const headingSamples = Object.freeze(Object.fromEntries(
     return [level, Object.freeze(samples)];
   })
 ));
+
+export const headingSpacingSample = Object.freeze({
+  ...sample([
+    textBlock('heading', 'preview-heading-1', 'Plan the orchard', { level: 1 }),
+    textBlock('heading', 'preview-heading-2', 'Choose the trees', { level: 2 }),
+    textBlock('heading', 'preview-heading-3', 'Harvest and storage', { level: 3 }),
+    paragraph('Keep the apples in the cool pantry.'),
+  ], 'preview-heading-1'),
+  editorLabel: 'Heading spacing editor',
+});
 
 export const listSamples = Object.freeze(Object.fromEntries(
   ['unordered', 'ordered'].map(listStyle => {
@@ -120,41 +130,31 @@ export const taskSamples = Object.freeze({
   inactive: taskSample({ state: { active: false } }),
 });
 
-// One mixed document for comparing the two refined block components together.
+// One composition of the refined blocks, using production spacing throughout.
 const comparisonTask = taskSample({
   text: 'Pick the apples, sort the pears and leave the ripe plums in a basket beside the orchard gate.',
   progress: { value: 1, max: 2 },
 });
 export const blockComparisonSample = Object.freeze({
   ...comparisonTask,
+  editorLabel: 'Block comparison editor',
   selectedBlockIds: ['preview-paragraph', 'preview-task'],
   content: {
     ...comparisonTask.content,
     content: [
       comparisonTask.content.content[0],
+      paragraph('A plan for the orchard.', { blockId: 'preview-intro' }),
+      textBlock('heading', 'preview-heading-1', 'Plan the orchard', { level: 1 }),
       paragraphSamples.wrapped.content.content[1],
-      comparisonTask.content.content[1],
-    ],
-  },
-});
-
-// One mixed composition, not a matrix of states: existing Paragraph/Task plus
-// the refined Heading and both list styles. Selection spans only two blocks.
-export const mixedBlocksSample = Object.freeze({
-  ...comparisonTask,
-  editorLabel: 'Mixed block editor',
-  selectedBlockIds: ['preview-paragraph', 'preview-task'],
-  content: {
-    ...comparisonTask.content,
-    content: [
-      comparisonTask.content.content[0],
-      textBlock('heading', 'preview-heading', 'Plan the orchard', { level: 2 }),
-      paragraphSamples.wrapped.content.content[1],
+      paragraph('Leave a clear path between the trees.', { blockId: 'preview-next' }),
+      textBlock('heading', 'preview-heading-2', 'Choose the trees', { level: 2 }),
       textBlock('list_item', 'preview-bullet', 'Choose the fruit trees.', { listStyle: 'unordered' }),
       textBlock('list_item', 'preview-bullet-child', 'Leave enough room for apples, pears and plums to grow.', { listStyle: 'unordered', indent: 1, parentId: 'preview-bullet' }),
       textBlock('list_item', 'preview-number', 'Prepare the baskets.', { listStyle: 'ordered' }),
       textBlock('list_item', 'preview-number-next', 'Bring them to the orchard gate.', { listStyle: 'ordered' }),
+      textBlock('heading', 'preview-heading-3', 'Harvest and storage', { level: 3 }),
       comparisonTask.content.content[1],
+      paragraph('Keep the baskets in the cool pantry.', { blockId: 'preview-outro' }),
     ],
   },
 });

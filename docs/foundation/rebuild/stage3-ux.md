@@ -137,8 +137,16 @@ frame and preview-only 4px/8px proposal. Their first-line content band is 24px.
 User-approved trial on 29 December 2026 sets Paragraph/Task text line
 height to 24px (lh-page-body) and removes internal vertical compensation;
 wrapped content grows at that fixed line spacing.
-The prior natural-line-height WebKit treatment remains for other headings/lists;
-native wrapped-caret behaviour for this trial is not yet qualified.
+Headings/lists now share the content band and row structure. Heading creation
+offers H1–H3 at 26/32px, 22/28px and 18/24px; higher-level stored headings are
+preserved without rewriting documents. Native wrapped-caret behaviour remains
+unqualified. Shared Editor.css uses global gap tokens for default 4px between
+refined blocks, H1/H2/H3 entry 24/20/16px and heading exit 8px. The following
+block owns the sole top margin; bottom and first-body margins stay zero. Heading
+entry overrides exit/default instead of stacking. Page-title clearance remains
+separate, as do nested task editors. Nesting retains the common gap until a
+relationship-specific rule is approved. No spacer nodes/widgets are introduced.
+Storybook Comparison uses the same production spacing without manual overrides.
 Leading slots are 24px square; trailing slots have 24px minimum width/height
 and grow for multiple controls. Children remain centred in both slots, while
 the slots align with the first text line. Internal slot gaps are 4px. Empty
@@ -276,7 +284,8 @@ this does not replace their selection/Enter/Tab contract.
 
 ## Body-wide indentation (confirmed66)
 
-Tab/Shift+Tab apply to every editable body paragraph, H1–H6 and list item using one
+Tab/Shift+Tab apply to every editable body paragraph, heading (including stored
+H4–H6) and list item using one
 shared transform. Carry explicit descendants; preserve text/type, selection and
 parent/child relationships. Free indentation needs no parent. Root Shift+Tab does
 nothing. Title, separator and object blocks do not initiate this operation; table

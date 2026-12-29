@@ -1693,7 +1693,7 @@ function bodyInput(view, value, offset = value.length) {
   );
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, start + offset)));
 }
-for (const level of [1, 2, 3, 4, 5, 6])
+for (const level of [1, 2, 3])
   test(`66 slash H${level} converts existing text in place and keeps its mapped caret/history`, async (t) => {
     const x = await seeded(t),
       a = await x.open('heading_' + level),
@@ -1734,7 +1734,7 @@ test('61 slash menu triggers mid-text, filters immediately, supports arrows/Esca
   av.focus();
   bodyInput(av, 'abc/');
   assert(menu());
-  assert.equal(menu().items.length, 13);
+  assert.equal(menu().items.length, 10);
   keydown(av, 'ArrowDown');
   assert.equal(menu().index, 1);
   keydown(av, 'ArrowUp');
@@ -1761,9 +1761,16 @@ test('61 slash menu triggers mid-text, filters immediately, supports arrows/Esca
     assert.equal(menu(), null, url);
     assert.equal(text(av), url);
   }
-  bodyInput(av, 'url https://example.com/ and/h5');
+  bodyInput(av, '/h');
+  assert.deepEqual(menu().items.map(item => item.id), ['heading-1', 'heading-2', 'heading-3']);
+  for (const query of ['/h4', '/h5', '/h6']) {
+    bodyInput(av, query);
+    assert.equal(menu(), null);
+    assert.equal(text(av), query);
+  }
+  bodyInput(av, 'url https://example.com/ and/h3');
   assert(menu());
-  assert.equal(menu().items[0].id, 'heading-5');
+  assert.equal(menu().items[0].id, 'heading-3');
 });
 test('61 paragraph and separator commands preserve text; Backspace after separator does nothing', async (t) => {
   const x = await seeded(t),
@@ -2517,7 +2524,7 @@ test('64 Shift+Enter inside a link creates a saveable line break without copying
 
 const insertionCases = [
   { query: '/paragraph', type: 'paragraph' },
-  ...[1, 2, 3, 4, 5, 6].map((level) => ({
+  ...[1, 2, 3].map((level) => ({
     query: '/h' + level,
     type: 'heading',
     level,
