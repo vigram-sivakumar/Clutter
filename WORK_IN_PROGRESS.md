@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Task trailing hover/rest behaviour implemented/source-reviewed; publication pending — 29 December 2026**.
+- Phase: **Task trailing hover/rest behaviour published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting local/fetched head fb3114800b6ecf146b1a1d8c9c3fa6da6deabfd3,
   clean before this slice. User revises controls to Xsmall (20px/12px glyph):
   hover anywhere on a task shows the foreground arrow; at rest show a normal
@@ -163,8 +163,17 @@ Permanent authorities remain the existing architecture, product and UX documents
   docs now record the revised rule. `git diff --check` is clean. No tests,
   Storybook play/build, app build, lint, typecheck, boundaries, browser or native
   execution. Native hover/focus/caret and live body detection remain unqualified.
-  Next: stage the exact eleven intended paths, compare the candidate tree and
-  publish with expected-parent/non-forced ref update, then fetch/read back.
+  Publication: source `4ff63a06766085e06906bb6608479e9916bc8f35`, tree
+  `2eb913732021dcae778c4d9bf6afd3eb00252ca1`, parent fb311480. Connected
+  GitHub tree matched the staged tree; compare confirmed one ahead, zero behind
+  and the exact eleven intended paths. Expected-parent non-forced update succeeded;
+  trusted-CA fetch/local fast-forward read back identical HEAD/origin/tree and a
+  clean worktree. Commit uses [skip ci]. This handoff updates the ledger only;
+  it does not add runtime acceptance or claim live body-content detection.
+  Next: await scoped user review or next instruction. OpenWithoutContent and
+  OpenWithContent expose the two component flags; Geometry records 24px slot
+  minima. Hover/leave/focus and body-derived live flags remain at their recorded
+  unverified/deferred scopes. No merge or new manual test campaign is implied.
 
 - Previous checkpoint: **Inline task-page editing and foreground trailing controls published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting local/fetched head `53c317d8faa1cfead6fe7469cbc377d5a76f2ff8`,
