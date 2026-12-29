@@ -36,17 +36,13 @@ export function SchedulePicker({ initialValue = {}, onApply, weekStart }) {
     returnFocusTarget.current = targetRef;
     setView('calendar');
   }
-  function chooseTime(nextTime) {
-    setTime(nextTime);
-    backToCalendar(timeTrigger);
-  }
   function chooseRepeat(rule) {
     setRepeat(rule);
     backToCalendar(repeatTrigger);
   }
 
   return <div className="schedule-picker">
-    {view === 'time' ? <ScheduleTimeMenu value={time} onChange={chooseTime} onBack={() => backToCalendar(timeTrigger)} />
+    {view === 'time' ? <ScheduleTimeMenu value={time} onChange={setTime} onBack={() => backToCalendar(timeTrigger)} />
       : view === 'repeat' ? <ScheduleRepeatMenu day={day} value={repeat} onChange={chooseRepeat}
         onBack={() => backToCalendar(repeatTrigger)} />
       : <>

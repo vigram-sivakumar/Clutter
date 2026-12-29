@@ -506,8 +506,12 @@ The reusable UI SchedulePicker composes Calendar with replacement ScheduleTimeMe
 and ScheduleRepeatMenu views in one panel. Their choices stage a local draft;
 only the calendar's Done applies it. The caller owns the Overlay lifetime and
 receives {date, time, repeat} input. The shared Menu owns navigation/back and
-Overlay owns dismissal/focus. The Time input's native pattern owns validation;
-Enter admission reuses the shared composition/modifier/repeat-key guard. Custom
+Overlay owns dismissal/focus. The Time input's native pattern owns syntax;
+timePresets projects admitted hour/minute prefixes onto the existing choices.
+Live selection keeps raw text/focus and the menu open; clear removes time, while
+Back retains the current draft. Complete custom times remain supported. Existing
+MenuItem selected props paint the chosen row; no custom keyboard owner is added.
+Optional Enter admission reuses the shared composition/modifier/repeat-key guard. Custom
 repeat expands inline with the existing OverflowMenu unit picker and weekday
 buttons; the final UI has no ending controls. Shared Input.css hides native
 number steppers without replacing number validation or its min/max/step rules.

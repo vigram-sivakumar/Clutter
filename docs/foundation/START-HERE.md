@@ -124,7 +124,8 @@ Components/Schedule picker now previews the reusable Calendar composition with
 replacement Time/Repeat menus, quarter-hour choices and inline Custom repeat
 controls. The current user-edited 256px design is final: no ending controls,
 shared hidden number steppers, Clear/Done footer. Local draft state uses existing
-controls/overlay/keyboard owners; the calendar's Done emits one combined value.
+controls/overlay/keyboard owners; time prefixes now select live (09 -> 09:00,
+09:1 -> 09:15) while keeping input/menu open. The calendar's Done emits one combined value.
 It is not connected to tasks or persistence. See the
 [catalogue scope and unrun contracts](../development.md#scheduling-picker-catalogue).
 

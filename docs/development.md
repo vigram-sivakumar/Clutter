@@ -181,8 +181,13 @@ Use the catalogue theme toolbar to compare light and dark.
 
 The final 256px component holds a disposable draft. Selecting a date keeps it
 open; Time and Repeat replace Calendar within the same surface. ScheduleTimeMenu
-offers No time, the selected time first, a typed HH:mm value committed with Enter,
-and 96 quarter-hour choices. Choosing a time returns to Calendar. ScheduleRepeatMenu
+offers No time, the selected time first and 96 quarter-hour choices. Typing selects
+live: 9/09 selects 09:00; 09:1 selects 09:15; 09:3 selects 09:30; 09:4 selects
+09:45. Raw text/focus remain unchanged and the matching selected row scrolls
+into view. Clearing removes time immediately. Unmatched/incomplete input keeps
+the previous choice; complete valid custom times remain supported. Back keeps
+the live picker draft; preset click or optional Enter returns to Calendar.
+Only main Done applies that draft outside the picker. ScheduleRepeatMenu
 offers presets in the final Every… sentence style; Custom expands inline with a
 number interval, shared OverflowMenu unit choices and optional weekly day buttons.
 Ending controls are absent. Custom Done stages the rule and returns to Calendar;
@@ -191,8 +196,10 @@ remove time/repeat; the footer Clear removes the whole draft schedule. Dismissal
 discards the draft. The caller mounts a fresh draft for each opening.
 
 Both menus reuse Menu/MenuItem/MenuGroupTitle and Menu.onBack; Overlay owns
-layered dismissal/focus. Native input pattern/validity is the sole time validator,
-and the shared keyboard guard preserves composition and modifier ownership.
+layered dismissal/focus. Native input pattern/validity owns time syntax; the shared
+preset projection resolves admitted prefixes without a second time parser. IME
+composition does not publish intermediate selections, and the shared keyboard
+guard preserves composition and modifier ownership.
 Input.css hides number steppers globally while retaining native min/max/step.
 Structural date pieces use the shared calendar format helper. Monthly/yearly
 rules retain previous-valid-day policy; Core still owns recurrence calculation.
@@ -200,8 +207,9 @@ The emitted wall time remains presentation input pending future command/zone
 integration. Daily Note callers remain date-only Calendar compositions.
 Story state is synthetic; no task, persistence or notification wiring is implied.
 
-The existing story contracts now follow replacement menus, Enter/choice staging,
-Clear, nested unit selection/Escape and final Custom controls. Obsolete inline
+The existing story contracts now follow replacement menus, live prefix selection,
+unchanged typed text/focus, immediate clear, Back/optional Enter/choice staging,
+nested unit selection/Escape and final Custom controls. Obsolete inline
 time and ending-control assertions are retired. All contracts and runtime/visual/
 accessibility checks remain UNRUN for this cleanup, at the user's instruction.
 

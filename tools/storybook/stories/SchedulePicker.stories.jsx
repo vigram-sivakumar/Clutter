@@ -116,6 +116,72 @@ export const TimeKeyboard = {
   },
 };
 
+export const LivePresetMatching = {
+  render: () => <Example />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
+    const input = canvas.getByRole('textbox', { name: 'Time' });
+    await userEvent.type(input, '09');
+    expect(input).toHaveValue('09');
+    expect(canvas.getByRole('menuitem', { name: '09:00' })).toHaveClass('entry-selected');
+    await userEvent.type(input, ':1');
+    expect(input).toHaveValue('09:1');
+    const selected = canvas.getByRole('menuitem', { name: '09:15' });
+    expect(selected).toHaveClass('entry-selected');
+    expect(input).toHaveAttribute('aria-activedescendant', selected.id);
+    await waitFor(() => {
+      const list = selected.parentElement.getBoundingClientRect();
+      const row = selected.getBoundingClientRect();
+      expect(row.top).toBeGreaterThanOrEqual(list.top);
+      expect(row.bottom).toBeLessThanOrEqual(list.bottom);
+    });
+    await userEvent.keyboard('{Backspace}3');
+    expect(input).toHaveValue('09:3');
+    expect(canvas.getByRole('menuitem', { name: '09:30' })).toHaveClass('entry-selected');
+    await userEvent.keyboard('{Backspace}4');
+    expect(input).toHaveValue('09:4');
+    expect(canvas.getByRole('menuitem', { name: '09:45' })).toHaveClass('entry-selected');
+    expect(input).toHaveFocus();
+    expect(canvas.getByRole('menu', { name: 'Time options' })).toBeVisible();
+    expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No schedule applied yet.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to calendar' }));
+    expect(canvas.getByRole('button', { name: /^Time 09:45/ })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
+    expect(canvas.getByTestId('applied-schedule')).toHaveAttribute('data-time', '09:45');
+  },
+};
+
+export const LiveShorthandAndClear = {
+  render: () => <Example initialValue={scheduled} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /^Time 09:00/ }));
+    const input = canvas.getByRole('textbox', { name: 'Time' });
+    await userEvent.clear(input);
+    expect(canvas.getByRole('menuitem', { name: 'No time' })).toHaveClass('entry-selected');
+    await userEvent.type(input, '9');
+    expect(input).toHaveValue('9');
+    expect(canvas.getByRole('menuitem', { name: '09:00' })).toHaveClass('entry-selected');
+    await userEvent.type(input, ':1');
+    await userEvent.keyboard('{Backspace}2');
+    expect(input).toHaveValue('9:2');
+    expect(canvas.getByRole('menuitem', { name: '09:15' })).toHaveClass('entry-selected');
+    await userEvent.type(input, '0');
+    expect(input).toHaveValue('9:20');
+    expect(canvas.getByRole('menuitem', { name: '09:20' })).toHaveClass('entry-selected');
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear time' }));
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    expect(canvas.getByRole('menuitem', { name: 'No time' })).toHaveClass('entry-selected');
+    expect(canvas.getByRole('menu', { name: 'Time options' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to calendar' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
+    expect(canvas.getByTestId('applied-schedule')).toHaveAttribute('data-time', '');
+    expect(JSON.parse(canvas.getByTestId('applied-schedule').dataset.repeat)).toEqual(scheduled.repeat);
+  },
+};
+
 export const CustomRepeat = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
@@ -193,7 +259,7 @@ export const EscapeAndDiscard = {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Time' }), '10:10');
     await userEvent.keyboard('{Escape}');
     expect(within(dialog).getByRole('grid')).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Time' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: /^Time 10:10/ })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schedule' })).toBeNull());
     expect(trigger).toHaveFocus();

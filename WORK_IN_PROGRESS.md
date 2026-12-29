@@ -1,8 +1,54 @@
-# Work in progress — Task schedule pill and retained editor work
+# Work in progress — Live time selection and retained editor work
 
 Temporary branch-local handover under [AGENTS.md](AGENTS.md) and the
 [ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover).
 Permanent authorities remain the existing architecture, product and UX documents.
+
+## Live time preset matching — 29 December 2026
+
+- Objective: update the Time menu as the user types, preserving raw input and
+  keeping the menu open. Approved mappings: 9/09 -> 09:00, 09:1 -> 09:15,
+  09:3 -> 09:30, 09:4 -> 09:45. Highlight/scroll the matching selected row.
+  Clear removes time immediately; Back keeps the picker draft, main Done applies
+  all schedule fields. Enter is optional. Keep complete custom times supported.
+- Git: work/structured-ui-shell, clean local/origin starting af10c5e975cafb3d8318bf36215b9848682a2625;
+  latest fetch found no concurrent commits. Prior schedule-pill scope retained.
+- Phase: implemented and source-reviewed; publication pending.
+  Read current ScheduleTimeMenu and SchedulePicker caller,
+  Input, Menu/MenuItem/MenuGroupTitle, RoundIconButton and live usages; public
+  selected/preferred-active props, native validity and shared keyboard guard.
+  Read architecture/working rules and current UX/catalogue/checkpoint docs.
+- Retired the parent's combined time-select/close callback: onChange now stages
+  time while the menu stays mounted; explicit choice/optional Enter calls Back.
+  Menu retains native
+  focus/keys/back; use existing selected props for highlight, existing list
+  scroll owner for visibility. No custom keyboard, global listeners or debounce.
+- Implemented one time-preset projection/helper over the existing 96 values. Native
+  input pattern admits hour shorthand and partial minute prefixes. A prefix with
+  no available match retains the previous selected value; invalid input never
+  publishes. Complete valid custom HH:mm stays supported. IME composition does
+  not select a partial value. Keep the 256px panel, selected-first order and
+  existing child-choice/Enter return-to-calendar behaviour.
+- Existing selected props highlight the matched row, with the existing bounded
+  list scroll keeping it visible. Raw input and selection stay separate without
+  rewriting text/caret. Explicit clear returns focus to the retained field.
+  No time choice and explicit preset click retain the existing return behaviour.
+- Updated current architecture, UX, development and START-HERE descriptions;
+  replaced the Enter-required contract and the old Escape-discard-local-time
+  expectation. Added LivePresetMatching and LiveShorthandAndClear stories for
+  the approved mappings, unchanged text/focus, selected row visibility, custom
+  complete values, unmatched prefix, clear and main Done application. All UNRUN.
+- Verification: source/Git/whitespace only. No tests/builds/lint/typecheck/boundary/
+  browser/native checks, per standing instruction. Update existing story contracts
+  as UNRUN. No Core, persistence, UTC/date format, metadata or button-paint change.
+  No package/dependency, global listener, timer, native adapter, model/history,
+  extra keyboard owner or style definition changed. Shared native Input validity,
+  Menu/MenuItem state/keys, RoundIconButton and overlay Back remain authoritative.
+  git diff --check and staged git diff --cached --check have no diagnostics on
+  the nine-path candidate. Fresh origin fetch still matches af10c5e9. No runtime,
+  focus/caret or visual pass is claimed.
+- Next: stage/review the exact candidate and publish with [skip ci] and an
+  expected-head/non-forced update; fetch/read back and record publication.
 
 ## Task details schedule pill — 29 December 2026
 
