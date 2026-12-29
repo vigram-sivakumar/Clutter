@@ -74,9 +74,13 @@ function numbering(doc) {
     const value =
       listStyle === 'ordered' ? (counters.get(key)?.count ?? 0) + 1 : 0;
     counters.set(key, { indent, count: value });
+    const marker = listStyle === 'ordered' ? value + '.' : '•';
     decorations.push(
       Decoration.node(pos, pos + node.nodeSize, {
-        'data-marker': listStyle === 'ordered' ? value + '.' : '•',
+        'data-marker': marker,
+        // The same projection paints the noneditable leading slot. Never
+        // store numbering in the document or calculate another CSS counter.
+        style: '--list-marker: ' + JSON.stringify(marker),
       })
     );
   }

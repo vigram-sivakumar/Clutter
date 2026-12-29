@@ -88,10 +88,12 @@ export function mountBlockHandles(view, canEdit, stopCapturing) {
       const handle = handles.get(node.attrs.blockId);
       const content = element.querySelector(':scope > .editor-block__content > .editor-block__text, :scope > .editor-block__leading');
       const band = content?.getBoundingClientRect();
+      const lineHeight = content && parseFloat(win.getComputedStyle(content).lineHeight);
+      const firstLine = Number.isFinite(lineHeight) ? lineHeight : textBand;
       // The explicit first-line band survives wrapping and keeps the gutter
-      // centred with task controls. Other block types retain their prior band.
+      // centred with text/controls, including each heading's own line height.
       const centre = band
-        ? band.top + Math.min(band.height, Number.isFinite(textBand) ? textBand : band.height) / 2
+        ? band.top + Math.min(band.height, Number.isFinite(firstLine) ? firstLine : band.height) / 2
         : box.top + Math.min(box.height, Number.isFinite(otherBand) ? otherBand : box.height) / 2;
       handle.style.top = centre - top + 'px';
       handle.setAttribute('data-positioned', '');

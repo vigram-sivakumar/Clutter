@@ -4,7 +4,7 @@ import { NodeSelection } from 'prosemirror-state';
 export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdit, renderCheckbox, renderControls }) {
   const document = view.dom.ownerDocument;
   const dom = document.createElement('div');
-  dom.className = 'task-block';
+  dom.className = 'editor-block task-block';
   dom.contentEditable = 'false';
   const leading = document.createElement('div');
   leading.className = 'task-block__leading editor-block__leading';

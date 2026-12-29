@@ -1480,7 +1480,7 @@ Semantic text markup and rich NodeViews need not have identical internal DOM;
 do not introduce a universal React editable block or a saved wrapper node.
 ProseMirror/Yjs retains editable content, selection and context history.
 
-Paragraph/Task layout uses the global editor-block roles in UI tokens.css:
+Paragraph/Heading/List/Task layout uses the global editor-block roles in UI tokens.css:
 minimum height aliases height-lg (30px), slot size aliases space-24, padding is
 derived as (minimum height - slot size) / 2 (3px equally on every side),
 text inset aliases space-4 and radius aliases radius-xs (4px). This is the
@@ -1488,8 +1488,8 @@ user-approved 29 December 2026 structure, superseding the 32px/4px frame and
 the preview-only optical-padding alternative. Body-block selection retains
 the same radius-xs. A shared
 editor-block__content column holds text followed by optional details, beside
-leading/trailing slots when present. Paragraph uses semantic spans through the
-public toDOM content hole; Task uses a div around its existing editable title view
+leading/trailing slots when present. Paragraph/Heading/List use semantic spans
+through one shared public toDOM content-hole spec; Task uses a div around its existing editable title view
 and optional non-editable editor-block__details slot. Empty details take no space;
 the content column has a space-4 horizontal inset on both sides and a space-4
 gap above details. Details use text-ui-caption/lh-ui-caption
@@ -1498,7 +1498,12 @@ on the cross axis and flex-start on the inline axis. No empty slot wrappers are 
 editor-block__text band has a 24px minimum and, in the user-approved trial of
 29 December 2026, fixed lh-page-body line height (24px) with zero internal
 vertical padding. This supersedes natural line height/leading compensation for
-Paragraph/Task only; other headings/list blocks retain their existing treatment.
+Paragraph/Task initially. The next text-block slice extends that band to lists;
+headings use existing text-page-heading/lh-page-heading/ls-page-heading level
+tokens, growing beyond the 30px minimum when their line height requires it.
+The old heading/list natural-line compensation and positional list-marker CSS
+are retired. Root editor-block class owns the common flex row without adding
+stored wrapper nodes, attributes, custom text NodeViews or React editors.
 Native wrapped-caret behaviour is not yet qualified for this trial.
 No node type, stored attribute,
 codec/root schema or history representation changes. A view-only decoration
@@ -1514,9 +1519,15 @@ and content column remain; no wrapper is added around leading/content. Internal
 slot gaps remain space-4. The unchanged 20px Checkbox target
 centres its 16px glyph inside the 24px slot, so its visible first-line inset is
 7px, matching the Paragraph text column's edge before font side bearings.
-Do not infer identical optical bounds for every glyph. Numbered-list alignment,
-bullet/list markup and unrefined heading/list treatment remain unchanged.
-Gutter positioning reads the same rendered first-line bands.
+Do not infer identical optical bounds for every glyph. Bullet and numbered-list
+marker alignment stays centred in a 24px leading slot. List markers
+are noneditable, aria-hidden presentation outside the inline content hole.
+The existing listInteractions decoration projects the same derived marker to
+data-marker and a CSS custom property used by that slot, without a second
+counter or saved numbering. Flat list graph, insertion and keyboard semantics
+remain unchanged. Gutter positioning reads the rendered band's actual line
+height, including the heading scale, while preserving the existing fallback
+for blocks without a text band.
 
 Inline task views use public EditorView {mount: target}: the existing title slot
 is the ProseMirror root, not a host around another editor div. The slot owns no

@@ -272,6 +272,13 @@ before adding components or menu actions.
   Editor/Blocks/Comparison adds one mixed Paragraph/Task document, initially
   selecting both real block surfaces, with sample Task progress. It is a single
   composition, not another state matrix; its play assertions remain UNRUN.
+  Editor/Heading and Editor/List now cover the next text-block slice through
+  real schema rendering: shared row/content structure, existing level typography
+  tokens and centred 24px list markers. Editor/Blocks/Mixed is one seven-block
+  composition including the existing Paragraph/Task, with an 8px preview sibling
+  gap. The original Comparison remains. External handles use actual first-line
+  height. New DOM mapping/HTML roundtrip/history and catalogue contracts are
+  authored but UNRUN; runtime/native caret and marker visuals remain pending.
 
 - Paragraph/Task presentation now uses the approved global editor-block aliases:
   30px minimum row (height-lg), derived equal 3px outer padding, 24px content
@@ -279,8 +286,9 @@ before adding components or menu actions.
   4px radius (radius-xs, including selection) and unchanged leading gap. Total
   content-to-trailing clearance is 72px through editor-block-trailing-gap;
   a derived 68px margin combines with the 4px text inset in the same flex row.
-  Controls stay centred inside their slots; numbered-list alignment and
-  unrefined list rendering remain unchanged. The superseded Storybook optical
+  Controls and list markers stay centred inside their slots. Heading/List now
+  share the same row/content spec and existing typography tokens, as above.
+  The superseded Storybook optical
   padding override is removed. Task mounts the real shared
   Checkbox through UI composition. Selection tint and marquee paint align with
   collections while PM retains selection/history. The user-approved 29 December

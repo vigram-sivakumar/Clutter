@@ -7,8 +7,8 @@ const paragraph = (text, attrs = {}, content) => ({
   attrs: { blockId: 'preview-paragraph', indent: 0, parentId: null, ...attrs },
   ...(content ? { content } : text ? { content: [{ type: 'text', text }] } : {}),
 });
-const sample = (blocks) => ({
-  blockId: 'preview-paragraph',
+const sample = (blocks, blockId = 'preview-paragraph') => ({
+  blockId,
   content: { ...pageContent().value, content: [pageContent().value.content[0], ...blocks] },
 });
 
@@ -33,6 +33,47 @@ export const paragraphSamples = Object.freeze({
     paragraph('Choose the fruit trees.', { blockId: 'preview-next' }),
   ]),
 });
+
+const textBlock = (type, blockId, text, attrs = {}) => ({
+  type,
+  attrs: { blockId, indent: 0, parentId: null, ...attrs },
+  ...(text ? { content: [{ type: 'text', text }] } : {}),
+});
+
+export const headingSamples = Object.freeze(Object.fromEntries(
+  [1, 2, 3, 4, 5, 6].map(level => {
+    const variants = {
+      filled: 'Plan the orchard',
+      empty: '',
+      wrapped: 'Plan an orchard with apples, pears and plums and leave room for the trees to grow',
+    };
+    const samples = Object.fromEntries(Object.entries(variants).map(([variant, text]) => [variant, {
+      ...sample([textBlock('heading', 'preview-heading', text, { level })], 'preview-heading'),
+      editorLabel: 'Heading editor',
+    }]));
+    return [level, Object.freeze(samples)];
+  })
+));
+
+export const listSamples = Object.freeze(Object.fromEntries(
+  ['unordered', 'ordered'].map(listStyle => {
+    const item = (id, text, attrs) => textBlock('list_item', id, text, { listStyle, ...attrs });
+    const first = item('preview-list', 'Pick the apples.');
+    const next = item('preview-list-next', 'Sort the pears.');
+    const variants = {
+      filled: [first, next],
+      empty: [item('preview-list', '')],
+      wrapped: [item('preview-list', 'Pick the apples, sort the pears and leave the ripe plums in a basket beside the orchard gate.'), next],
+      nested: [first, item('preview-list-child', 'Keep the ripe apples in a separate basket.', { indent: 1, parentId: 'preview-list' }), next],
+      long: Array.from({ length: 12 }, (_, index) => item(index ? `preview-list-${index}` : 'preview-list', `Prepare basket ${index + 1}.`)),
+    };
+    const samples = Object.fromEntries(Object.entries(variants).map(([variant, blocks]) => [variant, {
+      ...sample(blocks, 'preview-list'),
+      editorLabel: 'List editor',
+    }]));
+    return [listStyle, Object.freeze(samples)];
+  })
+));
 
 const taskSample = ({ text = 'Pick the apples.', body = '', state = {}, mode = 'ready', indented = false,
   progress, schedule = progress ? {} : undefined } = {}) => {
@@ -92,6 +133,27 @@ export const blockComparisonSample = Object.freeze({
     content: [
       comparisonTask.content.content[0],
       paragraphSamples.wrapped.content.content[1],
+      comparisonTask.content.content[1],
+    ],
+  },
+});
+
+// One mixed composition, not a matrix of states: existing Paragraph/Task plus
+// the refined Heading and both list styles. Selection spans only two blocks.
+export const mixedBlocksSample = Object.freeze({
+  ...comparisonTask,
+  editorLabel: 'Mixed block editor',
+  selectedBlockIds: ['preview-paragraph', 'preview-task'],
+  content: {
+    ...comparisonTask.content,
+    content: [
+      comparisonTask.content.content[0],
+      textBlock('heading', 'preview-heading', 'Plan the orchard', { level: 2 }),
+      paragraphSamples.wrapped.content.content[1],
+      textBlock('list_item', 'preview-bullet', 'Choose the fruit trees.', { listStyle: 'unordered' }),
+      textBlock('list_item', 'preview-bullet-child', 'Leave enough room for apples, pears and plums to grow.', { listStyle: 'unordered', indent: 1, parentId: 'preview-bullet' }),
+      textBlock('list_item', 'preview-number', 'Prepare the baskets.', { listStyle: 'ordered' }),
+      textBlock('list_item', 'preview-number-next', 'Bring them to the orchard gate.', { listStyle: 'ordered' }),
       comparisonTask.content.content[1],
     ],
   },

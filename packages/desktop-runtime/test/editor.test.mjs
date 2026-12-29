@@ -2079,6 +2079,44 @@ function listRows(view) {
   });
   return rows;
 }
+
+test('shared heading/list bands keep PM DOM mapping, HTML roundtrip and canonical history', async (t) => {
+  const { a, av, ...x } = await seededList(t, [
+    ...[1, 2, 3, 4, 5, 6].map(level => ({ type: 'heading', id: 'heading-' + level, level, text: 'Orchard ' + level })),
+    { id: 'first', text: 'Pick the apples.' },
+    { id: 'second', text: 'Sort the pears.' },
+  ], 'ordered');
+  const original = av.state.doc.toJSON();
+  av.state.doc.forEach((node, pos, index) => {
+    if (!index) return;
+    const root = av.nodeDOM(pos);
+    const band = root.querySelector(':scope > .editor-block__content > .editor-block__text');
+    assert(root.classList.contains('editor-block'));
+    assert.equal(band.textContent, node.textContent);
+    assert.equal(av.posAtDOM(band.firstChild, 2), pos + 3);
+    if (node.type.name === 'heading') assert.equal(root.tagName, 'H' + node.attrs.level);
+    else {
+      const leading = root.querySelector(':scope > .editor-block__leading');
+      assert.equal(leading.getAttribute('contenteditable'), 'false');
+      assert.equal(leading.getAttribute('aria-hidden'), 'true');
+      assert.equal(leading.textContent, '');
+      assert.equal(root.style.getPropertyValue('--list-marker').trim(), JSON.stringify(root.dataset.marker));
+    }
+  });
+  const { DOMSerializer, DOMParser } = await import('prosemirror-model');
+  const holder = document.createElement('div');
+  holder.append(DOMSerializer.fromSchema(av.state.schema).serializeFragment(av.state.doc.content));
+  assert.deepEqual(DOMParser.fromSchema(av.state.schema).parse(holder).toJSON(), original);
+  rowAt(av, 'heading-2', 7);
+  a.stopCapturing();
+  av.dispatch(av.state.tr.insertText(' ripe'));
+  a.stopCapturing();
+  assert.equal(a.history(av, 'undo'), true);
+  assert.deepEqual(av.state.doc.toJSON(), original);
+  ok(await a.save());
+  assert.deepEqual(ok(await x.read()).content.value, original);
+});
+
 for (const style of ['ordered', 'unordered']) {
   test(`64 ${style} Tab/Shift+Tab carry descendants only; preceding sibling becomes parent`, async (t) => {
     const { a, av, ...x } = await seededList(

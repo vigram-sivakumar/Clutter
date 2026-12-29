@@ -175,7 +175,7 @@ export function mountEditorPreview(target, {
     });
     view = replica.mount(surface);
     view.dom.setAttribute('role', tasks ? 'group' : 'textbox');
-    view.dom.setAttribute('aria-label', tasks ? 'Task block editor' : 'Paragraph editor');
+    view.dom.setAttribute('aria-label', sample.editorLabel ?? (tasks ? 'Task block editor' : 'Paragraph editor'));
     if (!tasks) {
       view.dom.setAttribute('aria-multiline', 'true');
       view.dom.setAttribute('aria-readonly', String(readOnly));

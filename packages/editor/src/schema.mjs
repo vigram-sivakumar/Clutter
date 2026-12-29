@@ -37,6 +37,15 @@ const bodyDOM = (node) => ({
     ? { 'data-background': node.attrs.background }
     : {}),
 });
+// Presentation only: one native PM content hole shared by editable text blocks.
+// The leading slot never becomes inline content or a second editable surface.
+const textBlockDOM = (tag, node, attrs = {}, leading) => [
+  tag,
+  { ...bodyDOM(node), class: 'editor-block', ...attrs },
+  ...(leading ? [leading] : []),
+  ['span', { class: 'editor-block__content' },
+    ['span', { class: 'editor-block__text' }, 0]],
+];
 const nodes = {
   doc: { content: 'title block+' },
   title: {
@@ -61,9 +70,7 @@ const nodes = {
     attrs: textAttrs,
     // Presentation-only content column/band: PM still owns inline children. No
     // wrapper node/attribute is added to the stored schema or history.
-    toDOM: (node) => ['p', bodyDOM(node),
-      ['span', { class: 'editor-block__content' },
-        ['span', { class: 'editor-block__text' }, 0]]],
+    toDOM: (node) => textBlockDOM('p', node),
     parseDOM: [
       {
         tag: 'p',
@@ -79,7 +86,7 @@ const nodes = {
     content: 'inline*',
     defining: true,
     attrs: { ...textAttrs, level: { default: 1 } },
-    toDOM: (node) => ['h' + node.attrs.level, bodyDOM(node), 0],
+    toDOM: (node) => textBlockDOM('h' + node.attrs.level, node),
     parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
       tag: 'h' + level + ':not([data-title])',
       getAttrs: (dom) => ({
@@ -107,16 +114,15 @@ const nodes = {
     content: 'inline*',
     defining: true,
     attrs: { ...textAttrs, listStyle: { default: 'unordered' } },
-    toDOM: (node) => [
-      'div',
-      {
-        ...bodyDOM(node),
-        'data-list-style': node.attrs.listStyle,
-        'data-marker': node.attrs.listStyle === 'ordered' ? '1.' : '•',
-        class: 'list-block',
-      },
-      0,
-    ],
+    toDOM: (node) => textBlockDOM('div', node, {
+      'data-list-style': node.attrs.listStyle,
+      'data-marker': node.attrs.listStyle === 'ordered' ? '1.' : '•',
+      class: 'editor-block list-block',
+    }, ['span', {
+      class: 'editor-block__leading editor-block__marker',
+      contenteditable: 'false',
+      'aria-hidden': 'true',
+    }]),
     parseDOM: [
       {
         tag: 'div[data-list-style]',

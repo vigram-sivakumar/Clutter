@@ -1,7 +1,7 @@
 import React from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { EditorStage } from '../storyHelpers.jsx';
-import { blockComparisonSample } from '../editorSamples.mjs';
+import { blockComparisonSample, mixedBlocksSample } from '../editorSamples.mjs';
 import '../../../packages/ui/src/App.css';
 
 export default {
@@ -44,5 +44,36 @@ export const Comparison = {
     expect(canvas.getByRole('button', { name: 'Open task page' }).querySelector('.note-card')).not.toBeNull();
     expect(editor.nextElementSibling).toHaveClass('block-handle-layer');
     expect(editor.querySelector('[data-block-handle]')).toBeNull();
+  },
+};
+
+export const Mixed = {
+  render: args => <EditorStage {...args} className="editor-block-comparison"
+    hasContent sample={mixedBlocksSample} />,
+  play: async ({ canvasElement, args }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-editor-preview="ready"]')).not.toBeNull());
+    const editor = canvasElement.querySelector('.editor-surface > .ProseMirror');
+    const blocks = editor.querySelectorAll(':scope > .editor-block');
+    expect(blocks).toHaveLength(7);
+    expect(editor.querySelector('h2 > .editor-block__content > .editor-block__text')).toHaveTextContent('Plan the orchard');
+    const lists = [...editor.querySelectorAll(':scope > .list-block')];
+    expect(lists.map(row => row.dataset.marker)).toEqual(['•', '•', '1.', '2.']);
+    for (const block of blocks) {
+      expect(block.querySelector(':scope > .editor-block__content')).not.toBeNull();
+      const style = getComputedStyle(block);
+      expect(style.borderRadius).toBe('4px');
+      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['3px', '3px', '3px', '3px']);
+      const selected = args.selected && ['preview-paragraph', 'preview-task'].includes(block.dataset.blockId);
+      expect(block.classList.contains('selected-body-block')).toBe(!!selected);
+    }
+    for (const row of lists) {
+      const leading = row.querySelector(':scope > .editor-block__leading');
+      expect(leading).toHaveAttribute('contenteditable', 'false');
+      expect(getComputedStyle(leading).width).toBe('24px');
+      expect(getComputedStyle(leading).justifyContent).toBe('center');
+    }
+    expect(editor.nextElementSibling).toHaveClass('block-handle-layer');
+    expect(editor.querySelector('[data-block-handle]')).toBeNull();
+    await waitFor(() => expect(within(canvasElement).getByRole('progressbar', { name: 'Tasks completed' })).toHaveTextContent('1/2'));
   },
 };

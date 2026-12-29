@@ -272,6 +272,25 @@ leading checkbox, content/details and trailing action share one selected region.
 This story uses the same EditorStage, schema, NodeView and production controls;
 it adds no copied block markup, selection layer or Core wiring.
 
+Editor/Heading/Playground adds level 1–6 controls with filled, empty and wrapped
+samples, width/read-only/selection controls and the existing global heading
+typography tokens. Editable uses the real editor/history. Editor/List/Bulleted
+and Numbered use the same flat list schema and existing numbering plugin, with
+empty, wrapped, nested and twelve-item samples available through controls.
+Markers stay centred in the shared 24px leading slot, outside editable text.
+
+Editor/Blocks/Mixed adds one seven-block composition: Heading, Paragraph,
+bulleted parent/child, two numbered items and Task with sample progress. Only
+Paragraph/Task start selected; the common selected control clears that initial
+state. It shares Comparison's preview-only 8px sibling gap. Comparison remains
+the original two-block page. No state matrix or copied HTML is added.
+Paragraph/Heading/List share a toDOM content spec and the real editor-block row
+class with Task: 30px minimum, 3px padding, 4px radius and 4px content inset.
+List text uses the 24px band; headings use their per-level line heights, so
+larger headings grow naturally. External handles read the actual first line.
+Authored heading/list DOM mapping, HTML roundtrip/history and Storybook
+structure/geometry contracts remain UNRUN under the no-tests instruction.
+
 Task uses the production task NodeView and a real nested task-title replica,
 with filled, empty, completed, task-page, wrapped, indented, selected, busy,
 loading, retry, inactive and read-only samples. CompletionProgress,
@@ -322,14 +341,13 @@ slot (space-64 + space-8). A 68px inline-start margin plus the existing 4px text
 inset supplies it in the existing flex row, without another wrapper. Checkbox targets remain
 20px; trailing actions are also 20px, centred inside a slot with both minimum
 dimensions explicitly 24px. Retry retains intrinsic label width at xs height.
-Numbered-list alignment and list rendering
-are outside this slice. Selected blocks use
+Numbered-list alignment stays centred in the shared leading slot. Selected blocks use
 that same radius-xs token, including both mixed-comparison blocks. Task uses the same
 shared Checkbox adapter as the app. The approved 29 December trial sets actual
 Paragraph/Task title line height to lh-page-body (24px), with zero
 inner vertical padding. Geometry assertions target those actual text nodes,
-including the inline h1's font-reset cascade. Other headings/list treatment is
-unchanged; native wrapped-caret behaviour is unverified for the new trial.
+including the inline h1's font-reset cascade. Headings/lists now share the
+structure as described above; native wrapped-caret behaviour is unverified.
 Existing pointer contracts cover wrapped
 slot/handle alignment and collection/editor marquee paint parity. The paragraph
 content column/text span are produced by the real schema, not by the stories.

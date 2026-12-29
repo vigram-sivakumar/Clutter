@@ -44,27 +44,38 @@
   display: none;
 }
 
-.ProseMirror h1:not([data-title]) {
-  font-size: 1.8rem;
+.ProseMirror :is(h1, h2, h3, h4, h5, h6).editor-block {
   font-weight: var(--fw-bold);
-  line-height: var(--lh-page-title);
-  letter-spacing: var(--ls-page-title);
-  margin: 25px 0 20px;
 }
-.ProseMirror h2 {
-  font-size: 1.6rem;
+.ProseMirror h1.editor-block {
+  font-size: var(--text-page-heading-1);
+  --editor-block-line-height: var(--lh-page-heading-1);
+  letter-spacing: var(--ls-page-heading-1);
 }
-.ProseMirror h3 {
-  font-size: 1.4rem;
+.ProseMirror h2.editor-block {
+  font-size: var(--text-page-heading-2);
+  --editor-block-line-height: var(--lh-page-heading-2);
+  letter-spacing: var(--ls-page-heading-2);
 }
-.ProseMirror h4 {
-  font-size: 1.2rem;
+.ProseMirror h3.editor-block {
+  font-size: var(--text-page-heading-3);
+  --editor-block-line-height: var(--lh-page-heading-3);
+  letter-spacing: var(--ls-page-heading-3);
 }
-.ProseMirror h5 {
-  font-size: 1.1rem;
+.ProseMirror h4.editor-block {
+  font-size: var(--text-page-heading-4);
+  --editor-block-line-height: var(--lh-page-heading-4);
+  letter-spacing: var(--ls-page-heading-4);
 }
-.ProseMirror h6 {
-  font-size: 1rem;
+.ProseMirror h5.editor-block {
+  font-size: var(--text-page-heading-5);
+  --editor-block-line-height: var(--lh-page-heading-5);
+  letter-spacing: var(--ls-page-heading-5);
+}
+.ProseMirror h6.editor-block {
+  font-size: var(--text-page-heading-6);
+  --editor-block-line-height: var(--lh-page-heading-6);
+  letter-spacing: var(--ls-page-heading-6);
 }
 .ProseMirror hr {
   border: 0;
@@ -75,15 +86,12 @@
 .ProseMirror [data-indent] {
   margin-inline-start: calc(var(--block-indent, 0) * var(--editor-indent));
 }
-/* Unrefined headings/list blocks retain the existing natural-line-height
-   WebKit caret treatment (bug 287429). Paragraph/Task have their own band below. */
-.ProseMirror :is(h1, h2, h3, h4, h5, h6, .list-block)[data-indent] {
-  padding-block: max(0px, calc((1.8em - 1lh) / 2));
-}
-
-/* One row contract for the two refined block types. Keep padding on the real
+/* One row contract for text blocks and Task. Keep padding on the real
    block, not selection-only overhangs or margins. Larger content grows naturally. */
-.ProseMirror :is(p[data-indent], .task-block) {
+.ProseMirror .editor-block {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-0);
   box-sizing: border-box;
   min-height: var(--editor-block-min-height);
   padding: var(--editor-block-padding);
@@ -91,23 +99,23 @@
   border-radius: var(--editor-block-radius);
 }
 
-/* User-approved fixed line-height trial for Paragraph and inline Task h1.
+/* Text blocks share the fixed band; headings use their existing level tokens.
    The actual text band owns line spacing; outer block padding owns clearance.
    The inline selector beats both page-title sizing and its later font reset.
    Native wrapped-caret behaviour still needs observation for this trial. */
 .ProseMirror .editor-block__text,
 .ProseMirror.inline-task-editor > h1.editor-block__text[data-title] {
   box-sizing: border-box;
-  min-height: var(--lh-page-body);
+  min-height: var(--editor-block-line-height, var(--lh-page-body));
   padding-block: 0;
-  line-height: var(--lh-page-body);
+  line-height: var(--editor-block-line-height, var(--lh-page-body));
 }
 .ProseMirror .editor-block__text {
   display: block;
 }
 
 /* Shared content column: text first, optional non-editable details beneath it.
-   Paragraph uses semantic spans; Task uses a div around its existing PM root. */
+   Native text blocks use spans; Task uses a div around its existing PM root. */
 .ProseMirror .editor-block__content {
   display: flex;
   flex-direction: column;
@@ -133,20 +141,19 @@
 }
 
 .ProseMirror .list-block {
-  position: relative;
-  padding-left: 1.5rem;
-  min-height: 1.8em;
-  margin-bottom: 4px;
+  --list-marker: '•';
 }
-.ProseMirror .list-block::before {
-  content: attr(data-marker);
-  position: absolute;
-  left: 0;
-  min-width: 1.1rem;
-  text-align: right;
+.ProseMirror .list-block[data-list-style='ordered'] {
+  --list-marker: '1.';
+}
+.ProseMirror .editor-block__marker {
   color: var(--foreground-secondary);
+  line-height: var(--lh-page-body);
   pointer-events: none;
   user-select: none;
+}
+.ProseMirror .editor-block__marker::before {
+  content: var(--list-marker);
 }
 
 /* Atomic object selection uses the editor's actual NodeSelection, not saved style. */
@@ -254,11 +261,6 @@
   margin: var(--space-6) 0;
 }
 
-.ProseMirror .task-block {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-0);
-}
 .task-block [hidden] {
   display: none;
 }

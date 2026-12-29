@@ -1739,3 +1739,73 @@ plugin, styles and actual Storybook caller before adapting them.
   qualified. All new keyboard/scroll contracts remain UNRUN; no tests/builds
   or browser/native checks ran. Cmd+A has no identified source blocker and
   remains pending browser reproduction. No custom select-all workaround added.
+
+## Next text blocks on the shared structure — 29 December 2026
+
+- User requests the next set of editor blocks to exercise the structure now
+  established for Paragraph/Task. Scope: existing Heading levels 1–6, bulleted
+  and numbered List blocks; add individual catalogue controls and one mixed
+  document alongside the existing two-block Comparison. No new block kinds.
+- Latest fetch confirms d940a340 on work/structured-ui-shell, clean baseline.
+  Read current schema/Editor.css, Task NodeView, listInteractions, replica,
+  read-only preview, insertion catalogue, sample/preview/stage owners, existing
+  Paragraph/Blocks stories, tokens and relevant editor contracts. Standing
+  no-tests/builds/runtime-checks instruction and push-on-completion remain.
+- Impact: schema toDOM owns semantic h1–h6/list roots and one inline content
+  hole; PM/Yjs retain editing, selection, formatting and history. Extract the
+  existing text content DOM spec for reuse, without new stored node types,
+  React editors, NodeViews or document migration. Real root class shares the
+  existing row CSS with Task. Existing heading typography tokens are available.
+- Lists retain the current flat graph/parentage and listInteractions numbering
+  policy. Render its existing marker projection in a noneditable, centred 24px
+  leading slot; no new counter/normalisation or Enter/Tab behaviour. Preserve
+  the 30px minimum/3px padding/4px radius/4px text inset and existing selection.
+  Heading text grows with its existing per-level line-height tokens.
+- The installed prosemirror-model DOMOutputSpec/renderSpec supports nested
+  presentation wrappers with one content hole; use it directly, as Paragraph
+  already does. No custom editable lifecycle or wrapper-selection workaround.
+- Catalogue state stays synthetic in existing editorSamples and mounts actual
+  retained replicas. Author focused structure/editing/roundtrip contracts and
+  leave them UNRUN. Runtime/native caret and marker alignment remain pending.
+  Divider/media/table and new quote semantics are outside this text-block slice.
+
+### Text-block implementation and source review
+
+- Paragraph/Heading/List now use one textBlockDOM DOMOutputSpec factory with
+  semantic outer tag, optional noneditable leading marker and content/text spans.
+  Task's existing NodeView receives the same editor-block root class; one CSS
+  rule owns flex row, 30px minimum, 3px padding and 4px radius. Content inset and
+  trailing/details owners remain. No new schema node/attrs, codec, Core command,
+  document lifecycle, history manager, React editor or text NodeView.
+- Heading levels consume existing global size/line-height/letter-spacing tokens.
+  Lists use the existing 24px text band and centred 24px leading slot. The same
+  listInteractions numbering projection sets data-marker and --list-marker for
+  generated slot paint, without saved marker content or a CSS counter. Retired
+  the superseded heading rem sizes/margins, natural-line compensation and
+  absolute-positioned list marker rules. List keyboard/grouping is unchanged.
+- Traced external handle geometry: its fixed body-band cap would misalign the
+  newly explicit larger Heading band. Existing handle owner now reads that
+  rendered band's line height, keeping its prior fallback for other blocks.
+  Handles stay in the sibling layer, not editable block DOM.
+- Catalogue adds Editor/Heading (all six levels through controls) and
+  Editor/List/Bulleted/Numbered (empty/wrapped/nested/12-item controls). Existing
+  Editor/Blocks/Comparison remains exactly two blocks; new Mixed is one seven-
+  block document with Heading/Paragraph/bullet parent-child/numbered pair/Task.
+  Only Paragraph/Task start selected. Both compositions share preview-only 8px
+  sibling spacing and real editor samples/replicas/controls. Added meaningful
+  preview labels instead of calling Heading/List editors Paragraph editors.
+- Authored a current editor integration contract for native DOM mapping, model
+  HTML roundtrip, undo and unchanged accepted content across all Heading levels
+  and lists, plus catalogue geometry/marker/selection/handle assertions. Declared
+  the already-pinned prosemirror-model 1.25.13 as a direct runtime-workspace
+  test dependency and mirrored that declaration in the lock; no new upstream
+  library/version/resolution or application dependency.
+- Updated architecture/development/start-here to retire the old unchanged-
+  headings/lists descriptions. Source review confirms App.css still imports
+  the shared Editor.css, PM public DOMOutputSpec/Decoration APIs own integration,
+  and no platform/UI imports entered Editor. Existing UI/Core/persistence paths
+  remain untouched. git diff --check passes. No tests/build/typecheck/lint/
+  boundary/Storybook play/browser/native checks ran. All new contracts are
+  UNRUN; wrapping/caret, marker paint and visual acceptance remain pending.
+- Next: publish reviewed source on work/structured-ui-shell with [skip ci],
+  expected-head non-forced update and fetch/readback, then record publication.
