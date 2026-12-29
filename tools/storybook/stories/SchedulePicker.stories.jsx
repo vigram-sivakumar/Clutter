@@ -52,7 +52,7 @@ export const NoDate = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(canvas.getByRole('button', { name: 'Time' })).toHaveAttribute('aria-disabled', 'true');
-    expect(canvas.getByRole('button', { name: 'Repeat never' })).toHaveAttribute('aria-disabled', 'true');
+    expect(canvas.getByRole('button', { name: 'Repeat' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No date');
   },
@@ -70,7 +70,7 @@ export const DraftAppliesTogether = {
     await userEvent.type(time, '09:10{Enter}');
     expect(canvas.getByRole('grid')).toBeVisible();
     expect(canvas.getByRole('button', { name: /^Time 09:10/ })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Repeat never' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Repeat' }));
     await userEvent.click(canvas.getByRole('menuitem', { name: 'Every month on the 30th' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No schedule applied yet.');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
@@ -190,7 +190,7 @@ export const CustomRepeat = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Repeat never' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Repeat' }));
     await userEvent.click(canvas.getByRole('menuitem', { name: 'Custom' }));
     await userEvent.clear(canvas.getByRole('spinbutton', { name: 'Repeat interval' }));
     expect(canvas.getByRole('button', { name: 'Done' })).toBeDisabled();
@@ -212,11 +212,11 @@ export const ClearResetsDraft = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Clear repeat' }));
-    expect(canvas.getByRole('button', { name: 'Repeat never' })).toBeVisible();
+    expect(canvas.getByRole('button', { name: 'Repeat' })).toBeVisible();
     expect(canvas.getByRole('button', { name: /^Time 09:00/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
     expect(canvas.getByRole('button', { name: 'Time' })).toHaveAttribute('aria-disabled', 'true');
-    expect(canvas.getByRole('button', { name: 'Repeat never' })).toHaveAttribute('aria-disabled', 'true');
+    expect(canvas.getByRole('button', { name: 'Repeat' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No date');
     expect(canvas.getByTestId('applied-schedule')).toHaveAttribute('data-repeat', 'null');
@@ -229,7 +229,7 @@ export const UnitMenuReturnsToCustom = {
     const trigger = within(canvasElement).getByRole('button', { name: 'Schedule' });
     await userEvent.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Schedule' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat never' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat' }));
     await userEvent.click(within(dialog).getByRole('menuitem', { name: 'Custom' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat unit: Week' }));
     const units = await screen.findByRole('menu', { name: 'Repeat unit' });
@@ -256,7 +256,7 @@ export const EscapeAndDiscard = {
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const dialog = await screen.findByRole('dialog', { name: 'Schedule' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat never' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat' }));
     await userEvent.keyboard('{Escape}');
     expect(within(dialog).getByRole('grid')).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Time' }));

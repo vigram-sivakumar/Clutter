@@ -48,8 +48,9 @@ export function repeatLabel(day, rule) {
   return schedulePresets(day).find(preset => sameRepeatRule(preset.rule, rule))?.label ?? customRepeatLabel(rule);
 }
 
-/** The Repeat row's sentence: "Repeat never", "Repeat every day", "Repeat every Tuesday". */
+/** The Repeat row's sentence: "Repeat", "Repeat every day", "Repeat every Tuesday". */
 export function repeatSentence(day, rule) {
+  if (!rule) return 'Repeat';
   const label = repeatLabel(day, rule);
   return `Repeat ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 }
