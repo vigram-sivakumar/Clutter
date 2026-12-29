@@ -128,12 +128,17 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Old Markdown token retirement implemented/source-reviewed; publishing — 29 December 2026**.
+- Phase: **Old Markdown token retirement published/source-reviewed; runtime review pending — 29 December 2026**.
   Baseline now `a370ea6dee5af82ac0dc53bb140c4b8f1fa11637`; fetched/reviewed
   its separate PageBreadcrumb caret change and fast-forwarded cleanly from
   6c9868e2 before this slice. Preserve that independent change. User explicitly
   authorises deleting old md tokens; this overrides the standing protection
   against unapproved token deletion for this scoped retirement only.
+  Current source `70d7380520a84b03651c36d950682f209b35bf2e`, tree
+  `3d5dcc17af18aec1ab2791c23cae82b6ae6bbde2`, preserves a370ea6d.
+  Exact reviewed publication and clean readback succeeded. Next: await review
+  or the user's next instruction; no further token deletion or due-date work.
+  Final handoff changes only the ledger. Tests/builds/runtime checks remain UNRUN.
   Starting baseline `b6200ceca6b5290e0d631d6875818f9ecd7dea33` matches
   fetched origin and the worktree is clean. User asks how selection is painted
   and requests one additional story showing exactly these two block types in
@@ -972,3 +977,22 @@ plugin, styles and actual Storybook caller before adapting them.
 - Next: publish the exact 13-path reviewed candidate from preserved a370ea6d
   with [skip ci] and expected-head non-forced update, fetch/readback and final
   ledger-only handoff. Then await review or next instruction; no due-date work.
+
+### Token retirement publication and final handoff
+
+- Published `70d7380520a84b03651c36d950682f209b35bf2e` from preserved
+  a370ea6d on work/structured-ui-shell with [skip ci]. Connected GitHub created
+  exact staged tree `3d5dcc17af18aec1ab2791c23cae82b6ae6bbde2`; comparison
+  confirmed one commit ahead/zero behind and exactly 13 reviewed paths.
+  Expected-head non-forced update and trusted-CA fetch/local fast-forward
+  succeeded. Local/origin source HEAD/tree matched and working tree was clean.
+- Source retirement/rename, all current consumers, existing expected names,
+  durable docs and catalogue ownership review are complete at source-review
+  scope. This follow-up is ledger-only. No tests/builds/typecheck/lint/boundaries/
+  browser/native checks ran; existing contracts remain UNRUN. No runtime/visual,
+  caret/focus or emitted-artifact acceptance is inferred from source publication.
+- Next: await review or the next instruction. Current global tokens use page
+  typography, editor indentation and text decoration roles with preserved values.
+  Ten obsolete Markdown tokens and the obsolete italic preference override are
+  removed; 27 roles renamed without aliases. Theme/medium-size roles and the
+  intentional heading scale remain intact. No further broad token purge authorised.
