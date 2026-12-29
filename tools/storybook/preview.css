@@ -16,3 +16,8 @@ body {
 .editor-block-comparison .editor-surface > .ProseMirror > [data-block-id]:not([data-title]) + [data-block-id]:not([data-title]) {
   margin-block-start: var(--space-8);
 }
+
+/* Optical-padding proposal for the existing real components, preview only. */
+.editor-block-comparison--optical .editor-surface > .ProseMirror > :is(p[data-indent], .task-block) {
+  padding-inline: var(--space-8);
+}

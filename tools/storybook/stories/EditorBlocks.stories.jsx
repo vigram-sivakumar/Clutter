@@ -6,12 +6,15 @@ import '../../../packages/ui/src/App.css';
 
 export default {
   title: 'Editor/Blocks',
-  args: { selected: true, width: 760 },
+  args: { selected: true, opticalPadding: true, width: 760 },
   argTypes: {
     selected: { control: 'boolean', description: 'Compare the same two blocks with or without block selection.' },
+    opticalPadding: { name: 'Optical padding', control: 'boolean', description: 'Preview 4px vertical / 8px horizontal padding. Off uses the current 4px padding on every side.' },
     width: { control: { type: 'range', min: 320, max: 1000, step: 20 } },
   },
-  render: (args) => <EditorStage {...args} className="editor-block-comparison" hasContent sample={blockComparisonSample} />,
+  render: ({ opticalPadding, ...args }) => <EditorStage {...args}
+    className={['editor-block-comparison', opticalPadding && 'editor-block-comparison--optical'].filter(Boolean).join(' ')}
+    hasContent sample={blockComparisonSample} />,
 };
 
 // Exactly one composition: one Paragraph and one Task in the same editor.

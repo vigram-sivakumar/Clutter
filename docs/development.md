@@ -197,6 +197,11 @@ selected through the existing block-selection API; the selected control removes
 that initial selection for comparison. Width and the shared light/dark toolbar
 are available. This comparison adds a preview-only space-8 (8px) gap between
 the two top-level body blocks; production editor spacing is unchanged.
+The Optical padding control starts on and previews 4px vertical / 8px horizontal
+outer padding using a story-only class. Turning it off restores the current
+4px padding on every side. It updates the frame class without recreating the
+editor; fonts, line height, actual components and sample state stay the same.
+This is a proposal for review, not a production block-padding change.
 Selection paints the real outer block surface, so the Task's
 leading checkbox, content/details and trailing action share one selected region.
 This story uses the same EditorStage, schema, NodeView and production controls;

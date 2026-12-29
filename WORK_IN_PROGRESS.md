@@ -128,7 +128,11 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **24px Paragraph/Task line-height trial published/source-reviewed; user/native observation pending — 29 December 2026**.
+- Phase: **Exact-component optical-padding Storybook preview implemented/source-reviewed; publishing — 29 December 2026**.
+  New baseline 98b65760 matches the clean checkout and published branch before
+  this slice. User requests an example matching the actual blocks to review
+  proposed 4px vertical / 8px horizontal padding. This authorises a preview,
+  not a production padding change. Standing no-tests/push direction applies.
   Starting baseline 772e6019 matches fetched origin and clean worktree. User
   approves trying fixed 24px line height after discussing the source-recorded
   WebKit wrapped-caret workaround. This authorises superseding that treatment
@@ -1131,3 +1135,50 @@ plugin, styles and actual Storybook caller before adapting them.
   story assertions remain UNRUN. The approved trial is implemented/source-reviewed,
   not native-qualified or accepted. Await spacing/wrapped-caret observation or
   the user's next instruction; no further geometry, due-date or Core work.
+
+## Optical-padding example — 29 December 2026
+
+- Goal: show the actual Paragraph/Task together with proposed outer padding
+  (block 4px, inline 8px), retaining current 15px font, fixed 24px line height,
+  4px radius, real Checkbox/Progress/page action and sample state.
+- Requested visual-render attempts: local Chromium launcher has no installed
+  binary. Official Playwright browser download received network 403 and was
+  stopped; managed browser preparation refused without a supported headed runtime.
+  Connected browser could not reach workspace localhost; error-page observation
+  was rejected by URL policy. Stopped that browser activity, without bypass.
+  A safer temporary DOM export attempt did not finish actual task rendering.
+  No screenshot or finished exported visual was produced; do not claim one.
+- Only temporary preview helpers/assets were prepared outside the Git project;
+  no application build, test runner, Storybook play function, native checks,
+  Core data or private Space was involved. Temporary dev server was stopped.
+  Preview packaging occurred; it does not qualify the application/runtime.
+- Deliver the concrete example through existing Editor/Blocks/Comparison instead:
+  one Boolean Optical padding control, initially on, adds a story-only class;
+  off restores existing 4px inline padding. Same actual components in the user's
+  running browser and font stack; one composition, no additional state matrix.
+- Scope: preview.css owns scoped padding override; existing EditorStage className
+  updates without remounting its retained replica. No product CSS/token/Core/
+  schema/history/interaction changes. Update the development catalogue and ledger,
+  source-review/diff-check and push. Tests/builds remain unrun; the earlier
+  requested preview-render attempts are not test/acceptance evidence.
+
+### Optical-padding preview source review
+
+- Existing Comparison story now exposes Optical padding, initially true. It
+  adds editor-block-comparison--optical to the existing EditorStage section;
+  preview.css changes only top-level Paragraph/Task padding-inline to space-8.
+  Off removes that class and restores production space-4 padding. No additional
+  composition/variant, copied block HTML, font override or product stylesheet.
+- Read the existing helper and actual caller: className is passed to the existing
+  section and excluded from replica lifecycle dependencies, so toggling this
+  display proposal does not recreate the editor or sample state. Existing
+  schema/NodeView/Checkbox/Progress and title/body/history owners remain.
+- Reviewed CSS import/specificity, top-level scoping, 4px block padding/4px radius,
+  15px font/24px line-height and unchanged 8px preview sibling gap. No new tokens,
+  library APIs, runtime dependencies or backend/private data. Catalogue docs now
+  explain the proposal and switch; current product padding stays unchanged.
+- git diff --check passes. No tests/Storybook play/native checks/application build
+  ran. Temporary preview packaging/render attempts above failed and do not
+  establish visual correctness. No inline screenshot/export is being delivered.
+- Next: publish exact four-path candidate from 98b65760 with [skip ci] and
+  expected-head non-forced update; fetch/readback and final ledger handoff.
