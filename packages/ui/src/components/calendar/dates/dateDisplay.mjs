@@ -95,3 +95,16 @@ export function formatTaskDue(due, now = new Date(), locale) {
     ? `${day}, ${new Intl.DateTimeFormat(displayLocale(locale), { timeStyle: 'short' }).format(date)}`
     : day;
 }
+
+/** Picker input is a calendar day and optional wall time, not a stored instant.
+ * The fixed UTC clock below only localises the clock face without DST rollover;
+ * it never assigns a zone/instant to the actual selected calendar day. */
+export function formatScheduleDisplay(value, now = new Date(), locale) {
+  const day = formatDateMention(value?.date, now, locale);
+  if (!day) return undefined;
+  if (!value.time) return day;
+  const clock = displayDate(`2000-01-01T${value.time}:00Z`);
+  return clock
+    ? `${day}, ${new Intl.DateTimeFormat(displayLocale(locale), { timeStyle: 'short', timeZone: 'UTC' }).format(clock)}`
+    : day;
+}

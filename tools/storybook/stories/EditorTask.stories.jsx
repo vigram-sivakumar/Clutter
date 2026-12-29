@@ -1,5 +1,5 @@
 import React from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { EditorStage } from '../storyHelpers.jsx';
 import { taskSamples } from '../editorSamples.mjs';
 import '../../../packages/ui/src/App.css';
@@ -155,6 +155,41 @@ export const CompletionProgress = {
 };
 export const CompletionNotStarted = { args: { variant: 'progressEmpty' } };
 export const CompletionFinished = { args: { variant: 'progressComplete' } };
+export const ScheduleDate = { args: { variant: 'scheduledDate' } };
+export const ScheduleWithTime = { args: { variant: 'scheduledTime' } };
+export const RepeatingSchedule = { args: { variant: 'repeating' } };
+export const ScheduleInteraction = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = await canvas.findByRole('button', { name: 'Schedule task' });
+    await waitFor(() => expect(button).toBeEnabled());
+    const details = button.closest('.editor-block__details');
+    expect(within(details).getByRole('progressbar', { name: 'Tasks completed' })).toBeVisible();
+    expect(getComputedStyle(details).minHeight).toBe('20px');
+    expect(getComputedStyle(details).paddingBottom).toBe('0px');
+    expect(getComputedStyle(details).alignItems).toBe('center');
+    expect(getComputedStyle(details).justifyContent).toBe('flex-start');
+    await userEvent.tab();
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Schedule task' });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Today' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schedule task' })).toBeNull());
+    expect(canvas.getByRole('button', { name: 'Reschedule: Today' })).toBe(button);
+    expect(button).toHaveTextContent('Today');
+    expect(getComputedStyle(button).fontSize).toBe('12px');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const reopened = await screen.findByRole('dialog', { name: 'Schedule task' });
+    await userEvent.click(within(reopened).getByRole('button', { name: 'Clear' }));
+    await userEvent.click(within(reopened).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schedule task' })).toBeNull());
+    expect(canvas.getByRole('button', { name: 'Schedule task' })).toBe(button);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  },
+};
 export const WithoutDetails = { args: { variant: 'withoutDetails' } };
 export const OpenWithoutContent = {
   play: async ({ canvasElement }) => {

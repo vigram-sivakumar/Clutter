@@ -1489,7 +1489,8 @@ public toDOM content hole; Task uses a div around its existing editable title vi
 and optional non-editable editor-block__details slot. Empty details take no space;
 the content column has a space-4 horizontal inset on both sides and a space-4
 gap above details. Details use text-ui-caption/lh-ui-caption
-(12px text). No empty slot wrappers are required for Paragraph. The actual
+(12px text), a height-xs (20px) minimum, no bottom padding, centre alignment
+on the cross axis and flex-start on the inline axis. No empty slot wrappers are required for Paragraph. The actual
 editor-block__text band has a 24px minimum and, in the user-approved trial of
 29 December 2026, fixed lh-page-body line height (24px) with zero internal
 vertical padding. This supersedes natural line height/leading compensation for
@@ -1568,6 +1569,22 @@ Storybook supplies synthetic examples, while current live composition supplies
 neither progress counts nor a content-derived flag. No Core wiring, inferred
 semantic subtasks, body copy or fake progress is introduced. Later due-date or
 content/progress wiring needs its own approved slice. PM never imports UI/React.
+
+TaskBlockDetails also accepts caller content after Progress; renderTaskControls
+passes the optional renderDetails result into that slot, without document/model
+changes. The editor preview provides a controlled SchedulePill with sample state.
+The live adapter supplies no scheduling editor until real command wiring exists.
+SchedulePill reuses Button filled/xs for the calendar, due date and repeat control,
+and the final SchedulePicker in the shared modal Overlay. Feature CSS reveals an
+undated control on task hover/focus and retains it while aria-expanded; dated
+controls stay visible. A rounded wrapper uses surface-hover, like breadcrumb
+parent hover. Caption and calendar glyphs are 12px; true 12px glyph slots plus
+equal space-4 end padding make the empty xs control a 20px square. Control fill,
+hover, disabled and activation remain Button-owned; no new size/appearance API.
+Shared dateDisplay/dateClock own labels and rollover. Picker input remains a
+calendar date plus optional wall time: localising its clock face does not turn
+it into a stored UTC deadline. No recurrence calculation, new timer, Core write,
+optimistic task store or document/history mirror is introduced.
 
 Paragraph/Task and body-block multi-selection use surface-selected-accent without
 the additional block outline. Other atomic renderer refinements remain outside

@@ -128,6 +128,13 @@ controls/overlay/keyboard owners; the calendar's Done emits one combined value.
 It is not connected to tasks or persistence. See the
 [catalogue scope and unrun contracts](../development.md#scheduling-picker-catalogue).
 
+The new controlled SchedulePill composes that picker in editor Task details after
+Progress in Storybook. An undated calendar appears on hover/focus and stays while
+expanded; a dated pill and optional repeat button stay visible at rest. All use
+filled/xs Button props with 12px text/glyphs and equal end padding. Details use a
+20px minimum, centred/left aligned, with no bottom padding. Core wiring and all
+new runtime/native checks remain deferred.
+
 The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a
 portable Core, and SQLite with immutable media. The active UI work uses the
 familiar Clutter design around the existing block editor.

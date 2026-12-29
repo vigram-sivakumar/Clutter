@@ -1,0 +1,29 @@
+.schedule-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-inline-size: 100%;
+  min-block-size: var(--height-xs);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--foreground-tertiary);
+}
+
+/* Only the wrapper owns this container fill, matching breadcrumb-parent hover.
+   Every child uses Button's existing filled variant and native hover recipe. */
+.schedule-pill--dated {
+  background: var(--surface-hover);
+}
+
+.schedule-pill > .button {
+  min-inline-size: var(--height-xs);
+  max-inline-size: 100%;
+  padding-inline: var(--space-4);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  font-weight: var(--fw-regular);
+}
+
+.schedule-pill > .button .button__content { gap: var(--space-4); min-inline-size: 0; }
+.schedule-pill .app-icon { inline-size: var(--space-12); block-size: var(--space-12); }
+.schedule-pill__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

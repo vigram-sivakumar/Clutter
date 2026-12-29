@@ -20,6 +20,7 @@
 @import './features/collection/ViewPane.css';
 @import './features/tasks/TaskPeriodControls.css';
 @import './features/tasks/TaskBlockActions.css';
+@import './features/tasks/TaskBlockDetails.css';
 @import './features/collection/CreateCards.css';
 @import './features/collection/NoteCardGrid.css';
 @import './features/collection/CollectionEmptyState.css';
@@ -31,6 +32,7 @@
 @import './components/calendar/CalendarMonth.css';
 @import './components/calendar/CalendarWeekdays.css';
 @import './components/schedule-picker/SchedulePicker.css';
+@import './components/schedule-picker/SchedulePill.css';
 @import './components/icon/AppIcon.css';
 @import './components/icon/NoteCard.css';
 @import './components/icon/AppThumbnail.css';

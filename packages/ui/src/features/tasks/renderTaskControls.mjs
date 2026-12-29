@@ -7,7 +7,7 @@ import { getLastInputModality } from '../../interaction/inputModality';
 // PM owns the slot elements, UI owns only their non-editable controls. New
 // presentation inputs stay independent of accepted Core task state/history.
 export function renderTaskControls({ detailsTarget, trailingTarget, onOpen, onRetry,
-  progress, hasContent = false }) {
+  progress, hasContent = false, renderDetails }) {
   const details = createRoot(detailsTarget);
   const trailing = createRoot(trailingTarget);
   const task = trailingTarget.closest('.task-block');
@@ -31,7 +31,7 @@ export function renderTaskControls({ detailsTarget, trailingTarget, onOpen, onRe
       if (disposed) return;
       state = { showOpen, showRetry, disabled };
       hovered = task.matches(':hover');
-      details.render(React.createElement(TaskBlockDetails, { progress }));
+      details.render(React.createElement(TaskBlockDetails, { progress }, renderDetails?.({ disabled })));
       renderActions();
     },
     destroy() {

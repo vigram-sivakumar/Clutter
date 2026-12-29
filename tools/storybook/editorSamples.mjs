@@ -35,7 +35,7 @@ export const paragraphSamples = Object.freeze({
 });
 
 const taskSample = ({ text = 'Pick the apples.', body = '', state = {}, mode = 'ready', indented = false,
-  progress } = {}) => {
+  progress, schedule = progress ? {} : undefined } = {}) => {
   const blockId = 'preview-task';
   const pageId = 'preview-task-page';
   const before = indented ? [paragraph('Orchard jobs', { blockId: 'preview-parent' })] : [];
@@ -52,7 +52,7 @@ const taskSample = ({ text = 'Pick the apples.', body = '', state = {}, mode = '
         mode,
         // Presentation examples only: not stored in the synthetic task root,
         // queried from Core or inferred from body content.
-        presentation: { progress },
+        presentation: { progress, schedule },
       },
     },
   };
@@ -60,6 +60,11 @@ const taskSample = ({ text = 'Pick the apples.', body = '', state = {}, mode = '
 
 export const taskSamples = Object.freeze({
   filled: taskSample({ progress: { value: 1, max: 2 } }),
+  scheduledDate: taskSample({ progress: { value: 1, max: 2 }, schedule: { date: '2026-12-29' } }),
+  scheduledTime: taskSample({ progress: { value: 1, max: 2 }, schedule: { date: '2026-12-29', time: '09:00' } }),
+  repeating: taskSample({ progress: { value: 1, max: 2 }, schedule: {
+    date: '2026-12-29', time: '09:00', repeat: { frequency: 'daily', interval: 1 },
+  } }),
   withoutDetails: taskSample(),
   progressEmpty: taskSample({ progress: { value: 0, max: 2 } }),
   progressComplete: taskSample({ progress: { value: 2, max: 2 } }),

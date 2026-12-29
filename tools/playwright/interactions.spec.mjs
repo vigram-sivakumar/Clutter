@@ -2,6 +2,68 @@ import { test, expect } from '@playwright/test';
 import { openStory } from './storyHarness.mjs';
 
 for (const theme of ['light', 'dark']) {
+  test('task schedule reveals on hover, stays open and keeps its due pill at rest · ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'editor-task--completion-progress', { theme })).toEqual([]);
+    const block = page.locator('.task-block[data-block-id="preview-task"]');
+    const pill = block.locator('.schedule-pill');
+    const trigger = pill.locator('.schedule-pill__trigger');
+    await expect(trigger).toBeEnabled();
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await settled(page);
+    await expect(pill).toHaveCSS('opacity', '0');
+    await expect(trigger).toHaveCSS('width', '20px');
+    await expect(trigger).toHaveCSS('height', '20px');
+    await expect(trigger.locator('[data-icon="calendar"]')).toHaveCSS('width', '12px');
+    await expect(trigger.locator('svg')).toHaveAttribute('width', '12');
+    await block.getByRole('textbox', { name: 'Task title' }).hover();
+    await expect(pill).toHaveCSS('opacity', '1');
+    await trigger.hover();
+    const fill = await pill.evaluate(node => {
+      const reference = node.ownerDocument.createElement('span');
+      reference.style.backgroundColor = 'var(--surface-hover)';
+      node.append(reference);
+      const colour = getComputedStyle(reference).backgroundColor;
+      reference.remove();
+      return colour;
+    });
+    await expect(trigger).toHaveClass(/button--filled/);
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'Schedule task' });
+    await expect(dialog).toBeVisible();
+    await page.mouse.move(1, 1);
+    await settled(page);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(pill).toHaveCSS('opacity', '1');
+    await dialog.getByRole('button', { name: 'Today', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await settled(page);
+    await expect(trigger).toHaveText('Today');
+    await expect(pill).toHaveCSS('opacity', '1');
+    await expect(pill).toHaveCSS('background-color', fill);
+    await expect(trigger).toHaveCSS('font-size', '12px');
+    await expect(trigger).toHaveCSS('padding-inline-start', '4px');
+    await expect(trigger).toHaveCSS('padding-inline-end', '4px');
+    const details = block.locator('.editor-block__details');
+    await expect(details).toHaveCSS('min-height', '20px');
+    await expect(details).toHaveCSS('padding-bottom', '0px');
+    await expect(details).toHaveCSS('align-items', 'center');
+    await expect(details).toHaveCSS('justify-content', 'flex-start');
+  });
+
+  test('repeating task keeps its time and repeat marker in the filled wrapper · ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'editor-task--repeating-schedule', { theme })).toEqual([]);
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await settled(page);
+    const pill = page.locator('.task-block .schedule-pill');
+    await expect(pill).toHaveCSS('opacity', '1');
+    await expect(pill.getByRole('button', { name: /^Reschedule:/ })).toContainText('09:00');
+    await expect(pill.getByRole('button', { name: 'Repeats', exact: true })).toHaveClass(/button--filled/);
+    await expect(pill.locator('[data-icon="refresh"]')).toHaveCSS('width', '12px');
+    await expect(pill).toHaveCSS('border-radius', '6px');
+  });
+
   for (const hasContent of [false, true]) {
     test('task trailing action swaps on row hover without moving content · ' + theme + ' · content ' + hasContent, async ({ page }) => {
       const story = hasContent ? 'editor-task--open-with-content' : 'editor-task--open-without-content';

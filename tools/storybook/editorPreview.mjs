@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import React, { useState } from 'react';
 import { prosemirrorToYXmlFragment } from 'y-prosemirror';
 import { sha256, toBase64 } from '@clutter/core';
 import { pageRootPrefix } from '../../packages/core/src/root-envelope.ts';
@@ -9,6 +10,13 @@ import { renderSlashMenu } from '../../packages/ui/src/slash-menu.mjs';
 import { renderFormattingToolbar } from '../../packages/ui/src/formatting-toolbar.mjs';
 import { renderTaskCheckbox } from '../../packages/ui/src/features/tasks/renderTaskCheckbox.mjs';
 import { renderTaskControls } from '../../packages/ui/src/features/tasks/renderTaskControls.mjs';
+import { SchedulePill } from '../../packages/ui/src/components/schedule-picker/SchedulePill.jsx';
+
+// Controlled presentation sample only; no due field is written to the task root.
+function PreviewTaskSchedule({ initialValue, disabled }) {
+  const [value, setValue] = useState(initialValue);
+  return React.createElement(SchedulePill, { value, onChange: setValue, disabled });
+}
 
 // Initial synthetic import only. Use the real schema, shared envelope prefix and
 // library conversion, then hand the root to the unmodified production browser codec.
@@ -153,9 +161,16 @@ export function mountEditorPreview(target, {
       onInsertionError: onStatus,
       ...(tasks ? {
         attachTask: (options) => tasks.attach(options), openTask: onOpen, renderTaskCheckbox,
-        renderTaskControls: (options) => renderTaskControls({
-          ...options, ...sample.tasks[options.taskId]?.presentation, hasContent,
-        }),
+        renderTaskControls: (options) => {
+          const presentation = sample.tasks[options.taskId]?.presentation;
+          return renderTaskControls({
+            ...options, progress: presentation?.progress, hasContent,
+            renderDetails: presentation?.schedule !== undefined
+              ? ({ disabled }) => React.createElement(PreviewTaskSchedule, {
+                initialValue: presentation.schedule, disabled: disabled || readOnly,
+              }) : undefined,
+          });
+        },
       } : {}),
     });
     view = replica.mount(surface);

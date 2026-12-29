@@ -1,8 +1,63 @@
-# Work in progress — Scheduling picker preview and retained editor work
+# Work in progress — Task schedule pill and retained editor work
 
 Temporary branch-local handover under [AGENTS.md](AGENTS.md) and the
 [ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover).
 Permanent authorities remain the existing architecture, product and UX documents.
+
+## Task details schedule pill — 29 December 2026
+
+- Objective: after task completion progress, add a hover-revealed calendar blank
+  button opening the final SchedulePicker. Keep its trigger revealed while open;
+  once dated, always show the date/time pill and append the repeat icon if set.
+  User approves a rounded filled wrapper matching the pill's hover colour, 12px
+  text/calendar glyphs, equal visible end padding and a square icon-only control.
+- Git: work/structured-ui-shell, clean local/origin starting
+  `c904974bd5a635c305857e59c60b24c1d480378f`; fetched latest before editing.
+- Phase: implemented and source-reviewed; publication pending. Existing xs Button size is 20px, sufficient for a 12px
+  slot plus 4px each side. No new Button/RoundIconButton size API is necessary.
+- Owners read: TaskBlockDetails/renderTaskControls and the PM NodeView details
+  slot; actual editor sample/Storybook host; Progress, Button, AppIcon, Overlay
+  and SchedulePicker with live callers; StackedBreadcrumb parent CSS and page
+  breadcrumb usage; dateDisplay/dateClock and their actual display consumers.
+- Implemented: reusable controlled SchedulePill beside SchedulePicker, using the shared
+  modal Overlay, date formatter and clock. Feature CSS owns task hover reveal;
+  aria-expanded owns open retention. Native button/Overlay retain keyboard,
+  dismissal and focus. True 12px icon slots remove AppIcon's default 20px width.
+  Use surface-hover for the filled rounded wrapper as in breadcrumb parents.
+  Latest correction: blank calendar, dated control AND repeat control all use existing
+  Button variant=filled, size=xs. No custom control paint/hover/active state CSS;
+  only caption/icon dimensions and equal padding are scoped to this composition.
+- Integration: TaskBlockDetails gains an optional content slot after Progress;
+  the existing UI adapter passes caller content into it. Preview owns schedule
+  sample state and provides the controlled pill. Live callers have no new edit
+  control until actual Core/date command integration is separately authorised.
+  No Core, task state/history, editor DOM/schema or due-instant conversion is added.
+  Follow-up user instruction: remove details bottom padding; use a 20px minimum
+  height with items vertically centred and left aligned. Empty details remain
+  display:none. This updates the existing editor details-slot CSS owner only.
+- Verification: no tests/builds/lint/typecheck/boundary/browser/native checks,
+  per standing user instruction. Author story and real-pointer contracts as
+  UNRUN; source/Git/whitespace review only. No rendering/geometry pass claimed.
+  Source review covers package direction, App.css delivery, actual 12px icon
+  slots/equal 4px padding, native filled/xs props, shared Overlay trigger/focus,
+  empty/due/open reveal branches and empty metadata-slot collapse. The picker
+  remains unchanged, and Button/RoundIconButton source/CSS have no diff.
+- Contracts authored/updated, all UNRUN: SchedulePill empty/date/time/repeating/
+  disabled stories; actual Editor/Task ScheduleDate, ScheduleWithTime,
+  RepeatingSchedule and ScheduleInteraction; pointer hover/open-retention and
+  persistent-due geometry in both themes; date-label preservation across zones
+  and a DST gap in the existing date-display contract file. Preview state is
+  held in the Storybook host and never enters the task root or accepted history.
+- The formatter reuses dateDisplay/dateClock and existing Intl/date-fns; its
+  fixed UTC clock is only a clock-face formatting anchor, not a selected-date
+  deadline or a new Core resolver. No dependencies, tokens, scheduler, history
+  owner, native adapter, body mirror or semantic subtask changes.
+- Updated architecture, development, START-HERE and stage3-ux at this scope.
+  git diff --check and staged git diff --cached --check have no whitespace
+  diagnostics across the nineteen-path candidate. Runtime/native qualification
+  remains pending; this implementation does not claim a visual pass.
+- Next: stage/review the exact candidate and publish with [skip ci], expected-head
+  non-forced update, then fetch/read back and record the source checkpoint.
 
 ## Scheduling picker final-design cleanup — 29 December 2026
 

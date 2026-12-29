@@ -481,6 +481,17 @@ buttons remove those fields; footer Clear removes the schedule. The calendar's
 Done applies all fields together. The Storybook composition uses sample state
 only; task/Core wiring is deferred. This replaces the earlier inline-time draft.
 
+Task details scheduling control — approved 29 December 2026: after progress,
+show a calendar blank only on task hover/keyboard focus, retaining it while the
+picker is open. A selected due date/time stays visible at rest. Add the repeat
+control after the date when a repeat rule exists, within one rounded filled
+wrapper using the breadcrumb-parent hover role. Calendar, dated and repeat
+controls all use Button's existing filled variant/xs size and standard states.
+Text/calendar slots are 12px with equal 4px end padding; the empty control is
+20px square. No custom button paint/state or new size API. Remove details bottom
+padding; use a 20px minimum with vertical centring/left alignment. Empty details
+remain hidden. Current interactive examples use sample state, not Core writes.
+
 Tasks have one independent page identity/body. A task block is its sole note
 placement, not a separate editable copy of its title/body/completion. Inbox tasks
 start page-ready. Enabling/opening a block's page preserves task identity; the

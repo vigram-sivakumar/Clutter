@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { folderNotes, noteTableColumns } from '../../ui/src/features/collection/noteTableData.mjs';
 
-import { formatDateDisplay, formatActivityDate, formatDailyTitle, formatDateMention, formatOrdinalDay, formatTaskDue } from '../../ui/src/components/calendar/dates/dateDisplay.mjs';
+import { formatDateDisplay, formatActivityDate, formatDailyTitle, formatDateMention, formatOrdinalDay, formatTaskDue, formatScheduleDisplay } from '../../ui/src/components/calendar/dates/dateDisplay.mjs';
 import { createDateClock, useDateClock, useCalendarDay } from '../../ui/src/components/calendar/dates/dateClock.mjs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -186,5 +186,21 @@ test('task due labels share date presentation and convert fixed instants with th
     assert.equal(formatTaskDue(due, now, 'en-GB'), 'Today, 22:30');
     assert.equal(due.at, '2026-12-27T03:30:00.000Z');
     assert.equal(due.timeZone, 'Asia/Kolkata');
+  } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
+});
+
+test('schedule input labels keep wall time across zones and DST gaps without producing a due instant', () => {
+  const original = process.env.TZ;
+  const value = { date: '2026-03-08', time: '02:30' };
+  try {
+    for (const zone of ['Asia/Kolkata', 'America/New_York']) {
+      process.env.TZ = zone;
+      const now = new Date(2026, 2, 8, 12);
+      assert.equal(formatScheduleDisplay({}, now, 'en-GB'), undefined);
+      assert.equal(formatScheduleDisplay({ date: value.date }, now, 'en-GB'), 'Today');
+      assert.equal(formatScheduleDisplay(value, now, 'en-GB'), 'Today, 02:30');
+      assert.equal(formatScheduleDisplay({ date: '2026-03-09', time: '09:10' }, now, 'en-GB'), 'Tomorrow, 09:10');
+    }
+    assert.deepEqual(value, { date: '2026-03-08', time: '02:30' });
   } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
 });

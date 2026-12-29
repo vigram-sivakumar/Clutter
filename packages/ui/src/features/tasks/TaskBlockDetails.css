@@ -1,0 +1,14 @@
+/* A task without a date offers scheduling on row hover or keyboard focus.
+   The portaled picker can take focus away; its expanded trigger stays visible. */
+@media (hover: hover) {
+  .task-block .editor-block__details > .schedule-pill--empty {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .task-block:is(:hover, :focus-within) .editor-block__details > .schedule-pill--empty,
+  .task-block .editor-block__details > .schedule-pill--empty:has([aria-expanded='true']) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

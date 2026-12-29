@@ -119,9 +119,10 @@
 .ProseMirror .editor-block__details {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   flex-wrap: wrap;
+  min-height: var(--height-xs);
   gap: var(--space-8);
-  padding-block-end: var(--space-4);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
   color: var(--foreground-tertiary);

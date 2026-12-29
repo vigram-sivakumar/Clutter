@@ -205,6 +205,23 @@ Clear, nested unit selection/Escape and final Custom controls. Obsolete inline
 time and ending-control assertions are retired. All contracts and runtime/visual/
 accessibility checks remain UNRUN for this cleanup, at the user's instruction.
 
+### Task schedule pill catalogue
+
+Components/Schedule pill renders the controlled scheduling trigger. Empty is an
+xs 20px square; DateOnly, WithTime and Repeating demonstrate persistent due labels
+and the trailing repeat button. All controls use existing Button filled/xs props.
+Caption/glyph slots are 12px, gap/end padding 4px, with native Button state paint.
+The rounded group fill matches the surface-hover role in breadcrumb parents.
+The shared date formatter/clock supply Today/Tomorrow/calendar labels and optional
+localised wall-clock time without constructing an actual due instant.
+
+Editor/Task/CompletionProgress shows the undated control after its count, revealed
+on task hover or keyboard focus and retained while its modal picker is expanded.
+ScheduleDate, ScheduleWithTime and RepeatingSchedule show dated controls that stay
+visible at rest. ScheduleInteraction covers staging/clear and retained trigger
+identity; real-pointer contracts cover actual hover/open retention in both themes.
+All new contracts remain UNRUN. These are controlled presentation examples only.
+
 ### Design tokens
 
 The global roles in tokens.css use text-page/lh-page/ls-page for document/page
@@ -302,10 +319,13 @@ slot/handle alignment and collection/editor marquee paint parity. The paragraph
 content column/text span are produced by the real schema, not by the stories.
 The Task NodeView places its actual title root and optional details inside
 the same content-column layout. Details are non-editable, aligned under the
-title with a 4px gap, and inherit the 12px caption tokens. UI-owned TaskBlockDetails
+title with a 4px gap, and inherit the 12px caption tokens. Details have a 20px
+minimum height with no bottom padding; items are centred vertically and left
+aligned. An empty slot still takes no space. UI-owned TaskBlockDetails
 and TaskBlockActions reuse Progress, Button, AppIcon and task NoteCard through the injected
 renderTaskControls adapter (both app and preview supply it). Only preview samples
-supply progress and hasContent; there is no Core count/content wiring or due UI.
+supply progress, hasContent and SchedulePill sample state through an optional
+renderDetails content slot; there is no Core count/content/scheduling wiring.
 Existing production conversion/open/retry callbacks are preserved. The native-caret
 and saved-model/DOM mapping checks remain separate from layout assertions.
 Inline tasks mount the existing slot directly through ProseMirror's supported
