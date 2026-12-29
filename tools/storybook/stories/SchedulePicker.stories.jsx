@@ -9,7 +9,7 @@ import { Case } from '../storyHelpers.jsx';
 
 export default {
   title: 'Components/Schedule picker', component: SchedulePicker,
-  parameters: { docs: { description: { component: 'Reusable scheduling draft. Calendar stays visible while editing time; Repeat opens a replacement view. Only Done applies the draft. Preview state only — no task or Core writes.' } } },
+  parameters: { docs: { description: { component: 'Reusable scheduling draft. Time and Repeat open replacement menus; Custom repeat expands inline. Only Done applies the draft. Preview state only — no task or Core writes.' } } },
 };
 
 const dateOnly = { date: '2026-12-29' };
@@ -51,26 +51,26 @@ export const NoDate = {
   render: () => <Example initialValue={{}} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByRole('textbox', { name: 'Time' })).toBeDisabled();
+    expect(canvas.getByRole('button', { name: 'Time' })).toHaveAttribute('aria-disabled', 'true');
     expect(canvas.getByRole('button', { name: 'Repeat never' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No date');
   },
 };
 
-// Contracts authored for the existing catalogue runner; not executed in this task.
+// Contracts follow the final menu composition. They remain UNRUN in this task.
 export const DraftAppliesTogether = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /December 30, 2026/ }));
-    const time = canvas.getByRole('textbox', { name: 'Time' });
-    await userEvent.type(time, '09:10');
+    await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Time' }), '09:10{Enter}');
     expect(canvas.getByRole('grid')).toBeVisible();
+    expect(canvas.getByRole('button', { name: /^Time 09:10/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Repeat never' }));
     await userEvent.click(canvas.getByRole('menuitem', { name: 'Every month on the 30th' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No schedule applied yet.');
-    expect(canvas.getByRole('textbox', { name: 'Time' })).toHaveValue('09:10');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveAttribute('data-date', '2026-12-30');
     expect(canvas.getByTestId('applied-schedule')).toHaveAttribute('data-time', '09:10');
@@ -82,18 +82,21 @@ export const TimeSuggestionsAndValidation = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Time' }));
     const time = canvas.getByRole('textbox', { name: 'Time' });
-    await userEvent.type(time, '25:70');
+    await userEvent.type(time, '25:70{Enter}');
     expect(time).toHaveAttribute('aria-invalid', 'true');
-    expect(canvas.getByRole('button', { name: 'Done' })).toBeDisabled();
+    expect(canvas.getByRole('alert')).toHaveTextContent('Use a time such as 09:10.');
+    expect(canvas.getByRole('menu', { name: 'Time options' })).toBeVisible();
     await userEvent.clear(time);
-    await userEvent.type(time, '09:10');
-    expect(canvas.getByRole('button', { name: 'Done' })).toBeEnabled();
+    await userEvent.type(time, '09:10{Enter}');
+    await userEvent.click(canvas.getByRole('button', { name: /^Time 09:10/ }));
+    expect(canvas.getByRole('textbox', { name: 'Time' })).toHaveValue('09:10');
+    expect(canvas.getByRole('menuitem', { name: '09:10' })).toBeVisible();
     await userEvent.click(canvas.getByRole('menuitem', { name: '09:15' }));
-    expect(time).toHaveValue('09:15');
-    expect(canvas.queryByRole('menu', { name: '15-minute suggestions' })).toBeNull();
+    expect(canvas.getByRole('button', { name: /^Time 09:15/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Clear time' }));
-    expect(time).toHaveValue('');
+    expect(canvas.getByRole('button', { name: 'Time' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     expect(canvas.getByTestId('applied-schedule')).toHaveAttribute('data-time', '');
   },
@@ -103,14 +106,13 @@ export const TimeKeyboard = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const time = canvas.getByRole('textbox', { name: 'Time' });
-    await userEvent.click(time);
-    await userEvent.keyboard('{ArrowDown}');
-    expect(time.getAttribute('aria-activedescendant')).toBeTruthy();
+    canvas.getByRole('button', { name: 'Time' }).focus();
     await userEvent.keyboard('{Enter}');
-    expect(time).toHaveValue('00:00');
-    expect(time).toHaveFocus();
-    expect(canvas.getByRole('button', { name: 'Time suggestions' })).toHaveAttribute('aria-expanded', 'false');
+    const menu = canvas.getByRole('menu', { name: 'Time options' });
+    expect(menu).toHaveFocus();
+    await userEvent.keyboard('{Home}{ArrowDown}{Enter}');
+    expect(canvas.getByRole('button', { name: /^Time 00:00/ })).toHaveFocus();
+    expect(canvas.getByRole('grid')).toBeVisible();
   },
 };
 
@@ -121,19 +123,58 @@ export const CustomRepeat = {
     await userEvent.click(canvas.getByRole('button', { name: 'Repeat never' }));
     await userEvent.click(canvas.getByRole('menuitem', { name: 'Custom' }));
     await userEvent.clear(canvas.getByRole('spinbutton', { name: 'Repeat interval' }));
-    expect(canvas.getByRole('button', { name: 'Use repeat' })).toBeDisabled();
+    expect(canvas.getByRole('button', { name: 'Done' })).toBeDisabled();
     await userEvent.type(canvas.getByRole('spinbutton', { name: 'Repeat interval' }), '2');
     await userEvent.click(canvas.getByRole('button', { name: 'Monday' }));
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Ends' }), 'count');
-    await userEvent.clear(canvas.getByRole('spinbutton', { name: 'Number of occurrences' }));
-    await userEvent.type(canvas.getByRole('spinbutton', { name: 'Number of occurrences' }), '3');
-    await userEvent.click(canvas.getByRole('button', { name: 'Use repeat' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     expect(canvas.getByRole('grid')).toBeVisible();
+    expect(canvas.getByRole('button', { name: /^Repeat every 2 weeks on Mon, Tue/ })).toBeVisible();
     expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No schedule applied yet.');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     expect(JSON.parse(canvas.getByTestId('applied-schedule').dataset.repeat)).toEqual({
-      frequency: 'weekly', interval: 2, weekdays: ['TU', 'MO'], end: { type: 'count', count: 3 },
+      frequency: 'weekly', interval: 2, weekdays: ['TU', 'MO'],
     });
+  },
+};
+
+export const ClearResetsDraft = {
+  render: () => <Example initialValue={scheduled} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear repeat' }));
+    expect(canvas.getByRole('button', { name: 'Repeat never' })).toBeVisible();
+    expect(canvas.getByRole('button', { name: /^Time 09:00/ })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
+    expect(canvas.getByRole('button', { name: 'Time' })).toHaveAttribute('aria-disabled', 'true');
+    expect(canvas.getByRole('button', { name: 'Repeat never' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
+    expect(canvas.getByTestId('applied-schedule')).toHaveTextContent('No date');
+    expect(canvas.getByTestId('applied-schedule')).toHaveAttribute('data-repeat', 'null');
+  },
+};
+
+export const UnitMenuReturnsToCustom = {
+  render: () => <Example inPopover />,
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Schedule' });
+    await userEvent.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Schedule' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat never' }));
+    await userEvent.click(within(dialog).getByRole('menuitem', { name: 'Custom' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat unit: Week' }));
+    const units = await screen.findByRole('menu', { name: 'Repeat unit' });
+    await userEvent.click(within(units).getByRole('menuitem', { name: 'Day' }));
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Repeat unit' })).toBeNull());
+    expect(within(dialog).getByRole('button', { name: 'Repeat unit: Day' })).toBeVisible();
+    expect(within(dialog).queryByRole('group', { name: 'Repeat on days' })).toBeNull();
+    within(dialog).getByRole('button', { name: 'Repeat unit: Day' }).focus();
+    await userEvent.keyboard('{Enter}{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Repeat unit' })).toBeNull());
+    expect(within(dialog).getByRole('spinbutton', { name: 'Repeat interval' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(within(dialog).getByRole('grid')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schedule' })).toBeNull());
   },
 };
 
@@ -148,18 +189,19 @@ export const EscapeAndDiscard = {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Repeat never' }));
     await userEvent.keyboard('{Escape}');
     expect(within(dialog).getByRole('grid')).toBeVisible();
-    const time = within(dialog).getByRole('textbox', { name: 'Time' });
-    await userEvent.type(time, '10:10');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Time' }));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Time' }), '10:10');
     await userEvent.keyboard('{Escape}');
-    expect(within(dialog).queryByRole('menu', { name: '15-minute suggestions' })).toBeNull();
-    expect(dialog).toBeVisible();
+    expect(within(dialog).getByRole('grid')).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Time' })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schedule' })).toBeNull());
     expect(trigger).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const reopened = await screen.findByRole('dialog', { name: 'Schedule' });
+    await userEvent.click(within(reopened).getByRole('button', { name: 'Time' }));
     expect(within(reopened).getByRole('textbox', { name: 'Time' })).toHaveValue('');
-    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Escape}{Escape}');
   },
 };
 
@@ -169,12 +211,14 @@ export const OutsideClickDiscards = {
     const trigger = within(canvasElement).getByRole('button', { name: 'Schedule' });
     await userEvent.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Schedule' });
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Time' }), '10:10');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Time' }));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Time' }), '10:10{Enter}');
     await userEvent.click(document.elementFromPoint(4, 4));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Schedule' })).toBeNull());
     await userEvent.click(trigger);
     const reopened = await screen.findByRole('dialog', { name: 'Schedule' });
-    expect(within(reopened).getByRole('textbox', { name: 'Time' })).toHaveValue('');
+    expect(within(reopened).getByRole('button', { name: 'Time' })).toBeVisible();
+    expect(within(reopened).queryByRole('button', { name: /^Time 10:10/ })).toBeNull();
     await userEvent.keyboard('{Escape}');
   },
 };

@@ -469,14 +469,17 @@ placement together and opens **the created task page**, irrespective of its
 location; it never opens Inbox or the destination note instead. Existing window
 navigation intent and uncertain-operation guards remain authoritative.
 
-Scheduling component direction — approved 29 December 2026: keep Calendar
-visible while editing optional time below a divider. Add time opens suggestions
-in 15-minute intervals while permitting any valid typed HH:mm time. Clearing
-time restores date-only. Repeat opens a replacement view within the same panel
-with Back: none, daily, weekly, fortnightly, weekdays, monthly, yearly and custom
-interval/weekdays/ending fields. Labels derive from the selected day. Choosing
-a date or repeat stages the draft; one main Done applies all fields together.
-The Storybook composition uses sample state only; task/Core wiring is deferred.
+Scheduling component — final user-edited design, 29 December 2026: a 256px
+Calendar panel has a divider and Time/Repeat rows. Both open replacement menus
+with Back/Escape. Time offers No time, the selected time first, quarter-hour
+choices and arbitrary valid typed HH:mm committed with Enter. Repeat uses
+Never/Every… labels and presets derived from the selected date; Custom expands
+inline with interval, unit and weekly day controls. Ending controls are removed.
+Native number inputs retain validation with steppers hidden in shared Input.css.
+Time/repeat choices return to Calendar and stage its draft. Individual clear
+buttons remove those fields; footer Clear removes the schedule. The calendar's
+Done applies all fields together. The Storybook composition uses sample state
+only; task/Core wiring is deferred. This replaces the earlier inline-time draft.
 
 Tasks have one independent page identity/body. A task block is its sole note
 placement, not a separate editable copy of its title/body/completion. Inbox tasks

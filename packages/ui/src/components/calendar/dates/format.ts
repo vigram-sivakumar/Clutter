@@ -20,6 +20,9 @@ export function formatDate(date: ISODate, format: DateFormat, locale: string = g
     case 'monthLong':
       return new Intl.DateTimeFormat(locale, { month: 'long' }).format(currentDate);
 
+    case 'monthShort':
+      return new Intl.DateTimeFormat(locale, { month: 'short' }).format(currentDate);
+
     case 'monthYear':
       return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(currentDate);
 

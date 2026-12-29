@@ -13,5 +13,6 @@ export type DateFormat =
   | 'date' // 12
   | 'weekday' // Monday
   | 'monthLong' // January
+  | 'monthShort' // Jan
   | 'monthYear' // January 2027
   | 'year'; // 2027

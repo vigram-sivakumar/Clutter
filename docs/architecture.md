@@ -502,11 +502,15 @@ Graphical picker/sidebar discovery and wiring remain subsequent work.
 
 ## Shared date presentation
 
-The reusable UI SchedulePicker composes Calendar with an optional local wall-time
-field and repeat-rule inputs. Its draft applies only with Done; the caller owns
-the Overlay lifetime and receives {date, time, repeat} input. Time suggestions
-reuse the shared menu keyboard owner; native fields own editing/validation and
-Overlay owns dismissal/focus. Repeat menus use the existing back-action slot.
+The reusable UI SchedulePicker composes Calendar with replacement ScheduleTimeMenu
+and ScheduleRepeatMenu views in one panel. Their choices stage a local draft;
+only the calendar's Done applies it. The caller owns the Overlay lifetime and
+receives {date, time, repeat} input. The shared Menu owns navigation/back and
+Overlay owns dismissal/focus. The Time input's native pattern owns validation;
+Enter admission reuses the shared composition/modifier/repeat-key guard. Custom
+repeat expands inline with the existing OverflowMenu unit picker and weekday
+buttons; the final UI has no ending controls. Shared Input.css hides native
+number steppers without replacing number validation or its min/max/step rules.
 Custom rule validation reuses Core's public parser; no recurrence calculation,
 time-zone conversion, command, storage or task state is added to shared controls.
 Daily Note callers continue to use the date-only Calendar. The current catalogue

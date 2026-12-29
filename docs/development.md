@@ -179,27 +179,31 @@ starts with both fields populated; In popover uses the shared modal Overlay.
 No date demonstrates the disabled optional fields before choosing a day.
 Use the catalogue theme toolbar to compare light and dark.
 
-The component holds a disposable draft: selecting a date keeps it open; optional
-24-hour time accepts any valid HH:mm value, with 96 suggestions at 15-minute
-intervals. Clearing time returns to date-only. Repeat replaces the calendar view
-inside the same surface, with Back/Escape; presets follow the selected date.
-Repeat every… edits interval, weekly days and never/count/date ending fields.
-Monthly/yearly choices use the approved previous-valid-day rule. Use repeat
-stages a custom rule; only the main Done emits the date/time/rule together.
-Dismissal discards the draft. The caller mounts a fresh draft for each opening.
+The final 256px component holds a disposable draft. Selecting a date keeps it
+open; Time and Repeat replace Calendar within the same surface. ScheduleTimeMenu
+offers No time, the selected time first, a typed HH:mm value committed with Enter,
+and 96 quarter-hour choices. Choosing a time returns to Calendar. ScheduleRepeatMenu
+offers presets in the final Every… sentence style; Custom expands inline with a
+number interval, shared OverflowMenu unit choices and optional weekly day buttons.
+Ending controls are absent. Custom Done stages the rule and returns to Calendar;
+only the calendar's Done emits date/time/repeat together. Individual clear buttons
+remove time/repeat; the footer Clear removes the whole draft schedule. Dismissal
+discards the draft. The caller mounts a fresh draft for each opening.
 
-The time suggestions reuse useMenuKeyboard and MenuItem, with native text-field
-validation. Overlay/OverlayBackContext and Menu.onBack own layered dismissal;
-no separate global key or outside-click listeners. The component emits local
-wall-time input, not a stored DateValue. Core still owns recurrence calculations
-and any future command admission/time-zone conversion. Existing Daily Note
-callers remain date-only Calendar compositions. Story state is synthetic; no
-task, Core command, persistence or notification integration is implied.
+Both menus reuse Menu/MenuItem/MenuGroupTitle and Menu.onBack; Overlay owns
+layered dismissal/focus. Native input pattern/validity is the sole time validator,
+and the shared keyboard guard preserves composition and modifier ownership.
+Input.css hides number steppers globally while retaining native min/max/step.
+Structural date pieces use the shared calendar format helper. Monthly/yearly
+rules retain previous-valid-day policy; Core still owns recurrence calculation.
+The emitted wall time remains presentation input pending future command/zone
+integration. Daily Note callers remain date-only Calendar compositions.
+Story state is synthetic; no task, persistence or notification wiring is implied.
 
-Interaction contracts are authored in SchedulePicker.stories.jsx for atomic
-application, invalid/custom time, suggestion keys, custom repeat, disabled
-undated fields and Escape/discard/focus. They and all runtime/visual/accessibility
-checks remain UNRUN for the 29 December 2026 preview, at the user's instruction.
+The existing story contracts now follow replacement menus, Enter/choice staging,
+Clear, nested unit selection/Escape and final Custom controls. Obsolete inline
+time and ending-control assertions are retired. All contracts and runtime/visual/
+accessibility checks remain UNRUN for this cleanup, at the user's instruction.
 
 ### Design tokens
 

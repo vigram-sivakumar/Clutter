@@ -3,8 +3,8 @@ import { Calendar } from '../calendar/Calendar.jsx';
 import { Button } from '../button/Button.jsx';
 import { Entry } from '../entry/Entry.jsx';
 import { AppIcon } from '../icon/AppIcon.jsx';
-import { ScheduleTimeMenu } from './ScheduleTimeField.jsx';
-import { ScheduleRepeatMenu } from './ScheduleRepeatEditor.jsx';
+import { ScheduleTimeMenu } from './ScheduleTimeMenu.jsx';
+import { ScheduleRepeatMenu } from './ScheduleRepeatMenu.jsx';
 import { repeatSentence } from './schedulePresets.mjs';
 
 /**
@@ -61,7 +61,7 @@ export function SchedulePicker({ initialValue = {}, onApply, weekStart }) {
             : <AppIcon icon="caretRight" />}
           disabled={!day} aria-haspopup="menu" aria-expanded={false}
           onClick={() => setView('time')}>
-          <span className="schedule-picker__repeat-label">{time ? `Time ${time}` : 'Time'}</span>
+          <span className="schedule-picker__row-label">{time ? `Time ${time}` : 'Time'}</span>
         </Entry>
         <Entry ref={repeatTrigger} leading={<AppIcon icon="refresh" />} hideTrailingOnHover={false}
           trailing={repeat
@@ -69,7 +69,7 @@ export function SchedulePicker({ initialValue = {}, onApply, weekStart }) {
             : <AppIcon icon="caretRight" />}
           disabled={!day} aria-haspopup="menu" aria-expanded={false}
           onClick={() => setView('repeat')}>
-          <span className="schedule-picker__repeat-label">{repeatSentence(day, repeat)}</span>
+          <span className="schedule-picker__row-label">{repeatSentence(day, repeat)}</span>
         </Entry>
         <div className="menu__divider" role="separator" />
         <div className="schedule-picker__footer">

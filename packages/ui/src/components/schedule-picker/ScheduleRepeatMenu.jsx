@@ -42,7 +42,7 @@ export function ScheduleRepeatMenu({ day, value, onChange, onBack }) {
   const valid = Boolean(rule) && (frequency !== 'weekly' || weekdays.length > 0);
   const unitLabel = REPEAT_UNITS.find(unit => unit.value === frequency)?.label ?? 'Week';
 
-  return <Menu className="schedule-picker__repeat-menu" aria-label="Repeat options" onBack={onBack}
+  return <Menu className="schedule-picker__submenu" aria-label="Repeat options" onBack={onBack}
     preferredActiveId={selected ? `${id}-${selected.id}` : `${id}-custom`}>
     <MenuGroupTitle onDismiss={onBack} dismissLabel="Back to calendar">Repeat</MenuGroupTitle>
     <div className="menu__divider" role="separator" />
@@ -62,6 +62,7 @@ export function ScheduleRepeatMenu({ day, value, onChange, onBack }) {
           open={unitOpen}
           onOpenChange={setUnitOpen}
           menuLabel="Repeat unit"
+          buttonProps={{ 'aria-label': `Repeat unit: ${unitLabel}` }}
           alignment="start"
           items={REPEAT_UNITS.map(unit => ({
             id: unit.value,

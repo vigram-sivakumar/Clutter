@@ -121,9 +121,11 @@ task nesting was introduced. The live Task card/sidebar remain unavailable.
 ## Current UI work
 
 Components/Schedule picker now previews the reusable Calendar composition with
-optional time, 15-minute suggestions and repeat presets/custom rules. It uses
-local draft state and the existing controls/overlay/keyboard owners; Done emits
-one combined value. It is not connected to tasks or persistence. See the
+replacement Time/Repeat menus, quarter-hour choices and inline Custom repeat
+controls. The current user-edited 256px design is final: no ending controls,
+shared hidden number steppers, Clear/Done footer. Local draft state uses existing
+controls/overlay/keyboard owners; the calendar's Done emits one combined value.
+It is not connected to tasks or persistence. See the
 [catalogue scope and unrun contracts](../development.md#scheduling-picker-catalogue).
 
 The Structured foundation uses Tauri, shared React UI, ProseMirror/Yjs, a

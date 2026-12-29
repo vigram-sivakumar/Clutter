@@ -13,7 +13,7 @@ export function schedulePresets(day) {
   const weekday = formatDate(day, 'weekday');
   const weekdays = [repeatWeekdays[(date.getDay() || 7) - 1]];
   const ordinal = formatOrdinalDay(date);
-  const shortMonthDay = `${date.toLocaleDateString(undefined, { month: 'short' })} ${date.getDate()}`;
+  const shortMonthDay = `${formatDate(day, 'monthShort')} ${date.getDate()}`;
   return [
     { id: 'none', label: 'Never', rule: undefined },
     { id: 'daily', label: 'Every day', rule: { frequency: 'daily', interval: 1 } },

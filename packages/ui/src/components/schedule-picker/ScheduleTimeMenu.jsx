@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Menu } from '../menu/Menu';
 import { MenuGroupTitle } from '../menu/MenuGroupTitle';
 import { MenuItem } from '../menu/MenuItem';
@@ -6,18 +6,24 @@ import { Input } from '../input/Input.jsx';
 import { RoundIconButton } from '../button/RoundIconButton';
 import { AppIcon } from '../icon/AppIcon.jsx';
 import { InlineMessage } from '../inline-message/InlineMessage.jsx';
+import { allowsInputCommand } from '../../interaction/keyboardEvent';
 
 const TIMES = Array.from({ length: 96 }, (_, index) =>
   `${String(Math.floor(index / 4)).padStart(2, '0')}:${String((index % 4) * 15).padStart(2, '0')}`);
 
-const TIME_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
-
 export function ScheduleTimeMenu({ value, onChange, onBack }) {
   const id = useId();
   const listRef = useRef(null);
+  const inputRef = useRef(null);
   const [draft, setDraft] = useState(value ?? '');
   const [touched, setTouched] = useState(false);
-  const valid = draft === '' || TIME_PATTERN.test(draft);
+  const [valid, setValid] = useState(true);
+
+  // The native input pattern is the single validity rule, for typed and
+  // programmatically cleared values alike.
+  useLayoutEffect(() => {
+    setValid(inputRef.current.validity.valid);
+  }, [draft]);
 
   // Place the selected state at the top of the list, followed by the remaining 15-minute slots.
   const orderedTimes = value ? [value, ...TIMES.filter(t => t !== value)] : TIMES;
@@ -32,19 +38,19 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
   }, [id, value]);
 
   function commitDraft() {
-    if (!valid) {
+    if (!inputRef.current.validity.valid) {
       setTouched(true);
       return;
     }
     onChange(draft);
   }
 
-  return <Menu className="schedule-picker__repeat-menu" aria-label="Time options" onBack={onBack}
+  return <Menu className="schedule-picker__submenu" aria-label="Time options" onBack={onBack}
     preferredActiveId={value ? `${id}-${value}` : `${id}-none`}>
     <MenuGroupTitle onDismiss={onBack} dismissLabel="Back to calendar">Time</MenuGroupTitle>
     <div className="menu__divider" role="separator" />
     <div className="schedule-picker__time-input-row">
-      <Input hasBorder={false} className="schedule-picker__time-input" aria-label="Time" placeholder="Add time (e.g. 09:30)"
+      <Input ref={inputRef} hasBorder={false} className="schedule-picker__time-input" aria-label="Time" placeholder="Add time (e.g. 09:30)"
         value={draft} type="text" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxLength={5}
         title="24-hour time, for example 09:10" autoComplete="off" spellCheck={false}
         aria-invalid={!valid || undefined} aria-describedby={!valid && touched ? `${id}-error` : undefined}
@@ -52,7 +58,7 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
         onChange={event => { setDraft(event.target.value); setTouched(false); }}
         onBlur={() => setTouched(true)}
         onKeyDown={event => {
-          if (event.key === 'Enter') {
+          if (event.key === 'Enter' && allowsInputCommand(event)) {
             event.preventDefault();
             commitDraft();
           }
