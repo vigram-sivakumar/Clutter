@@ -181,11 +181,12 @@ Use the catalogue theme toolbar to compare light and dark.
 
 The final 256px component holds a disposable draft. Selecting a date keeps it
 open; Time and Repeat replace Calendar within the same surface. ScheduleTimeMenu
-offers No time and 96 quarter-hour choices in time order, with the selected time
-scrolled to the center; a custom time sits in its place between them. Typing selects
+offers No time and 96 quarter-hour choices in time order; a custom time sits
+in its place between them. Typing selects
 live: 9/09 selects 09:00; 09:1 selects 09:15; 09:3 selects 09:30; 09:4 selects
-09:45. Raw text/focus remain unchanged and the matching selected row scrolls
-into view. Opening Time on an unset draft stages 09:00 and puts the caret at the end
+09:45. Raw text/focus remain unchanged. Native nearest-edge scrolling leaves an
+already-visible matching row still and reveals a clipped row with minimal movement.
+Opening Time on an unset draft stages 09:00 and puts the caret at the end
 of the input. The input has no clear button; clearing its text or the Time row's
 dismiss removes time immediately. Unmatched/incomplete input keeps
 the previous choice; complete valid custom times remain supported. Back keeps
@@ -215,6 +216,10 @@ unchanged typed text/focus, immediate clear, Back/optional Enter/choice staging,
 nested unit selection/Escape and final Custom controls. Obsolete inline
 time and ending-control assertions are retired. All contracts and runtime/visual/
 accessibility checks remain UNRUN for this cleanup, at the user's instruction.
+The real-browser interaction contracts also cover native select-all/replacement
+in inline and modal Time inputs, visible-row scroll stability and clipped-row
+reveal. These additions are UNRUN; the reported browser Storybook Cmd+A failure
+has no identified source blocker and remains pending reproduction.
 
 ### Task schedule pill catalogue
 

@@ -1675,3 +1675,54 @@ plugin, styles and actual Storybook caller before adapting them.
   app/native acceptance. No test runner, Storybook play or application build ran.
   This final follow-up changes only the ledger. Await user review/next instruction;
   no global padding adoption, due-date or Core wiring is implied.
+
+## Time input keyboard review and conditional reveal — 29 December 2026
+
+- User reports Cmd+A does not select the Time input in browser Storybook and
+  requests latest source review. Also requests no recentering when the matching
+  time is already visible. Standing no-tests/builds/runtime-checks instruction
+  remains; completed source changes are to be pushed on work/structured-ui-shell.
+- Recovered checkout at af10c5e9 with only our superseded live-time plan dirty.
+  Saved that ledger to /tmp/clutter-select-all-superseded-ledger.md, removed only
+  that known stale local draft and fast-forwarded to origin ddeffea5. The user's
+  chronological times, caret-at-end entry, 09:00 prefill and final repeat/input
+  design are the current baseline. No user source changes were discarded.
+- Read Input and its Time caller, Menu/useMenuKeyboard/keyboardEvent, Overlay
+  input guards, input modality, Storybook setup and editor/global shortcut paths.
+  Source shows native text input ownership: modifier shortcuts pass through;
+  caret placement occurs on entry, not on every key. No Cmd+A blocker identified
+  and no runtime reproduction or fix claimed. Do not add a custom select-all
+  handler to conceal the unresolved report.
+- Confirmed scroll defect: ScheduleTimeMenu writes a centred scrollTop on every
+  selectedId change. Replace that calculation with native scrollIntoView using
+  nearest alignment on both axes, already used by the shared tabs owner. The
+  browser supplies visible-row no-op/minimum reveal; no new reveal algorithm,
+  scrolling state, focus transfer or geometry tokens. Existing Daily Notes'
+  deliberately centred reveal remains outside this change.
+- Add focused real-keyboard/scroll contracts in the existing Playwright owner;
+  leave them UNRUN. Update the scheduling catalogue and source-review final diff.
+  Cmd+A remains pending browser reproduction; no Core/native/date changes.
+
+### Conditional reveal source review and publication candidate
+
+- ScheduleTimeMenu now calls the standard scrollIntoView nearest/nearest API
+  instead of assigning a calculated centred scrollTop. Selection identity,
+  chronological/custom-time projection, raw draft, autofocus, prefix matching,
+  Enter/Back and final Done state are unchanged. No shared Input, Menu, Overlay,
+  Daily Notes scrolling, design tokens, dependencies or platform code changed.
+- Reviewed the native nearest usage in useScrollingTabs and current shared
+  scrollRowIntoView/scrollReveal/viewport owners. The latter intentionally owns
+  centred Daily Note reveal; no second reveal algorithm or focus/selection state
+  was introduced. Time keeps its existing layout-effect integration point.
+- Existing real-Storybook Playwright interaction suite now has native Cmd/Control+A
+  selection and typed-replacement contracts for inline/modal Time inputs, plus
+  visible off-centre row stability and above/below nearest-edge reveal in both
+  themes. These are authored only and UNRUN, not evidence the Cmd+A report is
+  resolved. Catalogue docs describe conditional reveal and this open report.
+- Final source/ownership review covers exactly four paths: Time menu, existing
+  interactions spec, development catalogue and this ledger. git diff --check
+  passes. No tests, build, lint, typecheck, boundary, Storybook play, browser or
+  native checks ran; behaviour/native paint remain unqualified. Cmd+A still
+  needs runtime reproduction. No new task data/persistence/Core wiring.
+- Next: publish the reviewed candidate from ddeffea5 with [skip ci], using an
+  expected-head non-forced update; fetch/read back source and record handoff.

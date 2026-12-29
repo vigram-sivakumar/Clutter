@@ -36,11 +36,11 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
   const times = value && !timePresets.includes(value) ? [...timePresets, value].sort() : timePresets;
   const selectedId = value ? `${id}-${value}` : `${id}-none`;
 
-  // Center the selected time so the slots before and after it are both in reach.
+  // Keep visible choices still; native nearest alignment only reveals clipped rows.
   useLayoutEffect(() => {
     const list = listRef.current;
     const target = Array.from(list.children).find(row => row.id === selectedId);
-    if (target) list.scrollTop = target.offsetTop - (list.clientHeight - target.offsetHeight) / 2;
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [selectedId]);
 
   function updateDraft(event) {

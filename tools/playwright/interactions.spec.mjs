@@ -2,6 +2,61 @@ import { test, expect } from '@playwright/test';
 import { openStory } from './storyHarness.mjs';
 
 for (const theme of ['light', 'dark']) {
+  for (const inPopover of [false, true]) {
+    test('time input keeps native select-all and replacement · ' + theme + ' · popover ' + inPopover, async ({ page }) => {
+      const story = inPopover ? 'components-schedule-picker--in-popover' : 'components-schedule-picker--with-time-and-repeat';
+      expect(await openStory(page, story, { theme })).toEqual([]);
+      if (inPopover) await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+      await page.getByRole('button', { name: /^Time 09:00/ }).click();
+      const input = page.getByRole('textbox', { name: 'Time', exact: true });
+      await expect(input).toBeFocused();
+      const modifier = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Control');
+      await page.keyboard.press(modifier + '+A');
+      await expect.poll(() => input.evaluate(node => [node.selectionStart, node.selectionEnd])).toEqual([0, 5]);
+      // Actual browser default editing, without fill() or a scripted select().
+      await page.keyboard.type('13:45');
+      await expect(input).toHaveValue('13:45');
+      await expect(input).toBeFocused();
+      await expect(page.getByRole('menuitem', { name: '13:45', exact: true })).toHaveClass(/entry-selected/);
+      await expect(page.getByRole('menu', { name: 'Time options' })).toBeVisible();
+    });
+  }
+
+  test('matching times stay still when visible and reveal only to the nearest edge · ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'components-schedule-picker--with-time-and-repeat', { theme })).toEqual([]);
+    await page.getByRole('button', { name: /^Time 09:00/ }).click();
+    const input = page.getByRole('textbox', { name: 'Time', exact: true });
+    const list = page.locator('.schedule-picker__time-options');
+    await input.fill('09');
+    // A visible row deliberately away from the centre catches unwanted recentering.
+    const row = page.getByRole('menuitem', { name: '09:15', exact: true });
+    const before = await row.evaluate(node => {
+      const list = node.parentElement;
+      list.scrollTop = node.offsetTop - list.clientHeight / 3;
+      const bounds = list.getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return { scrollTop: list.scrollTop, visible: rect.top >= bounds.top && rect.bottom <= bounds.bottom };
+    });
+    expect(before.visible).toBe(true);
+    await page.keyboard.type(':1');
+    await expect(row).toHaveClass(/entry-selected/);
+    expect(await list.evaluate(node => node.scrollTop)).toBe(before.scrollTop);
+
+    // Offscreen matches align to the nearest edge, never to the centre.
+    for (const [text, time, edge] of [['23', '23:00', 'bottom'], ['00', '00:00', 'top']]) {
+      await input.fill(text);
+      const match = page.getByRole('menuitem', { name: time, exact: true });
+      await expect(match).toHaveClass(/entry-selected/);
+      await expect.poll(() => match.evaluate((node, edge) => {
+        const list = node.parentElement;
+        const viewportTop = list.getBoundingClientRect().top + list.clientTop;
+        const rect = node.getBoundingClientRect();
+        return Math.abs(edge === 'top' ? rect.top - viewportTop : rect.bottom - viewportTop - list.clientHeight);
+      }, edge)).toBeLessThanOrEqual(1);
+      await expect(input).toBeFocused();
+    }
+  });
+
   test('task schedule reveals on hover, stays open and keeps its due pill at rest · ' + theme, async ({ page }) => {
     expect(await openStory(page, 'editor-task--completion-progress', { theme })).toEqual([]);
     const block = page.locator('.task-block[data-block-id="preview-task"]');
