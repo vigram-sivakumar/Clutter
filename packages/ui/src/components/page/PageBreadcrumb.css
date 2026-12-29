@@ -81,11 +81,16 @@
 }
 
 .page-breadcrumb-path__separator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   color: var(--foreground-tertiary);
-  font-size: var(--text-ui-control);
-  line-height: var(--lh-ui-control);
   user-select: none;
+}
+
+.page-breadcrumb-path__separator > [data-icon='caretRight'] {
+  width: var(--space-12);
 }
 
 .page-breadcrumb--current {

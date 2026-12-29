@@ -83,7 +83,9 @@ export function PageBreadcrumb({ items, variant = 'dropdown' }) {
             <>
               <li className="page-breadcrumb-path__item">{renderSegment(items[0])}</li>
               <li className="page-breadcrumb-path__item">
-                <span className="page-breadcrumb-path__separator" aria-hidden="true">/</span>
+                <span className="page-breadcrumb-path__separator" aria-hidden="true">
+                  <AppIcon icon="caretRight" size={12} slotSize={12} />
+                </span>
                 <button
                   ref={anchorRef}
                   type="button"
@@ -121,7 +123,9 @@ export function PageBreadcrumb({ items, variant = 'dropdown' }) {
           {trailing.map((item, index) => (
             <li key={item.id} className="page-breadcrumb-path__item">
               {(collapsed || index > 0) && (
-                <span className="page-breadcrumb-path__separator" aria-hidden="true">/</span>
+                <span className="page-breadcrumb-path__separator" aria-hidden="true">
+                  <AppIcon icon="caretRight" size={12} slotSize={12} />
+                </span>
               )}
               {renderSegment(item)}
             </li>
