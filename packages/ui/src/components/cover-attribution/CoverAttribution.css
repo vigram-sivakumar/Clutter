@@ -42,7 +42,7 @@
 .cover-attribution a {
   color: inherit;
   text-decoration: underline;
-  text-underline-offset: var(--md-underline-offset);
+  text-underline-offset: var(--text-underline-offset);
   text-decoration-thickness: 0.02em;
 }
 

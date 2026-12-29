@@ -7,7 +7,7 @@
   white-space: pre-wrap;
   overflow-wrap: break-word;
   line-height: normal;
-  font-size: var(--text-md-body);
+  font-size: var(--text-page-body);
   padding: 0;
 }
 
@@ -23,11 +23,11 @@
 
 /* Only the document title, not the nested inline-task editors. */
 .editor-surface > .ProseMirror > h1[data-title] {
-  font-size: var(--text-md-title);
+  font-size: var(--text-page-title);
   font-weight: var(--fw-bold);
-  line-height: var(--lh-md-title);
-  letter-spacing: var(--ls-md-title);
-  min-height: var(--lh-md-title);
+  line-height: var(--lh-page-title);
+  letter-spacing: var(--ls-page-title);
+  min-height: var(--lh-page-title);
   margin: 0 0 var(--space-32);
   overflow-wrap: anywhere;
 }
@@ -47,8 +47,8 @@
 .ProseMirror h1:not([data-title]) {
   font-size: 1.8rem;
   font-weight: var(--fw-bold);
-  line-height: var(--lh-md-title);
-  letter-spacing: var(--ls-md-title);
+  line-height: var(--lh-page-title);
+  letter-spacing: var(--ls-page-title);
   margin: 25px 0 20px;
 }
 .ProseMirror h2 {
@@ -73,7 +73,7 @@
 }
 
 .ProseMirror [data-indent] {
-  margin-inline-start: calc(var(--block-indent, 0) * var(--md-indent));
+  margin-inline-start: calc(var(--block-indent, 0) * var(--editor-indent));
 }
 /* Keep the font's natural line height for the native WebKit caret on wrapped
    text (bug 287429). Keep the original single-line block height with padding. */
@@ -98,8 +98,8 @@
 .ProseMirror .editor-block__text,
 .ProseMirror.inline-task-editor > .editor-block__text {
   box-sizing: border-box;
-  min-height: var(--lh-md-body);
-  padding-block: max(0px, calc((var(--lh-md-body) - 1lh) / 2));
+  min-height: var(--lh-page-body);
+  padding-block: max(0px, calc((var(--lh-page-body) - 1lh) / 2));
   line-height: normal;
 }
 .ProseMirror .editor-block__text {

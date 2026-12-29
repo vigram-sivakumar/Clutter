@@ -171,6 +171,17 @@ declared as exact test dependencies at the runtime workspace. Package lock
 entries for actual desktop composition and runtime entry points are not
 removed solely because an import scan misses them.
 
+### Design tokens
+
+The global roles in tokens.css use text-page/lh-page/ls-page for document/page
+typography, editor-indent for block indentation and text-underline-* for link
+decoration. The old Markdown-named definitions and obsolete marker/block surface
+tokens are removed, without aliases. This changes names, not the current visual
+values; the complete intentional heading scale remains available. Medium-size
+tokens (radius-md, height-md, icon-md and shadow-md) retain their existing meaning.
+The Tokens catalogue reads the production CSS declarations directly, so it picks
+up these names/removals without a second table or generated catalogue file.
+
 ### Editor block catalogue
 
 The Editor stories mount `createEditorReplica` through the browser entry and

@@ -8,9 +8,9 @@
   margin-block-end: var(--space-8);
 }
 .editor-pane[data-page-type="collection"][data-view="new-tab"] .page-title-section__title {
-  font-size: var(--text-md-heading-3);
-  line-height: var(--lh-md-heading-3);
-  letter-spacing: var(--ls-md-heading-3);
+  font-size: var(--text-page-heading-3);
+  line-height: var(--lh-page-heading-3);
+  letter-spacing: var(--ls-page-heading-3);
 }
 
 .new-tab__recent-section {

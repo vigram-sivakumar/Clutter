@@ -1045,7 +1045,7 @@ saves them to Downloads.
 Every page draws its header through the shared `PageTitleSection`. A page with
 its own title (a folder or system view) renders the title and an optional
 `actions` slot in one row; the slot sits on the right of the title, is one
-title line tall (`--lh-md-title`) and centers its content. A Daily Note likewise
+title line tall (`--lh-page-title`) and centers its content. A Daily Note likewise
 uses this normal read-only date row, separate from its body editor. On ordinary
 notes/tasks the title is a ProseMirror heading, so the same slot is a non-document
 widget floated to the right of it. The host page passes `titleActions` to
@@ -1443,6 +1443,14 @@ the actual pending content transaction. No binding-internal changes/dependency f
 second document/history manager, saved selection styling or OS-specific feature path.
 
 ## Shared editor block presentation and catalogue
+
+Global document/page typography uses text-page/lh-page/ls-page roles in
+UI design-system/tokens.css. Editor indentation uses editor-indent; shared
+link decoration uses text-underline-offset/thickness. The old Markdown-named
+roles and unused Markdown marker/block-selection/overhang tokens were retired
+with user approval on 29 December 2026, with no compatibility aliases. Current
+typography values and the full intentional page heading scale are preserved.
+Medium-size tokens such as radius-md/height-md are unrelated and remain intact.
 
 Body blocks share identity, indentation, selection presentation and the existing
 external gutter/handle system. The handle layer is a sibling of the editable

@@ -79,7 +79,7 @@ export function mountBlockHandles(view, canEdit, stopCapturing) {
   function positionHandles() {
     const top = layer.getBoundingClientRect().top;
     const tokens = win.getComputedStyle(layer);
-    const textBand = parseFloat(tokens.getPropertyValue('--lh-md-body'));
+    const textBand = parseFloat(tokens.getPropertyValue('--lh-page-body'));
     const otherBand = parseFloat(tokens.getPropertyValue('--height-md'));
     for (const { node, pos } of rows) {
       const element = view.nodeDOM(pos);

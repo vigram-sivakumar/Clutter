@@ -2796,11 +2796,11 @@ test('bundled startup reveals the static sidebar and restored editor together in
   assert.ok(graph.styleInputs.some((path) => path.endsWith('features/page/PageHeaderControls.css')));
   assert.match(styles, /\.page-title-section\s*\{[^}]*gap:\s*var\(--space-12\);/);
   assert.match(styles, /\.page-column,[^}]*width:\s*var\(--content-width\);[^}]*max-width:\s*var\(--page-width-max\);/);
-  assert.match(styles, /\.page-title-section__title\s*\{[^}]*font-size:\s*var\(--text-md-title\);/);
+  assert.match(styles, /\.page-title-section__title\s*\{[^}]*font-size:\s*var\(--text-page-title\);/);
   // The title actions slot sits right of the title in the same row, one title line tall, content centered on it.
   assert.match(styles, /\.page-title-section__row\s*\{[^}]*justify-content:\s*space-between;/);
-  assert.match(styles, /\.page-title-section__actions\s*\{[^}]*align-items:\s*center;[^}]*flex-shrink:\s*0;[^}]*min-height:\s*var\(--lh-md-title\);/);
-  assert.match(styles, /\.editor-surface > \.ProseMirror > h1\[data-title\]\s*\{[^}]*font-size:\s*var\(--text-md-title\);[^}]*font-weight:\s*var\(--fw-bold\);[^}]*margin:\s*0 0 var\(--space-32\);/);
+  assert.match(styles, /\.page-title-section__actions\s*\{[^}]*align-items:\s*center;[^}]*flex-shrink:\s*0;[^}]*min-height:\s*var\(--lh-page-title\);/);
+  assert.match(styles, /\.editor-surface > \.ProseMirror > h1\[data-title\]\s*\{[^}]*font-size:\s*var\(--text-page-title\);[^}]*font-weight:\s*var\(--fw-bold\);[^}]*margin:\s*0 0 var\(--space-32\);/);
   assert.match(styles, /\.page-banner--inset\s*\{[^}]*margin-bottom:[^;]*--page-content-gap/);
   assert.doesNotMatch(styles, /\.page-cover-title-actions|padding:\s*10px 36px 0/);
   const headerMenuButtonStyles = styles.match(/\.page-title-section__controls > \.page-header-controls__menu\s*\{([^}]+)\}/)?.[1] ?? '';

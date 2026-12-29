@@ -242,6 +242,12 @@ before adding components or menu actions.
 
 ## Implemented editor and workspace
 
+- The old Markdown token namespace and unused marker/selection-overhang group
+  are retired. Current page typography, editor indentation and text underline
+  consumers use purpose-named global roles with unchanged values. The intentional
+  heading scale and medium-size primitives remain; token catalogue reads the
+  source definitions directly. Runtime checks remain unrun for this rename.
+
 - The initial Editor/Paragraph and Editor/Task Storybook catalogue uses production
   replicas, task NodeView, styles and external handles, with synthetic disposable
   documents and explicitly controlled task sample metadata. Its new

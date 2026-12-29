@@ -128,7 +128,12 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Comparison story and 4px block radius published/source-reviewed; runtime review pending — 29 December 2026**.
+- Phase: **Old Markdown token retirement implemented/source-reviewed; publishing — 29 December 2026**.
+  Baseline now `a370ea6dee5af82ac0dc53bb140c4b8f1fa11637`; fetched/reviewed
+  its separate PageBreadcrumb caret change and fast-forwarded cleanly from
+  6c9868e2 before this slice. Preserve that independent change. User explicitly
+  authorises deleting old md tokens; this overrides the standing protection
+  against unapproved token deletion for this scoped retirement only.
   Starting baseline `b6200ceca6b5290e0d631d6875818f9ecd7dea33` matches
   fetched origin and the worktree is clean. User asks how selection is painted
   and requests one additional story showing exactly these two block types in
@@ -897,3 +902,73 @@ plugin, styles and actual Storybook caller before adapting them.
 - Next: user can review Editor/Blocks/Comparison (one Paragraph + one Task,
   initially selected, sample 1/2 progress). Await review or next instruction.
   No new selection layer, due dates, Core counts/content or other state variants.
+
+## Old Markdown token retirement — 29 December 2026
+
+- User asks to delete old md tokens to avoid confusion. Scope is Markdown
+  token names/obsolete Markdown-only block/marker/selection declarations, not
+  medium-size primitives such as radius-md/height-md/icon-md/shadow-md. Keep
+  tokens.css/theme.css and all unrelated/reserved design roles intact.
+- Source finding: ten marker/list-marker/block-radius/selection-overhang tokens
+  form an old Markdown-only group with no code consumers (only token-internal
+  references/catalogue enumeration). Remove them. Remaining Markdown-named
+  typography, indentation and underline roles have current consumers and must
+  be renamed rather than deleted out from under those consumers.
+- Rename text-md/lh-md/ls-md families to text-page/lh-page/ls-page, retaining
+  all current values and the intentional complete heading scale. These roles
+  serve document editor and shared page/New-tab typography, not only editor
+  blocks. Rename md-indent to editor-indent and md-underline-* to text-underline-*.
+  No old-name compatibility aliases or independent token table.
+- The old data-markdown-italic-font selector has no current producer/consumer;
+  retire that obsolete preference override. Retain generic font-italic primitives
+  and their reserved values, relabelling comments for current document typography.
+
+| Impact | Existing owner / change | Preserve / evidence |
+| --- | --- | --- |
+| Definitions | UI design-system/tokens.css | Remove ten obsolete tokens, rename 27 current roles with exact retained values; keep medium-size primitives/theme and reserved current type scale. |
+| Consumers | Editor.css, existing handle computed-style read; PageTitleSection, New-tab ViewPane, StackedBreadcrumb CSS | Update all literal/imperative reads together. Preserve font sizes, line heights, letter spacing, indent, 4px block radius and first-line alignment. |
+| Link presentation | Button/CoverAttribution shared styles | Same underline offset/thickness under general text tokens; no component interactions or appearance change. |
+| Catalogue/contracts/docs | Existing raw-token catalogue/parser, served-style assertions, durable architecture/development/checkpoint | Catalogue reads tokens.css/theme.css without generated copies; inspect dynamic readers, update existing expected names. No tests/builds or runtime checks. |
+
+- Read root/rulebook, mandatory architecture review and current durable docs;
+  token/theme ownership, definitions, App.css consumers and dynamic token catalogue.
+  Read shared Button, PageTitleSection, CoverAttribution source/styles and live
+  page/cover callers; StackedBreadcrumb source/style has no current JSX caller,
+  but its stylesheet remains registered in App.css. Read ViewPane current use,
+  real editor CSS/handle read and emitted-style contract. No library API change.
+- Next: apply the coordinated retirement/rename, source-scan remaining references
+  and compare retained declarations/consumers, update durable docs/ledger and push
+  with [skip ci] and expected-head non-forced ref update. No tests/builds.
+
+### Token retirement implementation/source review
+
+- Removed exactly ten obsolete Markdown marker/list-marker/block-radius/selection
+  overhang declarations and their internal references. Replaced 27 remaining
+  Markdown-named roles with purpose-named page/editor/text roles, updating
+  current CSS, the handle computed-style read and emitted-style expected names.
+  No compatibility aliases. Removed the obsolete Markdown italic preference
+  override; generic reserved font primitives remain.
+- Read-only declaration comparison against a370ea6d reports 27 renames, ten
+  removed names, zero changed retained values and zero unrelated root declaration
+  changes. Full page heading scale remains available. Theme and medium-size
+  roles are unchanged; 4px block radius, selected fill and all geometry values
+  remain current. No new design primitives or editor-block token family.
+- Source searches in packages/apps/tools/docs/AGENTS find no remaining old
+  Markdown token references, data-markdown-italic-font or markdownIndent source
+  pointer. Historical ledger evidence is deliberately retained at its recorded
+  revisions. Dynamic Tokens catalogue reads declarations/raw values from the
+  same production files, with no Markdown prefix filter or second value table.
+- Reviewed Button, CoverAttribution and PageTitleSection live consumer wiring;
+  ViewPane New-tab typography and registered StackedBreadcrumb styles; editor
+  title/body/indent/text-band styles and external handle placement. Changed only
+  token names at these consumers. No Core/CLI/MCP, schema/storage/history,
+  selection algorithm, component event/focus logic, dependency or native change.
+  Existing App.css still imports the actual token and consumer stylesheets.
+- Updated existing architecture/development/checkpoint and the emitted-style
+  contract's expected names. No new test suite. git diff --check passes after
+  removing an extra end-of-file blank line. No tests/builds/typecheck/lint/
+  boundary/browser/native checks ran; runtime typography/caret/focus/delivery
+  remain unqualified for this revision. Source comparison is not a visual pass.
+- Next: publish the exact 13-path reviewed candidate from preserved a370ea6d
+  with [skip ci] and expected-head non-forced update, fetch/readback and final
+  ledger-only handoff. Then await review or next instruction; no due-date work.

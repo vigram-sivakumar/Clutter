@@ -54,10 +54,10 @@
 
 .page-title-section__title {
   margin: 0;
-  font-size: var(--text-md-title);
+  font-size: var(--text-page-title);
   font-weight: var(--fw-bold);
-  line-height: var(--lh-md-title);
-  letter-spacing: var(--ls-md-title);
+  line-height: var(--lh-page-title);
+  letter-spacing: var(--ls-page-title);
   overflow-wrap: anywhere;
 }
 
@@ -85,7 +85,7 @@
   align-items: center;
   flex-shrink: 0;
   gap: var(--space-6);
-  min-height: var(--lh-md-title);
+  min-height: var(--lh-page-title);
 }
 
 /* A plain-title page puts its description four pixels under the title, as the editor page does. */

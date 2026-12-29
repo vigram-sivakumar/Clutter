@@ -131,36 +131,12 @@
   --top-bar-item-image-radius: var(--space-4);
   --top-bar-item-emoji-size: var(--space-12);
 
-  /* Markdown */
-  /* Indentation unit: one tab = this value; one space = this value / 4.
-     Source of truth for markdown indentation rendering (see
-     design-system/markdownIndent.ts). */
-  --md-indent: 28px;
-  --md-marker-width: 20px;
-  --md-marker-height: var(--lh-md-body);
-  --md-marker-text-gap: var(--space-8);
-  /* Source-backed list marks include their separator in the layout box.
-     The visual slot occupies only the first marker-width of that box. */
-  --md-list-marker-width: calc(
-    var(--md-marker-width) + var(--md-marker-text-gap)
-  );
-  --md-underline-offset: 20%;
-  --md-underline-thickness: 0.05em;
+  /* Editor indentation */
+  --editor-indent: 28px;
 
-  --md-block-radius: var(--radius-md);
-  --md-block-radius-xs: var(--radius-xs);
-
-  /* Shared semantic block surfaces. Keep the card overhang derived from
-     the text selection edge and the smaller object halo. */
-  --md-block-selection-inline: var(--space-6);
-  --md-block-selection-block: var(--space-2);
-  --md-block-object-selection-inline: var(--space-2);
-  --md-block-card-overhang: max(
-    0px,
-    calc(
-      var(--md-block-selection-inline) - var(--md-block-object-selection-inline)
-    )
-  );
+  /* Text decoration */
+  --text-underline-offset: 20%;
+  --text-underline-thickness: 0.05em;
 
   /* Content width — the shared side-inset every page body (editor,
      collection, title section) centers within; --editor-width-max/
@@ -214,26 +190,26 @@
     ui-sans-serif, -apple-system, 'system-ui', 'Segoe UI', Helvetica, Arial,
     sans-serif;
 
-  /* Markdown italic text (editor and note preview). Swap the family here to change italics only. */
+  /* Document italic font roles. Swap the family here to change italics only. */
   --font-italic: 'EB Garamond', var(--font-sans);
-  /* Size of Markdown italic text relative to the text around it (editor and note preview), so the italic face looks balanced. */
+  /* Relative size of the italic face, reserved for document typography. */
   --font-italic-scale: 1.2;
   /* Default (subpixel) smoothing keeps italics from looking thin; the rest of the app is antialiased (base.css). */
   --font-italic-smoothing: antialiased;
-  /* Weight of Markdown italic text; italics inside bold text or a heading keep that weight instead. */
+  /* Italic weight; bold text and headings keep their own weight. */
   --font-italic-weight: var(--fw-medium);
 
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Markdown typography */
-  --text-md-title: 32px;
-  --text-md-heading-1: 26px;
-  --text-md-heading-2: 22px;
-  --text-md-heading-3: 20px;
-  --text-md-heading-4: 18px;
-  --text-md-heading-5: 16px;
-  --text-md-heading-6: 14px;
-  --text-md-body: 15px;
+  /* Page typography */
+  --text-page-title: 32px;
+  --text-page-heading-1: 26px;
+  --text-page-heading-2: 22px;
+  --text-page-heading-3: 20px;
+  --text-page-heading-4: 18px;
+  --text-page-heading-5: 16px;
+  --text-page-heading-6: 14px;
+  --text-page-body: 15px;
 
   /* Application typography */
   --text-ui-title: 20px;
@@ -242,14 +218,14 @@
   --text-ui-caption: 12px;
 
   /* Line height */
-  --lh-md-title: 40px;
-  --lh-md-heading-1: 32px;
-  --lh-md-heading-2: 28px;
-  --lh-md-heading-3: 28px;
-  --lh-md-heading-4: 24px;
-  --lh-md-heading-5: 24px;
-  --lh-md-heading-6: 24px;
-  --lh-md-body: 24px;
+  --lh-page-title: 40px;
+  --lh-page-heading-1: 32px;
+  --lh-page-heading-2: 28px;
+  --lh-page-heading-3: 28px;
+  --lh-page-heading-4: 24px;
+  --lh-page-heading-5: 24px;
+  --lh-page-heading-6: 24px;
+  --lh-page-body: 24px;
 
   --lh-ui-title: 28px;
   --lh-ui-body: 20px;
@@ -257,14 +233,14 @@
   --lh-ui-caption: 16px;
 
   /* Letter spacing */
-  --ls-md-title: -0.02em;
-  --ls-md-heading-1: -0.015em;
-  --ls-md-heading-2: -0.01em;
-  --ls-md-heading-3: -0.005em;
-  --ls-md-heading-4: 0;
-  --ls-md-heading-5: 0;
-  --ls-md-heading-6: 0;
-  --ls-md-body: 0;
+  --ls-page-title: -0.02em;
+  --ls-page-heading-1: -0.015em;
+  --ls-page-heading-2: -0.01em;
+  --ls-page-heading-3: -0.005em;
+  --ls-page-heading-4: 0;
+  --ls-page-heading-5: 0;
+  --ls-page-heading-6: 0;
+  --ls-page-body: 0;
   --ls-ui: 0;
 
   /* Font weight */
@@ -277,13 +253,4 @@
 
   /* App shell — docked sidebar rail (spacer, panel, topbar column must match) */
   --app-sidebar-width: 280px;
-}
-
-/* Markdown italic font setting off (markdownItalicFontPreference.ts): italics keep `font-style: italic` but fall back to
-   the normal family at the normal size. These two tokens are read only by the editor's and the note preview's italic rules. */
-:root[data-markdown-italic-font='off'] {
-  --font-italic: var(--font-sans);
-  --font-italic-scale: 1;
-  --font-italic-weight: var(--fw-regular);
-  --font-italic-smoothing: antialiased;
 }

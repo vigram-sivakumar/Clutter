@@ -200,8 +200,8 @@
   box-shadow: none;
   font-weight: inherit;
   text-decoration: underline;
-  text-decoration-thickness: var(--md-underline-thickness);
-  text-underline-offset: var(--md-underline-offset);
+  text-decoration-thickness: var(--text-underline-thickness);
+  text-underline-offset: var(--text-underline-offset);
 }
 .button.button--link.button--primary {
   color: var(--foreground-accent);
