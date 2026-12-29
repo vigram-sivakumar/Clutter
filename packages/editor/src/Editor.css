@@ -75,8 +75,8 @@
 .ProseMirror [data-indent] {
   margin-inline-start: calc(var(--block-indent, 0) * var(--editor-indent));
 }
-/* Keep the font's natural line height for the native WebKit caret on wrapped
-   text (bug 287429). Keep the original single-line block height with padding. */
+/* Unrefined headings/list blocks retain the existing natural-line-height
+   WebKit caret treatment (bug 287429). Paragraph/Task have their own band below. */
 .ProseMirror :is(h1, h2, h3, h4, h5, h6, .list-block)[data-indent] {
   padding-block: max(0px, calc((1.8em - 1lh) / 2));
 }
@@ -91,16 +91,16 @@
   border-radius: var(--radius-xs);
 }
 
-/* One text-band owner for Paragraph, the actual inline Task h1 and page-link.
-   Keep natural line-height/inner leading for the existing WebKit caret contract.
-   The extra inline selector beats page-title minimum sizing without a second
-   task-specific band recipe. Mount containers own no vertical compensation. */
+/* User-approved fixed line-height trial for Paragraph, inline Task h1 and link.
+   The actual text band owns line spacing; outer block padding owns clearance.
+   The inline selector beats both page-title sizing and its later font reset.
+   Native wrapped-caret behaviour still needs observation for this trial. */
 .ProseMirror .editor-block__text,
-.ProseMirror.inline-task-editor > .editor-block__text {
+.ProseMirror.inline-task-editor > h1.editor-block__text[data-title] {
   box-sizing: border-box;
   min-height: var(--lh-page-body);
-  padding-block: max(0px, calc((var(--lh-page-body) - 1lh) / 2));
-  line-height: normal;
+  padding-block: 0;
+  line-height: var(--lh-page-body);
 }
 .ProseMirror .editor-block__text {
   display: block;

@@ -261,8 +261,10 @@ before adding components or menu actions.
   row, 4px padding, 24px content band and 4px radius (radius-xs, including block
   selection, per 29 December correction). Task mounts the real shared
   Checkbox through UI composition. Selection tint and marquee paint align with
-  collections while PM retains selection/history. Natural text line height is
-  preserved. Inline tasks now mount their title slot directly and share Paragraph's
+  collections while PM retains selection/history. The user-approved 29 December
+  trial now uses fixed 24px Paragraph/Task line height with zero internal vertical
+  compensation; native wrapped-caret behaviour remains unverified. Inline tasks
+  mount their title slot directly and share Paragraph's
   actual text-band presentation; the body remains hidden inline. Geometry,
   DOM mapping and interaction contracts are authored but
   unrun; native caret/wrapping and runtime appearance are not yet qualified.

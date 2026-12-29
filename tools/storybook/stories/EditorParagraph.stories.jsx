@@ -47,7 +47,11 @@ export const Geometry = {
     expect(style.borderRadius).toBe('4px');
     const content = block().querySelector(':scope > .editor-block__content');
     expect(content).not.toBeNull();
-    expect(content.querySelector(':scope > .editor-block__text').getBoundingClientRect().height).toBeCloseTo(24, 1);
+    const text = content.querySelector(':scope > .editor-block__text');
+    expect(text.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    const textStyle = getComputedStyle(text);
+    expect(textStyle.lineHeight).toBe('24px');
+    expect([textStyle.paddingBlockStart, textStyle.paddingBlockEnd]).toEqual(['0px', '0px']);
     expect(content.querySelector('.editor-block__details')).toBeNull();
   },
 };

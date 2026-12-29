@@ -52,6 +52,9 @@ export const Geometry = {
     const title = titleSlot.querySelector(':scope > h1[data-title]');
     expect(title).toHaveClass('editor-block__text');
     expect(title.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    const textStyle = getComputedStyle(title);
+    expect(textStyle.lineHeight).toBe('24px');
+    expect([textStyle.paddingBlockStart, textStyle.paddingBlockEnd]).toEqual(['0px', '0px']);
     expect(getComputedStyle(titleSlot.querySelector(':scope > p')).display).toBe('none');
   },
 };
@@ -100,6 +103,7 @@ export const PageLink = {
     const link = await canvas.findByRole('button', { name: 'Pick the apples.' });
     expect(link).toHaveClass('editor-block__text');
     expect(link.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    expect(getComputedStyle(link).lineHeight).toBe('24px');
     await userEvent.click(link);
     expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible();
   },

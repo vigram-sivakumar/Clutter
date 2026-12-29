@@ -1469,8 +1469,12 @@ public toDOM content hole; Task uses a div around its existing title view/link
 and optional non-editable editor-block__details slot. Empty details take no space;
 the content column has a space-4 gap and details use text-ui-caption/lh-ui-caption
 (12px text). No empty slot wrappers are required for Paragraph. The actual
-editor-block__text band has a 24px minimum; natural line height/leading correction
-are preserved for WebKit caret behaviour. No node type, stored attribute,
+editor-block__text band has a 24px minimum and, in the user-approved trial of
+29 December 2026, fixed lh-page-body line height (24px) with zero internal
+vertical padding. This supersedes natural line height/leading compensation for
+Paragraph/Task only; other headings/list blocks retain their existing treatment.
+Native wrapped-caret behaviour is not yet qualified for this trial.
+No node type, stored attribute,
 codec/root schema or history representation changes. A view-only decoration
 gives the actual inline Task h1 the same text-band class as Paragraph and the
 task page-link, alongside 20px by 24px leading and

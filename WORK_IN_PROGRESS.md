@@ -128,7 +128,11 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Comparison story spacing published/source-reviewed; runtime review pending — 29 December 2026**.
+- Phase: **24px Paragraph/Task line-height trial implemented/source-reviewed; publishing — 29 December 2026**.
+  Starting baseline 772e6019 matches fetched origin and clean worktree. User
+  approves trying fixed 24px line height after discussing the source-recorded
+  WebKit wrapped-caret workaround. This authorises superseding that treatment
+  for the refined Paragraph/Task text band, not a native acceptance claim.
   New baseline c1744d92 matches fetched origin and clean worktree. User asks
   for a gap between the blocks in Storybook. Apply an 8px space-8 gap only to
   Editor/Blocks/Comparison; no production editor layout/token change. Standing
@@ -1051,3 +1055,59 @@ plugin, styles and actual Storybook caller before adapting them.
 - Final follow-up is ledger-only. No tests/builds or runtime checks ran; no
   visual acceptance is claimed. Await review of the 8px comparison-story gap
   or next instruction. Production spacing and all other stories remain unchanged.
+
+## Fixed 24px text line-height trial — 29 December 2026
+
+- User screenshot observes unequal visible whitespace; source confirms 20px
+  Checkbox target in a 24px slot, with a 16px glyph inside, plus current outer
+  4px padding. Equal CSS padding does not equal visible glyph clearance.
+  28px row/2px vertical padding and 6px inline padding were discussed but not
+  approved. Keep 32px minimum, 4px outer padding/radius and 24px slots unchanged.
+- User now explicitly says to try fixed line-height 24px. Use existing
+  lh-page-body for actual Paragraph text, inline Task h1 and task page-link;
+  remove their inner vertical leading compensation. Keep other headings/list
+  treatment, page-title typography and metadata captions unchanged.
+- Prior WebKit concern is recorded in CSS/architecture; current native
+  reproduction and necessity were not verified here. This is an authorised
+  presentation trial, with existing no-tests/builds/runtime-check direction.
+
+| Impact | Existing owner / change | Preserve / evidence |
+| --- | --- | --- |
+| Text band | Shared Editor.css text-band rule | Line-height lh-page-body (24px), padding-block 0; one owner for Paragraph, actual Task h1 and page-link. Account for later title font shorthand in CSS specificity. |
+| Row/controls | Existing row, content/details slots and handle positioning | 32px minimum, 4px outer padding/radius, 24px control/first-line band, sample metadata, selection and 8px preview gap unchanged. Wrapped lines grow at fixed pitch. |
+| Catalogue | Existing Paragraph/Task Geometry/PageLink assertions | Assert actual text line-height and zero internal padding, retain actual geometry/hidden-body checks. UNRUN; no tests/builds/browser/native checks. |
+| Docs | Existing architecture/UX/checkpoint/development | Record explicit supersession for Paragraph/Task only; previous natural-line-height evidence is historical, not a qualification of this new trial. |
+
+- Read root/rulebook/mandatory architecture and current UX/development/checkpoint,
+  implementation plan and actual live schema/NodeView/decorated-title usage;
+  Editor.css page/title reset, first-line handle/token reads and current catalogue
+  consumers. CSS-only presentation integration; no library API/dependency/schema,
+  Core/CLI/MCP/storage/history or independent editor owner change.
+- Next: implement, update existing assertions/durable docs, source-review/diff-check
+  and push exact candidate with [skip ci] and expected-head non-forced publication.
+
+### Fixed line-height source-review checkpoint
+
+- Shared text band now has line-height: var(--lh-page-body) and padding-block:0,
+  retaining its 24px minimum. Inline h1 selector includes the actual decorated
+  title/data-title so this one recipe beats its later font:inherit shorthand;
+  Paragraph spans and page-link use the same recipe. No second text-band owner.
+- Existing Geometry assertions cover actual Paragraph text and Task h1 line
+  height/padding; PageLink checks actual line height. All UNRUN. Existing wrapped
+  pointer/caret/geometry assertions remain intact; native caret observations
+  are still required before describing this trial as accepted.
+- Outer 32px minimum/4px padding/4px radius, first-line controls/handles, font
+  size, metadata caption, document title styles and 8px comparison-only gap are
+  unchanged. Other heading/list natural-line-height compensation remains.
+  Wrapped Paragraph/Task title lines intentionally grow with a fixed 24px pitch.
+- Reviewed real schema/title decoration/NodeView and stylesheet delivery, CSS
+  specificity for empty/filled/linked titles, unchanged handle band and existing
+  catalogue consumers. No new API, package/dependency, Core/CLI/MCP, document
+  node/attribute, state mirror/history, task body rendering or native code.
+- Updated existing architecture/UX/checkpoint/development to record the scoped
+  user-approved trial, superseding current natural-line-height claims for these
+  types only. git diff --check passes. No tests/builds/typecheck/lint/boundaries/
+  browser/native checks ran. No current WebKit bug reproduction or resolution
+  is claimed; visual/native caret/focus/wrapping remain unqualified.
+- Next: publish exact eight-path candidate from 772e6019 with [skip ci] and
+  expected-head non-forced update, then fetch/readback and ledger-only handoff.

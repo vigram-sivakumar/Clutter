@@ -221,7 +221,12 @@ flows must still be verified through the existing app/Core/CLI/MCP paths.
 Paragraph and Task's Geometry stories exercise the approved 32px minimum row,
 4px equal padding, 4px radius and 24px content/slot band. Selected blocks use
 that same radius-xs token, including both mixed-comparison blocks. Task uses the same
-shared Checkbox adapter as the app. Existing pointer contracts cover wrapped
+shared Checkbox adapter as the app. The approved 29 December trial sets actual
+Paragraph/Task title/page-link line height to lh-page-body (24px), with zero
+inner vertical padding. Geometry assertions target those actual text nodes,
+including the inline h1's font-reset cascade. Other headings/list treatment is
+unchanged; native wrapped-caret behaviour is unverified for the new trial.
+Existing pointer contracts cover wrapped
 slot/handle alignment and collection/editor marquee paint parity. The paragraph
 content column/text span are produced by the real schema, not by the stories.
 The Task NodeView places its actual title root/link and optional details inside

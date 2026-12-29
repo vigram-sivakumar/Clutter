@@ -127,8 +127,12 @@ See [block presentation and catalogue](../../architecture.md#shared-editor-block
 Approved block geometry (28 December 2026): Paragraph and Task have a 32px
 minimum row, equal 4px padding and 4px radius (radius-xs, corrected by user on
 29 December 2026, including block selection). Their first-line content band is
-24px; text keeps its natural line height for the existing WebKit caret contract
-and wrapped content grows. Leading controls occupy 20px by 24px; trailing width
+24px. User-approved trial on 29 December 2026 sets Paragraph/Task text line
+height to 24px (lh-page-body) and removes internal vertical compensation;
+outer padding stays 4px and wrapped content grows at that fixed line spacing.
+The prior natural-line-height WebKit treatment remains for other headings/lists;
+native wrapped-caret behaviour for this trial is not yet qualified.
+Leading controls occupy 20px by 24px; trailing width
 fits its contents at 24px minimum height. Content/slot gaps are 8px and internal
 slot gaps are 4px. Empty trailing slots take no room. Reuse existing tokens.
 The actual Paragraph text, inline Task title and task page-link share the text-band
