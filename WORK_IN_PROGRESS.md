@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Approved 30px block structure implemented/source-reviewed; publication pending — 29 December 2026**.
+- Phase: **Approved 30px block structure published/source-reviewed; native review pending — 29 December 2026**.
   Starting local/fetched head `d129b1c3ed70d589e0d4cb0f6801c94d11a8cc2e`,
   clean before this slice. User accepts the chat's 30px proposal and explicitly
   authorises applying padding/height/radius/slot sizing and pushing. Keep slot
@@ -167,8 +167,18 @@ Permanent authorities remain the existing architecture, product and UX documents
   paths. `git diff --exit-code` confirms schema, Task NodeView, gutter positioning,
   Checkbox/button sources and theme.css are unchanged. No tests, Storybook play,
   app/Storybook builds, lint, typecheck, boundaries, browser or native checks ran.
-  Next: publish the reviewed tree with a non-forced expected HEAD update and
-  read back the published tree. User/native review remains pending.
+  Publication: source `a6d3d25c793726df6637bb8d6545b73cc5cd424d`, tree
+  `fe9f66c586062ae9a576598427f4a83de56a7fbc`, based on d129b1c3. The connected
+  GitHub tree matched the staged local tree. Comparison confirmed one commit
+  ahead, zero behind and exactly the twelve intended paths. Non-forced ref
+  update required that exact parent; trusted-CA fetch and local fast-forward
+  read back matching HEAD/origin/tree with a clean worktree. Commit uses
+  [skip ci]. This final handoff changes the ledger only and records that source
+  publication; it does not imply native or automated acceptance.
+  Next: review the live Paragraph/Task and Editor/Blocks/Comparison geometry,
+  including wrapping, task details, centred controls and native caret, or await
+  the user's next scoped instruction. No new manual qualification request or
+  merge is implied; all earlier native limitations retain their recorded scope.
 
 - Previous checkpoint: **Exact-component optical-padding Storybook preview published/source-reviewed — 29 December 2026**.
   New baseline 98b65760 matches the clean checkout and published branch before
