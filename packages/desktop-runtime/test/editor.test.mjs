@@ -4789,8 +4789,15 @@ test('inline task editor creates and edits tasks, orders Undo with note history,
     await wait(() => opened.length === 1);
     assert.deepEqual(opened, [firstId]);
     assert.equal(ok(await readTask(firstId)).task.pageEnabled, true);
-    assert.equal(block.querySelector('.inline-task-title').hidden, true);
-    block.querySelector('.task-title-link').click();
+    assert.equal(block.querySelector('.inline-task-title').hidden, false);
+    assert.equal(block.querySelector('.task-title-link'), null);
+    const inlineState = () => [...workspace.inlineTasks.values()]
+      .find((inline) => inline.taskId === firstId)?.projection?.task;
+    const taskView = nestedViews.find((view) => view.dom === block.querySelector('.inline-task-title'));
+    assert.equal(taskView.editable, true);
+    block.querySelector('.inline-task-title h1').click();
+    assert.deepEqual(opened, [firstId], 'title clicks do not navigate');
+    block.querySelector('.task-open').click();
     assert.deepEqual(opened, [firstId, firstId]);
     loseTaskAcknowledgement = true;
     block.querySelector('[role="checkbox"]').click();
@@ -4803,10 +4810,12 @@ test('inline task editor creates and edits tasks, orders Undo with note history,
     assert.equal(workspace.history('view', 'undo'), true);
     await wait(() => block.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'false');
     assert.equal(workspace.history('view', 'undo'), true);
-    await wait(() => !block.querySelector('.inline-task-title').hidden);
+    await wait(() => inlineState()?.pageEnabled === false);
+    assert.equal(block.querySelector('.inline-task-title').hidden, false);
     assert.equal(ok(await readTask(firstId)).title, 'First task');
     assert.equal(workspace.history('view', 'redo'), true);
-    await wait(() => block.querySelector('.inline-task-title').hidden);
+    await wait(() => inlineState()?.pageEnabled === true);
+    assert.equal(block.querySelector('.inline-task-title').hidden, false);
     assert.equal(workspace.history('view', 'redo'), true);
     await wait(() => block.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'true');
     assert.deepEqual(opened, [firstId, firstId]);
@@ -4826,6 +4835,26 @@ test('inline task editor creates and edits tasks, orders Undo with note history,
     const current = ok(await readTask(firstId));
     assert.equal(current.task.pageEnabled, true);
     assert.equal(current.content.value.content[1].content[0].text, 'Foreign task body');
+
+    // A page with a body retains its existing title replica, save path and body.
+    await wait(() => taskView.state.doc.child(1).textContent === 'Foreign task body' && taskView.editable);
+    taskView.dispatch(taskView.state.tr.insertText(' revised', taskView.state.doc.firstChild.nodeSize - 1));
+    await workspace.flush();
+    const edited = ok(await readTask(firstId));
+    assert.equal(edited.title, 'First task revised');
+    assert.equal(edited.task.pageEnabled, true);
+    assert.deepEqual(edited.content.value.content.slice(1), current.content.value.content.slice(1));
+    const titleOnly = taskView.state.doc;
+    taskView.dispatch(taskView.state.tr.insertText(' forbidden', taskView.state.doc.firstChild.nodeSize + 1));
+    assert(taskView.state.doc.eq(titleOnly), 'the inline surface still rejects body edits');
+    taskView.dispatch(taskView.state.tr.setSelection(TextSelection.create(taskView.state.doc, 1)));
+    keydown(taskView, 'Backspace');
+    await workspace.flush();
+    assert.equal(note.state.doc.child(1).type.name, 'task_block', 'converted task cannot become a paragraph');
+    workspace.setReadOnly(true);
+    taskView.dispatch(taskView.state.tr.insertText(' forbidden', 1));
+    assert(taskView.state.doc.eq(titleOnly), 'read-only still rejects title edits');
+    workspace.setReadOnly(false);
 
     const count = nestedViews.length;
     const insertAt = note.state.doc.content.size;

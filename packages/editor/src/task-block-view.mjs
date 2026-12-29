@@ -10,14 +10,11 @@ export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdi
   leading.className = 'task-block__leading editor-block__leading';
   const titleHost = document.createElement('div');
   titleHost.className = 'inline-task-title';
-  const titleLink = document.createElement('button');
-  titleLink.className = 'task-title-link editor-block__text';
-  titleLink.type = 'button';
   const content = document.createElement('div');
   content.className = 'editor-block__content';
   const details = document.createElement('div');
   details.className = 'editor-block__details';
-  content.append(titleHost, titleLink, details);
+  content.append(titleHost, details);
   const trailing = document.createElement('div');
   trailing.className = 'task-block__trailing editor-block__trailing';
   dom.append(leading, content, trailing);
@@ -47,12 +44,9 @@ export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdi
     },
   });
   function render() {
-    const { task, title } = snapshot ?? {};
+    const { task } = snapshot ?? {};
     const disabled = !task?.active || !!binding?.busy() || canEdit?.() === false;
     checkbox.update({ isChecked: !!task?.completed, disabled });
-    titleHost.hidden = !!task?.pageEnabled;
-    titleLink.hidden = !task?.pageEnabled;
-    titleLink.textContent = title || 'Task';
     const showOpen = !!task?.active;
     const showRetry = !attaching && (!binding || binding.needsRetry());
     controls.update({ showOpen, showRetry,
@@ -101,9 +95,6 @@ export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdi
     });
     render();
   }
-  titleLink.addEventListener('click', () => {
-    if (visible()) void open(node.attrs.taskId, view.dom);
-  });
   function update(n) {
     if (n.type !== node.type || n.attrs.taskId !== node.attrs.taskId) return false;
     node = n;

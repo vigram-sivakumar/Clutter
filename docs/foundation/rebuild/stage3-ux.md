@@ -142,7 +142,7 @@ and grow for multiple controls. Children remain centred in both slots, while
 the slots align with the first text line. Internal slot gaps are 4px. Empty
 trailing slots take no room. Numbered-list alignment and current list rendering
 are unchanged in this slice; no list alignment experiment is authorised.
-The actual Paragraph text, inline Task title and task page-link share the text-band
+The actual Paragraph text and inline Task title share the text-band
 presentation. The inline mount host must not add another vertical-padding layer.
 The inline Task shows its title and presentation controls/details; its body is hidden here and
 appears on the full task page, retaining the same task identity/content.
@@ -153,8 +153,12 @@ Paragraph keeps semantic p/span markup with no empty leading/trailing/details
 containers. Task's non-editable details initially show caller-supplied completion
 progress using the existing filled Progress component; only catalogue examples
 supply values in this slice. No semantic subtasks or Core count wiring.
-The trailing task-page action uses the shared filled RoundIconButton, 20px with
-a 12px glyph. Its Boolean hasContent presentation prop selects arrowRight when
+The trailing task-page action uses the shared RoundIconButton at small (24px)
+with a 16px glyph and foreground appearance. Fill uses foreground-primary and
+the inverse glyph uses surface-primary. Reuse opacity-high (75%) at rest and
+full opacity on hover/keyboard focus, retaining the existing disabled state.
+Retry uses the same 24px height with intrinsic label width. The button's Boolean
+hasContent presentation prop selects arrowRight when
 false and the existing paragraph-lines description icon when true. Storybook
 shows both states; live body/content derivation is deferred, as are due dates.
 Existing conversion/open/retry semantics remain with their established owners.
@@ -371,10 +375,10 @@ subtasks from visual indentation. Conversion must not create a duplicate task.
 | K01 | Insert Task | Insert it inline in the note, with inline title editing and no task-creation dialog. |
 | K02 | Before conversion | Clicking the title edits it inline. |
 | K03 | Conversion | Only clicking the adjacent icon converts the task into a full task page. |
-| K04 | After conversion | Clicking its title opens the task page directly rather than editing the title inline. |
+| K04 | After conversion | The title remains editable inline, including when the task page has body content. Clicking the title edits; only the adjacent icon opens the task page. The body stays hidden inline. Updated by the user on 29 December 2026. |
 | K05 | Checkbox after conversion | Toggle completion directly, without opening the page. |
-| K06 | Enter in non-empty inline title | Create another task immediately below. It is a separate task, not a semantic subtask. |
-| K07 | Enter in empty inline title | Turn that empty task block into a normal paragraph instead of creating another task. |
+| K06 | Enter in non-empty unconverted inline title | Create another task immediately below. It is a separate task, not a semantic subtask. |
+| K07 | Enter in empty unconverted inline title | Turn that empty task block into a normal paragraph instead of creating another task. |
 | K08 | Backspace at inline title start | Turn it into a paragraph at the same indentation **only if it has not been converted to a page**. |
 | K09 | Shift+Enter in inline title | Do nothing. |
 
@@ -382,6 +386,10 @@ Existing single-location/copy/move/delete/recovery contracts still apply. Removi
 a task placement must not leave an invisible active orphan. Preserve task identity,
 completion, properties and ownership during page conversion. This refines the earlier
 always-open-as-page UX assumption; it does not authorize a second task data owner.
+The 29 December title-editing revision retains the existing converted-page
+structural exit guard: Enter/Backspace do not turn its inline placement into a
+paragraph or a new task. Title edits use the same retained PM/Yjs title-only
+surface and canonical task page; no body copy or separate title property.
 Unconverted-task routing in the global Tasks view belongs to that view's later UX stage.
 
 ### Task workspace and creation — approved 26 December 2026

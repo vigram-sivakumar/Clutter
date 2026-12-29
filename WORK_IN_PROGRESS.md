@@ -128,7 +128,62 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Approved 30px block structure published/source-reviewed; native review pending — 29 December 2026**.
+- Phase: **Inline task-page editing and foreground trailing controls implemented/source-reviewed; publication pending — 29 December 2026**.
+  Starting local/fetched head `53c317d8faa1cfead6fe7469cbc377d5a76f2ff8`,
+  worktree clean. User approves retaining inline title editing after task-page
+  conversion, with the trailing action opening the page and the task body hidden
+  inline. This explicitly supersedes Stage 3 K04's title-as-link presentation.
+  Keep ledger/Storybook current and push; no tests/builds or other runtime checks.
+  Impact/owners: remove the alternate title link from the existing task NodeView;
+  allow the existing EditorWorkspace title replica to edit active page-enabled
+  tasks; keep the title-only PM transaction filter, normal read-only/exiting
+  gates and converted-page structural exit guard. No new editor, model or writer.
+  Existing task.update conversion/open, state/identity, title session/history,
+  body storage/hidden CSS and 30px geometry remain with their owners. Preview
+  editability must match production; replace the obsolete page-link story with
+  an editable task-page example, including a non-empty hidden body. Update the
+  existing integration expectations and permanent K04/presentation docs.
+  New user direction on resume: task trailing controls use 24px size; opening
+  uses a primary-foreground circular fill and inverse arrow, retaining the
+  paragraph glyph for hasContent. Reuse opacity-high (75%) at rest and 100%
+  on hover/focus. Tokens already exist: foreground-primary/surface-primary,
+  opacity-high and height-sm. Button Primary means brand fill, so add a reusable
+  foreground appearance to RoundIconButton rather than changing Primary or
+  feature-local button overrides. The inverse glyph is painted with
+  surface-primary; this is not a transparent SVG hole. Keep the real existing
+  arrow/paragraph assets. Task open is 24px square with a 16px glyph; textual
+  Retry uses 24px height and retains its label's intrinsic width.
+  Current edits: both live title gates removed; obsolete link DOM/CSS retired;
+  preview retains page-enabled title editing and matches the existing converted
+  structural exit guard. TaskPage/ReadOnlyTaskPage stories cover non-empty hidden
+  body and title edit/Undo. Existing integration contract updated for persisted
+  page title editing, unchanged body, completion/conversion history and refusal
+  of inline body/readonly edits. All contracts remain UNRUN.
+  Completion review: actual owners/callers read: task-block-view,
+  EditorWorkspace/inlineTaskTitle and replica composition, Core's existing
+  task.update path; Checkbox and renderTaskCheckbox, Button/RoundIconButton,
+  AppIcon/assets and PageCover/live caller, renderTaskControls and TaskBlockActions,
+  production App.css, existing story harness and integration/pointer contracts.
+  Public PM editable/attributes/filterTransaction APIs retain title/body editing;
+  no new plugin, custom selection/gesture, history, codec/schema, Core command,
+  persistence owner, native code, dependency or package import is introduced.
+  Existing read-only/inactive/exiting and converted structural guards remain.
+  Body filtering/CSS remains in place; no body content is copied into React.
+  Retired the alternate link DOM/CSS and obsolete PageLink story. Updated Stage 3
+  K04 and presentation/checkpoint/development docs, preserving existing Enter/
+  Backspace rules for unconverted tasks. Added reusable foreground button story
+  and actual-pointer contracts for rest/hover/focus/disabled paint in both themes.
+  Arrow/description assets are reused; default/white and brand Primary appearance
+  are unchanged. 30px block tokens and numbered-list alignment are untouched.
+  Verification: source/diff review only; `git diff --check` is clean. Authored
+  integration, Storybook play and pointer contracts remain UNRUN. No tests,
+  builds, typecheck, lint, boundaries, browser or native execution. Runtime
+  title/caret/body-persistence/hover/focus acceptance remains pending; earlier
+  native acceptance retains only its recorded scope.
+  Next: publish the exact combined tree with non-forced expected HEAD, then fetch
+  and read back the published commit/tree. Preserve earlier work throughout.
+
+- Previous checkpoint: **Approved 30px block structure published/source-reviewed; native review pending — 29 December 2026**.
   Starting local/fetched head `d129b1c3ed70d589e0d4cb0f6801c94d11a8cc2e`,
   clean before this slice. User accepts the chat's 30px proposal and explicitly
   authorises applying padding/height/radius/slot sizing and pushing. Keep slot

@@ -142,7 +142,7 @@ export class EditorWorkspace {
             ...(!inline ? { hideTitle: () => this.hideTitle() } : {}),
             canRunHistory: () => this.isEditable(),
             canEdit: () => this.isEditable() && (!inline ||
-              !!inline.projection?.task?.active && !inline.projection.task.pageEnabled &&
+              !!inline.projection?.task?.active &&
               !inline.exiting),
             ...(inline ? {
               inlineTitle: (view, action) => inline.handlers.get(view)?.(view, action),

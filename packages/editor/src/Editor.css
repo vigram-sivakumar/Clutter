@@ -91,7 +91,7 @@
   border-radius: var(--editor-block-radius);
 }
 
-/* User-approved fixed line-height trial for Paragraph, inline Task h1 and link.
+/* User-approved fixed line-height trial for Paragraph and inline Task h1.
    The actual text band owns line spacing; outer block padding owns clearance.
    The inline selector beats both page-title sizing and its later font reset.
    Native wrapped-caret behaviour still needs observation for this trial. */
@@ -284,25 +284,7 @@
   font: inherit;
   margin: 0;
 }
-.task-title-link {
-  color: inherit;
-  font: inherit;
-  background: transparent;
-  border: 0;
-  padding-inline: 0;
-  cursor: pointer;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-.task-title-link:focus-visible {
-  outline: var(--space-2) solid var(--border-accent);
-  outline-offset: var(--space-2);
-}
-.task-title-link:hover {
-  text-decoration: underline;
-}
-.task-completed :is(.inline-task-editor h1, .task-title-link) {
+.task-completed .inline-task-editor h1 {
   text-decoration: line-through;
 }
 

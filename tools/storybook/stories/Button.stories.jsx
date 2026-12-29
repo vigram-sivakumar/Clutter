@@ -109,6 +109,24 @@ export const WhiteRoundIcon = {
   ),
 };
 
+export const ForegroundRoundIcon = {
+  render: () => (
+    <Section title="Primary foreground circular control · 24px">
+      <Case name="Arrow"><RoundIconButton icon="arrowRight" size="small" appearance="foreground" aria-label="Open task" /></Case>
+      <Case name="Paragraph"><RoundIconButton icon="description" size="small" appearance="foreground" aria-label="Open task with content" /></Case>
+      <Case name="Disabled"><RoundIconButton icon="arrowRight" size="small" appearance="foreground" aria-label="Unavailable task" disabled /></Case>
+    </Section>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole('button', { name: 'Open task' });
+    expect(button).toHaveClass('round-icon-button--foreground');
+    expect(button.getBoundingClientRect().width).toBeCloseTo(24, 1);
+    expect(button.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    expect(canvas.getByRole('button', { name: 'Unavailable task' })).toBeDisabled();
+  },
+};
+
 export const Indicator = {
   render: () => (
     <Section title="hasIndicator (accent dot, visual only; the label names the state)">

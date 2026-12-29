@@ -206,17 +206,27 @@ This story uses the same EditorStage, schema, NodeView and production controls;
 it adds no copied block markup, selection layer or Core wiring.
 
 Task uses the production task NodeView and a real nested task-title replica,
-with filled, empty, completed, page-link, wrapped, indented, selected, busy,
+with filled, empty, completed, task-page, wrapped, indented, selected, busy,
 loading, retry, inactive and read-only samples. CompletionProgress,
 CompletionNotStarted and CompletionFinished show sample counts through the
 existing Progress; WithoutDetails/Geometry show no metadata gap and a 30px row.
-OpenWithoutContent and OpenWithContent show the filled circular task-page button
-with arrowRight and paragraph-lines icons. The Boolean hasContent story control
+OpenWithoutContent and OpenWithContent show the 24px foreground circular task-page
+button with existing arrowRight and paragraph-lines glyphs at 16px. Its reusable
+RoundIconButton foreground appearance uses foreground-primary fill,
+surface-primary inverse glyph and opacity-high (75%) at rest, 100% on hover/focus.
+Components/Button/ForegroundRoundIcon covers both glyphs and disabled state;
+the existing pointer spec covers actual hover/focus paint in both themes (UNRUN).
+The Boolean hasContent story control
 changes presentation only, never the task document or accepted state.
 Completion/conversion callbacks
 change controlled preview metadata and opening reports an ID; these are not
 Core operations or persistence tests. Titles use the real PM/Y history and the
-note's shared ordered-history object. The fixture retains title replicas across
+note's shared ordered-history object. TaskPage now includes a non-empty hidden
+body and keeps the title editable, including edit/Undo and trailing-button
+navigation. ReadOnlyTaskPage covers the same body in read-only mode. Page-enabled
+titles use the same live EditorWorkspace session and title-only PM filter;
+the alternate title-link renderer is removed. Converted-page structural exit
+guards remain unchanged. The fixture retains title replicas across
 view removal until disposal; it does not recreate content on ordinary edits.
 New task creation, saved title settlement, recurrence, conflict and navigation
 flows must still be verified through the existing app/Core/CLI/MCP paths.
@@ -227,19 +237,20 @@ equal 3px outer padding, 4px horizontal content-column inset, 4px radius and
 space-4 and radius-xs; outer padding derives from (minimum height - slot size)/2.
 The leading slot is 24px square; trailing has the same minimum dimensions and
 grows for additional controls. Children stay centred; the row stays aligned to
-its first line. There is no extra content/slot gap. Existing 20px Checkbox and
-round-button targets are unchanged. Numbered-list alignment and list rendering
+its first line. There is no extra content/slot gap. Checkbox targets remain
+20px; trailing round buttons now fill the 24px slot.
+Numbered-list alignment and list rendering
 are outside this slice. Selected blocks use
 that same radius-xs token, including both mixed-comparison blocks. Task uses the same
 shared Checkbox adapter as the app. The approved 29 December trial sets actual
-Paragraph/Task title/page-link line height to lh-page-body (24px), with zero
+Paragraph/Task title line height to lh-page-body (24px), with zero
 inner vertical padding. Geometry assertions target those actual text nodes,
 including the inline h1's font-reset cascade. Other headings/list treatment is
 unchanged; native wrapped-caret behaviour is unverified for the new trial.
 Existing pointer contracts cover wrapped
 slot/handle alignment and collection/editor marquee paint parity. The paragraph
 content column/text span are produced by the real schema, not by the stories.
-The Task NodeView places its actual title root/link and optional details inside
+The Task NodeView places its actual title root and optional details inside
 the same content-column layout. Details are non-editable, aligned under the
 title with a 4px gap, and inherit the 12px caption tokens. UI-owned TaskBlockDetails
 and TaskBlockActions reuse Progress and RoundIconButton through the injected

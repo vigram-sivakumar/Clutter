@@ -275,7 +275,16 @@ before adding components or menu actions.
   Paragraph/Task now share a text-and-optional-details content column; Task's
   reusable UI details/actions use the existing Progress and filled round button.
   Catalogue examples show 12px progress with no empty gap and both arrowRight /
-  paragraph-lines icons via Boolean hasContent. Counts/content detection are not
+  paragraph-lines icons via Boolean hasContent. Task titles remain editable inline
+  after page conversion, even with body content; the body stays hidden and the
+  trailing control opens the page. Existing title-only/read-only and converted
+  structural exit guards remain. The obsolete title-link renderer is retired.
+  Trailing open controls now use the reusable foreground RoundIconButton at
+  24px with 16px glyphs, primary-foreground fill and inverse surface-primary
+  glyph, 75% opacity at rest and full opacity on hover/focus. Existing Checkbox
+  size and shared row geometry remain unchanged. These source changes and updated
+  catalogue/integration/pointer contracts are not runtime-qualified.
+  Counts/content detection are not
   wired to Core; live composition supplies no sample metadata. Due dates remain
   the next separate design slice. New catalogue/integration assertions are UNRUN.
 

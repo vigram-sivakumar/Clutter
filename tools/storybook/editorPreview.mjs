@@ -59,8 +59,7 @@ function taskPreviewBindings(samples, readOnly, orderedHistory) {
       if (!entry) {
         entry = { state: { ...sample.state }, renderers: new Set(), views: new Map() };
         entries.set(taskId, entry);
-        entry.editable = () => !disposed && !readOnly && entry.state.active &&
-          !entry.state.pageEnabled && sample.mode !== 'busy';
+        entry.editable = () => !disposed && !readOnly && entry.state.active && sample.mode !== 'busy';
         entry.publish = (projection) => {
           const snapshot = { ...projection, task: entry.state };
           for (const listener of entry.renderers) listener(snapshot);
@@ -104,7 +103,7 @@ function taskPreviewBindings(samples, readOnly, orderedHistory) {
           return true;
         },
         // No save takes place in a story; retain the real title/parent interaction.
-        async afterTitleSaved(next) { if (!released && entry.editable()) next(); },
+        async afterTitleSaved(next) { if (!released && entry.editable() && !entry.state.pageEnabled) next(); },
         destroy() {
           if (released) return;
           released = true;

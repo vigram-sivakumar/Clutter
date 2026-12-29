@@ -83,7 +83,9 @@ export const Editable = {
     await userEvent.click(checkbox);
     await waitFor(() => expect(checkbox).not.toBeChecked());
     await userEvent.click(canvas.getByRole('button', { name: 'Open task page' }));
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Pick the apples.' })).toBeVisible());
+    await waitFor(() => expect(title).toHaveAttribute('contenteditable', 'true'));
+    expect(title).toBeVisible();
+    expect(canvas.queryByRole('button', { name: 'Pick the apples.' })).toBeNull();
     expect(canvasElement.querySelector('.task-block')).toHaveAttribute('data-task-id', 'preview-task-page');
     expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible();
   },
@@ -103,15 +105,28 @@ export const Completed = {
     await waitFor(() => expect(within(canvasElement).getByRole('checkbox', { name: 'Task completion' })).toBeChecked());
   },
 };
-export const PageLink = {
-  args: { variant: 'page' },
+export const TaskPage = {
+  args: { variant: 'page', hasContent: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const link = await canvas.findByRole('button', { name: 'Pick the apples.' });
-    expect(link).toHaveClass('editor-block__text');
-    expect(link.getBoundingClientRect().height).toBeCloseTo(24, 1);
-    expect(getComputedStyle(link).lineHeight).toBe('24px');
-    await userEvent.click(link);
+    const title = await canvas.findByRole('textbox', { name: 'Task title' });
+    await waitFor(() => expect(title).toHaveAttribute('contenteditable', 'true'));
+    const heading = title.querySelector(':scope > h1[data-title]');
+    expect(heading).toHaveClass('editor-block__text');
+    expect(heading.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    expect(getComputedStyle(heading).lineHeight).toBe('24px');
+    const body = title.querySelector(':scope > p');
+    expect(body).toHaveTextContent('Keep the fruit in the cool pantry.');
+    expect(getComputedStyle(body).display).toBe('none');
+    await userEvent.click(heading);
+    expect(canvas.queryByText('Requested preview task: preview-task-page')).toBeNull();
+    await userEvent.keyboard('{End} More fruit.');
+    await waitFor(() => expect(heading).toHaveTextContent('Pick the apples. More fruit.'));
+    const mod = /Mac|iP(hone|[oa]d)/.test(navigator.platform) ? 'Meta' : 'Control';
+    await userEvent.keyboard(`{${mod}>}z{/${mod}}`);
+    await waitFor(() => expect(heading).toHaveTextContent(/^Pick the apples\.$/));
+    expect(body).toHaveTextContent('Keep the fruit in the cool pantry.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Open task page' }));
     expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible();
   },
 };
@@ -142,9 +157,9 @@ export const OpenWithoutContent = {
     const canvas = within(canvasElement);
     const button = await canvas.findByRole('button', { name: 'Open task page' });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(button).toHaveClass('round-icon-button', 'button--filled');
+    expect(button).toHaveClass('round-icon-button', 'button--filled', 'round-icon-button--foreground');
     expect(button.querySelector('[data-icon="arrowRight"]')).not.toBeNull();
-    expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
+    expect(button.getBoundingClientRect().width).toBeCloseTo(24, 1);
     expect(getComputedStyle(button).borderRadius).toBe('50%');
     await userEvent.click(button);
     await waitFor(() => expect(canvas.getByText('Requested preview task: preview-task-page')).toBeVisible());
@@ -156,7 +171,8 @@ export const OpenWithContent = {
     const canvas = within(canvasElement);
     const button = await canvas.findByRole('button', { name: 'Open task page' });
     await waitFor(() => expect(button).toBeEnabled());
-    expect(button).toHaveClass('round-icon-button', 'button--filled');
+    expect(button).toHaveClass('round-icon-button', 'button--filled', 'round-icon-button--foreground');
+    expect(button.getBoundingClientRect().width).toBeCloseTo(24, 1);
     expect(button.querySelector('[data-icon="description"]')).not.toBeNull();
     expect(button.querySelector('[data-icon="arrowRight"]')).toBeNull();
     await userEvent.click(button);
@@ -193,3 +209,4 @@ export const ReadOnly = {
     await waitFor(() => expect(canvas.getByRole('textbox', { name: 'Task title' })).toHaveAttribute('contenteditable', 'false'));
   },
 };
+export const ReadOnlyTaskPage = { ...ReadOnly, args: { readOnly: true, variant: 'page', hasContent: true } };

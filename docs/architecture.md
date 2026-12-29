@@ -348,8 +348,10 @@ useful media/stdio test fixtures moved into runtime tests. Git history is the ar
 Tasks already use their own `kind: task` in the same page/root, Core and
 EditorSession path; ordinary notes, Daily Notes and templates use `kind: note`
 with different note roles. A note's task block references the existing task
-entity. `pageEnabled` controls its current inline/full-page presentation, not
-its existence or conversion into a separate note. `TaskState` now admits either
+entity. `pageEnabled` controls availability of its full task page, not inline
+title editability or its existence as a separate note. Page-enabled task titles
+remain editable through the same retained inline session; only the trailing
+action opens the page and the body stays hidden inline. `TaskState` now admits either
 the existing noteId/blockId placement or null for both (Inbox); Inbox is always
 active and page-ready. Core `page.create kind:task` defaults to initial Inbox state,
 and `task.update` shares guarded completion/reopen with note-owned tasks.
@@ -1469,7 +1471,7 @@ the preview-only optical-padding alternative. Body-block selection retains
 the same radius-xs. A shared
 editor-block__content column holds text followed by optional details, beside
 leading/trailing slots when present. Paragraph uses semantic spans through the
-public toDOM content hole; Task uses a div around its existing title view/link
+public toDOM content hole; Task uses a div around its existing editable title view
 and optional non-editable editor-block__details slot. Empty details take no space;
 the content column has a space-4 horizontal inset on both sides and a space-4
 gap above details. Details use text-ui-caption/lh-ui-caption
@@ -1481,8 +1483,8 @@ Paragraph/Task only; other headings/list blocks retain their existing treatment.
 Native wrapped-caret behaviour is not yet qualified for this trial.
 No node type, stored attribute,
 codec/root schema or history representation changes. A view-only decoration
-gives the actual inline Task h1 the same text-band class as Paragraph and the
-task page-link, alongside a 24px square leading slot and a trailing slot with
+gives the actual inline Task h1 the same text-band class as Paragraph,
+alongside a 24px square leading slot and a trailing slot with
 24px minimum width/height (it grows for multiple controls). Both centre their
 children. Keep the row aligned to its first line; wrapping/details grow downward.
 There is no extra content/slot gap: the text column's horizontal inset supplies
@@ -1502,6 +1504,11 @@ every body block stays hidden. Full task pages
 use the same retained task data/history. Library destroy clears the mounted
 container, while the task NodeView owns the container's removal. No new schema,
 custom paragraph NodeView, alternate editable surface or manual teardown path.
+Task titles remain editable after page conversion, including with a non-empty
+body. The obsolete alternate title-link DOM/CSS and pageEnabled editability
+gate are retired. The existing PM editable callback and title-only transaction
+filter keep read-only, inactive, exiting and body-edit protection with their
+current owners. Converted-page structural exit guards remain unchanged.
 
 The UI-owned renderTaskCheckbox adapter injects the real shared Checkbox into
 the non-editable leading slot, using public React root render/unmount. Replica
@@ -1512,7 +1519,13 @@ Accepted task state and completion intent retain their existing binding/Core pat
 
 The parallel UI-owned renderTaskControls adapter renders TaskBlockDetails and
 TaskBlockActions into the NodeView's details/trailing slots. It reuses Progress
-and the shared filled RoundIconButton, default xs (20px) with a 12px icon.
+and the shared RoundIconButton at small (24px) with a 16px icon. Its reusable
+foreground appearance uses foreground-primary fill and surface-primary inverse
+glyph, opacity-high (75%) at rest and 100% on hover, keyboard focus, active or
+expanded states. Disabled controls retain Button's disabled opacity. This is
+inverse paint, not a transparent SVG cutout. Existing default and white image
+appearances stay unchanged, as does Button's brand-coloured Primary variant.
+The task Retry control uses small (24px height) with intrinsic label width.
 TaskBlockActions has a Boolean hasContent presentation prop: false uses
 arrowRight, true uses the existing paragraph-lines description icon. It does not
 derive body content. The action invokes the same existing conversion/open

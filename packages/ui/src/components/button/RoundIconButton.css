@@ -3,6 +3,22 @@
   border-radius: 50%;
 }
 
+/* Neutral inverse control, independent of the brand-coloured Primary variant. */
+.button.round-icon-button--foreground,
+.button.round-icon-button--foreground:not(:disabled):is(:hover, :focus-visible, :active, [aria-expanded='true'], :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+  background: var(--foreground-primary);
+  color: var(--surface-primary);
+}
+
+.button.round-icon-button--foreground:not(:disabled) {
+  opacity: var(--opacity-high);
+  transition: opacity var(--duration-interaction) var(--easing-interaction);
+}
+
+.button.round-icon-button--foreground:not(:disabled):is(:hover, :focus-visible, :active, [aria-expanded='true'], :where(html[data-overlay-input='keyboard'] .overlay) :focus) {
+  opacity: 1;
+}
+
 /* Image controls keep a white surface in either app theme. The existing
    Button owns sizing/disabled/focus; this appearance owns only its paint. */
 .button.round-icon-button--white {

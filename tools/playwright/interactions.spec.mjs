@@ -113,6 +113,43 @@ for (const theme of ['light', 'dark']) {
 const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
 
 for (const theme of ['light', 'dark']) {
+  test('foreground round control keeps inverse fill and reveals full opacity in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'components-button--foreground-round-icon', { theme })).toEqual([]);
+    const button = page.getByRole('button', { name: 'Open task', exact: true });
+    await page.mouse.move(0, 0);
+    await settled(page);
+    await expect(button).toHaveCSS('opacity', '0.75');
+    const paint = await button.evaluate(node => {
+      const reference = node.ownerDocument.createElement('span');
+      reference.style.backgroundColor = 'var(--foreground-primary)';
+      reference.style.color = 'var(--surface-primary)';
+      node.append(reference);
+      const expected = getComputedStyle(reference);
+      const actual = getComputedStyle(node);
+      const result = { background: actual.backgroundColor, foreground: actual.color,
+        expectedBackground: expected.backgroundColor, expectedForeground: expected.color };
+      reference.remove();
+      return result;
+    });
+    expect(paint.background).toBe(paint.expectedBackground);
+    expect(paint.foreground).toBe(paint.expectedForeground);
+    await expect(button).toHaveCSS('height', '24px');
+    await expect(button).toHaveCSS('width', '24px');
+    await button.hover();
+    await settled(page);
+    await expect(button).toHaveCSS('opacity', '1');
+    await expect(button).toHaveCSS('background-color', paint.background);
+    await page.mouse.move(0, 0);
+    await settled(page);
+    await expect(button).toHaveCSS('opacity', '0.75');
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS('opacity', '1');
+    await expect(page.getByRole('button', { name: 'Unavailable task' })).toHaveCSS('opacity', '0.5');
+  });
+}
+
+for (const theme of ['light', 'dark']) {
   test('header geometry aligns tabs, breadcrumb and fixed controls in ' + theme, async ({ page }) => {
     expect(await openStory(page, 'components-windowtabs--header-geometry', { theme })).toEqual([]);
     const workspace = page.locator('.workspace');

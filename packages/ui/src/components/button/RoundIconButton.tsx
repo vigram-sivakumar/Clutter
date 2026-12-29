@@ -13,8 +13,8 @@ type RoundIconButtonProps = Omit<
   icon: SystemIcon;
   /** `xs` (20px) by default. */
   size?: ButtonProps['size'];
-  /** White surface and dark icon independent of the surrounding theme. */
-  appearance?: 'default' | 'white';
+  /** White image control, or a primary-foreground fill with an inverse glyph. */
+  appearance?: 'default' | 'white' | 'foreground';
   /** An icon alone has no text, so its name is required. */
   'aria-label': string;
 };
@@ -36,7 +36,7 @@ export const RoundIconButton = forwardRef<HTMLButtonElement, RoundIconButtonProp
         variant="filled"
         size={size}
         isIconOnly
-        className={['round-icon-button', appearance === 'white' && 'round-icon-button--white', className]
+        className={['round-icon-button', appearance !== 'default' && `round-icon-button--${appearance}`, className]
           .filter(Boolean)
           .join(' ')}
         {...props}
