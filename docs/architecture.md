@@ -1452,8 +1452,9 @@ Semantic text markup and rich NodeViews need not have identical internal DOM;
 do not introduce a universal React editable block or a saved wrapper node.
 ProseMirror/Yjs retains editable content, selection and context history.
 
-Paragraph/Task layout uses existing height-xl/space-4/radius-lg tokens for a
-32px minimum row with equal 4px padding and 10px corners. A shared
+Paragraph/Task layout uses existing height-xl/space-4/radius-xs tokens for a
+32px minimum row with equal 4px padding and 4px corners (user correction,
+29 December 2026). Body-block selection uses the same radius-xs. A shared
 editor-block__content column holds text followed by optional details, beside
 leading/trailing slots when present. Paragraph uses semantic spans through the
 public toDOM content hole; Task uses a div around its existing title view/link

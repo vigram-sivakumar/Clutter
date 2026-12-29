@@ -206,7 +206,8 @@ New task creation, saved title settlement, recurrence, conflict and navigation
 flows must still be verified through the existing app/Core/CLI/MCP paths.
 
 Paragraph and Task's Geometry stories exercise the approved 32px minimum row,
-4px equal padding, 10px radius and 24px content/slot band. Task uses the same
+4px equal padding, 4px radius and 24px content/slot band. Selected blocks use
+that same radius-xs token, including both mixed-comparison blocks. Task uses the same
 shared Checkbox adapter as the app. Existing pointer contracts cover wrapped
 slot/handle alignment and collection/editor marquee paint parity. The paragraph
 content column/text span are produced by the real schema, not by the stories.

@@ -28,6 +28,7 @@ export const Comparison = {
     expect(task).toHaveClass('task-block');
     for (const block of blocks) {
       expect(block.classList.contains('selected-body-block')).toBe(args.selected);
+      expect(getComputedStyle(block).borderRadius).toBe('4px');
       expect(block.querySelector(':scope > .editor-block__content')).not.toBeNull();
     }
     if (args.selected) {

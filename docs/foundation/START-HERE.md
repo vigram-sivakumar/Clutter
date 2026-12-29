@@ -252,7 +252,8 @@ before adding components or menu actions.
   composition, not another state matrix; its play assertions remain UNRUN.
 
 - Paragraph/Task presentation now uses the approved token-based 32px minimum
-  row, 4px padding, 24px content band and 10px radius. Task mounts the real shared
+  row, 4px padding, 24px content band and 4px radius (radius-xs, including block
+  selection, per 29 December correction). Task mounts the real shared
   Checkbox through UI composition. Selection tint and marquee paint align with
   collections while PM retains selection/history. Natural text line height is
   preserved. Inline tasks now mount their title slot directly and share Paragraph's

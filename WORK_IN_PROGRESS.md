@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Single Paragraph/Task comparison story implemented/source-reviewed; publishing — 29 December 2026**.
+- Phase: **Comparison story published; 4px block radius implemented/source-reviewed, publishing — 29 December 2026**.
   Starting baseline `b6200ceca6b5290e0d631d6875818f9ecd7dea33` matches
   fetched origin and the worktree is clean. User asks how selection is painted
   and requests one additional story showing exactly these two block types in
@@ -836,3 +836,41 @@ plugin, styles and actual Storybook caller before adapting them.
 - Next: publish the exact six-path candidate from b6200cec with [skip ci] and an
   expected-head non-forced update; fetch/readback and ledger-only handoff, then
   await user review or next instruction. Do not begin due-date or selection redesign.
+
+### Comparison publication and radius steering
+
+- Published comparison `b7a6622b7090c168440c2fa497fd762d30e2ae89` from
+  b6200cec with [skip ci]. Exact staged tree
+  `f08d455c296baa3356b67a3deb32e94cffec8ca6`, one commit ahead/zero behind
+  and exactly six reviewed paths were confirmed. Expected-head non-forced update,
+  trusted-CA fetch and clean fast-forward succeeded; local/origin source match.
+- Before final handoff, user requests radius 4px. Apply to the shared
+  Paragraph/Task outer surface and body selection paint using existing radius-xs
+  (space-4), replacing radius-lg/10px. No token/theme definitions, rounded task
+  page button, drag-ghost, breadcrumb/tab or unrelated chrome changes.
+- Impact: Editor.css owns the actual block/selection radius; existing Paragraph
+  and Task Geometry stories and the mixed Comparison story assert 4px. Existing
+  durable block geometry docs/checkpoint must reflect 4px; historical ledger
+  geometry evidence remains scoped to its earlier revision. No Core/CLI/MCP,
+  stored document/history, new selection element or algorithm change.
+- Next: update the radius and assertions/docs, source-review/diff-check and push
+  from the clean b7a6622b baseline, then record publication. All tests/builds and
+  runtime checks remain UNRUN under standing instruction.
+
+### Radius source-review checkpoint
+
+- Editor.css now uses radius-xs (4px) for the Paragraph/Task block surface and
+  selected-body-block paint. Task NodeSelection inherits the actual Task radius.
+  The shared selected-body-block rule also gives other selected body blocks the
+  same 4px corners. No additional selection DOM/layer or stored attribute.
+- Paragraph/Task Geometry and the one mixed Comparison story now assert 4px;
+  updated the existing architecture/UX/checkpoint/development block contract.
+  Breadcrumb/tab 10px geometry, drag ghost and filled circular page button are
+  outside the block-surface scope and retain their existing styles.
+- Reviewed exact CSS consumers, token value, selected/unselected and Task
+  NodeSelection specificity. No token/theme definitions, Core, CLI/MCP, native,
+  document schema/history, component state or library API changed. No duplicated
+  paint owner. git diff --check passes; all tests/builds/runtime checks UNRUN.
+- Publish this reviewed nine-path slice from b7a6622b with [skip ci] and an
+  expected-head non-forced update. Final ledger-only handoff follows source
+  readback; then await review or next instruction. Native appearance unverified.

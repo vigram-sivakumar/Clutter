@@ -30,7 +30,7 @@ export const Geometry = {
     const style = getComputedStyle(block);
     expect(block.getBoundingClientRect().height).toBeCloseTo(32, 1);
     expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
-    expect(style.borderRadius).toBe('10px');
+    expect(style.borderRadius).toBe('4px');
     expect(style.columnGap).toBe('8px');
     expect(checkbox).toHaveClass('checkbox');
     expect(checkbox.tagName).toBe('BUTTON');

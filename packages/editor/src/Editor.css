@@ -88,7 +88,7 @@
   min-height: var(--height-xl);
   padding: var(--space-4);
   margin-block: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xs);
 }
 
 /* One text-band owner for Paragraph, the actual inline Task h1 and page-link.
@@ -159,7 +159,7 @@
 /* View-local block membership. Saved block background remains unchanged. */
 .ProseMirror .selected-body-block {
   outline: none;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xs);
   background-color: var(--surface-selected-accent) !important;
 }
 .ProseMirror > .task-block.ProseMirror-selectednode {
