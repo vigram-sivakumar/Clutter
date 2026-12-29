@@ -14,7 +14,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   `608edfc6a1caf377b3e65481f009201679d11edf`. Earlier preview source was
   415d255d (publication recorded at 0b6f3a71); its inline-time and ending-controls
   design is superseded. The user's Input.css and Editor.css changes are retained.
-- Phase: cleanup implemented and source-reviewed; publication pending.
+- Phase: cleanup published and source-reviewed; runtime checks remain UNRUN.
 - Final design accepted as the baseline: 256px panel, date-only Calendar reuse,
   replacement Time/Repeat menus, selected time first, native editable HH:mm input,
   quarter-hour choices and No time, Repeat never/sentence labels, inline Custom
@@ -54,8 +54,16 @@ Permanent authorities remain the existing architecture, product and UX documents
   git diff --check and staged git diff --cached --check have no diagnostics.
   The candidate has thirteen logical paths, including two renames; no Input.css
   or Editor.css changes are staged. Native/browser layout is not qualified.
-- Next: publish the exact staged cleanup with [skip ci] and expected-head
-  non-forced update, then fetch/read back and record publication.
+- Published cleanup `29905fe15cfb3619bd016b55eaef28fa673b377f` from 608edfc6
+  with [skip ci]. GitHub created exact staged tree
+  `1ae5f1a3a506ba3318eebc2dd98d13f1c7229e49`; comparison confirmed thirteen
+  logical paths (two renames), one ahead/zero behind. Expected-head non-forced
+  branch update, trusted-CA fetch and local fast-forward succeeded; local/origin
+  source SHA/tree match and the worktree was clean. This handoff edits only
+  this ledger. No tests/builds/lint/typecheck/boundary/browser/native checks ran.
+- Next: continue from the final design in Components/Schedule picker when the
+  user requests the next change. No component cleanup remains in this scope;
+  task integration and executable/native qualification remain deferred.
 
 ## Traffic-light entrance hand-off — 28 December 2026 (IST)
 
