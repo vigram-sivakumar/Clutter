@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Inline task-page editing and foreground trailing controls implemented/source-reviewed; publication pending — 29 December 2026**.
+- Phase: **Inline task-page editing and foreground trailing controls published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting local/fetched head `53c317d8faa1cfead6fe7469cbc377d5a76f2ff8`,
   worktree clean. User approves retaining inline title editing after task-page
   conversion, with the trailing action opening the page and the task body hidden
@@ -180,8 +180,18 @@ Permanent authorities remain the existing architecture, product and UX documents
   builds, typecheck, lint, boundaries, browser or native execution. Runtime
   title/caret/body-persistence/hover/focus acceptance remains pending; earlier
   native acceptance retains only its recorded scope.
-  Next: publish the exact combined tree with non-forced expected HEAD, then fetch
-  and read back the published commit/tree. Preserve earlier work throughout.
+  Publication: source `0d1f7384fa46b0cc51968dd3f8849b622db448af`, tree
+  `d26f8499911a83093cbeb227ad5e6c511673ad9e`, parent 53c317d8. Connected
+  GitHub creation matched the staged local tree. Compare confirmed one commit
+  ahead, zero behind and the exact seventeen reviewed paths. Expected-parent,
+  non-forced branch update succeeded. Trusted-CA fetch and local fast-forward
+  read back matching HEAD/origin/tree with a clean worktree. Commit uses
+  [skip ci]; this final handoff is ledger-only. No automated/native acceptance.
+  Next: await user review/next instruction. Review surfaces are Editor/Task/
+  TaskPage and ReadOnlyTaskPage, OpenWithoutContent/OpenWithContent and
+  Components/Button/ForegroundRoundIcon; real app title persistence, body
+  preservation, caret and hover/focus remain unqualified under the no-tests
+  direction. No merge or new manual test campaign is authorised by this handoff.
 
 - Previous checkpoint: **Approved 30px block structure published/source-reviewed; native review pending — 29 December 2026**.
   Starting local/fetched head `d129b1c3ed70d589e0d4cb0f6801c94d11a8cc2e`,
