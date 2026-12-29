@@ -166,7 +166,7 @@ export function mountEditorPreview(target, {
       view.dom.setAttribute('aria-multiline', 'true');
       view.dom.setAttribute('aria-readonly', String(readOnly));
     }
-    if (selected) view.dispatch(selectBodyBlocks(view.state, [sample.blockId]));
+    if (selected) view.dispatch(selectBodyBlocks(view.state, sample.selectedBlockIds ?? [sample.blockId]));
     return view;
   }).catch((error) => {
     destroy();

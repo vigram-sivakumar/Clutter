@@ -128,7 +128,12 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Shared block content/details and sample Task presentation published/source-reviewed; runtime review pending**.
+- Phase: **Single Paragraph/Task comparison story implemented/source-reviewed; publishing — 29 December 2026**.
+  Starting baseline `b6200ceca6b5290e0d631d6875818f9ecd7dea33` matches
+  fetched origin and the worktree is clean. User asks how selection is painted
+  and requests one additional story showing exactly these two block types in
+  one mixed document, not a catalogue of all states. Standing push/no-tests
+  direction remains in effect. No selection architecture or production styling change.
   New baseline `0be34c24d090a21715593f242b697a63ab5f6471`; fetched origin matches,
   working tree clean before this slice. User authorises implementation, catalogue
   updates and push, with no tests/builds. No Core progress/content wiring.
@@ -773,3 +778,61 @@ plugin, styles and actual Storybook caller before adapting them.
 - Await component review or the user's next instruction. Details currently
   provide sample progress only in Storybook; hasContent remains a Boolean
   presentation input. No due-date work or real count/content wiring has begun.
+
+## Paragraph/Task comparison story — 29 December 2026
+
+- Scope: one Editor/Blocks/Comparison entry, with a wrapped Paragraph and Task
+  with sample progress in the same real editor. Both initially selected so the
+  complete surfaces can be compared. Keep individual block stories unchanged;
+  no extra comparison variants, fake due dates or new Core wiring.
+- Selection finding: supplied Craft HTML includes a separate data-selection-box
+  element inside each block wrapper. Its hashed-class CSS/computed paint are not
+  supplied; cannot claim exact fill/opacity/position implementation. Our existing
+  block-selection plugin maps view-local selected IDs to public Decoration.node
+  classes on outer blocks. Editor.css paints selected-body-block with the shared
+  surface-selected-accent token/radius and no extra outline, encompassing the
+  Task slots/details. Task NodeSelection uses the same fill. No selection box is
+  added. The drag marquee is separate non-document chrome. Do not change either
+  mechanism for this catalogue-only request.
+
+| Impact | Owner / planned change | Preserve / evidence |
+| --- | --- | --- |
+| Mixed sample | Existing editorSamples.mjs initial synthetic input | Exactly two sibling body blocks; one sample task/progress, no duplicate renderer or saved state. |
+| Initial selection | Existing mountEditorPreview fixture + public selectBodyBlocks | Optional sample selectedBlockIds for the two initial IDs; existing single-block fixtures retain their current selection. No custom gesture/history algorithm. |
+| Story | Existing stories directory/discovery + EditorStage live usage | One export/variant in Editor/Blocks; actual PM styles/selection/Checkbox/Progress/page action. Source-reviewed only, any authored play checks UNRUN. |
+
+- Read current root/rulebook, mandatory review and block architecture, Stage 3
+  UX, development/checkpoint/product contracts and implementation plan. Read
+  EditorStage plus actual Paragraph/Task callers, sample/replica mount lifecycle,
+  task details/actions, selection plugin/public helper and CSS/marquee owner,
+  Storybook discovery/theme imports. Only established APIs are reused.
+- Next: implement one mixed sample/story and initial two-ID selection support,
+  document the catalogue entry, source-review/diff-check and push with [skip ci]
+  through expected-head non-forced publication. No tests/builds/runtime checks.
+
+### Comparison implementation and review
+
+- Added exactly one Editor/Blocks/Comparison story. It mounts the existing
+  EditorStage in one real note replica, with one wrapped Paragraph and one
+  wrapped Task, 1/2 sample progress and the content-present page icon. Both
+  initially selected; only selected and width controls, plus shared theme.
+  Existing single-type states/stories remain unchanged. No due metadata or
+  copied block/selection markup/CSS was introduced.
+- editorSamples owns the synthetic two-block input; selectedBlockIds is fixture
+  metadata outside the document. mountEditorPreview passes those IDs to the
+  existing public selectBodyBlocks helper, defaulting to the previous single ID
+  for all existing samples. No custom selection model, state mirror or history.
+- Added story assertions for exactly two top-level body blocks, their real
+  content columns, initial selected membership/shared fill/no outline, sample
+  progress contained by Task and the existing external handle layer. All UNRUN.
+  Source reviewed helper lifecycle, IDs/order, real schema/NodeView composition,
+  Storybook automatic discovery, App.css/theme imports and optional single-ID
+  fallback. Product source, Core, CLI/MCP, persistence, native code, tokens and
+  selection paint are unchanged; no package or dependency change.
+- Updated the existing development catalogue/checkpoint. git diff --check passes.
+  No tests/builds/typecheck/lint/boundaries/browser/native checks ran. No visual,
+  native, save/history or accessibility acceptance is claimed. Supplied Craft
+  selection-box CSS remains unavailable; findings describe DOM structure only.
+- Next: publish the exact six-path candidate from b6200cec with [skip ci] and an
+  expected-head non-forced update; fetch/readback and ledger-only handoff, then
+  await user review or next instruction. Do not begin due-date or selection redesign.

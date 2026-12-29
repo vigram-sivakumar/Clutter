@@ -180,6 +180,15 @@ read-only and narrow-width states. The Reorderable story exposes actual gutter
 hover, selection and dragging for the existing real-pointer interaction spec.
 The toolbar changes the theme; story controls change the sample, width and modes.
 
+Editor/Blocks/Comparison is one mixed document with exactly one wrapped Paragraph
+and one Task with sample progress, not a matrix of their variants. Both start
+selected through the existing block-selection API; the selected control removes
+that initial selection for comparison. Width and the shared light/dark toolbar
+are available. Selection paints the real outer block surface, so the Task's
+leading checkbox, content/details and trailing action share one selected region.
+This story uses the same EditorStage, schema, NodeView and production controls;
+it adds no copied block markup, selection layer or Core wiring.
+
 Task uses the production task NodeView and a real nested task-title replica,
 with filled, empty, completed, page-link, wrapped, indented, selected, busy,
 loading, retry, inactive and read-only samples. CompletionProgress,

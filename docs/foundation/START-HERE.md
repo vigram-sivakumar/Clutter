@@ -247,6 +247,9 @@ before adding components or menu actions.
   documents and explicitly controlled task sample metadata. Its new
   play and real-pointer contracts are unrun under the user's no-tests/builds
   instruction; source review alone does not qualify visual/input behaviour.
+  Editor/Blocks/Comparison adds one mixed Paragraph/Task document, initially
+  selecting both real block surfaces, with sample Task progress. It is a single
+  composition, not another state matrix; its play assertions remain UNRUN.
 
 - Paragraph/Task presentation now uses the approved token-based 32px minimum
   row, 4px padding, 24px content band and 10px radius. Task mounts the real shared

@@ -73,3 +73,21 @@ export const taskSamples = Object.freeze({
   retry: taskSample({ mode: 'retry' }),
   inactive: taskSample({ state: { active: false } }),
 });
+
+// One mixed document for comparing the two refined block components together.
+const comparisonTask = taskSample({
+  text: 'Pick the apples, sort the pears and leave the ripe plums in a basket beside the orchard gate.',
+  progress: { value: 1, max: 2 },
+});
+export const blockComparisonSample = Object.freeze({
+  ...comparisonTask,
+  selectedBlockIds: ['preview-paragraph', 'preview-task'],
+  content: {
+    ...comparisonTask.content,
+    content: [
+      comparisonTask.content.content[0],
+      paragraphSamples.wrapped.content.content[1],
+      comparisonTask.content.content[1],
+    ],
+  },
+});
