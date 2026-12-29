@@ -13,7 +13,6 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
   const id = useId();
   const listRef = useRef(null);
   const inputRef = useRef(null);
-  const edited = useRef(false);
   // After an arrow key, Enter activates the highlighted row; after typing, it commits the draft.
   const browsing = useRef(false);
   const [draft, setDraft] = useState(value ?? '');
@@ -33,23 +32,19 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
     input.setSelectionRange(input.value.length, input.value.length);
   }, []);
 
-  // Place the selected state at the top of the list, followed by the remaining 15-minute slots.
-  const orderedTimes = value ? [value, ...timePresets.filter(t => t !== value)] : timePresets;
+  // Times stay chronological; a custom time takes its place between the 15-minute slots.
+  const times = value && !timePresets.includes(value) ? [...timePresets, value].sort() : timePresets;
   const selectedId = value ? `${id}-${value}` : `${id}-none`;
 
-  useEffect(() => {
-    if (!listRef.current) return;
-    const now = new Date();
-    const nearby = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const nearest = timePresets.find(t => t >= nearby) ?? timePresets.at(-1);
-    const targetId = !edited.current && !value ? `${id}-${nearest}` : selectedId;
-    const target = Array.from(listRef.current.children).find(row => row.id === targetId);
-    if (target) listRef.current.scrollTop = target.offsetTop;
-  }, [id, value, selectedId, draft]);
+  // Center the selected time so the slots before and after it are both in reach.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const target = Array.from(list.children).find(row => row.id === selectedId);
+    if (target) list.scrollTop = target.offsetTop - (list.clientHeight - target.offsetHeight) / 2;
+  }, [selectedId]);
 
   function updateDraft(event) {
     const next = event.currentTarget.value;
-    edited.current = true;
     browsing.current = false;
     setDraft(next);
     setTouched(false);
@@ -77,7 +72,7 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
     <MenuGroupTitle onDismiss={onBack} dismissLabel="Back to calendar">Time</MenuGroupTitle>
     <div className="menu__divider" role="separator" />
     <div className="schedule-picker__time-input-row">
-      <Input ref={inputRef} hasBorder={false} className="schedule-picker__time-input" aria-label="Time" placeholder="Add time (e.g. 09:30)"
+      <Input ref={inputRef} hasBackground={false} className="schedule-picker__time-input" aria-label="Time" placeholder="Add time (e.g. 09:30)"
         value={draft} type="text" pattern="([01]?[0-9]|2[0-3])(:[0-5][0-9]?)?" maxLength={5}
         title="24-hour time, for example 9 or 09:10" autoComplete="off" spellCheck={false}
         aria-controls={`${id}-options`} aria-activedescendant={selectedId}
@@ -98,7 +93,7 @@ export function ScheduleTimeMenu({ value, onChange, onBack }) {
       <MenuItem id={`${id}-none`} selected={!value} hideTrailingOnHover={false}
         leading={<AppIcon icon="tick" className={!value ? undefined : 'schedule-picker__tick--hidden'} />}
         onClick={() => chooseTime('')}>No time</MenuItem>
-      {orderedTimes.map(time => <MenuItem key={time} id={`${id}-${time}`} selected={value === time} hideTrailingOnHover={false}
+      {times.map(time => <MenuItem key={time} id={`${id}-${time}`} selected={value === time} hideTrailingOnHover={false}
         leading={<AppIcon icon="tick" className={value === time ? undefined : 'schedule-picker__tick--hidden'} />}
         onClick={() => chooseTime(time)}>{time}</MenuItem>)}
     </div>

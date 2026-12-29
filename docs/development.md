@@ -181,7 +181,8 @@ Use the catalogue theme toolbar to compare light and dark.
 
 The final 256px component holds a disposable draft. Selecting a date keeps it
 open; Time and Repeat replace Calendar within the same surface. ScheduleTimeMenu
-offers No time, the selected time first and 96 quarter-hour choices. Typing selects
+offers No time and 96 quarter-hour choices in time order, with the selected time
+scrolled to the center; a custom time sits in its place between them. Typing selects
 live: 9/09 selects 09:00; 09:1 selects 09:15; 09:3 selects 09:30; 09:4 selects
 09:45. Raw text/focus remain unchanged and the matching selected row scrolls
 into view. Opening Time on an unset draft stages 09:00 and puts the caret at the end

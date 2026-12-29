@@ -27,7 +27,7 @@
 }
 
 .schedule-picker .menu .input { margin-block: 0; }
-.schedule-picker__time-input-row { padding: var(--space-4) var(--space-6); }
+.schedule-picker__time-input-row { padding: var(--space-4) 0; }
 .schedule-picker__time-input { width: 100%; }
 .schedule-picker__time-input .input__field { font-variant-numeric: tabular-nums; }
 .schedule-picker__time-options {

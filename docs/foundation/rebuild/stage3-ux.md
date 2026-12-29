@@ -471,8 +471,8 @@ navigation intent and uncertain-operation guards remain authoritative.
 
 Scheduling component — final user-edited design, 29 December 2026: a 256px
 Calendar panel has a divider and Time/Repeat rows. Both open replacement menus
-with Back/Escape. Time offers No time, the selected time first, quarter-hour
-choices and live typed selection: 9/09 selects 09:00; 09:1, 09:3 and 09:4
+with Back/Escape. Time offers No time, quarter-hour choices in time order
+with the selected time centered, and live typed selection: 9/09 selects 09:00; 09:1, 09:3 and 09:4
 select 09:15, 09:30 and 09:45. The selected choice highlights/scrolls into view
 without rewriting text, moving focus or closing the menu. Clear removes time;
 unmatched/incomplete text keeps the previous choice, and complete custom times

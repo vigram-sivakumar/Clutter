@@ -114,7 +114,7 @@ export const TimeKeyboard = {
     // The input owns focus so typing extends the prefilled 09:00; arrows move the menu's highlight.
     expect(canvas.getByRole('textbox', { name: 'Time' })).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    expect(canvas.getByRole('button', { name: /^Time 00:00/ })).toHaveFocus();
+    expect(canvas.getByRole('button', { name: /^Time 09:15/ })).toHaveFocus();
     expect(canvas.getByRole('grid')).toBeVisible();
   },
 };
