@@ -128,7 +128,7 @@ Permanent authorities remain the existing architecture, product and UX documents
   both existing catalogues; keep this ledger current, and push after
   every completed step. No tests/builds/typecheck/lint/boundary/browser/native
   checks will run. No merge, new library or unrelated editor redesign is implied.
-- Phase: **Resting task NoteCard presentation implemented/source-reviewed; publication pending — 29 December 2026**.
+- Phase: **Resting task NoteCard presentation published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting clean local/fetched head e05702a613168abec3169cf88b49082706f46395.
   User replaces the resting description icon button with the existing NoteCard
   task variant. That shared miniature page owns its surface, shadow and checkbox;
@@ -158,8 +158,17 @@ Permanent authorities remain the existing architecture, product and UX documents
   keyboard adapter, body flag, 72px clearance and 24px minima remain unchanged.
   No tests, Storybook play/build, app build, lint, typecheck, boundary, browser
   or native checks ran; actual paint/focus/caret acceptance remains pending.
-  Next: publish the exact ten reviewed paths using expected-parent non-forced
-  update, then fetch/read back. No merge is authorised.
+  Publication: source `da6fdac37f18f72c2a70b3f28f48a5e1528d5d00`, tree
+  `6312fff86db8ffc8b2a519c3f053a3092556c4ad`, parent e05702a6. Connected
+  GitHub creation matched the staged tree; compare one ahead/zero behind and
+  exactly ten reviewed paths. Expected-parent non-forced update succeeded;
+  trusted-CA fetch/local fast-forward read back matching HEAD/origin/tree with
+  a clean worktree. Commit uses [skip ci]. Final handoff is ledger-only; no
+  native or automated acceptance is implied.
+  Next: await user review/next scoped instruction. Task/OpenWithContent and
+  Blocks/Comparison show the supplied resting task NoteCard; row hover/focus
+  shows the existing arrow. Live body flags remain deferred and earlier
+  runtime/caret limitations retain their recorded scopes. No merge authorised.
 
 - Previous checkpoint: **Filled description restored and 72px trailing clearance published/source-reviewed; runtime review pending — 29 December 2026**.
   Starting clean local/fetched head ec3bfbd0c1b2284e65195cdf0db7c637946ea953.
