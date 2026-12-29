@@ -1809,3 +1809,19 @@ plugin, styles and actual Storybook caller before adapting them.
   UNRUN; wrapping/caret, marker paint and visual acceptance remain pending.
 - Next: publish reviewed source on work/structured-ui-shell with [skip ci],
   expected-head non-forced update and fetch/readback, then record publication.
+
+### Heading/List publication and handoff
+
+- Published 0daa9831c28c12484ecb5fcc16c986e9ed67b622 from d940a340 on
+  work/structured-ui-shell with [skip ci]. Connected GitHub tree matched staged
+  c7c74c93a9dd36fc3ecc74c9a6a6d1128675873d; compare confirmed exactly 18
+  reviewed paths and one ahead/zero behind. Expected-head non-forced update,
+  trusted-CA fetch and local fast-forward succeeded. Local/origin source SHA
+  and tree matched with a clean checkout. This follow-up changes only the ledger.
+- Shared Heading/List structure and the new catalogue entries are implemented
+  and source-reviewed. No tests/builds/typecheck/lint/boundary/browser/native
+  checks ran; all authored contracts remain UNRUN. Native caret/wrapping,
+  optical alignment and runtime visual acceptance remain pending user review.
+- Review Editor/Heading, Editor/List and Editor/Blocks/Mixed next. Divider,
+  media/table and new quote block semantics remain outside this slice. The
+  separate Cmd+A report also remains pending browser reproduction.
