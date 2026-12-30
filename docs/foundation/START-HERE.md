@@ -275,7 +275,8 @@ before adding components or menu actions.
   page is consolidated into Comparison. No manual story gap remains.
   Editor/Heading and Editor/List now cover the next text-block slice through
   real schema rendering: shared row/content structure, existing level typography
-  tokens and centred 24px list markers. Heading creation/catalogue offers three
+  tokens and 24px marker slots (centred 4px bullets, right-aligned numbers).
+  Heading creation/catalogue offers three
   variants at 24/32, 20/28 and 16/24px; existing H4–H6 documents remain readable.
   Empty headings show level-specific prompts through the shared view-only PM
   placeholder plugin; page/task title behaviour stays intact. EditorStage includes
@@ -288,6 +289,13 @@ before adding components or menu actions.
   Five global gap tokens alias existing primitives. External handles use actual first-line
   height. New DOM mapping/HTML roundtrip/history and catalogue contracts are
   authored but UNRUN; runtime/native caret and marker visuals remain pending.
+
+- List marker presentation now uses an explicit space-4/currentColor circle for
+  unordered bullets and inline-end (LTR right) justification for ordered numbers.
+  The 24px slot, text origin, numbering, nesting and shared editing/history owners
+  stay intact. Editor/List/NumberedLong exposes the existing 1–12 sample; existing
+  List/Comparison contracts now describe the approved paint/alignment and 4px
+  content-inset gap. All executable checks remain UNRUN under user instruction.
 
 - Quote now uses one flat inline schema node and the shared block DOM, 15px/24px
   text and full-height muted 3px rail (space-3) inside its 24px leading slot.
@@ -321,7 +329,8 @@ before adding components or menu actions.
   4px radius (radius-xs, including selection) and unchanged leading gap. Total
   content-to-trailing clearance is 72px through editor-block-trailing-gap;
   a derived 68px margin combines with the 4px text inset in the same flex row.
-  Controls and list markers stay centred inside their slots. Heading/List now
+  Controls and 4px bullet circles stay centred inside their slots; ordered
+  numbers align right with unchanged text position. Heading/List now
   share the same row/content spec and existing typography tokens, as above.
   The superseded Storybook optical
   padding override is removed. Task mounts the real shared

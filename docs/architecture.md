@@ -1569,13 +1569,17 @@ and content column remain; no wrapper is added around leading/content. Internal
 slot gaps remain space-4. The unchanged 20px Checkbox target
 centres its 16px glyph inside the 24px slot, so its visible first-line inset is
 7px, matching the Paragraph text column's edge before font side bearings.
-Do not infer identical optical bounds for every glyph. Bullet and numbered-list
-marker alignment stays centred in a 24px leading slot. List markers
+Do not infer identical optical bounds for every glyph. Unordered bullets are
+explicit 4px circles (space-4/currentColor), centred in the 24px leading slot.
+Ordered numbers align to the slot's inline end (right in LTR) so single-/double-
+digit markers share an end edge; the existing 4px content inset supplies the
+marker-to-text gap. This supersedes centred ordered markers. List markers
 are noneditable, aria-hidden presentation outside the inline content hole.
 The shared textBlockInteractions decoration projects the same derived marker to
-data-marker and a CSS custom property used by that slot, without a second
-counter or saved numbering. Flat list graph, insertion and keyboard semantics
-remain unchanged. Gutter positioning reads the rendered band's actual line
+data-marker and a CSS custom property used by ordered paint, without a second
+counter or saved numbering. Unordered paint uses empty pseudo-content for its
+circle while retaining that same derived marker/DOM projection. Flat list graph,
+insertion and keyboard semantics remain unchanged. Gutter positioning reads the rendered band's actual line
 height, including the heading scale, while preserving the existing fallback
 for blocks without a text band.
 

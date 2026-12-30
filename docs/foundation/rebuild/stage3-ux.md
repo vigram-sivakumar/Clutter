@@ -153,10 +153,12 @@ decoration plugin supplies hints without storing prompt text or changing history
 Storybook margins belong to the existing marquee canvas; captions and status are
 excluded as editor UI. Runtime selection/placeholder acceptance remains pending.
 Leading slots are 24px square; trailing slots have 24px minimum width/height
-and grow for multiple controls. Children remain centred in both slots, while
-the slots align with the first text line. Internal slot gaps are 4px. Empty
-trailing slots take no room. Numbered-list alignment and current list rendering
-are unchanged in this slice; no list alignment experiment is authorised.
+and grow for multiple controls. Controls and bullets remain centred; ordered
+numbers align to the leading slot's inline end. Slots align with the first text
+line. Internal slot gaps are 4px. Empty trailing slots take no room. List paint
+uses explicit centred 4px circles (space-4) for bullets and right-aligned ordered
+numbers, approved on 30 December 2026. This replaces the
+earlier centred-number decision without changing slot width or text position.
 The actual Paragraph text and inline Task title share the text-band
 presentation. The inline mount host must not add another vertical-padding layer.
 The inline Task shows its title and presentation controls/details; its body is hidden here and
@@ -339,6 +341,12 @@ prompt at its content edge. The whole Quote has one external handle. Shared
 formatting, nesting, clipboard and history apply; no new interaction owner.
 
 ## 6. Lists: indentation, Enter and Backspace
+
+Marker presentation (30 December 2026): unordered bullets use 4px circular paint
+from space-4, independent of the font's bullet glyph. Keep them centred in the
+24px leading slot. Ordered numbers align right (inline end), giving 1. and 10.
+the same end edge and the existing 4px gap before text. Keep foreground-secondary,
+slot/text geometry, derived numbering and all editing rules below unchanged.
 
 Ordered and unordered lists support nested items. Free indentation must not be
 restricted by editor defaults requiring an existing parent. Distinguish three

@@ -180,6 +180,17 @@
 .ProseMirror .editor-block__marker::before {
   content: var(--list-marker);
 }
+.ProseMirror .list-block[data-list-style='unordered'] > .editor-block__marker::before {
+  content: '';
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: 50%;
+  background: currentColor;
+}
+.ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker {
+  justify-content: flex-end;
+}
 /* One inline quote, using the shared leading/content row. Only its rail
    stretches; text, padding, spacing and selection retain the common contract. */
 .ProseMirror .quote-block {
