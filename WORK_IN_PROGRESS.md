@@ -11,7 +11,7 @@
 - Branch work/structured-ui-shell; checkout
   /workspace/scratch/848cb15164d7/Clutter-tasks. Clean fetched baseline
   4bb12d5f199eea13b5aa662428af188b20c0b53b. No concurrent changes found.
-  Phase: implemented and source-reviewed; publication pending.
+  Phase: implemented, source-reviewed and published; user visual review pending.
 - No tests/builds/lint/typecheck/boundary/Storybook plays/browser/native checks,
   per standing instruction. Source/Git/whitespace review only; contracts UNRUN.
 
@@ -46,9 +46,12 @@
   one shared ButtonGroup/Button composition; no duplicate image/media/history
   owner or reverse package import. `git diff --check` passed. No executable
   qualification run. Image radius/group/button rules match the final user choice.
-- Next: publish expected-head nonforced [skip ci],
-  confirm exact SHA/tree/remote/clean checkout, then user review in Editor/Image
-  and Editor/Blocks/Comparison. Live media action wiring remains separate.
+- Published source 0fa75f0d8dff6cd6da85070bd837e494df2b8792 ([skip ci]);
+  tree 7fe7ab45d1bb2d9f98e87cab8f359d135951dd95. Expected-head nonforced
+  publication succeeded; fetch/local fast-forward confirmed exact SHA/tree,
+  matching remote and clean checkout. This follow-up changes only the ledger.
+- Next: user visual review in Editor/Image and Editor/Blocks/Comparison.
+  Live media action wiring remains separate; tests/builds/visual checks UNRUN.
 - Prior divider default checkpoint: ddc626baf4ff4d1585caf5dbd4c034a4dff4fc6f;
   normal straight line retained, optional PenDrawn unchanged. Other block geometry
   and deferred Code/table/native/time-input work remain outside this slice.
