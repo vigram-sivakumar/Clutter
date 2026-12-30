@@ -1507,11 +1507,27 @@ The creation catalogue offers H1–H3: 24/32px, 20/28px and 16/24px respectively
 three variants; no separate editable renderer is introduced. Existing H4–H6
 documents/schema acceptance remain intact without automatic content conversion;
 their reserved typography roles are retained.
+Quote uses the same textBlockDOM with a semantic blockquote, inline content and
+standard text attrs. Its noneditable leading rail spans the text height, using
+space-2, foreground-tertiary and radius-xs inside the 24px slot. Common block
+margins/selection apply; only the browser's default blockquote end margin is
+cleared. No container of Paragraphs or quote NodeView is introduced.
+The former list-interactions module is now text-block-interactions, installed at
+the same replica priority after table/selection/slash/indent owners. It retains
+list numbering/continuation and marker conversion, shares that conversion with
+Quote, and explicitly handles Shift+Enter once for same-parent body text ranges.
+Page and inline Task titles retain their single-line guards. Quote Enter uses
+PM splitBlockAs with a Paragraph destination, preserves the left Quote/type and
+leaves ID allocation to the retained replica's original local transaction.
+Insertion's generic Backspace guard delegates marked List/Quote to this owner.
+JSON/XML validation and the existing Y history protected-node set include Quote;
+UI/CLI/MCP still use the same content/session/history paths. No codec version,
+second writer, new dependency or persistence mechanism is added.
 The retained replica installs one textPlaceholders plugin using ProseMirror node
-decorations for empty page titles, inline task titles and body headings. Heading
-prompts inherit the level typography and text-column origin; pointer-transparent
+decorations for empty page titles, inline task titles, body headings and Quote. Body
+prompts inherit their normal typography and text-column origin; pointer-transparent
 pseudo-elements paint them without document content, schema attributes, clipboard
-text or history entries. Inline task bodies receive no heading prompts. Existing
+text or history entries. Inline task bodies receive no body prompts. Existing
 titleInteractions retains hidden-title locking and inlineTaskTitle retains its
 text-band decoration and editing behaviour. Storybook uses the existing padded
 EditorStage frame as its single selection canvas, excluding captions/status via
@@ -1537,7 +1553,7 @@ centres its 16px glyph inside the 24px slot, so its visible first-line inset is
 Do not infer identical optical bounds for every glyph. Bullet and numbered-list
 marker alignment stays centred in a 24px leading slot. List markers
 are noneditable, aria-hidden presentation outside the inline content hole.
-The existing listInteractions decoration projects the same derived marker to
+The shared textBlockInteractions decoration projects the same derived marker to
 data-marker and a CSS custom property used by that slot, without a second
 counter or saved numbering. Flat list graph, insertion and keyboard semantics
 remain unchanged. Gutter positioning reads the rendered band's actual line

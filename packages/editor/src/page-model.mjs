@@ -59,7 +59,7 @@ export function validateDocument(value, schema = noteSchema) {
     const allowed =
       index === 0
         ? ['title']
-        : ['paragraph', 'heading', 'separator', 'list_item', 'task_block', 'image_block', 'table'].filter(
+        : ['paragraph', 'heading', 'quote', 'separator', 'list_item', 'task_block', 'image_block', 'table'].filter(
             (type) => schema.nodes[type]
           );
     keys(b, b.content === undefined ? 'type,attrs' : 'type,attrs,content');
@@ -85,7 +85,7 @@ export function validateDocument(value, schema = noteSchema) {
     );
     if (
       Object.hasOwn(b.attrs, 'background') &&
-      (!['paragraph', 'heading', 'list_item'].includes(b.type) ||
+      (!['paragraph', 'heading', 'quote', 'list_item'].includes(b.type) ||
         (b.attrs.background !== null && !isPreset(b.attrs.background)))
     )
       throw Error('INVALID_BLOCK_BACKGROUND');

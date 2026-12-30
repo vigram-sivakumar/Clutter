@@ -1734,7 +1734,7 @@ test('61 slash menu triggers mid-text, filters immediately, supports arrows/Esca
   av.focus();
   bodyInput(av, 'abc/');
   assert(menu());
-  assert.equal(menu().items.length, 10);
+  assert.equal(menu().items.length, 11);
   keydown(av, 'ArrowDown');
   assert.equal(menu().index, 1);
   keydown(av, 'ArrowUp');
@@ -1829,14 +1829,15 @@ test('61 heading keyboard Enter at end creates normal paragraph, with unique sta
   await a.flush();
 });
 
-test('61 undo of heading insertion preserves text another context typed into that heading', async (t) => {
+for (const block of ['heading', 'quote'])
+test(`61 undo of ${block} insertion preserves text another context typed into that block`, async (t) => {
   const x = await seeded(t),
     a = await x.open('heading_local'),
     b = await x.open('heading_foreign'),
     av = x.mount(a),
     bv = x.mount(b);
   av.focus();
-  bodyInput(av, '/h3');
+  bodyInput(av, block === 'heading' ? '/h3' : '/quote');
   keydown(av, 'Enter');
   await a.flush();
   await settle(a, b);
@@ -1858,7 +1859,7 @@ test('61 undo of heading insertion preserves text another context typed into tha
   );
 });
 
-test('61 CLI and MCP admit headings/separators through the same Core as the mounted editor', async (t) => {
+test('61 CLI and MCP admit headings/quotes/separators through the same Core as the mounted editor', async (t) => {
   const x = await seeded(t),
     a = await x.open('blocks_peers'),
     av = x.mount(a);
@@ -1869,6 +1870,11 @@ test('61 CLI and MCP admit headings/separators through the same Core as the moun
     content.value.content.push({
       type: 'separator',
       attrs: { blockId: 'separator', indent: 0, parentId: null },
+    });
+    content.value.content.push({
+      type: 'quote',
+      attrs: { blockId: 'quote', indent: 0, parentId: null, background: null },
+      content: [{ type: 'text', text: mode.toUpperCase() }, { type: 'hard_break' }, { type: 'text', text: 'Ripe apples.' }],
     });
     const c = {
       apiVersion: 1,
@@ -1910,6 +1916,7 @@ test('61 CLI and MCP admit headings/separators through the same Core as the moun
     await settle(a);
     assert.equal(av.dom.querySelector('h6').textContent, mode.toUpperCase());
     assert(av.dom.querySelector('hr'));
+    assert.equal(av.dom.querySelector('blockquote .editor-block__text').textContent, mode.toUpperCase() + 'Ripe apples.');
     assert.equal(
       a.history(av, 'undo'),
       false,
@@ -1928,6 +1935,8 @@ test('61 CLI and MCP admit headings/separators through the same Core as the moun
   const read = ok((await stdio(x, 'cli', JSON.stringify(readCommand)))[0]);
   assert.equal(read.content.value.content[1].content[0].text, 'UI MCP');
   assert.equal(read.content.value.content[2].type, 'separator');
+  assert.equal(read.content.value.content[3].type, 'quote');
+  assert.equal(read.content.value.content[3].content[1].type, 'hard_break');
 });
 
 for (const level of [1, 2, 3, 4, 5, 6])
@@ -2116,6 +2125,96 @@ test('empty heading placeholders follow content and history without entering acc
   assert.equal(holder.querySelector('[data-placeholder]'), null);
   ok(await a.save());
   assert.deepEqual(ok(await x.read()).content.value, original);
+});
+
+for (const type of ['paragraph', 'heading', 'quote'])
+test(`shared Shift+Enter creates one persisted inline break in ${type} and preserves children`, async (t) => {
+  const { a, av, ...x } = await seededList(t, [
+    { type, id: 'text', text: 'Apples', level: 2 },
+    { type: 'paragraph', id: 'child', text: 'Pears', indent: 1, parent: 'text' },
+  ]);
+  const original = av.state.doc.toJSON();
+  rowAt(av, 'text', 3);
+  assert(keydown(av, 'Enter', { shiftKey: true }).defaultPrevented);
+  assert.equal(av.state.doc.childCount, 3);
+  assert.equal(av.state.doc.child(1).type.name, type);
+  assert.deepEqual(av.state.doc.child(1).toJSON().content, [
+    { type: 'text', text: 'App' }, { type: 'hard_break' }, { type: 'text', text: 'les' },
+  ]);
+  assert.equal(av.state.doc.child(2).attrs.parentId, 'text');
+  const withBreak = av.state.doc.toJSON();
+  assert.equal(a.history(av, 'undo'), true);
+  assert.deepEqual(av.state.doc.toJSON(), original);
+  assert.equal(a.history(av, 'redo'), true);
+  ok(await a.save());
+  assert.deepEqual(ok(await x.read()).content.value, withBreak);
+});
+
+for (const offset of [0, 3, 6])
+test(`Quote Enter at ${offset} uses a Paragraph destination without losing text or identity`, async (t) => {
+  const { a, av, ...x } = await seededList(t, [{ type: 'quote', id: 'quote', text: 'Apples' }]);
+  const original = av.state.doc.toJSON();
+  rowAt(av, 'quote', offset);
+  keydown(av, 'Enter');
+  assert.equal(av.state.doc.childCount, 3);
+  const first = av.state.doc.child(1), next = av.state.doc.child(2);
+  assert.equal(first.type.name, 'quote');
+  assert.equal(first.attrs.blockId, 'quote');
+  assert.equal(first.textContent, 'Apples'.slice(0, offset));
+  assert.equal(next.type.name, 'paragraph');
+  assert.equal(next.textContent, 'Apples'.slice(offset));
+  assert.notEqual(next.attrs.blockId, first.attrs.blockId);
+  assert.equal(av.state.selection.$from.parent.attrs.blockId, next.attrs.blockId);
+  const split = av.state.doc.toJSON();
+  assert.equal(a.history(av, 'undo'), true);
+  assert.deepEqual(av.state.doc.toJSON(), original);
+  assert.equal(a.history(av, 'redo'), true);
+  ok(await a.save());
+  assert.deepEqual(ok(await x.read()).content.value, split);
+});
+
+for (const previous of [null, 'quote', 'paragraph', 'separator'])
+test(`Quote Backspace removes only its marker after ${previous ?? 'title'} and reuses child detachment`, async (t) => {
+  const { a, av, ...x } = await seededList(t, [
+    ...(previous ? [{ type: previous, id: 'before', ...(previous === 'separator' ? {} : { text: 'Pears' }) }] : []),
+    { type: 'quote', id: 'quote', text: 'Apples' },
+    { type: 'paragraph', id: 'child', text: 'Plums', indent: 1, parent: 'quote' },
+  ]);
+  const original = av.state.doc.toJSON(), index = previous ? 2 : 1;
+  rowAt(av, 'quote');
+  keydown(av, 'Backspace');
+  assert.equal(av.state.doc.childCount, original.content.length);
+  assert.equal(av.state.doc.child(index).type.name, 'paragraph');
+  assert.equal(av.state.doc.child(index).attrs.blockId, 'quote');
+  assert.equal(av.state.doc.child(index).textContent, 'Apples');
+  assert.equal(av.state.doc.child(index + 1).attrs.indent, 1);
+  assert.equal(av.state.doc.child(index + 1).attrs.parentId, null);
+  if (previous) assert.deepEqual(av.state.doc.child(1).toJSON(), original.content[1]);
+  const converted = av.state.doc.toJSON();
+  assert.equal(a.history(av, 'undo'), true);
+  assert.deepEqual(av.state.doc.toJSON(), original);
+  assert.equal(a.history(av, 'redo'), true);
+  ok(await a.save());
+  assert.deepEqual(ok(await x.read()).content.value, converted);
+});
+
+test('Quote uses one native content hole with a decorative leading rail and HTML roundtrips inline breaks', async (t) => {
+  const { a, av, ...x } = await seededList(t, [{ type: 'quote', id: 'quote', text: 'Apples' }]);
+  const root = av.dom.querySelector('blockquote'), band = root.querySelector('.editor-block__text');
+  const leading = root.querySelector(':scope > .editor-block__leading');
+  assert.equal(leading.getAttribute('contenteditable'), 'false');
+  assert.equal(leading.getAttribute('aria-hidden'), 'true');
+  assert.equal(root.querySelector('blockquote, p'), null);
+  const pos = av.state.doc.firstChild.nodeSize;
+  assert.equal(av.posAtDOM(band.firstChild, 2), pos + 3);
+  rowAt(av, 'quote', 3);
+  keydown(av, 'Enter', { shiftKey: true });
+  const { DOMSerializer, DOMParser } = await import('prosemirror-model');
+  const holder = document.createElement('div');
+  holder.append(DOMSerializer.fromSchema(av.state.schema).serializeFragment(av.state.doc.content));
+  assert.deepEqual(DOMParser.fromSchema(av.state.schema).parse(holder).toJSON(), av.state.doc.toJSON());
+  ok(await a.save());
+  assert.deepEqual(ok(await x.read()).content.value, av.state.doc.toJSON());
 });
 
 test('shared heading/list bands keep PM DOM mapping, HTML roundtrip and canonical history', async (t) => {
@@ -2555,6 +2654,7 @@ test('64 Shift+Enter inside a link creates a saveable line break without copying
 
 const insertionCases = [
   { query: '/paragraph', type: 'paragraph' },
+  { query: '/quote', type: 'quote' },
   ...[1, 2, 3].map((level) => ({
     query: '/h' + level,
     type: 'heading',
@@ -2564,7 +2664,7 @@ const insertionCases = [
   { query: '/ul', type: 'list_item', listStyle: 'unordered' },
 ];
 test('65 empty text-block conversion matrix keeps one block/identity, strips old type attrs and focuses editing', async (t) => {
-  for (const source of ['paragraph', 'heading', 'ordered', 'unordered'])
+  for (const source of ['paragraph', 'heading', 'quote', 'ordered', 'unordered'])
     for (const target of insertionCases) {
       const x = await seeded(t),
         a = await x.open('conversion'),

@@ -290,11 +290,35 @@ this does not replace their selection/Enter/Tab contract.
 ## Body-wide indentation (confirmed66)
 
 Tab/Shift+Tab apply to every editable body paragraph, heading (including stored
-H4–H6) and list item using one
+H4–H6), quote and list item using one
 shared transform. Carry explicit descendants; preserve text/type, selection and
 parent/child relationships. Free indentation needs no parent. Root Shift+Tab does
 nothing. Title, separator and object blocks do not initiate this operation; table
 cell mode retains its separate contract. List Enter/Backspace rules below remain.
+
+## Quote and shared body line breaks (30 December 2026)
+
+Quote is a single inline text block. Enter creates an immediate normal Paragraph
+below, splitting suffix text there when the caret is mid-quote. Keep the original
+Quote and its ID; allocate the Paragraph ID through the normal editor transaction.
+Backspace at the beginning converts only the current Quote to Paragraph at the
+same indent, including when another Quote precedes it. Do not merge the two
+quotes. Reuse the list marker-removal/child-detachment transform; subsequent
+Backspaces follow ordinary paragraph rules. No multi-paragraph quote container,
+attribution field or quote-specific editor/selection model.
+
+Shift+Enter inserts one inline hard_break in Paragraph, Heading, Quote and List
+through the common body text owner. This explicitly restores body line breaks;
+it does not change the existing single-line page-title/inline-task-title rules
+T05/K09 or the separate table contract. Table editing Shift+Enter already inserts
+a break in the same cell; Enter still navigates down and never creates rows.
+
+Quote reuses the 15px/24px body band, 30px minimum, 3px padding, 4px radius and
+common production gap/selection. A muted 2px rounded rail centres horizontally
+inside the 24px leading slot and stretches with the text. Default text is regular,
+without an added background or forced italic. Empty Quote shows a view-only Quote
+prompt at its content edge. The whole Quote has one external handle. Shared
+formatting, nesting, clipboard and history apply; no new interaction owner.
 
 ## 6. Lists: indentation, Enter and Backspace
 

@@ -47,6 +47,9 @@
   inset-inline-start: calc(var(--editor-block-padding) + var(--editor-block-text-inset));
   line-height: var(--editor-block-line-height, var(--lh-page-body));
 }
+.ProseMirror .quote-block[data-placeholder]::before {
+  inset-inline-start: calc(var(--editor-block-padding) + var(--editor-block-slot-size) + var(--editor-block-text-inset));
+}
 /* A Daily Note's normal heading belongs to the page UI. Its required empty
    document title has no visual or keyboard editing surface. */
 .ProseMirror h1[data-title][data-title-hidden] {
@@ -182,6 +185,21 @@
 }
 .ProseMirror .editor-block__marker::before {
   content: var(--list-marker);
+}
+/* One inline quote, using the shared leading/content row. Only its rail
+   stretches; text, padding, spacing and selection retain the common contract. */
+.ProseMirror .quote-block {
+  margin-inline-end: 0;
+}
+.ProseMirror .editor-block__quote-marker {
+  align-self: stretch;
+}
+.ProseMirror .editor-block__quote-marker::before {
+  content: '';
+  align-self: stretch;
+  width: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--foreground-tertiary);
 }
 
 /* Atomic object selection uses the editor's actual NodeSelection, not saved style. */

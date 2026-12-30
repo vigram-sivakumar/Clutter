@@ -260,6 +260,30 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('.block-drop-line')).toHaveCount(0);
   });
 
+  test('Quote keyboard uses inline breaks, Paragraph exit and marker removal in ' + theme, async ({ page }) => {
+    expect(await openStory(page, 'editor-quote--playground', { theme })).toEqual([]);
+    const root = page.locator('[data-block-id="preview-quote"]');
+    const editor = page.locator('.editor-surface > .ProseMirror');
+    await root.locator('.editor-block__text').click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('Keep the path clear.');
+    await expect(root.locator('br:not(.ProseMirror-trailingBreak)')).toHaveCount(1);
+    await expect(editor.locator(':scope > blockquote')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(editor.locator(':scope > p')).toHaveCount(1);
+    await expect(root).toContainText('Keep the path clear.');
+    await root.locator('.editor-block__text').click();
+    const mod = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Control');
+    await page.keyboard.press(mod + '+A');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Backspace');
+    await expect(root).toHaveJSProperty('tagName', 'P');
+    await expect(root).toContainText('Keep the path clear.');
+    await expect(root.locator('br:not(.ProseMirror-trailingBreak)')).toHaveCount(1);
+    await expect(root.locator('.editor-block__leading')).toHaveCount(0);
+  });
+
   test('full comparison marquee starts in the padded story gutter and excludes preview captions in ' + theme, async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 1100 });
     expect(await openStory(page, 'editor-blocks--comparison', { theme })).toEqual([]);
@@ -281,11 +305,11 @@ for (const theme of ['light', 'dark']) {
     await page.mouse.down();
     await page.mouse.move(first.x + 80, last.y + last.height - 1, { steps: 12 });
     await expect(page.locator('.body-marquee')).toBeVisible();
-    await expect(canvas.locator('.editor-surface > .ProseMirror > .selected-body-block')).toHaveCount(12);
-    await expect(canvas.locator('.block-handle-layer [aria-pressed="true"]')).toHaveCount(12);
+    await expect(canvas.locator('.editor-surface > .ProseMirror > .selected-body-block')).toHaveCount(13);
+    await expect(canvas.locator('.block-handle-layer [aria-pressed="true"]')).toHaveCount(13);
     await page.mouse.up();
     await expect(page.locator('.body-marquee')).toHaveCount(0);
-    await expect(canvas.locator('.editor-surface > .ProseMirror > .selected-body-block')).toHaveCount(12);
+    await expect(canvas.locator('.editor-surface > .ProseMirror > .selected-body-block')).toHaveCount(13);
   });
 
   test('editor marquee shares collection paint without changing editor selection ownership in ' + theme, async ({ page }) => {

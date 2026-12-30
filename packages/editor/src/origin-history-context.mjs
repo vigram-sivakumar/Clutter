@@ -31,11 +31,12 @@ export class OriginHistoryContext {
     this.actionSelection = null;
     this.restoreBookmark = null;
     // Every editable text container must retain foreign work during structural undo.
-    // The upstream default protects only paragraphs; headings/title share that rule.
+    // The upstream default protects only paragraphs; all text containers share it.
     const protectedNodes = new Set([
       ...defaultProtectedNodes,
       'title',
       'heading',
+      'quote',
       'list_item',
       'table_text',
     ]);

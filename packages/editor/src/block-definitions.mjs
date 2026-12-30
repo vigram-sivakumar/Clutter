@@ -28,6 +28,14 @@ const specs = [
     insertion: textPolicy,
   })),
   {
+    id: 'quote',
+    label: 'Quote',
+    terms: ['quote', 'blockquote'],
+    nodeType: 'quote',
+    attrs: {},
+    insertion: textPolicy,
+  },
+  {
     id: 'ordered-list',
     label: 'Ordered list',
     terms: ['ordered list', 'numbered list', 'ol', 'list'],

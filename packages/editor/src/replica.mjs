@@ -9,7 +9,7 @@ import { textFormatting, isFormattingTransaction } from './formatting.mjs';
 import { createViewSelectionGuard } from './node-selection-bridge.mjs';
 import { objectInteractions } from './object-interactions.mjs';
 import { blockIndentation } from './block-indentation.mjs';
-import { listInteractions } from './list-interactions.mjs';
+import { textBlockInteractions } from './text-block-interactions.mjs';
 import {
   blockInsertion,
   isInsertionTransaction,
@@ -253,7 +253,7 @@ export function createEditorReplica(
               canEdit: options.canEdit,
               stopCapturing: () => history.manager.stopCapturing(),
             }),
-            listInteractions({
+            textBlockInteractions({
               nextId: nextBlockId,
               canEdit: options.canEdit,
               stopCapturing: () => history.manager.stopCapturing(),

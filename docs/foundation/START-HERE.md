@@ -269,8 +269,8 @@ before adding components or menu actions.
   documents and explicitly controlled task sample metadata. Its new
   play and real-pointer contracts are unrun under the user's no-tests/builds
   instruction; source review alone does not qualify visual/input behaviour.
-  Editor/Blocks/Comparison is one twelve-block composition including H1–H3,
-  Paragraphs, nested bullets, a numbered pair and Task with sample progress.
+  Editor/Blocks/Comparison is one thirteen-block composition including H1–H3,
+  Paragraphs, nested bullets, a numbered pair, Quote and Task with sample progress.
   Only Paragraph/Task start selected; it is not a state matrix. The old Mixed
   page is consolidated into Comparison. No manual story gap remains.
   Editor/Heading and Editor/List now cover the next text-block slice through
@@ -288,6 +288,19 @@ before adding components or menu actions.
   Five global gap tokens alias existing primitives. External handles use actual first-line
   height. New DOM mapping/HTML roundtrip/history and catalogue contracts are
   authored but UNRUN; runtime/native caret and marker visuals remain pending.
+
+- Quote now uses one flat inline schema node and the shared block DOM, 15px/24px
+  text and full-height muted rail in the centred leading slot. It has view-only
+  empty prompting, normal selection/gaps, slash conversion and accepted JSON/XML
+  validation. Y history protects Quote foreign text like other text containers.
+  The renamed text-block-interactions owner retains list numbering/continuation
+  and shares marker removal plus explicit body Shift+Enter. Quote Enter delegates
+  to PM splitBlockAs with a Paragraph destination; no nested quote editor exists.
+  Table navigation/line breaks and single-line title contracts are preserved.
+  Editor/Quote has Playground/Empty/Wrapped/Multiline/Keyboard; Comparison includes
+  one Quote, and Paragraph has Multiline. New contracts are UNRUN; only source/Git/
+  whitespace review is permitted. User reported existing Storybook Shift+Enter
+  works; that observation does not qualify the new changes.
 
 - Paragraph/Task presentation now uses the approved global editor-block aliases:
   30px minimum row (height-lg), derived equal 3px outer padding, 24px content

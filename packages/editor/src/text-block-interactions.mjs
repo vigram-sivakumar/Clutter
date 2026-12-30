@@ -1,5 +1,6 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { splitBlockAs } from 'prosemirror-commands';
 
 import { blockRows, parentAtIndent } from './block-structure.mjs';
 
@@ -86,7 +87,14 @@ function numbering(doc) {
   }
   return DecorationSet.create(doc, decorations);
 }
-export function listInteractions({ nextId, canEdit, stopCapturing }) {
+// Keep PM's splitting/mapping behaviour. Quote only configures the destination
+// type; lists retain their existing continuation/graph semantics below.
+const splitToParagraph = splitBlockAs((node) => ({
+  type: node.type.schema.nodes.paragraph,
+  attrs: { indent: node.attrs.indent, parentId: node.attrs.parentId, background: node.attrs.background },
+}));
+
+export function textBlockInteractions({ nextId, canEdit, stopCapturing }) {
   return new Plugin({
     props: {
       decorations: (state) => numbering(state.doc),
@@ -103,26 +111,38 @@ export function listInteractions({ nextId, canEdit, stopCapturing }) {
         const state = view.state,
           { $from, $to, empty } = state.selection,
           node = $from.parent;
-        if ($from.depth !== 1 || !$from.sameParent($to)) return false;
+        // Table cells and page/inline-task titles retain their existing owners.
+        if ($from.depth !== 1 || !$from.sameParent($to) ||
+            !node.isTextblock || node.type.name === 'title') return false;
         const list = node.type.name === 'list_item',
+          quote = node.type.name === 'quote',
           paragraph = node.type.name === 'paragraph';
         let tr;
-        if (event.key === 'Enter' && list) {
-          tr = event.shiftKey
-            ? state.tr
-                .replaceSelectionWith(
-                  state.schema.nodes.hard_break.create(),
-                  false
-                )
-                .scrollIntoView()
-            : listEnter(state, nextId);
+        if (event.key === 'Enter' && event.shiftKey) {
+          tr = state.tr.replaceSelectionWith(
+            state.schema.nodes.hard_break.create(), false
+          ).scrollIntoView();
+        } else if (event.key === 'Enter' && quote) {
+          // Use the same capture boundaries as shared marker removal/list Enter.
+          return splitToParagraph(state, (transaction) => {
+            // PM normally resets the empty left side when splitting at offset
+            // zero. Keep this quote; the newly split right side is Paragraph.
+            const start = $from.before();
+            if (transaction.doc.nodeAt(start).type !== node.type)
+              transaction.setNodeMarkup(start, node.type, node.attrs);
+            stopCapturing();
+            view.dispatch(transaction);
+            stopCapturing();
+          });
+        } else if (event.key === 'Enter' && list) {
+          tr = listEnter(state, nextId);
         } else if (
           event.key === 'Backspace' &&
           empty &&
           $from.parentOffset === 0 &&
-          (list || (paragraph && node.attrs.indent > 0))
+          (list || quote || (paragraph && node.attrs.indent > 0))
         )
-          tr = changeOnly(state, list);
+          tr = changeOnly(state, list || quote);
         else return false;
         if (tr?.docChanged) {
           stopCapturing();

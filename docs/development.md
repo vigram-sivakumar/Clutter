@@ -258,8 +258,8 @@ read-only and narrow-width states. The Reorderable story exposes actual gutter
 hover, selection and dragging for the existing real-pointer interaction spec.
 The toolbar changes the theme; story controls change the sample, width and modes.
 
-Editor/Blocks/Comparison is one twelve-block document with all three headings,
-Paragraphs, bulleted parent/child, a numbered pair and Task with sample progress.
+Editor/Blocks/Comparison is one thirteen-block document with all three headings,
+Paragraphs, bulleted parent/child, a numbered pair, Quote and Task with sample progress.
 Only the wrapped Paragraph and Task start selected through the existing block-
 selection API; the selected control removes that initial selection. Width and
 the shared light/dark toolbar remain. The former Mixed composition is folded
@@ -286,7 +286,20 @@ and Numbered use the same flat list schema and existing numbering plugin, with
 empty, wrapped, nested and twelve-item samples available through controls.
 Markers stay centred in the shared 24px leading slot, outside editable text.
 
-Paragraph/Heading/List share a toDOM content spec and the real editor-block row
+Editor/Quote/Playground uses the shared EditorStage and real retained replica.
+Empty, Wrapped, Multiline and Keyboard expose its prompt, wrapped rail, explicit
+inline break and shared editing behaviour. Variant/width/read-only/selection
+controls remain available. Paragraph/Multiline also shows a real hard_break.
+Quote has one inline content hole, 15px/24px body text and a centred 2px rail in
+its stretched 24px leading slot. Enter creates Paragraph; Backspace at offset
+zero converts without joining another Quote. The generalised text-block owner
+shares body Shift+Enter and list marker conversion, retaining table/title guards
+and slash priority. Quote participates in slash insertion, both accepted-content
+validators and foreign-text history protection, using the existing Core path.
+New keyboard/undo/save/HTML, CLI/MCP and Storybook contracts are authored UNRUN;
+no tests, builds, typecheck, lint, boundary, browser or native checks were run.
+
+Paragraph/Heading/Quote/List share a toDOM content spec and the real editor-block row
 class with Task: 30px minimum, 3px padding, 4px radius and 4px content inset.
 List text uses the 24px band; headings use their per-level line heights, so
 larger headings grow naturally. External handles read the actual first line.

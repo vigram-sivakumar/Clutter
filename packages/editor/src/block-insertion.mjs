@@ -230,6 +230,7 @@ export function blockInsertion({
           $from.parent.isTextblock &&
           $from.parent.type.name !== 'title' &&
           $from.parent.type.name !== 'list_item' &&
+          $from.parent.type.name !== 'quote' &&
           !$from.parent.attrs.indent &&
           $from.parentOffset === 0
         ) {

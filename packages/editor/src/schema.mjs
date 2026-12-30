@@ -96,6 +96,27 @@ const nodes = {
       }),
     })),
   },
+  quote: {
+    group: 'block',
+    content: 'inline*',
+    defining: true,
+    attrs: textAttrs,
+    toDOM: (node) => textBlockDOM('blockquote', node, {
+      class: 'editor-block quote-block',
+    }, ['span', {
+      class: 'editor-block__leading editor-block__quote-marker',
+      contenteditable: 'false',
+      'aria-hidden': 'true',
+    }]),
+    parseDOM: [{
+      tag: 'blockquote',
+      getAttrs: (dom) => ({
+        blockId: dom.getAttribute('data-block-id'),
+        background: parsedBackground(dom),
+        indent: Number(dom.getAttribute('data-indent')) || 0,
+      }),
+    }],
+  },
   separator: {
     group: 'block',
     atom: true,

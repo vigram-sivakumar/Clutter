@@ -16,6 +16,11 @@ export const paragraphSamples = Object.freeze({
   filled: sample([paragraph('Plan the orchard.')]),
   empty: sample([paragraph('')]),
   wrapped: sample([paragraph('Plan the orchard with enough room for apples, pears and plums. Leave a clear path between the trees so the same paragraph wraps naturally as the available width changes.')]),
+  multiline: sample([paragraph('', {}, [
+    { type: 'text', text: 'Plan the orchard.' },
+    { type: 'hard_break' },
+    { type: 'text', text: 'Leave a clear path between the trees.' },
+  ])]),
   formatted: sample([paragraph('', {}, [
     { type: 'text', text: 'Apples', marks: [{ type: 'bold' }] },
     { type: 'text', text: ', ' },
@@ -63,6 +68,30 @@ export const headingSpacingSample = Object.freeze({
     paragraph('Keep the apples in the cool pantry.'),
   ], 'preview-heading-1'),
   editorLabel: 'Heading spacing editor',
+});
+
+const quote = (text, attrs = {}) => textBlock('quote', 'preview-quote', text, attrs);
+const quoteSample = (blocks) => ({ ...sample(blocks, 'preview-quote'), editorLabel: 'Quote editor' });
+export const quoteSamples = Object.freeze({
+  filled: quoteSample([quote('Leave room for the trees to grow.')]),
+  empty: quoteSample([quote('')]),
+  wrapped: quoteSample([quote('An orchard grows well when every tree has enough sunlight, water and space. Leave a clear path for gathering apples, pears and plums.')]),
+  multiline: quoteSample([{
+    ...quote(''),
+    content: [
+      { type: 'text', text: 'Leave room for the trees to grow.' },
+      { type: 'hard_break' },
+      { type: 'text', text: 'Keep a clear path between them.' },
+    ],
+  }]),
+  siblings: quoteSample([
+    quote('Choose the fruit trees.', { blockId: 'preview-quote-before' }),
+    quote('Leave room for the trees to grow.'),
+  ]),
+  indented: quoteSample([
+    paragraph('Orchard plan', { blockId: 'preview-parent' }),
+    quote('Leave room for the trees to grow.', { indent: 1, parentId: 'preview-parent' }),
+  ]),
 });
 
 export const listSamples = Object.freeze(Object.fromEntries(
@@ -154,6 +183,7 @@ export const blockComparisonSample = Object.freeze({
       textBlock('list_item', 'preview-number-next', 'Bring them to the orchard gate.', { listStyle: 'ordered' }),
       textBlock('heading', 'preview-heading-3', 'Harvest and storage', { level: 3 }),
       comparisonTask.content.content[1],
+      quote('Leave room for the trees to grow.'),
       paragraph('Keep the baskets in the cool pantry.', { blockId: 'preview-outro' }),
     ],
   },

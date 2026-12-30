@@ -57,6 +57,7 @@ export const Geometry = {
   },
 };
 export const Wrapped = { args: { variant: 'wrapped' } };
+export const Multiline = { args: { variant: 'multiline' } };
 export const Formatted = { args: { variant: 'formatted' } };
 export const Indented = { args: { variant: 'indented' } };
 export const Selected = {

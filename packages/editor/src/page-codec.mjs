@@ -26,7 +26,7 @@ function validateXml(fragment, schema) {
       !(
         index === 0
           ? ['title']
-          : ['paragraph', 'heading', 'separator', 'list_item', 'task_block', 'image_block', 'table'].filter(
+          : ['paragraph', 'heading', 'quote', 'separator', 'list_item', 'task_block', 'image_block', 'table'].filter(
               (type) => schema.nodes[type]
             )
       ).includes(block.nodeName)
@@ -44,7 +44,7 @@ function validateXml(fragment, schema) {
               : block.nodeName === 'image_block'
                 ? ['blockId', 'indent', 'parentId', 'attachmentId', 'hash', 'name']
                 : ['blockId', 'indent', 'parentId'];
-    if (['paragraph', 'heading', 'list_item'].includes(block.nodeName))
+    if (['paragraph', 'heading', 'quote', 'list_item'].includes(block.nodeName))
       allowed.push('background');
     if (['separator', 'task_block', 'image_block'].includes(block.nodeName) && block.length)
       throw Error('INVALID_ATOMIC_BLOCK');
