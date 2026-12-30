@@ -291,8 +291,9 @@ Empty, Wrapped, Multiline and Keyboard expose its prompt, wrapped rail, explicit
 inline break and shared editing behaviour. Variant/width/read-only/selection
 controls remain available. Paragraph/Multiline also shows a real hard_break.
 Quote has one inline content hole, 15px/24px body text and a left-aligned 3px
-rail (space-3) in its stretched 24px leading slot. Left/top/bottom clearance is
-3px, while the text position and other leading-slot alignment remain unchanged. Enter creates Paragraph; Backspace at offset
+rail (space-3) in its stretched 24px leading slot. The existing 4px text-inset
+role moves only the rail to 7px from the frame edge, matching Paragraph text and
+the Task checkbox glyph. Vertical clearance stays 3px and text does not move. Enter creates Paragraph; Backspace at offset
 zero converts without joining another Quote. The generalised text-block owner
 shares body Shift+Enter and list marker conversion, retaining table/title guards
 and slash priority. Quote participates in slash insertion, both accepted-content

@@ -1509,9 +1509,10 @@ documents/schema acceptance remain intact without automatic content conversion;
 their reserved typography roles are retained.
 Quote uses the same textBlockDOM with a semantic blockquote, inline content and
 standard text attrs. Its noneditable leading rail spans the text height, using
-space-3, foreground-tertiary and radius-xs at the inline start of the 24px slot.
-The 3px rail has equal 3px clearance from the left/top/bottom frame edges;
-other leading markers stay centred and the Quote text origin is unchanged. Common block
+space-3, foreground-tertiary and radius-xs in the 24px slot. Its inline-start
+margin aliases editor-block-text-inset (4px), placing the rail 7px inside the
+frame to align with the Paragraph text band and Task checkbox glyph edge. Top/
+bottom clearance stays 3px; other leading markers and Quote text do not move. Common block
 margins/selection apply; only the browser's default blockquote end margin is
 cleared. No container of Paragraphs or quote NodeView is introduced.
 Divider refines the existing separator atom's native hr, not its stored type or

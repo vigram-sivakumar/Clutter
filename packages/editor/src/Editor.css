@@ -193,6 +193,7 @@
   content: '';
   align-self: stretch;
   width: var(--space-3);
+  margin-inline-start: var(--editor-block-text-inset);
   border-radius: var(--radius-xs);
   background: var(--foreground-tertiary);
 }

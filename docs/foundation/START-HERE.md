@@ -290,8 +290,9 @@ before adding components or menu actions.
   authored but UNRUN; runtime/native caret and marker visuals remain pending.
 
 - Quote now uses one flat inline schema node and the shared block DOM, 15px/24px
-  text and full-height muted 3px rail (space-3) at the start of its 24px leading
-  slot, with equal 3px left/top/bottom clearance and unchanged text origin. It has view-only
+  text and full-height muted 3px rail (space-3) inside its 24px leading slot.
+  The existing 4px text-inset role positions the rail at the 7px Paragraph/Task
+  checkbox edge; vertical clearance stays 3px and text position is unchanged. It has view-only
   empty prompting, normal selection/gaps, slash conversion and accepted JSON/XML
   validation. Y history protects Quote foreign text like other text containers.
   The renamed text-block-interactions owner retains list numbering/continuation

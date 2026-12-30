@@ -55,6 +55,10 @@ export const Comparison = {
       expect(getComputedStyle(leading).justifyContent).toBe('center');
     }
     const inlineTitle = task.querySelector('.inline-task-editor > [data-title]');
+    const quoteMarker = editor.querySelector('.quote-block > .editor-block__leading');
+    const railLeft = quoteMarker.getBoundingClientRect().left + parseFloat(getComputedStyle(quoteMarker, '::before').marginInlineStart);
+    expect(railLeft).toBeCloseTo(paragraph.querySelector('.editor-block__text').getBoundingClientRect().left, 1);
+    expect(railLeft).toBeCloseTo(canvas.getByRole('checkbox', { name: 'Task completion' }).querySelector('svg').getBoundingClientRect().left, 1);
     expect(getComputedStyle(inlineTitle).lineHeight).toBe('24px');
     expect(getComputedStyle(inlineTitle).marginBlockStart).toBe('0px');
     if (args.selected) {

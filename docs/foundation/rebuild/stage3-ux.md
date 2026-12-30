@@ -330,8 +330,9 @@ a break in the same cell; Enter still navigates down and never creates rows.
 
 Quote reuses the 15px/24px body band, 30px minimum, 3px padding, 4px radius and
 common production gap/selection. A muted 3px rounded rail (space-3) aligns to
-the inline start of the 24px leading slot and stretches with the text. Its
-left/top/bottom frame clearance is equally 3px. Text position and all other
+the Paragraph text/Task checkbox edge, 7px inside the frame, and stretches with
+the text. Its inline-start margin uses the existing 4px content-inset role within
+the 24px slot; top/bottom clearance stays 3px. Text position and all other
 leading-marker alignment stay unchanged. Default text is regular,
 without an added background or forced italic. Empty Quote shows a view-only Quote
 prompt at its content edge. The whole Quote has one external handle. Shared

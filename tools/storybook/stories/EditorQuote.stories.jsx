@@ -56,7 +56,8 @@ export const Multiline = {
     expect(leading).toHaveAttribute('aria-hidden', 'true');
     expect(rail.width).toBe('3px');
     const frame = root().getBoundingClientRect(), marker = leading.getBoundingClientRect();
-    expect(marker.left - frame.left).toBeCloseTo(3, 1);
+    expect(rail.marginInlineStart).toBe('4px');
+    expect(marker.left + parseFloat(rail.marginInlineStart) - frame.left).toBeCloseTo(7, 1);
     expect(marker.top - frame.top).toBeCloseTo(3, 1);
     expect(frame.bottom - marker.bottom).toBeCloseTo(3, 1);
     expect(leading.getBoundingClientRect().height).toBeCloseTo(band.getBoundingClientRect().height, 1);
