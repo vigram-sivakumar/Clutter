@@ -14,7 +14,7 @@
   focus reveal. Component/catalogue callbacks only; no live file operations.
 - Branch work/structured-ui-shell; checkout
   /workspace/scratch/848cb15164d7/Clutter-tasks. Clean starting baseline
-  845ddcbed07442da7aa625fa56c4b4c1651aeaeb. Phase: implemented and source-reviewed; publication pending.
+  845ddcbed07442da7aa625fa56c4b4c1651aeaeb. Phase: implemented, source-reviewed and published; user visual review pending.
 - No tests/builds/lint/typecheck/boundary/Storybook plays/browser/native checks,
   per standing instruction. Source/Git/whitespace review only; contracts UNRUN.
 
@@ -47,6 +47,9 @@
   845ddcbed07442da7aa625fa56c4b4c1651aeaeb is the baseline, not acceptance of
   this correction. Existing deferred resize/copy/crop/caption/live-action work
   stays outside this slice.
-- Next: expected-head nonforced [skip ci]
-  publication and exact SHA/tree/remote/clean readback; user review in Editor/Image
-  and Editor/Blocks/Comparison. No runtime/visual qualification claimed.
+- Published source 0558d8a29b9ebece03d98d32c1f1cc43d053a9b8 ([skip ci]);
+  tree 8cac7cc14a81b0b8993ed626bc80c1d3bed4def4. Expected-head nonforced
+  publication succeeded; fetch/local fast-forward confirmed exact SHA/tree,
+  matching remote and clean checkout. This follow-up changes only the ledger.
+- Next: user review of Editor/Image and Heading/Blocks spacing. Live action
+  wiring stays separate; all tests/builds/visual checks remain UNRUN.
