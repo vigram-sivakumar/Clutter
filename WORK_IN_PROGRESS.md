@@ -8,7 +8,7 @@
 - Branch work/structured-ui-shell; checkout
   /workspace/scratch/848cb15164d7/Clutter-tasks. Clean/fetched baseline
   5ee4448597fdc484ee0dbc3768ccf0947e88a9cd; no concurrent changes.
-  Phase: implemented and source-reviewed; publication pending.
+  Phase: implemented, source-reviewed and published; user visual review pending.
 - No tests/builds/lint/typecheck/boundary/Storybook plays/browser/native checks,
   per standing user instruction. Source/Git/whitespace review only.
 
@@ -34,6 +34,10 @@
   superseded as the default. No visual acceptance or runtime qualification claimed.
 - Source/diff review confirms only paint roles and catalogue/docs changed;
   `git diff --check` passed on the eight-file worktree. Executable checks UNRUN.
-- Next: expected-head nonforced [skip ci] publication,
-  exact SHA/tree/clean readback, then user Storybook review. Other editor work
-  remains outside this slice under the existing implementation plan.
+- Published source ddc626baf4ff4d1585caf5dbd4c034a4dff4fc6f ([skip ci]);
+  tree 20885b7920f10c0d30b6f40f197dc3dbf41f7c20. Expected-head nonforced
+  publication succeeded. Fetch/local fast-forward confirmed exact SHA/tree,
+  matching remote and a clean worktree. This follow-up changes only the ledger.
+- Next: user Storybook review of straight Playground/Comparison and retained
+  PenDrawn option. No tests/builds/visual checks run. Other editor work remains
+  outside this slice under the existing implementation plan.
