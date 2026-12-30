@@ -30,7 +30,7 @@ export const Empty = {
     expect(band.textContent).toBe('');
     expect(hint.content).toBe('"Quote"');
     expect(hint.fontSize).toBe('15px');
-    expect(hint.lineHeight).toBe('24px');
+    expect(hint.lineHeight).toBe('20px');
     expect(hint.pointerEvents).toBe('none');
     expect(parseFloat(hint.insetInlineStart)).toBeCloseTo(band.getBoundingClientRect().left - root().getBoundingClientRect().left, 1);
   },
@@ -45,23 +45,25 @@ export const Multiline = {
     const leading = root().querySelector(':scope > .editor-block__leading');
     const rail = getComputedStyle(leading, '::before');
     const style = getComputedStyle(root());
-    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['3px', '3px', '3px', '3px']);
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
     expect(style.fontSize).toBe('15px');
     expect(style.borderRadius).toBe('4px');
     expect(style.marginInlineEnd).toBe('0px');
-    expect(getComputedStyle(band).lineHeight).toBe('24px');
-    expect(getComputedStyle(leading).width).toBe('24px');
+    expect(getComputedStyle(band).lineHeight).toBe('20px');
+    expect(getComputedStyle(leading).width).toBe('20px');
     expect(getComputedStyle(leading).justifyContent).toBe('flex-start');
     expect(leading).toHaveAttribute('contenteditable', 'false');
     expect(leading).toHaveAttribute('aria-hidden', 'true');
     expect(rail.width).toBe('3px');
     const frame = root().getBoundingClientRect(), marker = leading.getBoundingClientRect();
-    expect(rail.marginInlineStart).toBe('4px');
-    expect(marker.left + parseFloat(rail.marginInlineStart) - frame.left).toBeCloseTo(7, 1);
-    expect(marker.top - frame.top).toBeCloseTo(3, 1);
-    expect(frame.bottom - marker.bottom).toBeCloseTo(3, 1);
+    expect(rail.marginInlineStart).toBe('0px');
+    expect(getComputedStyle(leading).paddingInlineStart).toBe('0px');
+    expect(getComputedStyle(leading).paddingInlineEnd).toBe('0px');
+    expect(marker.left + parseFloat(getComputedStyle(leading).paddingInlineStart) - frame.left).toBeCloseTo(4, 1);
+    expect(marker.top - frame.top).toBeCloseTo(4, 1);
+    expect(frame.bottom - marker.bottom).toBeCloseTo(4, 1);
     expect(leading.getBoundingClientRect().height).toBeCloseTo(band.getBoundingClientRect().height, 1);
-    expect(band.getBoundingClientRect().height).toBeCloseTo(48, 1);
+    expect(band.getBoundingClientRect().height).toBeCloseTo(40, 1);
     expect(band.querySelectorAll('br:not(.ProseMirror-trailingBreak)')).toHaveLength(1);
     expect(root().querySelector('blockquote, p')).toBeNull();
   },

@@ -1481,45 +1481,36 @@ Semantic text markup and rich NodeViews need not have identical internal DOM;
 do not introduce a universal React editable block or a saved wrapper node.
 ProseMirror/Yjs retains editable content, selection and context history.
 
-Paragraph/Heading/Quote/List/Task/Divider layout uses the global editor-block roles in UI tokens.css:
-minimum height aliases height-lg (30px), slot size aliases space-24, padding is
-derived as (minimum height - slot size) / 2 (3px equally on every side),
-text inset aliases space-4 and radius aliases radius-xs (4px). This is the
-user-approved 29 December 2026 structure, superseding the 32px/4px frame and
-the preview-only optical-padding alternative. Body-block selection retains
-the same radius-xs. A shared
-editor-block__content column holds text followed by optional details, beside
-leading/trailing slots when present. Paragraph/Heading/List use semantic spans
-through one shared public toDOM content-hole spec; Task uses a div around its existing editable title view
-and optional non-editable editor-block__details slot. Empty details take no space;
-the content column has a space-4 horizontal inset on both sides and a space-4
-gap above details. Details use text-ui-caption/lh-ui-caption
-(12px text), a height-xs (20px) minimum, no bottom padding, centre alignment
-on the cross axis and flex-start on the inline axis. No empty slot wrappers are required for Paragraph. The actual
-editor-block__text band has a 24px minimum and, in the user-approved trial of
-29 December 2026, fixed lh-page-body line height (24px) with zero internal
-vertical padding. This supersedes natural line height/leading compensation for
-Paragraph/Task initially. The next text-block slice extends that band to lists;
-headings use existing text-page-heading/lh-page-heading/ls-page-heading level
-tokens, growing beyond the 30px minimum when their line height requires it.
+Paragraph/Heading/Quote/List/Task/Divider layout uses global editor-block roles
+in UI tokens.css. The approved 30 December 2026 trial uses height-md (28px)
+minimum, space-20 (20px) leading/trailing slots, derived equal 4px outer padding
+and radius-xs (4px). Body text stays 15px with lh-page-body (20px). Content and
+markers have no inline padding; leading slots have an explicit space-8 end gap.
+Paragraph text, Quote rail and the editor Checkbox SVG share the 4px frame inset.
+This supersedes the 30px/24px-slot geometry and nested inset trials.
+The shared editor-block__content column holds text followed by optional details,
+beside leading/trailing slots. Native text blocks use semantic spans through the
+shared public toDOM content-hole spec; Task wraps its retained editable title
+view in a div. Empty details take no space; nonempty details retain their own
+space-4 gap, caption typography and existing minimum/alignment. The actual text
+band has zero vertical padding and a 20px minimum/line height. Headings retain
+level-specific typography and grow beyond the shared 28px minimum.
 The creation catalogue offers H1–H3: 24/32px, 20/28px and 16/24px respectively
 (font size/line height). One existing heading node and its level supply those
 three variants; no separate editable renderer is introduced. Existing H4–H6
 documents/schema acceptance remain intact without automatic content conversion;
 their reserved typography roles are retained.
-Quote uses the same textBlockDOM with a semantic blockquote, inline content and
-standard text attrs. Its noneditable leading rail spans the text height, using
-space-3, foreground-tertiary and radius-xs in the 24px slot. Its inline-start
-margin aliases editor-block-text-inset (4px), placing the rail 7px inside the
-frame to align with the Paragraph text band and Task checkbox glyph edge. Top/
-bottom clearance stays 3px; other leading markers and Quote text do not move. Common block
-margins/selection apply; only the browser's default blockquote end margin is
-cleared. No container of Paragraphs or quote NodeView is introduced.
+Quote uses textBlockDOM with a semantic blockquote, inline content and standard
+attrs. Its noneditable leading rail spans the text height, using space-3,
+foreground-tertiary and radius-xs in the 20px slot. It aligns left with no local
+padding or margin: outer padding supplies equal 4px top/bottom/left clearance.
+Common gaps/selection apply; clear the browser's default blockquote end margin.
+No container of Paragraphs or Quote NodeView is introduced.
 Divider refines the existing separator atom's native hr, not its stored type or
 behaviour. Its toDOM adds the shared editor-block/divider-block frame and normal
 indent projection; no child/content-hole wrappers or NodeView are needed. A
-pointer-transparent ::before paints the 1px line at the 30px frame's vertical
-centre, inset by frame padding + text inset (7px each end). Common top margins,
+pointer-transparent ::before paints the 1px line at the 28px frame's vertical
+centre, inset by frame padding (4px each end). Common top margins,
 4px radius and surface-selected-accent apply to NodeSelection and block selection.
 The external handle owner centres refined atomic frames while retaining first-
 line alignment for text and the prior fallback for unrefined objects. Existing
@@ -1533,7 +1524,7 @@ calibrated semantic shadow recipes and derived editor frame padding remain owned
 by their existing definitions. No other component geometry changes in that audit.
 The former list-interactions module is now text-block-interactions, installed at
 the same replica priority after table/selection/slash/indent owners. It retains
-list numbering/continuation and marker conversion, shares that conversion with
+list continuation and marker conversion, shares that conversion with
 Quote, and explicitly handles Shift+Enter once for same-parent body text ranges.
 Page and inline Task titles retain their single-line guards. Quote Enter uses
 PM splitBlockAs with a Paragraph destination, preserves the left Quote/type and
@@ -1558,30 +1549,30 @@ Native wrapped-caret behaviour is not yet qualified for this trial.
 No node type, stored attribute,
 codec/root schema or history representation changes. A view-only decoration
 gives the actual inline Task h1 the same text-band class as Paragraph,
-alongside a 24px square leading slot and a trailing slot with
-24px minimum width/height (it grows for multiple controls). Both centre their
-children. Keep the row aligned to its first line; wrapping/details grow downward.
-Leading clearance stays at the content column's 4px horizontal inset. The global
-editor-block-trailing-gap role is space-64 + space-8 (72px total clearance from
-the text column's inner edge to the trailing slot). Its inline-start margin is
-derived as total gap minus the existing 4px text inset (68px). The same flex row
-and content column remain; no wrapper is added around leading/content. Internal
-slot gaps remain space-4. The unchanged 20px Checkbox target
-centres its 16px glyph inside the 24px slot, so its visible first-line inset is
-7px, matching the Paragraph text column's edge before font side bearings.
-Do not infer identical optical bounds for every glyph. Unordered bullets are
-explicit 4px circles (space-4/currentColor), centred in the 24px leading slot.
-Ordered numbers align right within the slot with space-6 inline-end padding
-and border-box sizing. The outer slot stays 24px; the inset anchor places a
-one-digit marker near its centre and additional digits grow left. Layout
-clearance to text is 6px plus the existing 4px content inset (10px total), with
-no movement of the text column or shared-gap change. This supersedes both
-centred numbers and anchoring numbers at the far edge of the entire slot.
+alongside 20px-minimum leading/trailing slots. Children stay centred except the
+left-aligned Quote rail. First-line alignment is retained; wrapping/details grow
+downward. Leading-to-content clearance is editor-block-leading-gap (space-8).
+The trailing slot retains 72px clearance through editor-block-trailing-gap,
+now a direct margin without subtracting a content inset. Internal control gaps
+remain space-4; no new wrapper is added. Checkbox's reusable large size draws a
+20px glyph in its existing 20px target, with no internal inset. The task adapter
+selects it; other Checkbox callers keep the default 16px glyph/20px target.
+Bullets are explicit centred 4px circles (space-4/currentColor). Ordered labels
+also centre in their unpadded column; aligning full stops is deliberately not a
+requirement. The column has a 20px minimum and grows intrinsically for 999+/
+1000+ labels. Members of the same run/parent/indent share the widest digit-count
+reference and tabular numerals, keeping their text origins stable. The widest
+label remains within the Paragraph's 4px left boundary. This replaces the
+fixed-width/right-aligned/padded-marker trials.
 List markers are noneditable, aria-hidden presentation outside the inline content hole.
-The shared textBlockInteractions decoration projects the same derived marker to
-data-marker and a CSS custom property used by ordered paint, without a second
-counter or saved numbering. Unordered paint uses empty pseudo-content for its
-circle while retaining that same derived marker/DOM projection. Flat list graph,
+The pure list-markers plugin is the single derived-numbering projection for
+normal replicas and bounded read-only body previews (only their shown blocks).
+It projects data-marker and CSS strings for the actual label and shared width
+reference. CSS Grid overlays the real ::before label and hidden ::after reference
+in one cell; max-content sizing reserves a common column without font-metric JS,
+observers, stored widths, extra wrappers or a second counter. Unordered paint
+uses empty pseudo-content for its circle. References never enter document JSON,
+clipboard text or history. Flat list graph,
 insertion and keyboard semantics remain unchanged. Gutter positioning reads the rendered band's actual line
 height, including the heading scale, while preserving the existing fallback
 for blocks without a text band.
@@ -1625,7 +1616,7 @@ Accepted task state and completion intent retain their existing binding/Core pat
 
 The parallel UI-owned renderTaskControls adapter renders TaskBlockDetails and
 TaskBlockActions into the NodeView's details/trailing slots. It reuses Progress
-and one shared Button action at xs (20px), centred within the unchanged 24px
+and one shared Button action at xs (20px), centred within the 20px
 minimum width/height trailing slot. At pointer rest, hasContent shows the existing
 NoteCard variant="task" directly: its 20px-high miniature page owns its surface,
 checkbox and shadow, without another filled circle. The Button uses ghost paint

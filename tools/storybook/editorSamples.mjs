@@ -127,7 +127,8 @@ export const listSamples = Object.freeze(Object.fromEntries(
       empty: [item('preview-list', '')],
       wrapped: [item('preview-list', 'Pick the apples, sort the pears and leave the ripe plums in a basket beside the orchard gate.'), next],
       nested: [first, item('preview-list-child', 'Keep the ripe apples in a separate basket.', { indent: 1, parentId: 'preview-list' }), next],
-      long: Array.from({ length: 12 }, (_, index) => item(index ? `preview-list-${index}` : 'preview-list', `Prepare basket ${index + 1}.`)),
+      long: Array.from({ length: 22 }, (_, index) => item(index ? `preview-list-${index}` : 'preview-list', `Prepare basket ${index + 1}.`)),
+      thousands: Array.from({ length: 1001 }, (_, index) => item(index ? `preview-list-${index}` : 'preview-list', `Orchard task ${index + 1}.`)),
     };
     const samples = Object.fromEntries(Object.entries(variants).map(([variant, blocks]) => [variant, {
       ...sample(blocks, 'preview-list'),

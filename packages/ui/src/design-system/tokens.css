@@ -136,12 +136,12 @@
   --editor-indent: 28px;
 
   /* Shared editor block frame. Padding follows the minimum row and slot band. */
-  --editor-block-min-height: var(--height-lg);
-  --editor-block-slot-size: var(--space-24);
+  --editor-block-min-height: var(--height-md);
+  --editor-block-slot-size: var(--space-20);
   --editor-block-padding: calc(
     (var(--editor-block-min-height) - var(--editor-block-slot-size)) / 2
   );
-  --editor-block-text-inset: var(--space-4);
+  --editor-block-leading-gap: var(--space-8);
   --editor-block-trailing-gap: calc(var(--space-64) + var(--space-8));
   --editor-block-radius: var(--radius-xs);
 
@@ -243,7 +243,7 @@
   --lh-page-heading-4: 24px;
   --lh-page-heading-5: 24px;
   --lh-page-heading-6: 24px;
-  --lh-page-body: 24px;
+  --lh-page-body: 20px;
 
   --lh-ui-title: 28px;
   --lh-ui-body: 20px;

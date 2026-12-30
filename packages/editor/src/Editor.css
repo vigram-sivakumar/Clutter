@@ -44,11 +44,11 @@
 }
 .ProseMirror .editor-block[data-placeholder]::before {
   inset-block-start: var(--editor-block-padding);
-  inset-inline-start: calc(var(--editor-block-padding) + var(--editor-block-text-inset));
+  inset-inline-start: var(--editor-block-padding);
   line-height: var(--editor-block-line-height, var(--lh-page-body));
 }
 .ProseMirror .quote-block[data-placeholder]::before {
-  inset-inline-start: calc(var(--editor-block-padding) + var(--editor-block-slot-size) + var(--editor-block-text-inset));
+  inset-inline-start: calc(var(--editor-block-padding) + var(--editor-block-slot-size) + var(--editor-block-leading-gap));
 }
 /* A Daily Note's normal heading belongs to the page UI. Its required empty
    document title has no visual or keyboard editing surface. */
@@ -146,8 +146,12 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  padding-inline: var(--editor-block-text-inset);
   gap: var(--space-4);
+}
+.ProseMirror .editor-block__content,
+.ProseMirror .editor-block__marker,
+.ProseMirror .editor-block__quote-marker {
+  box-sizing: border-box;
 }
 .ProseMirror .editor-block__details {
   display: flex;
@@ -189,10 +193,23 @@
   background: currentColor;
 }
 .ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker {
-  /* Keep one-digit markers near the slot centre; extra digits grow left. */
-  box-sizing: border-box;
-  justify-content: flex-end;
-  padding-inline-end: var(--space-6);
+  /* Siblings reserve one reference width; labels centre without moving text.
+     The full unpadded slot fits labels and never enters the paragraph gutter. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: max-content;
+  justify-content: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker::before,
+.ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker::after {
+  grid-area: 1 / 1;
+  justify-self: center;
+}
+.ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker::after {
+  content: var(--list-marker-reference, var(--list-marker));
+  visibility: hidden;
 }
 /* One inline quote, using the shared leading/content row. Only its rail
    stretches; text, padding, spacing and selection retain the common contract. */
@@ -207,7 +224,6 @@
   content: '';
   align-self: stretch;
   width: var(--space-3);
-  margin-inline-start: var(--editor-block-text-inset);
   border-radius: var(--radius-xs);
   background: var(--foreground-tertiary);
 }
@@ -234,7 +250,7 @@
   background-color: var(--surface-selected-accent);
 }
 
-/* Native atomic hr: the shared 30px frame is the hit/selection target. Its
+/* Native atomic hr: the shared 28px frame is the hit/selection target. Its
    decorative 1px line uses the same horizontal inset as Paragraph text. */
 .ProseMirror .divider-block {
   position: relative;
@@ -244,7 +260,7 @@
 .ProseMirror .divider-block::before {
   content: '';
   position: absolute;
-  inset-inline: calc(var(--editor-block-padding) + var(--editor-block-text-inset));
+  inset-inline: var(--editor-block-padding);
   inset-block-start: 50%;
   height: var(--space-1);
   background: var(--editor-divider-color);
@@ -350,10 +366,10 @@
 }
 .editor-block__leading {
   width: var(--editor-block-slot-size);
+  margin-inline-end: var(--editor-block-leading-gap);
 }
 .editor-block__trailing {
-  /* Total text-column clearance includes the content's existing inline inset. */
-  margin-inline-start: calc(var(--editor-block-trailing-gap) - var(--editor-block-text-inset));
+  margin-inline-start: var(--editor-block-trailing-gap);
 }
 .editor-content .task-block .inline-task-editor {
   min-height: 0;

@@ -1,5 +1,4 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
-import { Decoration, DecorationSet } from 'prosemirror-view';
 import { splitBlockAs } from 'prosemirror-commands';
 
 import { blockRows, parentAtIndent } from './block-structure.mjs';
@@ -61,32 +60,6 @@ export function listEnter(state, nextId) {
     .setSelection(TextSelection.create(tr.doc, start + first.nodeSize + 1))
     .scrollIntoView();
 }
-function numbering(doc) {
-  const counters = new Map(),
-    decorations = [];
-  for (const { node, pos } of blockRows(doc)) {
-    const { indent, parentId, listStyle } = node.attrs,
-      key = JSON.stringify([indent, parentId]);
-    if (node.type.name !== 'list_item') {
-      for (const [id, group] of counters)
-        if (group.indent >= indent) counters.delete(id);
-      continue;
-    }
-    const value =
-      listStyle === 'ordered' ? (counters.get(key)?.count ?? 0) + 1 : 0;
-    counters.set(key, { indent, count: value });
-    const marker = listStyle === 'ordered' ? value + '.' : '•';
-    decorations.push(
-      Decoration.node(pos, pos + node.nodeSize, {
-        'data-marker': marker,
-        // The same projection paints the noneditable leading slot. Never
-        // store numbering in the document or calculate another CSS counter.
-        style: '--list-marker: ' + JSON.stringify(marker),
-      })
-    );
-  }
-  return DecorationSet.create(doc, decorations);
-}
 // Keep PM's splitting/mapping behaviour. Quote only configures the destination
 // type; lists retain their existing continuation/graph semantics below.
 const splitToParagraph = splitBlockAs((node) => ({
@@ -97,7 +70,6 @@ const splitToParagraph = splitBlockAs((node) => ({
 export function textBlockInteractions({ nextId, canEdit, stopCapturing }) {
   return new Plugin({
     props: {
-      decorations: (state) => numbering(state.doc),
       handleKeyDown(view, event) {
         if (
           canEdit?.() === false ||

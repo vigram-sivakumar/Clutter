@@ -47,7 +47,8 @@
   );
 }
 
-/* The 16px glyph is centred in a transparent 20px button. A zero
+/* Default: a 16px glyph centred in a transparent 20px button; large fills
+ * that target with a 20px glyph for editor blocks. A zero
  * offset leaves a 2px visual gap to the glyph. The 8px button radius
  * follows the 6px glyph radius plus that gap. Match both shared focus paths. */
 .checkbox:focus-visible,

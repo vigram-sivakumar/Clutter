@@ -9,7 +9,7 @@ export default {
   args: { listStyle: 'unordered', variant: 'filled', readOnly: false, selected: false, width: 640 },
   argTypes: {
     listStyle: { control: 'select', options: ['unordered', 'ordered'] },
-    variant: { control: 'select', options: ['filled', 'empty', 'wrapped', 'nested', 'long'] },
+    variant: { control: 'select', options: ['filled', 'empty', 'wrapped', 'nested', 'long', 'thousands'] },
     readOnly: { control: 'boolean' },
     selected: { control: 'boolean' },
     width: { control: { type: 'range', min: 280, max: 900, step: 20 } },
@@ -23,18 +23,22 @@ export default {
     expect(block.querySelector(':scope > .editor-block__content > .editor-block__text')).not.toBeNull();
     expect(leading).toHaveAttribute('contenteditable', 'false');
     expect(leading).toHaveAttribute('aria-hidden', 'true');
-    expect(getComputedStyle(leading).width).toBe('24px');
-    expect(getComputedStyle(leading).justifyContent).toBe(args.listStyle === 'ordered' ? 'flex-end' : 'center');
-    expect(getComputedStyle(block).minHeight).toBe('30px');
+    expect(parseFloat(getComputedStyle(leading).width)).toBeGreaterThanOrEqual(20);
+    expect(getComputedStyle(block).minHeight).toBe('28px');
     const rows = [...canvasElement.querySelectorAll('.list-block')];
     expect(rows.map(row => row.dataset.marker)).toEqual(rows.map((_, index) =>
       args.listStyle === 'unordered' ? '•' : (args.variant === 'nested' ? [1, 1, 2][index] : index + 1) + '.'));
     for (const row of rows) {
       const marker = row.querySelector(':scope > .editor-block__marker');
       const band = row.querySelector('.editor-block__text');
-      expect(getComputedStyle(marker).width).toBe('24px');
-      expect(band.getBoundingClientRect().left - marker.getBoundingClientRect().right).toBeCloseTo(4, 1);
+      const style = getComputedStyle(marker);
+      expect(style.paddingInlineStart).toBe('0px');
+      expect(style.paddingInlineEnd).toBe('0px');
+      expect(style.boxSizing).toBe('border-box');
+      expect(band.getBoundingClientRect().left - marker.getBoundingClientRect().right).toBeCloseTo(8, 1);
       if (args.listStyle === 'unordered') {
+        expect(style.width).toBe('20px');
+        expect(style.justifyContent).toBe('center');
         const circle = getComputedStyle(marker, '::before');
         expect(circle.content).toBe('""');
         expect(circle.width).toBe('4px');
@@ -42,13 +46,26 @@ export default {
         expect(circle.borderRadius).toBe('50%');
         expect(circle.backgroundColor).toBe(getComputedStyle(marker).color);
       } else {
-        expect(getComputedStyle(marker).justifyContent).toBe('flex-end');
-        expect(getComputedStyle(marker).boxSizing).toBe('border-box');
-        expect(getComputedStyle(marker).paddingInlineEnd).toBe('6px');
-        const numberEnd = marker.getBoundingClientRect().right - parseFloat(getComputedStyle(marker).paddingInlineEnd);
-        expect(band.getBoundingClientRect().left - numberEnd).toBeCloseTo(10, 1);
+        expect(parseFloat(style.width)).toBeGreaterThanOrEqual(20);
+        expect(style.display).toBe('grid');
+        expect(style.fontVariantNumeric).toBe('tabular-nums');
+        expect(getComputedStyle(marker, '::before').justifySelf).toBe('center');
+        expect(getComputedStyle(marker, '::after').visibility).toBe('hidden');
+        const box = marker.getBoundingClientRect();
+        const labelWidth = parseFloat(getComputedStyle(marker, '::before').width);
+        const numberStart = box.left + (box.width - labelWidth) / 2;
+        expect(numberStart).toBeGreaterThanOrEqual(row.getBoundingClientRect().left + 4 - 0.5);
         expect(getComputedStyle(marker, '::before').content).toBe('"' + row.dataset.marker + '"');
       }
+    }
+    if (args.listStyle === 'ordered' && args.variant !== 'nested') {
+      const widths = rows.map(row => row.querySelector('.editor-block__leading').getBoundingClientRect().width);
+      for (const width of widths) expect(width).toBeCloseTo(widths[0], 1);
+      const textStarts = rows.map(row => row.querySelector('.editor-block__text').getBoundingClientRect().left);
+      for (const start of textStarts) expect(start).toBeCloseTo(textStarts[0], 1);
+      const reference = rows.length + '.';
+      for (const row of rows) expect(getComputedStyle(row.querySelector('.editor-block__marker'), '::after').content).toBe('"' + reference + '"');
+      if (args.variant === 'thousands') expect(widths[0]).toBeGreaterThan(20);
     }
   },
 };
@@ -56,3 +73,4 @@ export default {
 export const Bulleted = {};
 export const Numbered = { args: { listStyle: 'ordered' } };
 export const NumberedLong = { args: { listStyle: 'ordered', variant: 'long' } };
+export const NumberedThousands = { args: { listStyle: 'ordered', variant: 'thousands' } };

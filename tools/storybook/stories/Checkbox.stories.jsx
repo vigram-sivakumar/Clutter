@@ -20,6 +20,20 @@ export const States = {
   ),
 };
 
+export const Large = {
+  render: () => <Section title="20px glyph, 20px target">
+    <Case name="unchecked"><Checkbox size="large" ariaLabel="Large unchecked" /></Case>
+    <Case name="checked"><Checkbox size="large" isChecked ariaLabel="Large checked" /></Case>
+    <Case name="mixed"><Checkbox size="large" isIndeterminate ariaLabel="Large mixed" /></Case>
+  </Section>,
+  play: async ({ canvasElement }) => {
+    for (const box of within(canvasElement).getAllByRole('checkbox')) {
+      expect(box.getBoundingClientRect().width).toBeCloseTo(20, 1);
+      expect(box.querySelector('svg').getBoundingClientRect().width).toBeCloseTo(20, 1);
+    }
+  },
+};
+
 function Toggle() {
   const [checked, setChecked] = useState(false);
   return <Checkbox ariaLabel="Done" isChecked={checked} onCheckedChange={setChecked} />;

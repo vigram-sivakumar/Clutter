@@ -33,7 +33,7 @@ export const Comparison = {
       if (block.matches('hr.divider-block')) expect(block.childElementCount).toBe(0);
       else expect(block.querySelector(':scope > .editor-block__content')).not.toBeNull();
       const style = getComputedStyle(block);
-      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['3px', '3px', '3px', '3px']);
+      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
       expect(style.marginBlockStart).toBe(gaps[index] + 'px');
       expect(style.marginBlockEnd).toBe('0px');
       if (index) {
@@ -51,16 +51,16 @@ export const Comparison = {
     for (const row of lists) {
       const leading = row.querySelector(':scope > .editor-block__leading');
       expect(leading).toHaveAttribute('contenteditable', 'false');
-      expect(getComputedStyle(leading).width).toBe('24px');
-      expect(getComputedStyle(leading).justifyContent).toBe(row.dataset.listStyle === 'ordered' ? 'flex-end' : 'center');
-      expect(getComputedStyle(leading).paddingInlineEnd).toBe(row.dataset.listStyle === 'ordered' ? '6px' : '0px');
+      expect(parseFloat(getComputedStyle(leading).width)).toBeGreaterThanOrEqual(20);
+      expect(getComputedStyle(leading).paddingInlineStart).toBe('0px');
+      expect(getComputedStyle(leading).paddingInlineEnd).toBe('0px');
     }
     const inlineTitle = task.querySelector('.inline-task-editor > [data-title]');
     const quoteMarker = editor.querySelector('.quote-block > .editor-block__leading');
-    const railLeft = quoteMarker.getBoundingClientRect().left + parseFloat(getComputedStyle(quoteMarker, '::before').marginInlineStart);
+    const railLeft = quoteMarker.getBoundingClientRect().left + parseFloat(getComputedStyle(quoteMarker).paddingInlineStart);
     expect(railLeft).toBeCloseTo(paragraph.querySelector('.editor-block__text').getBoundingClientRect().left, 1);
-    expect(railLeft).toBeCloseTo(canvas.getByRole('checkbox', { name: 'Task completion' }).querySelector('svg').getBoundingClientRect().left, 1);
-    expect(getComputedStyle(inlineTitle).lineHeight).toBe('24px');
+    expect(canvas.getByRole('checkbox', { name: 'Task completion' }).querySelector('svg').getBoundingClientRect().left - railLeft).toBeCloseTo(0, 1);
+    expect(getComputedStyle(inlineTitle).lineHeight).toBe('20px');
     expect(getComputedStyle(inlineTitle).marginBlockStart).toBe('0px');
     if (args.selected) {
       expect(getComputedStyle(paragraph).backgroundColor).toBe(getComputedStyle(task).backgroundColor);

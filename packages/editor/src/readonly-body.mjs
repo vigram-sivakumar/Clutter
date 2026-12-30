@@ -4,12 +4,14 @@ import { noteSchema, parse } from './schema.mjs';
 import { tableBlockView } from './table-interactions.mjs';
 import { dateNodeView } from './date-node-view.mjs';
 import { imageBlockView } from './image-block-view.mjs';
+import { listMarkerPresentation } from './list-markers.mjs';
 
 // A read-only render of a note's body, for places that show a note without editing it (a collection card's preview).
 // It is the real editor's view of the real document: the same schema, the same table and image node views and the same
 // Editor.css, so a note looks the same as in the editor. What it leaves out is everything that edits or syncs: no Yjs,
 // no history, no selection, formatting, insertion or table plugins, and the view is not editable. Nothing is saved and
 // nothing is read from the document owner; the caller passes the page's content (`page.read` -> `content.value`).
+// A pure marker-presentation plugin derives numbering/column references for the shown blocks.
 
 /** The blocks a body holds, after the title (a document is a title and then blocks). */
 const bodyBlocks = (json) => (Array.isArray(json?.content) ? json.content.slice(1) : []);
@@ -43,7 +45,7 @@ export function truncateBody(json, maxBlocks) {
 export function createReadOnlyBody(target, json, { imageSource, watchImages, formatDateMention, watchCalendarDay, maxBlocks = READ_ONLY_BODY_MAX_BLOCKS } = {}) {
   const doc = parse(noteSchema, truncateBody(json, maxBlocks));
   const view = new EditorView(target, {
-    state: EditorState.create({ schema: noteSchema, doc }),
+    state: EditorState.create({ schema: noteSchema, doc, plugins: [listMarkerPresentation()] }),
     editable: () => false,
     nodeViews: {
       ...(formatDateMention ? { date: (node, parent) => dateNodeView(node, parent, { format: formatDateMention, watch: watchCalendarDay }) } : {}),

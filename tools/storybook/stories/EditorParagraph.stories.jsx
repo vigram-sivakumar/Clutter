@@ -42,16 +42,16 @@ export const Geometry = {
     const block = () => canvasElement.querySelector('[data-block-id="preview-paragraph"]');
     await waitFor(() => expect(block()).not.toBeNull());
     const style = getComputedStyle(block());
-    expect(block().getBoundingClientRect().height).toBeCloseTo(30, 1);
-    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['3px', '3px', '3px', '3px']);
+    expect(block().getBoundingClientRect().height).toBeCloseTo(28, 1);
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
     expect(style.borderRadius).toBe('4px');
     const content = block().querySelector(':scope > .editor-block__content');
     expect(content).not.toBeNull();
-    expect([getComputedStyle(content).paddingInlineStart, getComputedStyle(content).paddingInlineEnd]).toEqual(['4px', '4px']);
+    expect([getComputedStyle(content).paddingInlineStart, getComputedStyle(content).paddingInlineEnd]).toEqual(['0px', '0px']);
     const text = content.querySelector(':scope > .editor-block__text');
-    expect(text.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    expect(text.getBoundingClientRect().height).toBeCloseTo(20, 1);
     const textStyle = getComputedStyle(text);
-    expect(textStyle.lineHeight).toBe('24px');
+    expect(textStyle.lineHeight).toBe('20px');
     expect([textStyle.paddingBlockStart, textStyle.paddingBlockEnd]).toEqual(['0px', '0px']);
     expect(content.querySelector('.editor-block__details')).toBeNull();
   },

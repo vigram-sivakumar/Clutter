@@ -10,6 +10,8 @@ export function Checkbox({
   tabIndex,
   navigationId,
   filled = false,
+  /** Large draws a 20px glyph in the existing 20px target; small keeps the default 16px glyph. */
+  size = 'small',
   ariaLabel,
   onCheckedChange,
 }) {
@@ -37,7 +39,7 @@ export function Checkbox({
       className={className}
       onClick={() => onCheckedChange?.(isIndeterminate ? true : !isChecked)}
     >
-      <AppIcon icon={isIndeterminate ? 'checkboxIndeterminate' : isChecked ? 'checkboxChecked' : 'checkboxUnchecked'} />
+      <AppIcon icon={isIndeterminate ? 'checkboxIndeterminate' : isChecked ? 'checkboxChecked' : 'checkboxUnchecked'} size={size === 'large' ? 20 : undefined} />
     </button>
   );
 }

@@ -282,25 +282,24 @@ marquee canvas and excludes preview captions/status as editor UI. The real-point
 gutter/caption contract and all new placeholder contracts are UNRUN.
 The creation catalogue uses the same three levels. Stored higher-level headings
 remain readable without a content rewrite. Editor/List/Bulleted
-and Numbered use the same flat list schema and existing numbering plugin, with
-empty, wrapped, nested and twelve-item samples available through controls.
-Bullets are explicit centred 4px circles using space-4/currentColor; ordered
-markers align right with a 6px inline-end inset inside the same 24px border-box
-slot. NumberedLong shows the existing 1–12 fixture: extra digits grow left from
-the common inset anchor, text origin stays fixed and number-to-text layout
-clearance is 10px (6px inset + existing 4px content inset). The shared gap stays
-unchanged pending this visual trial. Circle
-geometry/colour and ordered alignment contracts are authored UNRUN; marker
-projection, numbering and editable document/keyboard/history behaviour stay intact.
+and Numbered use the flat list schema and pure list-markers presentation plugin.
+The current trial is 28px minimum, equal 4px outer padding, 20px slots, 15px/20px
+body text, 4px radius and 8px leading-content gap. No content/marker inline inset.
+Numbers and bullets centre; Quote aligns left. Ordered labels reserve a common
+intrinsic width per run/parent/indent, at least 20px, without leaking into the
+Paragraph's 4px left boundary. Full stops need not align; text origins must.
+NumberedLong exposes 1–22; NumberedThousands uses a real derived 1–1001 run.
+Native Grid overlays actual and hidden reference labels with tabular numerals.
+The pure projection also serves bounded read-only previews. Group/reset/reference,
+conversion/undo/save and geometry contracts are authored UNRUN. No checks ran.
 
 Editor/Quote/Playground uses the shared EditorStage and real retained replica.
 Empty, Wrapped, Multiline and Keyboard expose its prompt, wrapped rail, explicit
 inline break and shared editing behaviour. Variant/width/read-only/selection
 controls remain available. Paragraph/Multiline also shows a real hard_break.
-Quote has one inline content hole, 15px/24px body text and a left-aligned 3px
-rail (space-3) in its stretched 24px leading slot. The existing 4px text-inset
-role moves only the rail to 7px from the frame edge, matching Paragraph text and
-the Task checkbox glyph. Vertical clearance stays 3px and text does not move. Enter creates Paragraph; Backspace at offset
+Quote has one inline content hole, 15px/20px body text and a left-aligned 3px
+rail (space-3) in its stretched 20px slot. The outer padding supplies equal 4px
+left/top/bottom clearance without local offsets. Enter creates Paragraph; Backspace at offset
 zero converts without joining another Quote. The generalised text-block owner
 shares body Shift+Enter and list marker conversion, retaining table/title guards
 and slash priority. Quote participates in slash insertion, both accepted-content
@@ -311,7 +310,7 @@ no tests, builds, typecheck, lint, boundary, browser or native checks were run.
 Editor/Divider has Playground, Geometry and Keyboard over the existing separator
 node and EditorStage. Controls show standalone, between paragraphs, after heading
 and indented fixtures, plus read-only/selection/width. The native empty hr uses
-the shared 30px/3px/4px frame; its 1px centred line is inset 7px at each end and
+the shared 28px/4px frame; its 1px centred line is inset 4px at each end and
 uses editor-divider-color (neutral-600 dark / neutral-300 light, matching main).
 Object selection paints the frame without an extra outline. Existing object
 keyboard/history handles Enter/deletion; external handles centre on the row.
@@ -325,8 +324,8 @@ existing semantic elevation recipes remain intentional; editor padding stays
 derived from its frame and slot roles.
 
 Paragraph/Heading/Quote/List share a toDOM content spec and the real editor-block row
-class with Task: 30px minimum, 3px padding, 4px radius and 4px content inset.
-List text uses the 24px band; headings use their per-level line heights, so
+class with Task: 28px minimum, 4px outer padding/radius and no content inset.
+List text uses the 20px band; headings use their per-level line heights, so
 larger headings grow naturally. External handles read the actual first line.
 The five global gap roles alias existing space primitives; nested lists use the
 common gap until a relationship-specific rule is approved. Authored heading/list
@@ -337,13 +336,13 @@ Task uses the production task NodeView and a real nested task-title replica,
 with filled, empty, completed, task-page, wrapped, indented, selected, busy,
 loading, retry, inactive and read-only samples. CompletionProgress,
 CompletionNotStarted and CompletionFinished show sample counts through the
-existing Progress; WithoutDetails/Geometry show no metadata gap and a 30px row.
+existing Progress; WithoutDetails/Geometry show no metadata gap and a 28px row.
 OpenWithoutContent and OpenWithContent show the xs (20px/default 16px glyph) task action.
 At rest only a task with hasContent shows the actual shared NoteCard task variant
 at its default 20px height, without another filled circle;
 hover anywhere on the row replaces that with the foreground arrow. Without
 content the resting action is transparent/non-pointer-interactive, with its
-20px box and 24px-minimum slot reserved. One shared Button retains the same
+20px box and 20px-minimum slot reserved. One shared Button retains the same
 DOM/Tab stop through swaps. Keyboard focus reveals its arrow through shared
 input modality. The arrow keeps foreground-primary fill, surface-primary inverse
 glyph and opacity-high (75%); button hover/focus brings it to 100%. The additional
@@ -371,24 +370,21 @@ view removal until disposal; it does not recreate content on ordinary edits.
 New task creation, saved title settlement, recurrence, conflict and navigation
 flows must still be verified through the existing app/Core/CLI/MCP paths.
 
-Paragraph and Task's Geometry stories exercise the approved 30px minimum row,
-equal 3px outer padding, 4px horizontal content-column inset, 4px radius and
-24px text line/slot band. Global editor-block roles alias height-lg, space-24,
-space-4 and radius-xs; outer padding derives from (minimum height - slot size)/2.
-The leading slot is 24px square; trailing has the same minimum dimensions and
-grows for additional controls. Children stay centred; the row stays aligned to
-its first line. Leading spacing is unchanged. The new editor-block-trailing-gap
-role defines 72px clearance from the inner text-column edge to the trailing
-slot (space-64 + space-8). A 68px inline-start margin plus the existing 4px text
-inset supplies it in the existing flex row, without another wrapper. Checkbox targets remain
-20px; trailing actions are also 20px, centred inside a slot with both minimum
-dimensions explicitly 24px. Retry retains intrinsic label width at xs height.
-Numbered-list markers align right 6px inside the shared 24px slot; bullets stay
-centred.
+Paragraph and Task's Geometry stories exercise the approved 28px row, equal
+4px outer padding, zero content inset, 4px radius and 20px text/slot band.
+Global roles alias height-md, space-20, space-8 and radius-xs; padding derives
+from (minimum height - slot size)/2.
+Leading/trailing slots have 20px minimum dimensions; ordered columns and trailing
+controls can grow. The frame is 28px minimum with equal 4px padding. Children
+centre except Quote's left-aligned rail. Leading-content gap is 8px; trailing
+clearance is 72px directly in the existing flex row. The Task adapter uses shared
+Checkbox size=large (20px glyph in 20px target); other callers retain 16px glyphs.
+Components/Checkbox/Large exposes unchecked/checked/mixed examples. Editor Task,
+Paragraph, Quote, Divider, List and Comparison assertions describe the new trial.
 Selected blocks use that same radius-xs token, including both mixed-comparison
 blocks. Task uses the same
 shared Checkbox adapter as the app. The approved 29 December trial sets actual
-Paragraph/Task title line height to lh-page-body (24px), with zero
+Paragraph/Task title line height to lh-page-body (20px), with zero
 inner vertical padding. Geometry assertions target those actual text nodes,
 including the inline h1's font-reset cascade. Headings/lists now share the
 structure as described above; native wrapped-caret behaviour is unverified.

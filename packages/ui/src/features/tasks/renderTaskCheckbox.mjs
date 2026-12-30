@@ -11,7 +11,7 @@ export function renderTaskCheckbox({ target, onCheckedChange }) {
     update({ isChecked, disabled }) {
       if (disposed) return;
       root.render(React.createElement(Checkbox, {
-        isChecked, disabled, ariaLabel: 'Task completion', onCheckedChange,
+        isChecked, disabled, size: 'large', ariaLabel: 'Task completion', onCheckedChange,
       }));
     },
     destroy() {

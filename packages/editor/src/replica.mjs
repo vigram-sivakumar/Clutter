@@ -10,6 +10,7 @@ import { createViewSelectionGuard } from './node-selection-bridge.mjs';
 import { objectInteractions } from './object-interactions.mjs';
 import { blockIndentation } from './block-indentation.mjs';
 import { textBlockInteractions } from './text-block-interactions.mjs';
+import { listMarkerPresentation } from './list-markers.mjs';
 import {
   blockInsertion,
   isInsertionTransaction,
@@ -224,6 +225,7 @@ export function createEditorReplica(
                 },
               }),
             ] : [
+            listMarkerPresentation(),
             tableInteractions({ canEdit: options.canEdit }),
             bodyBlockInteractions({
               canEdit: options.canEdit,
