@@ -60,6 +60,7 @@ Neutrals    charcoal / gray
   --border-subtle: rgba(255, 255, 255, 0.06);
   --border-strong: rgba(255, 255, 255, 0.12);
   --border-structural: var(--neutral-700);
+  --editor-divider-color: var(--neutral-600);
   --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
   --border-inset-strong: inset 0 0 0 1px var(--border-strong);
   --border-accent: var(--accent);
@@ -152,6 +153,7 @@ Neutrals    charcoal / gray
   --border-subtle: rgba(0, 0, 0, 0.06);
   --border-strong: rgba(0, 0, 0, 0.12);
   --border-structural: var(--neutral-150);
+  --editor-divider-color: var(--neutral-300);
   --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
   --border-inset-strong: inset 0 0 0 1px var(--border-strong);
   --border-accent: var(--accent);

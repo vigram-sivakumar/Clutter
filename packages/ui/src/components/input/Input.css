@@ -141,7 +141,7 @@
   }
 
   25% {
-    transform: translateX(3px);
+    transform: translateX(var(--space-3));
   }
 
   75% {

@@ -296,6 +296,21 @@ parent/child relationships. Free indentation needs no parent. Root Shift+Tab doe
 nothing. Title, separator and object blocks do not initiate this operation; table
 cell mode retains its separate contract. List Enter/Backspace rules below remain.
 
+## Divider block presentation (30 December 2026)
+
+Keep the existing atomic separator's object UX: clicking selects the whole block
+without a caret; Enter enters/creates a normal Paragraph below; Backspace/Delete
+removes the selected object through the shared history path. No new shortcut or
+Divider-only keyboard handler. Its external drag handle centres vertically.
+
+Use the shared 30px frame, 3px padding, 4px radius, existing top-margin rules and
+surface-selected-accent for both node and block selection. A 1px solid line sits
+at the frame's vertical centre, inset 7px per end to match Paragraph text. No
+leading/trailing slot or editable text/placeholder. Body line paint preserves
+Markdown main's neutral-600 dark / neutral-300 light via editor-divider-color;
+it does not use the subtle page-header border. Dotted/wavy/label variants remain
+outside this slice. Presentation changes do not change stored separator content.
+
 ## Quote and shared body line breaks (30 December 2026)
 
 Quote is a single inline text block. Enter creates an immediate normal Paragraph
@@ -314,8 +329,10 @@ T05/K09 or the separate table contract. Table editing Shift+Enter already insert
 a break in the same cell; Enter still navigates down and never creates rows.
 
 Quote reuses the 15px/24px body band, 30px minimum, 3px padding, 4px radius and
-common production gap/selection. A muted 2px rounded rail centres horizontally
-inside the 24px leading slot and stretches with the text. Default text is regular,
+common production gap/selection. A muted 3px rounded rail (space-3) aligns to
+the inline start of the 24px leading slot and stretches with the text. Its
+left/top/bottom frame clearance is equally 3px. Text position and all other
+leading-marker alignment stay unchanged. Default text is regular,
 without an added background or forced italic. Empty Quote shows a view-only Quote
 prompt at its content edge. The whole Quote has one external handle. Shared
 formatting, nesting, clipboard and history apply; no new interaction owner.

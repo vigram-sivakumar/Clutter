@@ -51,10 +51,14 @@ export const Multiline = {
     expect(style.marginInlineEnd).toBe('0px');
     expect(getComputedStyle(band).lineHeight).toBe('24px');
     expect(getComputedStyle(leading).width).toBe('24px');
-    expect(getComputedStyle(leading).justifyContent).toBe('center');
+    expect(getComputedStyle(leading).justifyContent).toBe('flex-start');
     expect(leading).toHaveAttribute('contenteditable', 'false');
     expect(leading).toHaveAttribute('aria-hidden', 'true');
-    expect(rail.width).toBe('2px');
+    expect(rail.width).toBe('3px');
+    const frame = root().getBoundingClientRect(), marker = leading.getBoundingClientRect();
+    expect(marker.left - frame.left).toBeCloseTo(3, 1);
+    expect(marker.top - frame.top).toBeCloseTo(3, 1);
+    expect(frame.bottom - marker.bottom).toBeCloseTo(3, 1);
     expect(leading.getBoundingClientRect().height).toBeCloseTo(band.getBoundingClientRect().height, 1);
     expect(band.getBoundingClientRect().height).toBeCloseTo(48, 1);
     expect(band.querySelectorAll('br:not(.ProseMirror-trailingBreak)')).toHaveLength(1);

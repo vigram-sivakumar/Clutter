@@ -94,6 +94,29 @@ export const quoteSamples = Object.freeze({
   ]),
 });
 
+const divider = (attrs = {}) => ({
+  type: 'separator',
+  attrs: { blockId: 'preview-divider', indent: 0, parentId: null, ...attrs },
+});
+const dividerSample = (blocks) => ({ ...sample(blocks, 'preview-divider'), editorLabel: 'Divider editor' });
+export const dividerSamples = Object.freeze({
+  standalone: dividerSample([divider()]),
+  between: dividerSample([
+    paragraph('Plan the orchard.', { blockId: 'preview-before' }),
+    divider(),
+    paragraph('Keep the baskets in the cool pantry.', { blockId: 'preview-after' }),
+  ]),
+  afterHeading: dividerSample([
+    textBlock('heading', 'preview-heading', 'Plan the orchard', { level: 2 }),
+    divider(),
+    paragraph('Choose the fruit trees.', { blockId: 'preview-after' }),
+  ]),
+  indented: dividerSample([
+    paragraph('Orchard plan', { blockId: 'preview-parent' }),
+    divider({ indent: 1, parentId: 'preview-parent' }),
+  ]),
+});
+
 export const listSamples = Object.freeze(Object.fromEntries(
   ['unordered', 'ordered'].map(listStyle => {
     const item = (id, text, attrs) => textBlock('list_item', id, text, { listStyle, ...attrs });
@@ -184,6 +207,7 @@ export const blockComparisonSample = Object.freeze({
       textBlock('heading', 'preview-heading-3', 'Harvest and storage', { level: 3 }),
       comparisonTask.content.content[1],
       quote('Leave room for the trees to grow.'),
+      divider(),
       paragraph('Keep the baskets in the cool pantry.', { blockId: 'preview-outro' }),
     ],
   },

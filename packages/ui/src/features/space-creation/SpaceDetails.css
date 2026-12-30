@@ -125,7 +125,7 @@
     transform: translateX(-4px);
   }
   80% {
-    transform: translateX(3px);
+    transform: translateX(var(--space-3));
   }
 }
 @keyframes space-details-flag {

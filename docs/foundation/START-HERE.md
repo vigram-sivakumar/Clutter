@@ -269,8 +269,8 @@ before adding components or menu actions.
   documents and explicitly controlled task sample metadata. Its new
   play and real-pointer contracts are unrun under the user's no-tests/builds
   instruction; source review alone does not qualify visual/input behaviour.
-  Editor/Blocks/Comparison is one thirteen-block composition including H1–H3,
-  Paragraphs, nested bullets, a numbered pair, Quote and Task with sample progress.
+  Editor/Blocks/Comparison is one fourteen-block composition including H1–H3,
+  Paragraphs, nested bullets, a numbered pair, Quote, Divider and Task with sample progress.
   Only Paragraph/Task start selected; it is not a state matrix. The old Mixed
   page is consolidated into Comparison. No manual story gap remains.
   Editor/Heading and Editor/List now cover the next text-block slice through
@@ -290,7 +290,8 @@ before adding components or menu actions.
   authored but UNRUN; runtime/native caret and marker visuals remain pending.
 
 - Quote now uses one flat inline schema node and the shared block DOM, 15px/24px
-  text and full-height muted rail in the centred leading slot. It has view-only
+  text and full-height muted 3px rail (space-3) at the start of its 24px leading
+  slot, with equal 3px left/top/bottom clearance and unchanged text origin. It has view-only
   empty prompting, normal selection/gaps, slash conversion and accepted JSON/XML
   validation. Y history protects Quote foreign text like other text containers.
   The renamed text-block-interactions owner retains list numbering/continuation
@@ -301,6 +302,17 @@ before adding components or menu actions.
   one Quote, and Paragraph has Multiline. New contracts are UNRUN; only source/Git/
   whitespace review is permitted. User reported existing Storybook Shift+Enter
   works; that observation does not qualify the new changes.
+
+- Divider now renders the existing separator atom as a native hr in the shared
+  30px frame with equal 3px padding and 4px selection radius. A decorative 1px
+  rule centres vertically and starts/ends at the Paragraph text inset (7px).
+  editor-divider-color preserves main's neutral-600 dark / neutral-300 light
+  rule paint. Page-header divider styling stays separate. Existing object
+  selection/continuation/deletion/history is reused, and the shared handle owner
+  centres the refined atomic frame. No document schema/codec change or NodeView.
+  Editor/Divider Playground/Geometry/Keyboard and Comparison use real replicas;
+  new pointer/geometry/history/HTML/save contracts remain UNRUN. space-3 also
+  replaces nine existing UI spacing/offset/shake literals with unchanged values.
 
 - Paragraph/Task presentation now uses the approved global editor-block aliases:
   30px minimum row (height-lg), derived equal 3px outer padding, 24px content

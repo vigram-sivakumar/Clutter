@@ -128,14 +128,14 @@
    24px circular control with no padded outer surface. */
 .page-cover[data-repositioning] .page-cover__controls {
   gap: var(--space-2);
-  padding: 3px;
+  padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
 }
 
 .page-cover[data-repositioning] .page-cover__controls > .button {
-  border-radius: calc(var(--radius-md) - 3px);
+  border-radius: calc(var(--radius-md) - var(--space-3));
 }
 
 @media (prefers-reduced-motion: reduce) {

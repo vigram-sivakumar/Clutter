@@ -122,11 +122,14 @@ const nodes = {
     atom: true,
     selectable: true,
     attrs: blockAttrs,
-    toDOM: (node) => ['hr', { 'data-block-id': node.attrs.blockId }],
+    toDOM: (node) => ['hr', { ...bodyDOM(node), class: 'editor-block divider-block' }],
     parseDOM: [
       {
         tag: 'hr',
-        getAttrs: (dom) => ({ blockId: dom.getAttribute('data-block-id') }),
+        getAttrs: (dom) => ({
+          blockId: dom.getAttribute('data-block-id'),
+          indent: Number(dom.getAttribute('data-indent')) || 0,
+        }),
       },
     ],
   },

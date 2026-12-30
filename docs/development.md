@@ -258,8 +258,8 @@ read-only and narrow-width states. The Reorderable story exposes actual gutter
 hover, selection and dragging for the existing real-pointer interaction spec.
 The toolbar changes the theme; story controls change the sample, width and modes.
 
-Editor/Blocks/Comparison is one thirteen-block document with all three headings,
-Paragraphs, bulleted parent/child, a numbered pair, Quote and Task with sample progress.
+Editor/Blocks/Comparison is one fourteen-block document with all three headings,
+Paragraphs, bulleted parent/child, a numbered pair, Quote, Divider and Task with sample progress.
 Only the wrapped Paragraph and Task start selected through the existing block-
 selection API; the selected control removes that initial selection. Width and
 the shared light/dark toolbar remain. The former Mixed composition is folded
@@ -290,14 +290,31 @@ Editor/Quote/Playground uses the shared EditorStage and real retained replica.
 Empty, Wrapped, Multiline and Keyboard expose its prompt, wrapped rail, explicit
 inline break and shared editing behaviour. Variant/width/read-only/selection
 controls remain available. Paragraph/Multiline also shows a real hard_break.
-Quote has one inline content hole, 15px/24px body text and a centred 2px rail in
-its stretched 24px leading slot. Enter creates Paragraph; Backspace at offset
+Quote has one inline content hole, 15px/24px body text and a left-aligned 3px
+rail (space-3) in its stretched 24px leading slot. Left/top/bottom clearance is
+3px, while the text position and other leading-slot alignment remain unchanged. Enter creates Paragraph; Backspace at offset
 zero converts without joining another Quote. The generalised text-block owner
 shares body Shift+Enter and list marker conversion, retaining table/title guards
 and slash priority. Quote participates in slash insertion, both accepted-content
 validators and foreign-text history protection, using the existing Core path.
 New keyboard/undo/save/HTML, CLI/MCP and Storybook contracts are authored UNRUN;
 no tests, builds, typecheck, lint, boundary, browser or native checks were run.
+
+Editor/Divider has Playground, Geometry and Keyboard over the existing separator
+node and EditorStage. Controls show standalone, between paragraphs, after heading
+and indented fixtures, plus read-only/selection/width. The native empty hr uses
+the shared 30px/3px/4px frame; its 1px centred line is inset 7px at each end and
+uses editor-divider-color (neutral-600 dark / neutral-300 light, matching main).
+Object selection paints the frame without an extra outline. Existing object
+keyboard/history handles Enter/deletion; external handles centre on the row.
+Geometry, full-frame pointer, history/save/HTML and Quote clearance contracts are
+authored UNRUN; the fourteen-block Comparison uses production margins throughout.
+
+The new space-3 primitive also replaces nine matching spacing/offset declarations
+in PageCover, StackedBreadcrumb, CalendarDate, Input, EditableText and SpaceDetails.
+Their computed dimensions do not change. Literal pixel expectations/prose and
+existing semantic elevation recipes remain intentional; editor padding stays
+derived from its frame and slot roles.
 
 Paragraph/Heading/Quote/List share a toDOM content spec and the real editor-block row
 class with Task: 30px minimum, 3px padding, 4px radius and 4px content inset.

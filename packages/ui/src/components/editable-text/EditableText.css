@@ -55,7 +55,7 @@
     transform: translateX(0);
   }
   25% {
-    transform: translateX(3px);
+    transform: translateX(var(--space-3));
   }
   50% {
     transform: translateX(0);

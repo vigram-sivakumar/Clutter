@@ -89,12 +89,6 @@
   --editor-block-line-height: var(--lh-page-heading-6);
   letter-spacing: var(--ls-page-heading-6);
 }
-.ProseMirror hr {
-  border: 0;
-  border-top: 1px solid var(--border-structural);
-  margin: 1rem 0;
-}
-
 .ProseMirror [data-indent] {
   margin-inline-start: calc(var(--block-indent, 0) * var(--editor-indent));
 }
@@ -193,17 +187,18 @@
 }
 .ProseMirror .editor-block__quote-marker {
   align-self: stretch;
+  justify-content: flex-start;
 }
 .ProseMirror .editor-block__quote-marker::before {
   content: '';
   align-self: stretch;
-  width: var(--space-2);
+  width: var(--space-3);
   border-radius: var(--radius-xs);
   background: var(--foreground-tertiary);
 }
 
-/* Atomic object selection uses the editor's actual NodeSelection, not saved style. */
-.ProseMirror :is(hr, .image-block).ProseMirror-selectednode {
+/* Atomic objects retain the editor's actual NodeSelection, not saved style. */
+.ProseMirror .image-block.ProseMirror-selectednode {
   outline: 2px solid var(--border-accent);
   outline-offset: 5px;
   background-color: var(--surface-selected-accent);
@@ -219,9 +214,27 @@
   border-radius: var(--radius-xs);
   background-color: var(--surface-selected-accent) !important;
 }
-.ProseMirror > .task-block.ProseMirror-selectednode {
+.ProseMirror > :is(.task-block, .divider-block).ProseMirror-selectednode {
   outline: none;
   background-color: var(--surface-selected-accent);
+}
+
+/* Native atomic hr: the shared 30px frame is the hit/selection target. Its
+   decorative 1px line uses the same horizontal inset as Paragraph text. */
+.ProseMirror .divider-block {
+  position: relative;
+  border: 0;
+  margin-inline-end: 0;
+}
+.ProseMirror .divider-block::before {
+  content: '';
+  position: absolute;
+  inset-inline: calc(var(--editor-block-padding) + var(--editor-block-text-inset));
+  inset-block-start: 50%;
+  height: var(--space-1);
+  background: var(--editor-divider-color);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .block-handle-layer {
@@ -303,7 +316,7 @@
 
 .block-drag-ghost hr {
   border: 0;
-  border-top: 1px solid var(--border-structural);
+  border-top: var(--space-1) solid var(--editor-divider-color);
   margin: var(--space-6) 0;
 }
 

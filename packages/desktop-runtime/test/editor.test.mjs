@@ -3099,6 +3099,24 @@ function selectObject(view, id) {
     view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos))
   );
 }
+test('Divider is a native empty hr with shared frame/indent presentation and unchanged accepted JSON', async (t) => {
+  const { a, av, ...x } = await seededList(t, [{ id: 'divider', type: 'separator', indent: 2 }]);
+  const original = av.state.doc.toJSON();
+  const root = av.dom.querySelector('hr');
+  assert(root.classList.contains('editor-block'));
+  assert(root.classList.contains('divider-block'));
+  assert.equal(root.dataset.blockId, 'divider');
+  assert.equal(root.dataset.indent, '2');
+  assert.equal(root.style.getPropertyValue('--block-indent'), '2');
+  assert.equal(root.childElementCount, 0);
+  assert.equal(root.getAttribute('data-placeholder'), null);
+  const { DOMSerializer, DOMParser } = await import('prosemirror-model');
+  const holder = document.createElement('div');
+  holder.append(DOMSerializer.fromSchema(av.state.schema).serializeFragment(av.state.doc.content));
+  assert.deepEqual(DOMParser.fromSchema(av.state.schema).parse(holder).toJSON(), original);
+  ok(await a.save());
+  assert.deepEqual(ok(await x.read()).content.value, original);
+});
 test('67 object click selects without mutation; Enter continuation is normal text with separate undo', async (t) => {
   const x = await seededList(t, [
       { id: 'before', type: 'heading', text: 'Heading', level: 3 },

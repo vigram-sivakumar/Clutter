@@ -92,9 +92,14 @@ export function mountBlockHandles(view, canEdit, stopCapturing) {
       const firstLine = Number.isFinite(lineHeight) ? lineHeight : textBand;
       // The explicit first-line band survives wrapping and keeps the gutter
       // centred with text/controls, including each heading's own line height.
+      // Refined atomic frames use their full centre; other objects keep their
+      // existing band placement.
+      const objectBand = element.classList.contains('editor-block')
+        ? box.height
+        : Math.min(box.height, Number.isFinite(otherBand) ? otherBand : box.height);
       const centre = band
         ? band.top + Math.min(band.height, Number.isFinite(firstLine) ? firstLine : band.height) / 2
-        : box.top + Math.min(box.height, Number.isFinite(otherBand) ? otherBand : box.height) / 2;
+        : box.top + objectBand / 2;
       handle.style.top = centre - top + 'px';
       handle.setAttribute('data-positioned', '');
     }

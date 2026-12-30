@@ -1481,7 +1481,7 @@ Semantic text markup and rich NodeViews need not have identical internal DOM;
 do not introduce a universal React editable block or a saved wrapper node.
 ProseMirror/Yjs retains editable content, selection and context history.
 
-Paragraph/Heading/List/Task layout uses the global editor-block roles in UI tokens.css:
+Paragraph/Heading/Quote/List/Task/Divider layout uses the global editor-block roles in UI tokens.css:
 minimum height aliases height-lg (30px), slot size aliases space-24, padding is
 derived as (minimum height - slot size) / 2 (3px equally on every side),
 text inset aliases space-4 and radius aliases radius-xs (4px). This is the
@@ -1509,9 +1509,27 @@ documents/schema acceptance remain intact without automatic content conversion;
 their reserved typography roles are retained.
 Quote uses the same textBlockDOM with a semantic blockquote, inline content and
 standard text attrs. Its noneditable leading rail spans the text height, using
-space-2, foreground-tertiary and radius-xs inside the 24px slot. Common block
+space-3, foreground-tertiary and radius-xs at the inline start of the 24px slot.
+The 3px rail has equal 3px clearance from the left/top/bottom frame edges;
+other leading markers stay centred and the Quote text origin is unchanged. Common block
 margins/selection apply; only the browser's default blockquote end margin is
 cleared. No container of Paragraphs or quote NodeView is introduced.
+Divider refines the existing separator atom's native hr, not its stored type or
+behaviour. Its toDOM adds the shared editor-block/divider-block frame and normal
+indent projection; no child/content-hole wrappers or NodeView are needed. A
+pointer-transparent ::before paints the 1px line at the 30px frame's vertical
+centre, inset by frame padding + text inset (7px each end). Common top margins,
+4px radius and surface-selected-accent apply to NodeSelection and block selection.
+The external handle owner centres refined atomic frames while retaining first-
+line alignment for text and the prior fallback for unrefined objects. Existing
+objectInteractions continues to own selection, Enter continuation, deletion and
+history. The compact drag ghost shares the same line colour.
+Theme role editor-divider-color preserves main 2b79cbb's actual editor rule paint:
+neutral-600 dark / neutral-300 light. It replaces the provisional structural body
+rule, not the separate PageDivider header role; no retired md token is restored.
+The space-3 primitive is 3px. Relevant UI spacing/offset/shake values consume it;
+calibrated semantic shadow recipes and derived editor frame padding remain owned
+by their existing definitions. No other component geometry changes in that audit.
 The former list-interactions module is now text-block-interactions, installed at
 the same replica priority after table/selection/slash/indent owners. It retains
 list numbering/continuation and marker conversion, shares that conversion with

@@ -1,100 +1,104 @@
-# Work in progress — Quote block and shared Shift+Enter
+# Work in progress — Divider, Quote alignment and space-3 audit
 
 Branch-local handover under [AGENTS.md](AGENTS.md) and the
 [ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover).
 
 ## Objective/status — 30 December 2026
 
-- Authorised: implement Quote using the existing shared block structure; Enter
-  creates a Paragraph, Shift+Enter inserts an inline break, Backspace at the start
-  removes only the marker and converts to Paragraph even after another Quote.
-  Add real Storybook examples and a Quote in Comparison, update docs and push.
-- Phase: implemented, source-reviewed and published; awaiting user review. No tests, builds,
-  typecheck, lint, boundary checks, Storybook plays, browser or native checks may
-  run. Only source/Git/whitespace review; all authored contracts remain UNRUN.
+- Authorised: implement the Divider shared block/Storybook presentation and use
+  Markdown main's actual editor-divider colour instead of the proposed subtle
+  page-header border. Add space-3; Quote rail becomes 3px and left-aligned so its
+  visible left/top/bottom frame clearance is equal. Scan relevant hardcoded 3px
+  values and substitute the shared primitive. Update ledger/docs and push.
+- Phase: implementation/docs/source review complete; publication follows. No tests/builds,
+  typecheck/lint/boundary/Storybook plays/browser/native checks may run. Source,
+  Git and whitespace review only; authored contracts remain UNRUN.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks; authorised branch
   work/structured-ui-shell. Clean starting/fetched HEAD:
-  4c29387aa4d924f40e1bd1ea46a89e573ac5cd94; no concurrent changes found.
-- Previous source f03e9c108 delivered 24/20/16px headings, view-only heading
-  prompts and padded Storybook marquee canvas; 4c29387aa recorded publication.
-- Published source: a44e5c184fdbce4d272c803f98ad8275dc301701, tree
-  01f72309fccd487091b675d094b0f063afa04803. Fetch/fast-forward readback matched
-  the reviewed candidate and HEAD/origin with a clean worktree. Only this final
-  ledger publication record follows. No merge/release or native changes.
+  3057f07dcf0cfa79a0e6c78f3aed1b6b476225d6. No concurrent changes found.
+- Prior source a44e5c184 implemented flat Quote/body Shift+Enter; 3057f07dc
+  recorded publication. Those source results retain their original scope only.
+- Local work: Divider schema presentation/CSS/handle centring, space-3/theme
+  roles, Quote alignment, nine UI literal substitutions, Storybook and docs. No merge/release or native changes.
 
-## Approved structure and behaviour
+## Decisions and reference evidence
 
-- Quote is one flat inline text block, not a container of Paragraphs. Keep one
-  external handle, canonical block ID/indent/parent and the native PM content hole.
-- Same 15px/24px text, 30px minimum frame, equal 3px padding, 4px radius, 24px
-  leading slot, 4px content inset and common 4px gap. Thin muted rounded rail
-  centres in the leading slot and stretches with wrapped text/inline breaks.
-- Use normal text/background/selection tokens. Placeholder Quote is view-only.
-  No attribution field, extra quote editor, container UX or custom save path.
-- Enter exits to Paragraph; Backspace at offset zero converts without joining a
-  preceding Quote. Reuse shared marker conversion, graph repair and PM commands.
-- User restores Shift+Enter and reports it already works in Storybook. Source
-  confirms explicit list/table hard_break insertion; Paragraph/Heading rely on
-  browser defaults, while titles consume it and validation disallows title breaks.
-  Make body text behaviour explicit once in the shared text-block owner, preserving
-  single-line page/task titles and table editing/selection/navigation contracts.
-- Retain heading font sizes 24/20/16px, line heights 32/28/24px; before gaps
-  24/20/16px, heading exit 8px, first-body zero and title clearance separate.
+- Divider is the existing atomic separator schema node/command. Keep its content,
+  canonical IDs/graph, public PM NodeSelection and shared object continuation/
+  deletion/history. No new node type, NodeView or React document renderer.
+- Shared frame: 30px minimum, 3px outer padding, 4px radius, selection fill from
+  surface-selected-accent. One 1px line centres vertically, inset 7px per end
+  (frame padding + existing text inset). No reserved leading/trailing controls.
+  Existing default/heading top-margin rules apply; no manual preview gaps.
+- Markdown main fetched at 2b79cbb38526364f1ef118261841ef65cb7cb357. Its
+  markdownDivider.css supplies neutral-600 dark / neutral-300 light, consumed by
+  MarkdownEditor.css and read-only NotePageCanvas.css. PageDivider's subtle
+  colour is a separate header role. Preserve actual body-divider values through
+  editor-divider-color in current theme.css; do not revive retired md tokens or
+  import CM6 source. Page-header divider stays with its current owner.
+- Quote keeps the 24px slot/text origin; only its stretched rail moves to inline
+  start and uses space-3. With existing 3px frame, left/top/bottom clearance is
+  equal. Other leading markers stay centred; Quote typing/placeholder/history
+  and restored body Shift+Enter behaviour do not change.
+- Pixel audit: nine relevant declarations across PageCover, StackedBreadcrumb,
+  CalendarDate, Input, EditableText and SpaceDetails CSS. Substitute existing
+  spacing/offset/shake dimensions without changing computed values. Keep literal
+  computed-value test assertions and prose. Existing semantic shadow-token
+  recipes are elevation, not spacing; leave those calibrated recipes intact.
+  Derived editor-block-padding remains (minimum height - slot size)/2, not a
+  hardcoded 3px. Font sizes containing 13px are unrelated.
 
-## Owners/evidence and implementation plan
+## Owners/implementation plan
 
-- Read root instructions, architecture rules, working rules, START-HERE, Stage 3
-  UX, development catalogue and current ledger; reconciled actual Git/source.
-- Schema/textBlockDOM owns semantic native text; blockDefinitions owns insertion.
-  page-model/page-codec validate admitted JSON/Y roots. Quote enters both
-  validators, not just the permissive Storybook browser projection.
-- The former list-interactions owner is now text-block-interactions, sharing
-  body line breaks and marker conversion while preserving list continuation,
-  child detachment and numbering. Kept existing
-  table/selection/slash priority; insertion's generic Backspace guard delegates
-  marked Quote/List to shared conversion instead of crossing the title boundary.
-- PM splitBlockAs public source/API was read: use its split transaction with a
-  Paragraph destination for Quote, rather than implementing another split engine.
-  The existing replica still assigns IDs inside each original local transaction.
-- Schema/CSS shared leading/content structure, placeholder decoration owner,
-  EditorStage/live replica adapter, existing Paragraph/Heading/Comparison stories,
-  browser/backend codecs, formatting and indentation consumers were read.
-- Implemented: one native blockquote using textBlockDOM; body JSON/XML validators
-  and Y history protection admit Quote. No new persistence path or dependency.
-- Authored UNRUN contracts: Quote Enter at start/middle/end, marker removal after
-  Quote/Paragraph/object/title, child detachment, body line breaks/undo/save,
-  HTML/content-hole mapping, foreign-text undo, CLI/MCP and slash conversions.
-  Storybook adds Quote Playground/Empty/Wrapped/Multiline/Keyboard, Paragraph
-  Multiline and one Quote in the now thirteen-block Comparison. Real-pointer
-  Quote keyboard contracts for light/dark are authored and UNRUN too.
-- Architecture/development/START-HERE/Stage 3 UX now describe Quote, the renamed
-  shared keyboard owner, thirteen-block catalogue and preserved table/title
-  contracts. Superseded container-quote/Shift+Enter proposals are retired.
-- Source review covered PM splitBlockAs and retained replica/ID/history callers,
-  both codecs/validators, common DOM/CSS/slots, block definitions/slash adapter,
-  insertion/indent/marker/selection/handles, EditorStage and real preview callers,
-  new samples/stories and scoped contracts. No UI/runtime/Core ownership violation,
-  copied editable renderer, legacy import or new dependency was introduced.
-- git diff --check passed. Pre-publication fetch matched starting HEAD 4c29387aa.
-  No tests/builds/typecheck/lint/boundary checks, Storybook plays, browser or native
-  checks ran; no runtime pass or broader acceptance is claimed.
-- Publication: git diff --cached --check passed; remote tree matched git write-tree.
-  Connector comparison confirmed 21 files (22 paths including the rename), one
-  commit ahead/none behind. Non-forced expected-head update succeeded with
-  [skip ci]. Exact source SHA/tree and clean worktree were confirmed by readback.
-- Next: user visual/input review in Editor/Quote/Playground,
-  Multiline/Keyboard and Editor/Blocks/Comparison. No other block work now.
+- Read current root/working instructions, architecture, START-HERE, development,
+  Stage 3 UX and ledger against Git. Read main's real divider stylesheet,
+  declaration/import chain and relevant colour contracts as reference only.
+- Schema toDOM supplies the native hr frame; Editor.css owns its centred line,
+  margins and selection. Refine the existing handle positioning owner to centre
+  refined atomic frames; keep text first-line and unrefined-object placement.
+- Existing objectInteractions/replica/selection/drag and real EditorStage/sample
+  callers own interactions. Reuse them without a Divider keyboard handler.
+- Add Editor/Divider samples/stories and one Divider to Comparison. Update
+  geometry/selection/paint/handle and Quote rail contracts without executing.
+- Read affected shared UI sources and live callers: Input/ScheduleTimeMenu,
+  EditableText/CollectionPage, CalendarDate/CalendarWeek, PageCover/PageWithCover
+  and SpaceDetails/CreateSpaceDialog. StackedBreadcrumb has no current component
+  caller; its source and App.css registration were inspected without wiring it.
+  App.css remains the single shared stylesheet entry.
+- Implemented: native hr shared frame/line, theme paint, refined atomic handle
+  centring, Quote rail alignment/space-3 and nine equivalent UI substitutions.
+  Existing object/keyboard/history/schema/storage paths stay intact.
+- Added Editor/Divider Playground/Geometry/Keyboard with controlled fixtures and
+  one Divider in the now fourteen-block Comparison. Updated Quote clearance/width
+  contracts. Added pointer/selection/continuation/history and DOM/HTML/save
+  assertions; all authored executable contracts remain UNRUN.
+- Updated architecture/development/START-HERE/Stage 3 UX with current values,
+  colour evidence, reused owners and runtime qualification boundaries. Removed
+  superseded centred 2px Quote/thirteen-block catalogue prose.
+- Source review covered all changed code, styles, stories/contracts and docs,
+  including the main paint/token/import chain, native PM hr and object selection
+  APIs, handle geometry and live composition. No legacy imports/dependencies or
+  parallel editing/selection/history/persistence paths were introduced.
+- git diff --check passed. A fresh fetch still matched starting HEAD 3057f07dc.
+  Raw pixel and implicit JSX-dimension scans found no remaining relevant 3px UI
+  spacing literals; only the primitive, computed-value assertions and existing
+  elevation recipes remain. No tests/builds/typecheck/lint/boundary checks,
+  Storybook plays, browser or native checks ran. Visual/input acceptance pending.
+- Pending: publish the reviewed candidate by non-forced expected-head update
+  with [skip ci], verify exact SHA/tree/clean readback and record final handoff.
+- Next after publication: user visual review in Editor/Divider/Playground and
+  Geometry, Editor/Quote/Multiline and Editor/Blocks/Comparison. No further block
+  or variant work is authorised by this slice.
 
-## Retained scope/open issues
+## Retained boundaries/open issues
 
-- Inline task title stays editable after page conversion; body is hidden there.
-  Progress/scheduling metadata in stories remains sample presentation, not Core
-  integration. Cmd+A time-input report remains without runtime reproduction.
-- Native sidebar/traffic-light motion qualification remains pending. Do not touch
-  native code or extend previously scoped user acceptance.
-- Typed-@ picker, code/embed and refined divider/media/table catalogue remain
-  separate. Relationship-specific list gaps remain unapproved. See
-  [plan](docs/foundation/rebuild/stage3-implementation-plan.md) and
-  [checkpoint](docs/foundation/START-HERE.md) for broader work.
-- Earlier check results qualify only their original revisions/scopes. User's
-  Shift+Enter observation is not acceptance of this new Quote implementation.
+- Heading fonts 24/20/16px, line heights 32/28/24px; default gap 4px, heading entry
+  24/20/16px and exit 8px. Title clearance/first-body/nested-task exclusions stay.
+- Table line breaks/navigation and single-line page/task titles retain their
+  contracts. Inline task body remains hidden; story scheduling/progress is
+  controlled sample presentation, not Core integration.
+- Cmd+A time-input runtime report and native traffic-light motion qualification
+  remain pending. No native work or broad acceptance is implied.
+- Typed-@ picker, Code/embed and refined media/table catalogue remain separate.
+  Relationship-specific gaps remain unapproved. See [plan](docs/foundation/rebuild/stage3-implementation-plan.md)
+  and [checkpoint](docs/foundation/START-HERE.md) for broader remaining work.
