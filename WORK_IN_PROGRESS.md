@@ -11,16 +11,18 @@ Permanent decisions remain in the linked architecture/product/UX records.
   while empty, like Task title: inherited typography, muted paint, not saved
   content. Restore marquee selection from Storybook's note margins. Maintain
   the concise ledger and push completed work.
-- Phase: implementation/source review complete; publication in progress. No tests, builds, typecheck, lint, boundary checks,
+- Phase: source work complete and published; awaiting user visual review. No tests, builds, typecheck, lint, boundary checks,
   Storybook plays, browser or native checks may run under standing instruction.
   Source/Git/whitespace review and publication are authorised. No merge/release.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks.
-  Branch: work/structured-ui-shell. Starting/latest fetched baseline:
+  Branch: work/structured-ui-shell. Starting baseline:
   57ba5f4ce938d9a74296eb85acd2e3ebd462e3c6. Worktree was clean; no concurrent
   commits found. Previous source a25df5fe delivered three creation choices,
   production top-margin spacing and the consolidated Comparison catalogue.
-- Current uncommitted work: approved typography, shared placeholder projection,
-  Storybook canvas boundary, scoped unrun contracts and coordinated docs.
+- Published source: f03e9c108a241ecc1613c8deed44aa147631f86e, tree
+  e87abbf1c1c7d491ec254f2773bd7f2c26cbd9ef. Fetched readback matched
+  HEAD/origin and the reviewed candidate; worktree was clean. This final ledger
+  publication record is the only subsequent change.
 
 ## Approved decisions and boundaries
 
@@ -120,11 +122,13 @@ Permanent decisions remain in the linked architecture/product/UX records.
   Plugin/Decoration APIs already used by the installed owners are retained.
 - Architecture/development/START-HERE/Stage 3 UX describe the current scale,
   prompts and canvas boundary. Older scale/status prose is retired here.
-- Source review and git diff --check passed on this candidate; fetched origin
-  still matches starting HEAD 57ba5f4c. No tests/builds/typecheck/lint/boundary,
+- Source review and git diff --check passed on the source candidate; the
+  pre-publication fetch matched starting HEAD 57ba5f4c. No tests/builds/typecheck/lint/boundary,
   Storybook plays, browser or native checks run. Interactive caret/typing/undo,
   gutter/marquee and native paint acceptance remain pending.
-- Publication: reviewed candidate prepared for a non-forced update of the
-  authorised branch with [skip ci]. No merge/release approval implied.
+- Publication: git diff --cached --check passed. Connector comparison confirmed
+  exactly the 16 reviewed paths, one commit ahead/none behind; non-forced expected-
+  head ref update succeeded with [skip ci]. Fetch/fast-forward readback confirmed
+  the exact source SHA/tree and clean worktree. No merge/release approval implied.
 - Next: inspect Editor/Heading/Empty and Editor/Blocks/Comparison in Storybook.
   Other block types, relationship-specific gaps and Core wiring remain separate.
