@@ -1,47 +1,45 @@
-# Work in progress — Hand-drawn editor divider
+# Work in progress — Pen-drawn divider correction
 
-## Objective/status — 30 December 2026
+## Scope/status — 30 December 2026
 
-- User accepted the current block geometry; retire the later alignment proposals.
-  Keep existing 28px minimum, 24px slots/line height, 2px vertical/6px horizontal
-  padding and current Checkbox/list/Quote presentation. No further corrections.
-- Authorised new scope: replace the body Divider's straight line with an original
-  subtle hand-drawn stroke, show in Storybook and push. User then requested
-  thicker paint; use roughly 2px ink with natural variation/taper. No tests/builds/runtime
-  checks: source, Git and whitespace review only. All executable contracts UNRUN.
-- Branch work/structured-ui-shell; checkout /workspace/scratch/848cb15164d7/Clutter-tasks.
-  Clean starting/fetched HEAD e4d7fd46cf8f8be1be5ee912a4acd18610c1cc1c.
-  No concurrent changes. Phase: implemented, source-reviewed and pushed; visual acceptance pending.
+- User rejected the tapered brush-like divider and clarified: normal pen line,
+  rounded ends, thicker than 1px, original pattern rather than reproducing the
+  supplied Superlist artwork. Replace only the paint and push for Storybook review.
+- Implement one original open SVG path: constant 2px stroke, round caps/joins,
+  small initial gesture and gentle drift; fill=none, non-scaling-stroke. Retire
+  the closed filled silhouette and scale transform from the brush draft.
+- Branch work/structured-ui-shell; /workspace/scratch/848cb15164d7/Clutter-tasks.
+  Clean starting/fetched HEAD 9f5c43ae8339ecf9bbe15a832d1b1980bdefc374.
+  No concurrent changes found. Phase: implemented and source-reviewed; publication pending.
+- User retained current block geometry; no changes to the 28px frame, 24px slots/
+  line band, 2px vertical/6px horizontal padding, marker/Checkbox/Quote geometry.
+  No tests/builds/lint/typecheck/boundary/Storybook plays/browser/native checks.
+  Source/Git/whitespace checks only; all executable contracts stay UNRUN.
 
 ## Owners and impact
 
-| Boundary | Owner/change | Verification scope |
-| --- | --- | --- |
-| Paint | Existing Editor.css hr pseudo-element; original SVG mask in tokens.css | Source only; native CSS masking follows existing PageDivider pattern |
-| Semantics | Existing separator schema/native empty hr and objectInteractions | No schema, saved attrs, NodeView, dependency, Core/CLI/MCP/storage or history change |
-| Consumers | Body editor, bounded read-only preview, compact drag ghost | Same theme role/mask paint; user visual review pending |
-| Catalogue | Existing Editor/Divider + Blocks/Comparison; add HandDrawn/Narrow | Existing geometry/mask/pointer contracts updated, all UNRUN |
-
-- Shape: one deterministic, nonrepeating, gently uneven tapered stroke, roughly 2px thick, in an
-  8px paint band, stretched horizontally. Colour remains editor-divider-color;
-  28px hit frame, 6px ends, shared gaps, selection and keyboard/drag owners stay.
-- Read root/foundation rules and relevant architecture/development/START-HERE/
-  Stage 3 UX; Divider schema, CSS, object owner and catalogue callers; PageDivider
-  CSS/component and its existing mask tokens. Reuse standard CSS/public PM APIs.
-  Header PageDivider variants are not changed. No runtime/browser checks allowed.
+- Read current mask tokens, PageDivider CSS, Editor.css body/drag consumers,
+  native separator schema, retained object owner/catalogue callers and the
+  architecture/foundation rules. Existing standard/WebKit mask pattern stays.
+- One token asset supplies body, read-only previews and drag ghost. No new
+  dependency, DOM wrapper, NodeView, schema attr, Core/CLI/MCP/storage/history
+  change. Existing selection, hit frame, margins, theme colour and keyboard stay.
+- Existing 8px paint band remains. PenDrawn replaces the superseded HandDrawn
+  story name; Narrow and Blocks/Comparison show the same production paint.
+  Durable docs retire brush/taper claims. Header PageDivider variants untouched.
+- Stroke thickness/caps are specified in the SVG; appearance is not runtime-
+  qualified. No exact copying or tracing of the supplied reference.
 
 ## Evidence/next
 
-- Implemented CSS mask paint and shared drag-ghost presentation; updated durable
-  docs and existing contracts. Reviewed source/cascade, public PM owners and
-  package boundaries. git diff --check passed. No executable checks ran.
-- Published source a5ad27f801b6416d5a0511f1f464df33a3074344,
-  tree 8cd5954dee39717b87b738045cf7fce1da0d416b. Connector tree matched staged
-  tree; compare confirmed nine reviewed files, one ahead/zero behind. Nonforced
-  expected-head update succeeded. Fetch/fast-forward readback confirmed exact
-  source SHA/tree and clean worktree. No tests/builds/runtime checks ran.
-- Next: user reviews Editor/Divider/HandDrawn, Narrow and Blocks/Comparison in
-  Storybook. Shape/thickness are source-reviewed, not visually qualified in the
-  running app. This follow-up only records publication evidence, using [skip ci].
-- Code and labelled Divider remain deferred; other retained catalogue/native/
-  time-input/typed-@ work stays separate under the existing implementation plan.
+- Source review confirms one open stroke asset, existing production consumers,
+  unchanged geometry/semantics and no new dependencies or parallel owner.
+  `git diff --check` passed on this seven-file worktree; fetched branch still
+  matches baseline 9f5c43ae8339ecf9bbe15a832d1b1980bdefc374.
+- Next: expected-head nonforced [skip ci] publication, exact SHA/tree/clean
+  readback, then user visual review in Editor/Divider/PenDrawn and Narrow or
+  Blocks/Comparison. Tests/builds/visual checks remain UNRUN; acceptance pending.
+- Prior source a5ad27f801b6416d5a0511f1f464df33a3074344 and handoff 9f5c43ae8
+  describe the rejected brush draft, not acceptance of the new pen drawing.
+- Code/labelled Divider and other catalogue/native/time-input work remain
+  separate under the existing implementation plan.

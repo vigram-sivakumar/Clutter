@@ -300,9 +300,11 @@ removes the selected object through the shared history path. No new shortcut or
 Divider-only keyboard handler. Its external drag handle centres vertically.
 
 Use the shared 28px frame, 2px vertical/6px horizontal padding, 4px radius, existing top-margin rules and
-surface-selected-accent for both node and block selection. A subtly hand-drawn
-tapered stroke sits in an 8px paint band at the frame's centre, inset 6px per end.
-Visible ink is roughly 2px thick, with natural variation. One deterministic SVG
+surface-selected-accent for both node and block selection. An original open-path
+pen stroke sits in an 8px paint band at the frame's centre, inset 6px per end.
+Visible ink is consistently 2px thick, with rounded ends/joins, a small initial
+gesture and gentle drift. No pressure taper or filled brush silhouette. SVG
+non-scaling-stroke preserves thickness and round caps at different widths. One deterministic SVG
 mask scales across the width without tiling; the drag ghost shares that shape.
 Existing frame/spacing, native hr semantics and object interactions remain. No
 leading/trailing slot or editable text/placeholder. Body line paint preserves

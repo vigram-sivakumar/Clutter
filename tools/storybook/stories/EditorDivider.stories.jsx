@@ -20,7 +20,7 @@ export default {
 };
 
 export const Playground = {};
-export const HandDrawn = { args: { variant: 'between', width: 760 } };
+export const PenDrawn = { args: { variant: 'between', width: 760 } };
 export const Narrow = { args: { variant: 'between', width: 320 } };
 export const Geometry = {
   play: async ({ canvasElement, args }) => {
