@@ -10,7 +10,7 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   page-header border. Add space-3; Quote rail becomes 3px and left-aligned so its
   visible left/top/bottom frame clearance is equal. Scan relevant hardcoded 3px
   values and substitute the shared primitive. Update ledger/docs and push.
-- Phase: implementation/docs/source review complete; publication follows. No tests/builds,
+- Phase: implementation/source review complete and published; awaiting user review. No tests/builds,
   typecheck/lint/boundary/Storybook plays/browser/native checks may run. Source,
   Git and whitespace review only; authored contracts remain UNRUN.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks; authorised branch
@@ -18,8 +18,10 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   3057f07dcf0cfa79a0e6c78f3aed1b6b476225d6. No concurrent changes found.
 - Prior source a44e5c184 implemented flat Quote/body Shift+Enter; 3057f07dc
   recorded publication. Those source results retain their original scope only.
-- Local work: Divider schema presentation/CSS/handle centring, space-3/theme
-  roles, Quote alignment, nine UI literal substitutions, Storybook and docs. No merge/release or native changes.
+- Published source: 852262400efca2a81ab7c487014ef604fecd2ba9, tree
+  af2c71bcf26103579d52abd28adc75ed4cddbc78. Fetched HEAD/origin/tree matched
+  the reviewed candidate and worktree was clean. Only this final ledger handoff
+  record follows. No merge/release or native changes.
 
 ## Decisions and reference evidence
 
@@ -84,9 +86,11 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   spacing literals; only the primitive, computed-value assertions and existing
   elevation recipes remain. No tests/builds/typecheck/lint/boundary checks,
   Storybook plays, browser or native checks ran. Visual/input acceptance pending.
-- Pending: publish the reviewed candidate by non-forced expected-head update
-  with [skip ci], verify exact SHA/tree/clean readback and record final handoff.
-- Next after publication: user visual review in Editor/Divider/Playground and
+- Publication: git diff --cached --check passed. Remote tree matched the local
+  staged tree; connector comparison confirmed exactly 22 reviewed files, one
+  commit ahead/none behind. Non-forced expected-head update succeeded with
+  [skip ci]; fetch/fast-forward readback confirmed exact SHA/tree and clean state.
+- Next: user visual review in Editor/Divider/Playground and
   Geometry, Editor/Quote/Multiline and Editor/Blocks/Comparison. No further block
   or variant work is authorised by this slice.
 
