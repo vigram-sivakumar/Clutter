@@ -9,7 +9,7 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   the existing 24px leading slot. Single-digit markers sit near the centre;
   added digits grow left. Keep text and bullets in place. Update Storybook/docs/
   ledger and push. The proposed shared leading-content gap increase is deferred.
-- Phase: scoped CSS/docs/source review complete; publication follows. No
+- Phase: implemented/source-reviewed/published; awaiting user visual review. No
   tests/builds/typecheck/lint/boundary checks, Storybook plays, browser or native
   checks may run. Source/Git/whitespace review only; contracts remain UNRUN.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks; authorised branch
@@ -17,8 +17,10 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   f1d5a17210f86734176c74738763d2728a6ab1db; no concurrent changes found.
 - Prior source 92d05bc85 implemented 4px bullets/right-aligned numbers;
   f1d5a1721 recorded publication. Their scope does not qualify this new trial.
-- Local work: ordered-slot inset/border-box CSS, existing List/Comparison
-  assertions and coordinated durable docs/ledger. No merge/release/native work.
+- Published source: d721e26d74a6f1a0e216fbbe9047a5301941ce16, tree
+  b8c31967bc74ad314bac9b5fdc80a2a1e6ec86dc. Fetch/fast-forward readback
+  matched reviewed HEAD/origin/tree with a clean worktree. Only this final
+  ledger publication record follows. No merge/release/native work.
 
 ## Decision/owners
 
@@ -62,6 +64,8 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   anchor moves. Fresh origin fetch matched starting HEAD f1d5a1721. No tests,
   builds, typecheck/lint/boundary checks, Storybook plays, browser or native
   checks ran; visual qualification remains pending.
-- Pending: non-forced expected-head publication with [skip ci], exact SHA/tree/
-  clean readback and ledger handoff. Next: user visual review in List/NumberedLong and
+- Publication: git diff --cached --check passed; remote tree matched the staged
+  candidate. Comparison confirmed exactly eight reviewed files, one commit ahead/
+  none behind. Non-forced expected-head update succeeded with [skip ci]; fetched
+  readback confirmed exact source SHA/tree and clean state. Next: user visual review in List/NumberedLong and
   Blocks/Comparison before deciding whether to increase the shared gap.
