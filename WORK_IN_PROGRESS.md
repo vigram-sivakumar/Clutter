@@ -12,10 +12,12 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   999+/1000+ without crossing the normal Paragraph left boundary.
 - Branch work/structured-ui-shell; checkout /workspace/scratch/848cb15164d7/Clutter-tasks.
   Starting/latest fetched HEAD 4815459f557efaca4f254512d8668539277f71b9;
-  no concurrent changes found. All current work is local/uncommitted.
+  no concurrent changes found. Implementation published as
+  cccbb82ae3def1ca5aaf77a898755d7b504a1a1d
+  (tree 19a7c3577e0c0fbe5660a9aa8e709afe0a8b9567).
 - Superseded: fixed 24px/6px-end inset, padded marker, 7px outer inset and
   28px leading-reservation drafts. Durable docs now describe the final trial.
-- Phase: implemented; completing source/whitespace review and publication.
+- Phase: implemented, source-reviewed and pushed; user visual acceptance pending.
   No tests/builds/typecheck/lint/boundary/Storybook plays/browser/native checks
   may run. Executable contracts are authored/updated but UNRUN.
 
@@ -42,11 +44,16 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
 
 ## Verification/publication
 
-- Source/Git review only; no executable checks or builds run. git diff --check passed; exact publication SHA/tree/readback pending. Authored contracts are UNRUN,
-  not evidence of runtime correctness. No merge/release/native work authorised.
-- Next: finish diff/whitespace review, publish via non-forced expected-head update
-  with [skip ci], fetch exact candidate, verify SHA/tree/clean worktree and record
-  handoff. User visual review remains pending after publication.
+- Source/Git review only; no executable checks or builds run. Working and staged
+  git diff --check passed. Connector tree matched the local staged tree; compare
+  showed exactly 24 reviewed files, one commit ahead/zero behind. Non-forced
+  expected-head update succeeded. Fetch/fast-forward readback confirmed exact
+  source SHA/tree and a clean worktree. Authored contracts remain UNRUN; runtime
+  correctness/acceptance is not claimed. No merge/release/native work authorised.
+- Next: review Editor/Blocks/Comparison, Editor/List/NumberedLong and
+  NumberedThousands in Storybook when the user chooses. No automated/native
+  checks are authorised. This handoff-only follow-up records publication evidence
+  and does not change source. All commits use [skip ci].
 
 ## Retained separate work
 
