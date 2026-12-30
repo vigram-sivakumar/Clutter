@@ -291,11 +291,14 @@ before adding components or menu actions.
   authored but UNRUN; runtime/native caret and marker visuals remain pending.
 
 - List marker presentation now uses an explicit space-4/currentColor circle for
-  unordered bullets and inline-end (LTR right) justification for ordered numbers.
+  unordered bullets and right justification for ordered numbers, inset 6px from
+  the 24px slot's end using space-6 and border-box sizing.
   The 24px slot, text origin, numbering, nesting and shared editing/history owners
   stay intact. Editor/List/NumberedLong exposes the existing 1–12 sample; existing
-  List/Comparison contracts now describe the approved paint/alignment and 4px
-  content-inset gap. All executable checks remain UNRUN under user instruction.
+  List/Comparison contracts describe the approved paint/alignment, preserved 24px
+  outer slot and 10px number-to-text clearance (6px inset + 4px content inset).
+  Shared leading-content gap expansion is deferred until this visual trial.
+  All executable checks remain UNRUN under user instruction.
 
 - Quote now uses one flat inline schema node and the shared block DOM, 15px/24px
   text and full-height muted 3px rail (space-3) inside its 24px leading slot.
@@ -330,7 +333,8 @@ before adding components or menu actions.
   content-to-trailing clearance is 72px through editor-block-trailing-gap;
   a derived 68px margin combines with the 4px text inset in the same flex row.
   Controls and 4px bullet circles stay centred inside their slots; ordered
-  numbers align right with unchanged text position. Heading/List now
+  numbers align right with a 6px interior end inset and unchanged text position.
+  Heading/List now
   share the same row/content spec and existing typography tokens, as above.
   The superseded Storybook optical
   padding override is removed. Task mounts the real shared

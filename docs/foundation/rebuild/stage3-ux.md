@@ -154,8 +154,8 @@ Storybook margins belong to the existing marquee canvas; captions and status are
 excluded as editor UI. Runtime selection/placeholder acceptance remains pending.
 Leading slots are 24px square; trailing slots have 24px minimum width/height
 and grow for multiple controls. Controls and bullets remain centred; ordered
-numbers align to the leading slot's inline end. Slots align with the first text
-line. Internal slot gaps are 4px. Empty trailing slots take no room. List paint
+numbers align right with a 6px inline-end inset inside the 24px slot. Slots
+align with the first text line. Internal slot gaps are 4px. Empty trailing slots take no room. List paint
 uses explicit centred 4px circles (space-4) for bullets and right-aligned ordered
 numbers, approved on 30 December 2026. This replaces the
 earlier centred-number decision without changing slot width or text position.
@@ -344,9 +344,12 @@ formatting, nesting, clipboard and history apply; no new interaction owner.
 
 Marker presentation (30 December 2026): unordered bullets use 4px circular paint
 from space-4, independent of the font's bullet glyph. Keep them centred in the
-24px leading slot. Ordered numbers align right (inline end), giving 1. and 10.
-the same end edge and the existing 4px gap before text. Keep foreground-secondary,
-slot/text geometry, derived numbering and all editing rules below unchanged.
+24px leading slot. Ordered numbers align right with space-6 inline-end padding
+and border-box sizing. Their common right edge sits 6px inside the slot, placing
+one digit near the centre while extra digits extend left. Number-to-text layout
+clearance is 10px (6px inset + existing 4px content inset); text and the shared gap
+do not move. This approved trial precedes deciding on a larger shared gap. Keep
+foreground-secondary, slot/text geometry, derived numbering and all editing rules below unchanged.
 
 Ordered and unordered lists support nested items. Free indentation must not be
 restricted by editor defaults requiring an existing parent. Distinguish three

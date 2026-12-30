@@ -1571,10 +1571,13 @@ centres its 16px glyph inside the 24px slot, so its visible first-line inset is
 7px, matching the Paragraph text column's edge before font side bearings.
 Do not infer identical optical bounds for every glyph. Unordered bullets are
 explicit 4px circles (space-4/currentColor), centred in the 24px leading slot.
-Ordered numbers align to the slot's inline end (right in LTR) so single-/double-
-digit markers share an end edge; the existing 4px content inset supplies the
-marker-to-text gap. This supersedes centred ordered markers. List markers
-are noneditable, aria-hidden presentation outside the inline content hole.
+Ordered numbers align right within the slot with space-6 inline-end padding
+and border-box sizing. The outer slot stays 24px; the inset anchor places a
+one-digit marker near its centre and additional digits grow left. Layout
+clearance to text is 6px plus the existing 4px content inset (10px total), with
+no movement of the text column or shared-gap change. This supersedes both
+centred numbers and anchoring numbers at the far edge of the entire slot.
+List markers are noneditable, aria-hidden presentation outside the inline content hole.
 The shared textBlockInteractions decoration projects the same derived marker to
 data-marker and a CSS custom property used by ordered paint, without a second
 counter or saved numbering. Unordered paint uses empty pseudo-content for its

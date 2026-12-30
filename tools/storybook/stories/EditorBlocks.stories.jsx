@@ -53,6 +53,7 @@ export const Comparison = {
       expect(leading).toHaveAttribute('contenteditable', 'false');
       expect(getComputedStyle(leading).width).toBe('24px');
       expect(getComputedStyle(leading).justifyContent).toBe(row.dataset.listStyle === 'ordered' ? 'flex-end' : 'center');
+      expect(getComputedStyle(leading).paddingInlineEnd).toBe(row.dataset.listStyle === 'ordered' ? '6px' : '0px');
     }
     const inlineTitle = task.querySelector('.inline-task-editor > [data-title]');
     const quoteMarker = editor.querySelector('.quote-block > .editor-block__leading');

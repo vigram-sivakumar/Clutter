@@ -189,7 +189,10 @@
   background: currentColor;
 }
 .ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker {
+  /* Keep one-digit markers near the slot centre; extra digits grow left. */
+  box-sizing: border-box;
   justify-content: flex-end;
+  padding-inline-end: var(--space-6);
 }
 /* One inline quote, using the shared leading/content row. Only its rail
    stretches; text, padding, spacing and selection retain the common contract. */

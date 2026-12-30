@@ -43,6 +43,10 @@ export default {
         expect(circle.backgroundColor).toBe(getComputedStyle(marker).color);
       } else {
         expect(getComputedStyle(marker).justifyContent).toBe('flex-end');
+        expect(getComputedStyle(marker).boxSizing).toBe('border-box');
+        expect(getComputedStyle(marker).paddingInlineEnd).toBe('6px');
+        const numberEnd = marker.getBoundingClientRect().right - parseFloat(getComputedStyle(marker).paddingInlineEnd);
+        expect(band.getBoundingClientRect().left - numberEnd).toBeCloseTo(10, 1);
         expect(getComputedStyle(marker, '::before').content).toBe('"' + row.dataset.marker + '"');
       }
     }

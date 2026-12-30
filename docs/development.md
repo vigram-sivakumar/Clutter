@@ -285,8 +285,11 @@ remain readable without a content rewrite. Editor/List/Bulleted
 and Numbered use the same flat list schema and existing numbering plugin, with
 empty, wrapped, nested and twelve-item samples available through controls.
 Bullets are explicit centred 4px circles using space-4/currentColor; ordered
-markers align right in the same 24px slot. NumberedLong shows the existing 1–12
-fixture, with stable text origin and the existing 4px content-inset gap. Circle
+markers align right with a 6px inline-end inset inside the same 24px border-box
+slot. NumberedLong shows the existing 1–12 fixture: extra digits grow left from
+the common inset anchor, text origin stays fixed and number-to-text layout
+clearance is 10px (6px inset + existing 4px content inset). The shared gap stays
+unchanged pending this visual trial. Circle
 geometry/colour and ordered alignment contracts are authored UNRUN; marker
 projection, numbering and editable document/keyboard/history behaviour stay intact.
 
@@ -380,7 +383,8 @@ slot (space-64 + space-8). A 68px inline-start margin plus the existing 4px text
 inset supplies it in the existing flex row, without another wrapper. Checkbox targets remain
 20px; trailing actions are also 20px, centred inside a slot with both minimum
 dimensions explicitly 24px. Retry retains intrinsic label width at xs height.
-Numbered-list markers align to the shared slot's inline end; bullets stay centred.
+Numbered-list markers align right 6px inside the shared 24px slot; bullets stay
+centred.
 Selected blocks use that same radius-xs token, including both mixed-comparison
 blocks. Task uses the same
 shared Checkbox adapter as the app. The approved 29 December trial sets actual
