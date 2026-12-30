@@ -2483,9 +2483,6 @@ test('64 ordered numbering is derived per sibling group; bullets and non-list bl
     ['1.', '1.', '2.', '1.', '•', '1.']
   );
   assert(!JSON.stringify(ok(await x.read()).content).includes('data-marker'));
-  const references = [...av.dom.querySelectorAll('[data-list-style]')].map(node =>
-    node.style.getPropertyValue('--list-marker-reference').trim());
-  assert.deepEqual(references, ['"2."', '"1."', '"2."', '"1."', '', '"1."']);
   const { createReadOnlyBody } = await import('../../editor/src/readonly-body.mjs');
   const target = document.createElement('div');
   document.body.append(target);
@@ -2493,32 +2490,27 @@ test('64 ordered numbering is derived per sibling group; bullets and non-list bl
   try {
     assert.deepEqual([...target.querySelectorAll('[data-list-style]')].map(node => node.dataset.marker),
       ['1.', '1.', '2.', '1.', '•', '1.']);
-    assert.deepEqual([...target.querySelectorAll('[data-list-style]')].map(node =>
-      node.style.getPropertyValue('--list-marker-reference').trim()), references);
   } finally {
     preview.destroy();
     target.remove();
   }
 });
 
-test('ordered column references include 1000+ and follow marker conversion/undo without entering saved content', async (t) => {
+test('derived ordered labels include 1000+ and follow conversion/undo without entering saved content', async (t) => {
   const { a, av, ...x } = await seededList(t, Array.from({ length: 1001 }, (_, i) => ({
     id: 'large-' + (i + 1), text: 'Apples',
   })), 'ordered');
   const original = av.state.doc.toJSON();
-  const first = () => av.dom.querySelector('[data-block-id="large-1"]');
-  const reference = () => first().style.getPropertyValue('--list-marker-reference').trim();
-  assert.equal(reference(), '"1001."');
   assert.equal(av.dom.querySelector('[data-block-id="large-1001"]').dataset.marker, '1001.');
   rowAt(av, 'large-1001');
   keydown(av, 'Backspace');
   rowAt(av, 'large-1000');
   keydown(av, 'Backspace');
-  assert.equal(reference(), '"999."');
+  assert.equal(av.dom.querySelector('[data-block-id="large-1000"]').tagName, 'P');
   assert.equal(a.history(av, 'undo'), true);
-  assert.equal(reference(), '"1000."');
+  assert.equal(av.dom.querySelector('[data-block-id="large-1000"]').dataset.marker, '1000.');
   assert.equal(a.history(av, 'undo'), true);
-  assert.equal(reference(), '"1001."');
+  assert.equal(av.dom.querySelector('[data-block-id="large-1001"]').dataset.marker, '1001.');
   assert.deepEqual(av.state.doc.toJSON(), original);
   ok(await a.save());
   const saved = ok(await x.read()).content.value;

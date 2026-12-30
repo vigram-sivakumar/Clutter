@@ -275,7 +275,7 @@ before adding components or menu actions.
   page is consolidated into Comparison. No manual story gap remains.
   Editor/Heading and Editor/List now cover the next text-block slice through
   real schema rendering: shared row/content structure, existing level typography
-  tokens and 20px minimum marker slots (centred 4px bullets and numbers).
+  tokens and 24px marker slots (centred 4px bullets and numbers).
   Heading creation/catalogue offers three
   variants at 24/32, 20/28 and 16/24px; existing H4–H6 documents remain readable.
   Empty headings show level-specific prompts through the shared view-only PM
@@ -290,21 +290,19 @@ before adding components or menu actions.
   height. New DOM mapping/HTML roundtrip/history and catalogue contracts are
   authored but UNRUN; runtime/native caret and marker visuals remain pending.
 
-- Approved 30 December geometry trial: 28px minimum block, equal 4px outer
-  padding, 20px minimum slots, 15px/20px body text, 8px leading-content gap and
-  4px radius. No content/marker inline padding. Checkbox large draws a 20px glyph
-  in its existing 20px target; only the editor task adapter selects it.
-  Paragraph text/Checkbox SVG/Quote rail share a 4px left edge. Bullets and
-  numbers centre; full stops need not align. Ordered columns grow per run/parent/
-  indent, reserving a common reference through the pure list-markers projection
-  in replicas and bounded read-only previews. No saved widths or second counter.
-  NumberedLong shows 1–22; NumberedThousands a real derived 1–1001 run. Geometry,
-  grouping/reset/preview/conversion/undo/save contracts are authored UNRUN.
-  No tests/builds/runtime checks ran; visual acceptance is pending.
+- Current approved geometry trial: 28px minimum, 2px top/bottom and 6px
+  left/right padding, 24px slots/line height, 15px text, 8px leading gap, 4px
+  radius. Default 16px Checkbox SVG centres in its 20px target and 24px slot:
+  6px top/10px left clearance. Paragraph/Quote start at 6px; optical clearance
+  is not equal. Numbers centre in fixed 24px columns; oversized paint ellipsizes
+  without moving text. Full derived labels remain in data-marker; no list cap.
+  Shared-reference/hidden sizing code is retired; replicas and bounded previews
+  retain the same pure numbering owner. NumberedLong and NumberedThousands
+  expose normal/oversized cases. Updated contracts are UNRUN; no runtime checks.
 
-- Quote now uses one flat inline schema node and the shared block DOM, 15px/20px
-  text and full-height muted 3px rail (space-3) inside its 20px leading slot.
-  Shared outer padding supplies equal 4px top/bottom/left clearance, without
+- Quote now uses one flat inline schema node and the shared block DOM, 15px/24px
+  text and full-height muted 3px rail (space-3) inside its 24px leading slot.
+  Shared outer padding supplies 2px top/bottom and 6px left clearance, without
   separate rail margins or slot padding. It has view-only
   empty prompting, normal selection/gaps, slash conversion and accepted JSON/XML
   validation. Y history protects Quote foreign text like other text containers.
@@ -318,8 +316,8 @@ before adding components or menu actions.
   works; that observation does not qualify the new changes.
 
 - Divider now renders the existing separator atom as a native hr in the shared
-  28px frame with equal 4px padding and 4px selection radius. A decorative 1px
-  rule centres vertically and starts/ends at the Paragraph text inset (4px).
+  28px frame with 2px vertical/6px horizontal padding and 4px selection radius. A decorative 1px
+  rule centres vertically and starts/ends at the Paragraph text inset (6px).
   editor-divider-color preserves main's neutral-600 dark / neutral-300 light
   rule paint. Page-header divider styling stays separate. Existing object
   selection/continuation/deletion/history is reused, and the shared handle owner
@@ -328,7 +326,7 @@ before adding components or menu actions.
   new pointer/geometry/history/HTML/save contracts remain UNRUN. space-3 also
   replaces nine existing UI spacing/offset/shake literals with unchanged values.
 
-- Paragraph/Task presentation uses the approved global 28px/20px-slot geometry
+- Paragraph/Task presentation uses the approved global 28px/24px-slot geometry
   described above, including 4px selection radius. The trailing gap stays 72px
   through a direct margin; slot controls remain centred. Headings retain their
   existing typography, so larger headings exceed the shared minimum naturally.
@@ -336,7 +334,7 @@ before adding components or menu actions.
   padding override is removed. Task mounts the real shared
   Checkbox through UI composition. Selection tint and marquee paint align with
   collections while PM retains selection/history. The user-approved 30 December
-  trial now uses fixed 20px Paragraph/Task line height with zero internal vertical
+  trial now uses fixed 24px Paragraph/Task line height with zero internal vertical
   compensation; native wrapped-caret behaviour remains unverified. Inline tasks
   mount their title slot directly and share Paragraph's
   actual text-band presentation; the body remains hidden inline. Geometry,
@@ -350,7 +348,7 @@ before adding components or menu actions.
   trailing control opens the page. Existing title-only/read-only and converted
   structural exit guards remain. The obsolete title-link renderer is retired.
   Trailing open controls use one shared xs Button (20px) centred in
-  a minimum 20px by 20px slot. At rest only hasContent shows the existing
+  a minimum 24px by 24px slot. At rest only hasContent shows the existing
   NoteCard task variant with its own miniature-page surface; task-row hover switches to the
   foreground arrow. The secondary-foreground experiment is retired. Keyboard
   focus reveals the same arrow. Empty resting controls retain geometry while

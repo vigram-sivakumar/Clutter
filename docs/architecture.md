@@ -1191,7 +1191,7 @@ choices. `collection.view.update` takes an optional `layout` (`table`, `gallery`
 omitted keeps the saved one, null returns to the default; schema 26, a `layout` column on
 `collection_views`; a folder copy carries it). The registry's `FOLDER_COLLECTION` says
 which layouts a folder offers (Table, Gallery and List, in that order) and its default (Table); `resolveLayout`
-falls back to the default for an unknown or not-offered layout. Notes and subfolder cards can be dragged onto a visible, writable subfolder card in the same folder area, including in another visible pane, or onto a Notes sidebar folder row to move them into it. A drag captures its originating collection and selection, not global resource matches: retained hidden panes and other folder areas are excluded from hit testing. Every drop revalidates that origin, current selection membership and the destination; the existing Core move commands remain authoritative. One shared drop feedback store and the existing multi-viewport autoscroller serve the drag, including compatible destination scrollports. Dragging only folders over the sidebar tree (`data-folder-drop-root`) also places them between rows with the tree's own resolver (`resolveFolderDropTarget`: a line before or after a row, at its level, and below the last row), and the folder lands there in the manual order (`folder.move` with a position, read again after each move); the Folders header is not a target (`features/collection/useCollectionMoveDrag`, the sidebar drag's pointer drag, ghost and indicator; a checked item drags the whole selection; an item already in the destination stays put). One toast reports the move and its Undo puts every item back, last move first (`showFolderMovesToast`). While anything is selected the title actions slot shows the selection group before Preferences (a select all or deselect all checkbox, the count, favorite, Move to, Trash); Move to moves the whole selection through the move dialog's batch source, with the same one-toast Undo. Dragging on empty space draws a marquee (`interaction/useMarqueeSelection`, rectangle styled by `interaction/marquee.css` with main's rule and the shared tokens `--border-accent`, `--surface-selected-accent`, `--z-overlay`) that selects the items it touches; Ctrl or Cmd adds, Escape restores, a click on empty space leaves selection mode. In selection mode a right-click on any item (an unchecked one is added first) opens one menu for the selection (`buildCollectionSelectionMenu` in `features/resource-actions/`, profile `collectionSelectionMenuProfile`), the same four actions as the selection group: the "N selected" checkbox row (select all or deselect all), Add to or Remove from favorites, Move to… and Move to Trash. Each runs the single-item handler per item; outside selection mode an item keeps its own menu. Delete or Backspace trashes the selection while selecting. Items on a folder page can be selected, as in main: one selection (`interaction/useItemSelection`, ported from main) across the subfolder cards and the notes in drawn order, never saved. The icon slot of a table row, list row or card is shared with a checkbox (`SelectableLeading`): the box shows on hover or focus inside, stays while the item is checked, and shows on every item once any is checked; the checked look is the accent tint (`--surface-selected-accent`), as the editor's block selection. While selecting, a plain click (or one on a nested control such as the cover) toggles the item instead of opening it; Ctrl or Cmd click toggles, Shift click selects a range, Ctrl or Cmd+A inside the body selects all, and Escape clears. Right-clicking a note (a table row, a list row or a card) or a subfolder card opens its actions menu at the pointer (`useContextMenu`, the "More actions" menu body opened at a point): Edit (the one identity action, never Rename or Change icon), Favorite, Duplicate, Move to, Save as template, Copy link and Trash for a note, with Empty note, New subfolder, From template first for a Notes folder (Empty template in a Templates folder). These are the same catalogue actions for a folder row or favorite. The handlers are the window's own (`itemActions` in `app.jsx`: the same dialogs and model commands as the sidebar; the folder edit patch is `folderEditUpdate`, shared with the sidebar), and a frozen window has none. A folder's active subfolders are a row of compact header-only cards (`FolderCardGrid` over the shared `Card` and `CardGrid`, one row high, title and "N Subfolders" and "N Notes" side by side with a gap, no separator) above the notes in every layout, in the folder's saved sort; a card opens the folder (`model.openFolder`) and there is no create card (a folder is made from the header). The Gallery layout (`NoteCardGrid` over the shared `Card` and `CardGrid`) stacks Name, Description and the two dates in the user's saved order (the shared `Card` takes an `order` of header parts) above the cover banner, which has one place: a card offers every property the other layouts do (Last opened is a date line like the others), only Cover is pinned, so its Properties panel lists the four header parts in a reorderable group and Cover below a divider with an eye and no grip. A property that cannot be switched off (Name, `required`) shows no eye in any layout, and the body area under the cover is the `NotePreviewBody` seam: a loading skeleton (animated while reading, still while off screen) until the note body replaces it; an empty or unavailable preview draws no skeleton. The body is the note itself drawn by the editor package's non-editable `createReadOnlyBody` (a ProseMirror view of the note schema with the table and image node views, no Yjs, history or plugins) at 480px (main's snapshot layout is 420; 480 makes the text slightly smaller), scaled to the card and faded at the bottom; the first 40 blocks are drawn. `notePreviewSource` reads the exact requested revision with `page.read atHead` only when its card is on screen or near it (IntersectionObserver), validates the returned head, then caches the bounded preview by `pageId` and `head` (the pinned LRUCache, 80 entries, 3 reads at a time, failures not cached), and a card that scrolls far away lets its view go. Main renders that area as a captured native snapshot; Structured has no capture path yet, and the seam lets one replace this later. The default is stored as
+falls back to the default for an unknown or not-offered layout. Notes and subfolder cards can be dragged onto a visible, writable subfolder card in the same folder area, including in another visible pane, or onto a Notes sidebar folder row to move them into it. A drag captures its originating collection and selection, not global resource matches: retained hidden panes and other folder areas are excluded from hit testing. Every drop revalidates that origin, current selection membership and the destination; the existing Core move commands remain authoritative. One shared drop feedback store and the existing multi-viewport autoscroller serve the drag, including compatible destination scrollports. Dragging only folders over the sidebar tree (`data-folder-drop-root`) also places them between rows with the tree's own resolver (`resolveFolderDropTarget`: a line before or after a row, at its level, and below the last row), and the folder lands there in the manual order (`folder.move` with a position, read again after each move); the Folders header is not a target (`features/collection/useCollectionMoveDrag`, the sidebar drag's pointer drag, ghost and indicator; a checked item drags the whole selection; an item already in the destination stays put). One toast reports the move and its Undo puts every item back, last move first (`showFolderMovesToast`). While anything is selected the title actions slot shows the selection group before Preferences (a select all or deselect all checkbox, the count, favorite, Move to, Trash); Move to moves the whole selection through the move dialog's batch source, with the same one-toast Undo. Dragging on empty space draws a marquee (`interaction/useMarqueeSelection`, rectangle styled by `interaction/marquee.css` with main's rule and the shared tokens `--border-accent`, `--surface-selected-accent`, `--z-overlay`) that selects the items it touches; Ctrl or Cmd adds, Escape restores, a click on empty space leaves selection mode. In selection mode a right-click on any item (an unchecked one is added first) opens one menu for the selection (`buildCollectionSelectionMenu` in `features/resource-actions/`, profile `collectionSelectionMenuProfile`), the same four actions as the selection group: the "N selected" checkbox row (select all or deselect all), Add to or Remove from favorites, Move to… and Move to Trash. Each runs the single-item handler per item; outside selection mode an item keeps its own menu. Delete or Backspace trashes the selection while selecting. Items on a folder page can be selected, as in main: one selection (`interaction/useItemSelection`, ported from main) across the subfolder cards and the notes in drawn order, never saved. The icon slot of a table row, list row or card is shared with a checkbox (`SelectableLeading`): the box shows on hover or focus inside, stays while the item is checked, and shows on every item once any is checked; the checked look is the accent tint (`--surface-selected-accent`), as the editor's block selection. While selecting, a plain click (or one on a nested control such as the cover) toggles the item instead of opening it; Ctrl or Cmd click toggles, Shift click selects a range, Ctrl or Cmd+A inside the body selects all, and Escape clears. Right-clicking a note (a table row, a list row or a card) or a subfolder card opens its actions menu at the pointer (`useContextMenu`, the "More actions" menu body opened at a point): Edit (the one identity action, never Rename or Change icon), Favorite, Duplicate, Move to, Save as template, Copy link and Trash for a note, with Empty note, New subfolder, From template first for a Notes folder (Empty template in a Templates folder). These are the same catalogue actions for a folder row or favorite. The handlers are the window's own (`itemActions` in `app.jsx`: the same dialogs and model commands as the sidebar; the folder edit patch is `folderEditUpdate`, shared with the sidebar), and a frozen window has none. A folder's active subfolders are a row of compact header-only cards (`FolderCardGrid` over the shared `Card` and `CardGrid`, one row high, title and "N Subfolders" and "N Notes" side by side with a gap, no separator) above the notes in every layout, in the folder's saved sort; a card opens the folder (`model.openFolder`) and there is no create card (a folder is made from the header). The Gallery layout (`NoteCardGrid` over the shared `Card` and `CardGrid`) stacks Name, Description and the two dates in the user's saved order (the shared `Card` takes an `order` of header parts) above the cover banner, which has one place: a card offers every property the other layouts do (Last opened is a date line like the others), only Cover is pinned, so its Properties panel lists the four header parts in a reorderable group and Cover below a divider with an eye and no grip. A property that cannot be switched off (Name, `required`) shows no eye in any layout, and the body area under the cover is the `NotePreviewBody` seam: a loading skeleton (animated while reading, still while off screen) until the note body replaces it; an empty or unavailable preview draws no skeleton. The body is the note itself drawn by the editor package's non-editable `createReadOnlyBody` (a ProseMirror view of the note schema with the table and image node views, no Yjs, history or editing plugins) at 480px (main's snapshot layout is 420; 480 makes the text slightly smaller), scaled to the card and faded at the bottom; the first 40 blocks are drawn. `notePreviewSource` reads the exact requested revision with `page.read atHead` only when its card is on screen or near it (IntersectionObserver), validates the returned head, then caches the bounded preview by `pageId` and `head` (the pinned LRUCache, 80 entries, 3 reads at a time, failures not cached), and a card that scrolls far away lets its view go. Main renders that area as a captured native snapshot; Structured has no capture path yet, and the seam lets one replace this later. The default is stored as
 no choice, so changing it reaches everyone who has not chosen. All layouts use
 the same saved property visibility and order; switching layout only changes
 presentation. The Layout menu writes through
@@ -1481,36 +1481,32 @@ Semantic text markup and rich NodeViews need not have identical internal DOM;
 do not introduce a universal React editable block or a saved wrapper node.
 ProseMirror/Yjs retains editable content, selection and context history.
 
-Paragraph/Heading/Quote/List/Task/Divider layout uses global editor-block roles
-in UI tokens.css. The approved 30 December 2026 trial uses height-md (28px)
-minimum, space-20 (20px) leading/trailing slots, derived equal 4px outer padding
-and radius-xs (4px). Body text stays 15px with lh-page-body (20px). Content and
-markers have no inline padding; leading slots have an explicit space-8 end gap.
-Paragraph text, Quote rail and the editor Checkbox SVG share the 4px frame inset.
-This supersedes the 30px/24px-slot geometry and nested inset trials.
-The shared editor-block__content column holds text followed by optional details,
-beside leading/trailing slots. Native text blocks use semantic spans through the
-shared public toDOM content-hole spec; Task wraps its retained editable title
-view in a div. Empty details take no space; nonempty details retain their own
-space-4 gap, caption typography and existing minimum/alignment. The actual text
-band has zero vertical padding and a 20px minimum/line height. Headings retain
-level-specific typography and grow beyond the shared 28px minimum.
+Paragraph/Heading/Quote/List/Task/Divider use global editor-block roles in UI
+tokens.css. The current 30 December trial uses 28px minimum, 24px slots/body
+line height, derived 2px vertical padding, separate space-6 horizontal padding,
+15px body text, 8px leading-content gap and 4px radius. Content/markers have no
+inline padding. Paragraph text and Quote rail start at 6px. A default Checkbox
+has a 16px glyph centred in its 20px target and 24px slot: SVG top clearance 6px,
+left clearance 10px. This trial intentionally does not claim equal optical
+clearance. The prior compact 20px-line/20px-slot trial is superseded.
+Shared content holds text and optional details in existing semantic spans or
+Task's retained title host. Details keep their existing caption/alignment/gap
+rules. Text has no internal vertical padding. Headings keep level-specific
+line heights and grow naturally beyond the 28px minimum.
 The creation catalogue offers H1–H3: 24/32px, 20/28px and 16/24px respectively
 (font size/line height). One existing heading node and its level supply those
 three variants; no separate editable renderer is introduced. Existing H4–H6
 documents/schema acceptance remain intact without automatic content conversion;
 their reserved typography roles are retained.
-Quote uses textBlockDOM with a semantic blockquote, inline content and standard
-attrs. Its noneditable leading rail spans the text height, using space-3,
-foreground-tertiary and radius-xs in the 20px slot. It aligns left with no local
-padding or margin: outer padding supplies equal 4px top/bottom/left clearance.
-Common gaps/selection apply; clear the browser's default blockquote end margin.
-No container of Paragraphs or Quote NodeView is introduced.
+Quote uses textBlockDOM with semantic blockquote/inline content and standard
+attrs. The 3px foreground-tertiary rail aligns left in its 24px slot, stretches
+with text and uses radius-xs. Its top/bottom clearance is 2px and left clearance
+6px, without separate local padding/offsets. Normal gaps/selection apply.
 Divider refines the existing separator atom's native hr, not its stored type or
 behaviour. Its toDOM adds the shared editor-block/divider-block frame and normal
 indent projection; no child/content-hole wrappers or NodeView are needed. A
 pointer-transparent ::before paints the 1px line at the 28px frame's vertical
-centre, inset by frame padding (4px each end). Common top margins,
+centre, inset by horizontal frame padding (6px each end). Common top margins,
 4px radius and surface-selected-accent apply to NodeSelection and block selection.
 The external handle owner centres refined atomic frames while retaining first-
 line alignment for text and the prior fallback for unrefined objects. Existing
@@ -1549,33 +1545,21 @@ Native wrapped-caret behaviour is not yet qualified for this trial.
 No node type, stored attribute,
 codec/root schema or history representation changes. A view-only decoration
 gives the actual inline Task h1 the same text-band class as Paragraph,
-alongside 20px-minimum leading/trailing slots. Children stay centred except the
-left-aligned Quote rail. First-line alignment is retained; wrapping/details grow
-downward. Leading-to-content clearance is editor-block-leading-gap (space-8).
-The trailing slot retains 72px clearance through editor-block-trailing-gap,
-now a direct margin without subtracting a content inset. Internal control gaps
-remain space-4; no new wrapper is added. Checkbox's reusable large size draws a
-20px glyph in its existing 20px target, with no internal inset. The task adapter
-selects it; other Checkbox callers keep the default 16px glyph/20px target.
-Bullets are explicit centred 4px circles (space-4/currentColor). Ordered labels
-also centre in their unpadded column; aligning full stops is deliberately not a
-requirement. The column has a 20px minimum and grows intrinsically for 999+/
-1000+ labels. Members of the same run/parent/indent share the widest digit-count
-reference and tabular numerals, keeping their text origins stable. The widest
-label remains within the Paragraph's 4px left boundary. This replaces the
-fixed-width/right-aligned/padded-marker trials.
-List markers are noneditable, aria-hidden presentation outside the inline content hole.
-The pure list-markers plugin is the single derived-numbering projection for
-normal replicas and bounded read-only body previews (only their shown blocks).
-It projects data-marker and CSS strings for the actual label and shared width
-reference. CSS Grid overlays the real ::before label and hidden ::after reference
-in one cell; max-content sizing reserves a common column without font-metric JS,
-observers, stored widths, extra wrappers or a second counter. Unordered paint
-uses empty pseudo-content for its circle. References never enter document JSON,
-clipboard text or history. Flat list graph,
-insertion and keyboard semantics remain unchanged. Gutter positioning reads the rendered band's actual line
-height, including the heading scale, while preserving the existing fallback
-for blocks without a text band.
+alongside 24px leading and 24px-minimum trailing slots. The leading-content gap
+is 8px; trailing clearance remains a direct 72px margin. Slot children centre
+except Quote. Editor tasks now use the default shared 16px Checkbox glyph; its
+reusable large size remains available elsewhere. Bullets stay 4px circles.
+Number labels centre in fixed, unpadded 24px slots. No reference string, hidden
+sizing pseudo-element, Grid sizing, font measurement or column growth remains.
+Tabular numerals and ordinary flex alignment retain stable marker/text centres.
+Oversized paint uses standard ellipsis inside the column, while data-marker
+retains the full derived label; the document still supports more than 99 items.
+This is a presentation constraint, not a semantic list limit.
+The pure list-markers plugin remains the sole derived counter projection for
+normal replicas and bounded read-only previews. Existing grouping/reset rules
+and text-block editing/history remain intact; no saved widths or extra wrappers.
+Markers are noneditable/aria-hidden outside the inline content hole. Gutter
+positioning reads the actual first-line height, with existing object fallback.
 
 Shared body spacing is owned by Editor.css and five global design-system roles:
 editor-block-gap (space-4), editor-heading-1/2/3-gap-before (space-24/20/16)

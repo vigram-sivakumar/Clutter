@@ -11,7 +11,7 @@ import { listMarkerPresentation } from './list-markers.mjs';
 // Editor.css, so a note looks the same as in the editor. What it leaves out is everything that edits or syncs: no Yjs,
 // no history, no selection, formatting, insertion or table plugins, and the view is not editable. Nothing is saved and
 // nothing is read from the document owner; the caller passes the page's content (`page.read` -> `content.value`).
-// A pure marker-presentation plugin derives numbering/column references for the shown blocks.
+// A pure marker-presentation plugin derives numbering for the shown blocks.
 
 /** The blocks a body holds, after the title (a document is a title and then blocks). */
 const bodyBlocks = (json) => (Array.isArray(json?.content) ? json.content.slice(1) : []);

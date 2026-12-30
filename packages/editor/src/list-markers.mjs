@@ -3,7 +3,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import { blockRows } from './block-structure.mjs';
 
 // One view-only numbering projection for editable and read-only bodies. The
-// shared reference reserves intrinsic column width; it is never saved content.
+// labels never become saved content or control the fixed marker-column width.
 export function listMarkerPresentation() {
   return new Plugin({
     props: { decorations: (state) => listMarkers(state.doc) },
@@ -27,18 +27,12 @@ function listMarkers(doc) {
     }
     const value = listStyle === 'ordered' ? ++group.count : 0;
     const marker = listStyle === 'ordered' ? value + '.' : '•';
-    group.reference = marker;
-    rows.push({ node, pos, marker, group });
+    rows.push({ node, pos, marker });
   }
-  return DecorationSet.create(doc, rows.map(({ node, pos, marker, group }) =>
+  return DecorationSet.create(doc, rows.map(({ node, pos, marker }) =>
     Decoration.node(pos, pos + node.nodeSize, {
       'data-marker': marker,
-      // Equal digit advances let the final (largest) label size every member
-      // of this run through native CSS, without font measurements or counters.
-      style: '--list-marker: ' + JSON.stringify(marker) +
-        (node.attrs.listStyle === 'ordered'
-          ? ';--list-marker-reference: ' + JSON.stringify(group.reference)
-          : ''),
+      style: '--list-marker: ' + JSON.stringify(marker),
     })
   ));
 }

@@ -29,23 +29,27 @@ export const Geometry = {
     const block = canvasElement.querySelector('.task-block');
     const style = getComputedStyle(block);
     expect(block.getBoundingClientRect().height).toBeCloseTo(28, 1);
-    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['2px', '6px', '2px', '6px']);
     expect(style.borderRadius).toBe('4px');
     expect(style.columnGap).toBe('0px');
     expect(checkbox).toHaveClass('checkbox');
     expect(checkbox.tagName).toBe('BUTTON');
     expect(checkbox.parentElement).toHaveClass('task-block__leading');
     expect(checkbox.getBoundingClientRect().width).toBeCloseTo(20, 1);
-    expect(checkbox.parentElement.getBoundingClientRect().width).toBeCloseTo(20, 1);
-    expect(checkbox.parentElement.getBoundingClientRect().height).toBeCloseTo(20, 1);
+    const glyph = checkbox.querySelector('svg').getBoundingClientRect();
+    expect(glyph.width).toBeCloseTo(16, 1);
+    expect(glyph.left - block.getBoundingClientRect().left).toBeCloseTo(10, 1);
+    expect(glyph.top - block.getBoundingClientRect().top).toBeCloseTo(6, 1);
+    expect(checkbox.parentElement.getBoundingClientRect().width).toBeCloseTo(24, 1);
+    expect(checkbox.parentElement.getBoundingClientRect().height).toBeCloseTo(24, 1);
     expect(getComputedStyle(checkbox.parentElement).alignItems).toBe('center');
     expect(getComputedStyle(checkbox.parentElement).justifyContent).toBe('center');
     const trailing = block.querySelector('.task-block__trailing');
     expect(getComputedStyle(trailing).columnGap).toBe('4px');
-    expect(trailing.getBoundingClientRect().height).toBeCloseTo(20, 1);
-    expect(trailing.getBoundingClientRect().width).toBeCloseTo(20, 1);
-    expect(getComputedStyle(trailing).minWidth).toBe('20px');
-    expect(getComputedStyle(trailing).minHeight).toBe('20px');
+    expect(trailing.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    expect(trailing.getBoundingClientRect().width).toBeCloseTo(24, 1);
+    expect(getComputedStyle(trailing).minWidth).toBe('24px');
+    expect(getComputedStyle(trailing).minHeight).toBe('24px');
     expect(getComputedStyle(trailing).marginInlineStart).toBe('72px');
     expect(getComputedStyle(trailing).alignItems).toBe('center');
     expect(getComputedStyle(trailing).justifyContent).toBe('center');
@@ -62,9 +66,9 @@ export const Geometry = {
     expect(getComputedStyle(titleSlot).paddingBlockEnd).toBe('0px');
     const title = titleSlot.querySelector(':scope > h1[data-title]');
     expect(title).toHaveClass('editor-block__text');
-    expect(title.getBoundingClientRect().height).toBeCloseTo(20, 1);
+    expect(title.getBoundingClientRect().height).toBeCloseTo(24, 1);
     const textStyle = getComputedStyle(title);
-    expect(textStyle.lineHeight).toBe('20px');
+    expect(textStyle.lineHeight).toBe('24px');
     expect([textStyle.paddingBlockStart, textStyle.paddingBlockEnd]).toEqual(['0px', '0px']);
     expect(getComputedStyle(titleSlot.querySelector(':scope > p')).display).toBe('none');
   },
@@ -100,7 +104,7 @@ export const Empty = {
     const title = () => canvasElement.querySelector('.inline-task-editor [data-placeholder="Task title"]');
     await waitFor(() => expect(title()).not.toBeNull());
     expect(title()).toHaveClass('editor-block__text');
-    expect(title().getBoundingClientRect().height).toBeCloseTo(20, 1);
+    expect(title().getBoundingClientRect().height).toBeCloseTo(24, 1);
   },
 };
 export const Completed = {
@@ -117,8 +121,8 @@ export const TaskPage = {
     await waitFor(() => expect(title).toHaveAttribute('contenteditable', 'true'));
     const heading = title.querySelector(':scope > h1[data-title]');
     expect(heading).toHaveClass('editor-block__text');
-    expect(heading.getBoundingClientRect().height).toBeCloseTo(20, 1);
-    expect(getComputedStyle(heading).lineHeight).toBe('20px');
+    expect(heading.getBoundingClientRect().height).toBeCloseTo(24, 1);
+    expect(getComputedStyle(heading).lineHeight).toBe('24px');
     const body = title.querySelector(':scope > p');
     expect(body).toHaveTextContent('Keep the fruit in the cool pantry.');
     expect(getComputedStyle(body).display).toBe('none');

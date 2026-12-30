@@ -124,14 +124,12 @@ the real editor in isolated fixtures. Themes, width, selection, read-only and
 type-specific states must be reviewable without changing their product owners.
 See [block presentation and catalogue](../../architecture.md#shared-editor-block-presentation-and-catalogue).
 
-Approved block geometry trial (30 December 2026): 28px minimum (height-md),
-20px slots (space-20), equal 4px outer padding derived from those values, 4px
-radius and 15px/20px body text. Content and markers have zero inline padding.
-An explicit 8px leading-content gap and direct 72px trailing margin belong to
-existing slots, without new wrappers. The editor's shared Checkbox large size
-uses a 20px glyph in its 20px target; default callers remain unchanged.
-Paragraph text, Quote rail and Checkbox SVG start 4px inside the frame. This
-supersedes 30px rows/24px slots and the nested optical-inset drafts.
+Approved geometry trial (30 December): 28px minimum, 24px slots/body line height,
+15px body text, derived 2px vertical padding and separate 6px inline padding,
+4px radius, 8px leading gap and direct 72px trailing margin. Content/markers have
+no inline padding. Task uses default 16px Checkbox SVG in a 20px button centred
+in the 24px slot: 6px top and 10px left clearance. Paragraph/Quote start at 6px;
+equal optical clearance is not claimed. The 20px compact trial is superseded.
 Headings/lists now share the content band and row structure. Heading creation
 offers H1–H3 at 24/32px, 20/28px and 16/24px; higher-level stored headings are
 preserved without rewriting documents. Native wrapped-caret behaviour remains
@@ -147,14 +145,14 @@ using the existing muted, pointer-transparent placeholder treatment. A shared PM
 decoration plugin supplies hints without storing prompt text or changing history.
 Storybook margins belong to the existing marquee canvas; captions and status are
 excluded as editor UI. Runtime selection/placeholder acceptance remains pending.
-Leading slots have a 20px minimum; ordered marker columns grow with labels.
-Trailing slots have 20px minimum width/height and grow for multiple controls.
+Leading slots are fixed 24px.
+Trailing slots have 24px minimum width/height and grow for multiple controls.
 Controls, bullets and complete ordered labels centre in their slots; Quote
 aligns left. Full-stop alignment is not required. Slots
 align with the first text line. Internal slot gaps are 4px. Empty trailing slots take no room. List paint
 uses explicit centred 4px circles (space-4) for bullets and centred ordered
 numbers, approved on 30 December 2026. This replaces the
-earlier right-aligned-number trial; shared widths keep text aligned within each run.
+earlier right-aligned-number trial; fixed widths keep text aligned within each run.
 The actual Paragraph text and inline Task title share the text-band
 presentation. The inline mount host must not add another vertical-padding layer.
 The inline Task shows its title and presentation controls/details; its body is hidden here and
@@ -301,9 +299,9 @@ without a caret; Enter enters/creates a normal Paragraph below; Backspace/Delete
 removes the selected object through the shared history path. No new shortcut or
 Divider-only keyboard handler. Its external drag handle centres vertically.
 
-Use the shared 28px frame, 4px padding, 4px radius, existing top-margin rules and
+Use the shared 28px frame, 2px vertical/6px horizontal padding, 4px radius, existing top-margin rules and
 surface-selected-accent for both node and block selection. A 1px solid line sits
-at the frame's vertical centre, inset 4px per end to match Paragraph text. No
+at the frame's vertical centre, inset 6px per end to match Paragraph text. No
 leading/trailing slot or editable text/placeholder. Body line paint preserves
 Markdown main's neutral-600 dark / neutral-300 light via editor-divider-color;
 it does not use the subtle page-header border. Dotted/wavy/label variants remain
@@ -326,25 +324,19 @@ it does not change the existing single-line page-title/inline-task-title rules
 T05/K09 or the separate table contract. Table editing Shift+Enter already inserts
 a break in the same cell; Enter still navigates down and never creates rows.
 
-Quote reuses the 15px/20px body band, 28px minimum, 4px padding/radius and
-common gap/selection. A muted 3px rail (space-3) aligns left in the 20px slot,
-4px inside the frame, and stretches with text. There is no separate rail offset
-or padding. Empty Quote uses a view-only prompt; formatting/nesting/history
-and the existing external handle owner are unchanged.
+Quote reuses the 15px/24px body band and 28px minimum. Its 3px rail aligns
+left in a 24px slot, with 2px top/bottom and 6px left clearance. No separate
+rail offsets. Selection, prompt, formatting, nesting and history stay unchanged.
 
 ## 6. Lists: indentation, Enter and Backspace
 
-Marker presentation (30 December 2026): bullets use a centred 4px circle,
-independent of font paint. Number labels also centre; full stops need not align.
-The unpadded leading column has a 20px minimum and grows for wider labels.
-Every item in the same run/parent/indent shares one reference width, keeping
-text origins aligned while protecting the normal Paragraph's 4px left boundary.
-Leading-to-content gap is explicitly 8px; outer padding alone supplies clearance.
-The pure list-markers plugin projects derived numbering and reference strings to
-normal replicas and bounded read-only previews. Native Grid overlays actual and
-hidden reference labels with tabular numerals. No saved width, start override,
-font measurement, wrapper or new interaction rule. Keep foreground-secondary
-and the existing graph, numbering and editing rules below.
+Marker presentation: fixed unpadded 24px columns, centred complete number labels
+and 4px bullets; Quote rail aligns left. Column starts at the Paragraph's 6px
+left boundary. Leading-content gap is 8px. Oversized numbers ellipsize inside
+the slot; full derived labels remain available in data-marker, with no document
+list-length cap. Same counter/group/reset semantics in the pure list-markers
+plugin serve normal replicas and bounded previews. No growing reference width,
+hidden sizing pseudo, saved widths or font measurement remains.
 
 Ordered and unordered lists support nested items. Free indentation must not be
 restricted by editor defaults requiring an existing parent. Distinguish three

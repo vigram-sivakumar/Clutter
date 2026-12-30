@@ -33,7 +33,7 @@ export const Comparison = {
       if (block.matches('hr.divider-block')) expect(block.childElementCount).toBe(0);
       else expect(block.querySelector(':scope > .editor-block__content')).not.toBeNull();
       const style = getComputedStyle(block);
-      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['4px', '4px', '4px', '4px']);
+      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['2px', '6px', '2px', '6px']);
       expect(style.marginBlockStart).toBe(gaps[index] + 'px');
       expect(style.marginBlockEnd).toBe('0px');
       if (index) {
@@ -51,7 +51,7 @@ export const Comparison = {
     for (const row of lists) {
       const leading = row.querySelector(':scope > .editor-block__leading');
       expect(leading).toHaveAttribute('contenteditable', 'false');
-      expect(parseFloat(getComputedStyle(leading).width)).toBeGreaterThanOrEqual(20);
+      expect(parseFloat(getComputedStyle(leading).width)).toBeGreaterThanOrEqual(24);
       expect(getComputedStyle(leading).paddingInlineStart).toBe('0px');
       expect(getComputedStyle(leading).paddingInlineEnd).toBe('0px');
     }
@@ -59,8 +59,8 @@ export const Comparison = {
     const quoteMarker = editor.querySelector('.quote-block > .editor-block__leading');
     const railLeft = quoteMarker.getBoundingClientRect().left + parseFloat(getComputedStyle(quoteMarker).paddingInlineStart);
     expect(railLeft).toBeCloseTo(paragraph.querySelector('.editor-block__text').getBoundingClientRect().left, 1);
-    expect(canvas.getByRole('checkbox', { name: 'Task completion' }).querySelector('svg').getBoundingClientRect().left - railLeft).toBeCloseTo(0, 1);
-    expect(getComputedStyle(inlineTitle).lineHeight).toBe('20px');
+    expect(canvas.getByRole('checkbox', { name: 'Task completion' }).querySelector('svg').getBoundingClientRect().left - railLeft).toBeCloseTo(4, 1);
+    expect(getComputedStyle(inlineTitle).lineHeight).toBe('24px');
     expect(getComputedStyle(inlineTitle).marginBlockStart).toBe('0px');
     if (args.selected) {
       expect(getComputedStyle(paragraph).backgroundColor).toBe(getComputedStyle(task).backgroundColor);

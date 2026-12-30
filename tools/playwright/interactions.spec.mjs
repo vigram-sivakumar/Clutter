@@ -156,8 +156,8 @@ for (const theme of ['light', 'dark']) {
       await expect(button).toHaveCSS('background-color', paint.rest);
       await expect(button).toHaveCSS('color', paint.restGlyph);
       const trailing = block.locator('.task-block__trailing');
-      await expect(trailing).toHaveCSS('min-width', '20px');
-      await expect(trailing).toHaveCSS('min-height', '20px');
+      await expect(trailing).toHaveCSS('min-width', '24px');
+      await expect(trailing).toHaveCSS('min-height', '24px');
       await expect(trailing).toHaveCSS('margin-inline-start', '72px');
       const before = await title.boundingBox();
       await title.hover();
@@ -215,12 +215,12 @@ for (const theme of ['light', 'dark']) {
         textCentre: text.top + text.height / 2 };
     });
     expect(geometry.height).toBeGreaterThan(28);
-    expect(geometry.leadingWidth).toBeCloseTo(20, 1);
-    expect(geometry.leadingHeight).toBeCloseTo(20, 1);
+    expect(geometry.leadingWidth).toBeCloseTo(24, 1);
+    expect(geometry.leadingHeight).toBeCloseTo(24, 1);
     expect(geometry.leadingGap).toBeCloseTo(8, 1);
     expect(geometry.trailingGap).toBeCloseTo(72, 1);
     expect(geometry.handleCentre).toBeCloseTo(geometry.centre, 1);
-    // Font range bounds may round differently from the 20px control band.
+    // Font range bounds may round differently from the 24px control band.
     expect(Math.abs(geometry.textCentre - geometry.centre)).toBeLessThanOrEqual(1.5);
     await checkbox.click();
     await expect(checkbox).toBeChecked();
@@ -294,7 +294,7 @@ for (const theme of ['light', 'dark']) {
       const style = getComputedStyle(node, '::before');
       return { height: style.height, inset: style.insetInlineStart, color: style.backgroundColor };
     });
-    expect(line).toEqual({ height: '1px', inset: '4px', color: theme === 'light' ? 'rgb(180, 180, 180)' : 'rgb(81, 81, 81)' });
+    expect(line).toEqual({ height: '1px', inset: '6px', color: theme === 'light' ? 'rgb(180, 180, 180)' : 'rgb(81, 81, 81)' });
     // Click both empty corners of the frame, away from its 1px centre line.
     await root.click({ position: { x: 1, y: 1 } });
     await expect(root).toHaveClass(/ProseMirror-selectednode/);

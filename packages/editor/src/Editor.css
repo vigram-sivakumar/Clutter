@@ -44,11 +44,11 @@
 }
 .ProseMirror .editor-block[data-placeholder]::before {
   inset-block-start: var(--editor-block-padding);
-  inset-inline-start: var(--editor-block-padding);
+  inset-inline-start: var(--editor-block-padding-inline);
   line-height: var(--editor-block-line-height, var(--lh-page-body));
 }
 .ProseMirror .quote-block[data-placeholder]::before {
-  inset-inline-start: calc(var(--editor-block-padding) + var(--editor-block-slot-size) + var(--editor-block-leading-gap));
+  inset-inline-start: calc(var(--editor-block-padding-inline) + var(--editor-block-slot-size) + var(--editor-block-leading-gap));
 }
 /* A Daily Note's normal heading belongs to the page UI. Its required empty
    document title has no visual or keyboard editing surface. */
@@ -100,7 +100,7 @@
   gap: var(--space-0);
   box-sizing: border-box;
   min-height: var(--editor-block-min-height);
-  padding: var(--editor-block-padding);
+  padding: var(--editor-block-padding) var(--editor-block-padding-inline);
   margin-block: 0;
   border-radius: var(--editor-block-radius);
 }
@@ -193,23 +193,14 @@
   background: currentColor;
 }
 .ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker {
-  /* Siblings reserve one reference width; labels centre without moving text.
-     The full unpadded slot fits labels and never enters the paragraph gutter. */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: max-content;
-  justify-content: normal;
   font-variant-numeric: tabular-nums;
+}
+.ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker::before {
+  /* Keep every row's column fixed, including labels wider than the slot. */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-}
-.ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker::before,
-.ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker::after {
-  grid-area: 1 / 1;
-  justify-self: center;
-}
-.ProseMirror .list-block[data-list-style='ordered'] > .editor-block__marker::after {
-  content: var(--list-marker-reference, var(--list-marker));
-  visibility: hidden;
 }
 /* One inline quote, using the shared leading/content row. Only its rail
    stretches; text, padding, spacing and selection retain the common contract. */
@@ -260,7 +251,7 @@
 .ProseMirror .divider-block::before {
   content: '';
   position: absolute;
-  inset-inline: var(--editor-block-padding);
+  inset-inline: var(--editor-block-padding-inline);
   inset-block-start: 50%;
   height: var(--space-1);
   background: var(--editor-divider-color);

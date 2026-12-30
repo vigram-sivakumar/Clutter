@@ -282,24 +282,22 @@ marquee canvas and excludes preview captions/status as editor UI. The real-point
 gutter/caption contract and all new placeholder contracts are UNRUN.
 The creation catalogue uses the same three levels. Stored higher-level headings
 remain readable without a content rewrite. Editor/List/Bulleted
-and Numbered use the flat list schema and pure list-markers presentation plugin.
-The current trial is 28px minimum, equal 4px outer padding, 20px slots, 15px/20px
-body text, 4px radius and 8px leading-content gap. No content/marker inline inset.
-Numbers and bullets centre; Quote aligns left. Ordered labels reserve a common
-intrinsic width per run/parent/indent, at least 20px, without leaking into the
-Paragraph's 4px left boundary. Full stops need not align; text origins must.
-NumberedLong exposes 1–22; NumberedThousands uses a real derived 1–1001 run.
-Native Grid overlays actual and hidden reference labels with tabular numerals.
-The pure projection also serves bounded read-only previews. Group/reset/reference,
-conversion/undo/save and geometry contracts are authored UNRUN. No checks ran.
+and Numbered use the real flat schema and pure list-markers projection. The trial
+uses 28px minimum, 2px vertical/6px horizontal padding, 24px slots/body line
+height, 15px text, 4px radius and 8px leading gap. Numbers centre in fixed 24px
+columns; oversized labels ellipsize without changing content origins. Full labels
+remain in data-marker. NumberedLong shows 1–22 and NumberedThousands exposes the
+oversized-label case. The shared-reference/hidden-pseudo sizing is retired.
+Normal replicas and bounded read-only previews share the sole derived counter.
+All updated contracts remain UNRUN; no tests/builds/runtime checks ran.
 
 Editor/Quote/Playground uses the shared EditorStage and real retained replica.
 Empty, Wrapped, Multiline and Keyboard expose its prompt, wrapped rail, explicit
 inline break and shared editing behaviour. Variant/width/read-only/selection
 controls remain available. Paragraph/Multiline also shows a real hard_break.
-Quote has one inline content hole, 15px/20px body text and a left-aligned 3px
-rail (space-3) in its stretched 20px slot. The outer padding supplies equal 4px
-left/top/bottom clearance without local offsets. Enter creates Paragraph; Backspace at offset
+Quote has one inline content hole, 15px/24px text and a 3px rail left-aligned
+in the 24px slot. Outer clearance is 2px vertically and 6px horizontally.
+Enter creates Paragraph; Backspace at offset
 zero converts without joining another Quote. The generalised text-block owner
 shares body Shift+Enter and list marker conversion, retaining table/title guards
 and slash priority. Quote participates in slash insertion, both accepted-content
@@ -310,7 +308,7 @@ no tests, builds, typecheck, lint, boundary, browser or native checks were run.
 Editor/Divider has Playground, Geometry and Keyboard over the existing separator
 node and EditorStage. Controls show standalone, between paragraphs, after heading
 and indented fixtures, plus read-only/selection/width. The native empty hr uses
-the shared 28px/4px frame; its 1px centred line is inset 4px at each end and
+the shared 28px frame; its 1px centred line is inset 6px at each end and
 uses editor-divider-color (neutral-600 dark / neutral-300 light, matching main).
 Object selection paints the frame without an extra outline. Existing object
 keyboard/history handles Enter/deletion; external handles centre on the row.
@@ -324,8 +322,8 @@ existing semantic elevation recipes remain intentional; editor padding stays
 derived from its frame and slot roles.
 
 Paragraph/Heading/Quote/List share a toDOM content spec and the real editor-block row
-class with Task: 28px minimum, 4px outer padding/radius and no content inset.
-List text uses the 20px band; headings use their per-level line heights, so
+class with Task: 28px minimum, 2px vertical/6px horizontal padding, 4px radius and no content inset.
+List text uses the 24px band; headings use their per-level line heights, so
 larger headings grow naturally. External handles read the actual first line.
 The five global gap roles alias existing space primitives; nested lists use the
 common gap until a relationship-specific rule is approved. Authored heading/list
@@ -342,7 +340,7 @@ At rest only a task with hasContent shows the actual shared NoteCard task varian
 at its default 20px height, without another filled circle;
 hover anywhere on the row replaces that with the foreground arrow. Without
 content the resting action is transparent/non-pointer-interactive, with its
-20px box and 20px-minimum slot reserved. One shared Button retains the same
+20px box and 24px-minimum slot reserved. One shared Button retains the same
 DOM/Tab stop through swaps. Keyboard focus reveals its arrow through shared
 input modality. The arrow keeps foreground-primary fill, surface-primary inverse
 glyph and opacity-high (75%); button hover/focus brings it to 100%. The additional
@@ -370,21 +368,17 @@ view removal until disposal; it does not recreate content on ordinary edits.
 New task creation, saved title settlement, recurrence, conflict and navigation
 flows must still be verified through the existing app/Core/CLI/MCP paths.
 
-Paragraph and Task's Geometry stories exercise the approved 28px row, equal
-4px outer padding, zero content inset, 4px radius and 20px text/slot band.
-Global roles alias height-md, space-20, space-8 and radius-xs; padding derives
-from (minimum height - slot size)/2.
-Leading/trailing slots have 20px minimum dimensions; ordered columns and trailing
-controls can grow. The frame is 28px minimum with equal 4px padding. Children
-centre except Quote's left-aligned rail. Leading-content gap is 8px; trailing
-clearance is 72px directly in the existing flex row. The Task adapter uses shared
-Checkbox size=large (20px glyph in 20px target); other callers retain 16px glyphs.
-Components/Checkbox/Large exposes unchecked/checked/mixed examples. Editor Task,
-Paragraph, Quote, Divider, List and Comparison assertions describe the new trial.
+Paragraph/Task Geometry stories exercise 28px minimum, 2px top/bottom and 6px
+left/right padding, 24px slots/line height, 4px radius, 8px leading gap and 72px
+trailing gap. The task adapter uses default Checkbox (16px SVG/20px target),
+centred in a 24px slot: visible SVG clearance is 6px above and 10px left.
+Paragraph/Quote start at 6px; exact text ink clearance depends on font metrics.
+This trial does not provide equal optical spacing. No production runtime check
+was run. Comparison and existing component contracts describe the trial.
 Selected blocks use that same radius-xs token, including both mixed-comparison
 blocks. Task uses the same
 shared Checkbox adapter as the app. The approved 29 December trial sets actual
-Paragraph/Task title line height to lh-page-body (20px), with zero
+Paragraph/Task title line height to lh-page-body (24px), with zero
 inner vertical padding. Geometry assertions target those actual text nodes,
 including the inline h1's font-reset cascade. Headings/lists now share the
 structure as described above; native wrapped-caret behaviour is unverified.

@@ -23,7 +23,7 @@ export default {
     expect(block.querySelector(':scope > .editor-block__content > .editor-block__text')).not.toBeNull();
     expect(leading).toHaveAttribute('contenteditable', 'false');
     expect(leading).toHaveAttribute('aria-hidden', 'true');
-    expect(parseFloat(getComputedStyle(leading).width)).toBeGreaterThanOrEqual(20);
+    expect(parseFloat(getComputedStyle(leading).width)).toBe(24);
     expect(getComputedStyle(block).minHeight).toBe('28px');
     const rows = [...canvasElement.querySelectorAll('.list-block')];
     expect(rows.map(row => row.dataset.marker)).toEqual(rows.map((_, index) =>
@@ -37,7 +37,7 @@ export default {
       expect(style.boxSizing).toBe('border-box');
       expect(band.getBoundingClientRect().left - marker.getBoundingClientRect().right).toBeCloseTo(8, 1);
       if (args.listStyle === 'unordered') {
-        expect(style.width).toBe('20px');
+        expect(style.width).toBe('24px');
         expect(style.justifyContent).toBe('center');
         const circle = getComputedStyle(marker, '::before');
         expect(circle.content).toBe('""');
@@ -46,15 +46,11 @@ export default {
         expect(circle.borderRadius).toBe('50%');
         expect(circle.backgroundColor).toBe(getComputedStyle(marker).color);
       } else {
-        expect(parseFloat(style.width)).toBeGreaterThanOrEqual(20);
-        expect(style.display).toBe('grid');
+        expect(parseFloat(style.width)).toBe(24);
+        expect(style.justifyContent).toBe('center');
         expect(style.fontVariantNumeric).toBe('tabular-nums');
-        expect(getComputedStyle(marker, '::before').justifySelf).toBe('center');
-        expect(getComputedStyle(marker, '::after').visibility).toBe('hidden');
-        const box = marker.getBoundingClientRect();
-        const labelWidth = parseFloat(getComputedStyle(marker, '::before').width);
-        const numberStart = box.left + (box.width - labelWidth) / 2;
-        expect(numberStart).toBeGreaterThanOrEqual(row.getBoundingClientRect().left + 4 - 0.5);
+        expect(getComputedStyle(marker, '::before').textOverflow).toBe('ellipsis');
+        expect(marker.getBoundingClientRect().left - row.getBoundingClientRect().left).toBeCloseTo(6, 1);
         expect(getComputedStyle(marker, '::before').content).toBe('"' + row.dataset.marker + '"');
       }
     }
@@ -63,9 +59,6 @@ export default {
       for (const width of widths) expect(width).toBeCloseTo(widths[0], 1);
       const textStarts = rows.map(row => row.querySelector('.editor-block__text').getBoundingClientRect().left);
       for (const start of textStarts) expect(start).toBeCloseTo(textStarts[0], 1);
-      const reference = rows.length + '.';
-      for (const row of rows) expect(getComputedStyle(row.querySelector('.editor-block__marker'), '::after').content).toBe('"' + reference + '"');
-      if (args.variant === 'thousands') expect(widths[0]).toBeGreaterThan(20);
     }
   },
 };
