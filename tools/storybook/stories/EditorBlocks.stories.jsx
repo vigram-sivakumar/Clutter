@@ -34,7 +34,7 @@ export const Comparison = {
       else if (block.matches('.image-block')) expect(block.querySelector(':scope > img')).not.toBeNull();
       else expect(block.querySelector(':scope > .editor-block__content')).not.toBeNull();
       const style = getComputedStyle(block);
-      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(block.matches('.image-block') ? ['0px', '0px', '0px', '0px'] : ['2px', '6px', '2px', '6px']);
+      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(block.matches('.image-block') ? ['6px', '6px', '6px', '6px'] : ['2px', '6px', '2px', '6px']);
       expect(style.marginBlockStart).toBe(gaps[index] + 'px');
       expect(style.marginBlockEnd).toBe('0px');
       if (index) {

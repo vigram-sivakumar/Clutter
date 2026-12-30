@@ -32,13 +32,19 @@ export const Geometry = {
     await waitFor(() => expect(root().querySelector('img')).not.toHaveAttribute('hidden'));
     const block = root(), style = getComputedStyle(block);
     expect(block).toHaveClass('editor-block');
-    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['0px', '0px', '0px', '0px']);
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['6px', '6px', '6px', '6px']);
     expect(style.borderRadius).toBe('4px');
     expect(style.outlineStyle).toBe('none');
     expect(block.querySelector('.editor-block__leading, .editor-block__trailing')).toBeNull();
     const image = block.querySelector('img'), box = image.getBoundingClientRect();
-    expect(block.getBoundingClientRect().width).toBeCloseTo(box.width, 1);
-    expect(block.getBoundingClientRect().height).toBeCloseTo(box.height, 1);
+    expect(getComputedStyle(image).borderRadius).toBe('0px');
+    if (args.selected) expect(getComputedStyle(block, '::after').borderRadius).toBe('0px');
+    expect(block.getBoundingClientRect().width).toBeCloseTo(box.width + 12, 1);
+    const editor = block.parentElement;
+    const indent = parseFloat(style.marginInlineStart);
+    expect(block.getBoundingClientRect().width).toBeCloseTo(editor.getBoundingClientRect().width - indent, 1);
+    expect(box.width).toBeCloseTo(editor.getBoundingClientRect().width - indent - 12, 1);
+    expect(block.getBoundingClientRect().height).toBeCloseTo(box.height + 12, 1);
     expect(box.width / box.height).toBeCloseTo(image.naturalWidth / image.naturalHeight, 2);
     if (args.readOnly) {
       expect(canvas.queryByRole('group', { name: 'Image actions' })).toBeNull();
@@ -46,17 +52,22 @@ export const Geometry = {
     }
     const actions = canvas.getByRole('group', { name: 'Image actions' });
     const controls = actions.parentElement, controlStyle = getComputedStyle(controls);
-    expect(controlStyle.insetBlockStart).toBe('12px');
-    expect(controlStyle.insetInlineStart).toBe('12px');
-    expect(getComputedStyle(actions).borderRadius).toBe('10px');
-    expect(actions.getBoundingClientRect().height).toBeCloseTo(28, 1);
+    expect(controlStyle.insetBlockStart).toBe('6px');
+    expect(controlStyle.insetInlineEnd).toBe('6px');
+    expect(block.getBoundingClientRect().right - actions.getBoundingClientRect().right).toBeCloseTo(6, 1);
+    expect(actions.getBoundingClientRect().top - block.getBoundingClientRect().top).toBeCloseTo(6, 1);
+    expect(getComputedStyle(actions).borderRadius).toBe('4px');
+    expect(actions.getBoundingClientRect().height).toBeCloseTo(24, 1);
     const buttons = within(actions).getAllByRole('button');
     expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(['Replace image', 'Download image', 'Delete image']);
     for (const button of buttons) {
-      expect(getComputedStyle(button).borderRadius).toBe('8px');
-      expect(button.getBoundingClientRect().width).toBeCloseTo(24, 1);
-      expect(button.getBoundingClientRect().height).toBeCloseTo(24, 1);
+      expect(getComputedStyle(button).borderRadius).toBe('2px');
+      expect(button.getBoundingClientRect().width).toBeCloseTo(20, 1);
+      expect(button.getBoundingClientRect().height).toBeCloseTo(20, 1);
+      expect(button.querySelector('svg')).toHaveAttribute('width', '12');
+      expect(button.querySelector('svg')).toHaveAttribute('height', '12');
     }
+    expect(buttons[0].querySelector('[data-icon="refresh"]')).not.toBeNull();
     expect(buttons[2]).toHaveClass('button--ghost-danger');
   },
 };

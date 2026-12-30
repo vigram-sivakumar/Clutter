@@ -314,14 +314,18 @@ this slice. Presentation changes do not change stored separator content.
 
 ## Image presentation (30 December 2026)
 
-Use the existing image atom in the shared editor-block frame with zero padding,
-4px image radius, common external gaps/selection and the existing external handle.
-Keep natural aspect ratio/size, reducing width to fit the indented content width.
-The shared selected accent overlays opaque pixels; no offset outline. Do not
-change image radius or force concentric corners. Use the existing ButtonGroup
-and three small icon-only Buttons, in order: Replace, Download, Delete. Delete
-uses ghost-danger foreground. Group stays at its standard radius and computes
-child radii through its existing rule. Top/left inset is space-12. Reveal only
+Use the existing image atom in the shared editor-block frame with 6px padding
+on all sides, default 4px block radius, common external gaps/selection and the
+existing external handle. Image pixel radius is max(0, block radius minus padding),
+which clamps to 0px; its selected overlay uses the same inset/radius. Figure fills
+available indented block width; image fills
+the padded content box, scaling up/down while preserving natural aspect ratio.
+Shared selected accent overlays opaque pixels, inset 6px to avoid double tinting
+the padding. No offset outline. Use existing ButtonGroup with three
+XS icon-only Buttons and 12px AppIcons: Replace/refresh, Download, Delete. Delete
+uses ghost-danger foreground. Group radius is radius-xs (4px). Existing
+ButtonGroup derives concentric 2px child radii after its 2px padding; no global
+style change. Buttons are 20px square; group height 24px. Top/right inset is space-6. Reveal only
 while hovered, plus keyboard focus-within so the controls remain accessible.
 No layout shift, More menu, copy or resize in this slice. Read-only omits actions.
 Build reusable chrome/adapter and actual Image/Comparison stories first. Preview

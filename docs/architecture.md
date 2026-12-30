@@ -1524,18 +1524,23 @@ neutral-600 dark / neutral-300 light. It replaces the provisional structural bod
 rule, not the separate PageDivider header role; no retired md token is restored.
 
 Image refines the existing image_block atom/figure through imageBlockView. It uses
-editor-block for common gaps, indentation, 4px radius and selection, with zero
-padding and no row slots. The image keeps its natural aspect ratio and width,
-capped to the available indented content width. A pointer-transparent overlay
+editor-block for common gaps, indentation, default 4px block radius and selection,
+with 6px padding on all four sides and no row slots. Image pixel radius is
+max(0, block radius minus padding)=0px; the selected pixel overlay shares it.
+The figure fills
+available indented width; the image fills its content box and preserves natural
+aspect ratio. A pointer-transparent overlay inset by the same 6px
 paints surface-selected-accent above opaque image pixels for either PM node or
 block selection; the old offset accent outline and local rem margins are retired.
 Existing host media resolution, loading/error status and bounded retries remain.
 An optional renderImageControls adapter mounts UI-owned ImageBlockActions into a
 non-editable NodeView target; the editor never imports React/UI. It reuses ButtonGroup,
-small icon-only Buttons and AppIcon: Replace/uploadImage, Download/download,
-Delete/trash with ghost-danger. Group/button radii are the normal shared values,
-10px/8px; image radius stays 4px. The group is 12px from top/left and reveals on
-hover or keyboard focus within, with no reflow. Read-only views omit actions.
+XS icon-only Buttons and 12px AppIcons: Replace/refresh, Download/download,
+Delete/trash with ghost-danger. The group is 6px from top/right. Its instance
+radius is radius-xs (4px); ButtonGroup derives 2px child radii by subtracting its
+existing 2px padding. No global button/group style changes. XS boxes are 20px square and the group is 24px high.
+It reveals on hover or keyboard focus within, with no reflow. Read-only views
+omit actions.
 NodeView stopEvent isolates control events and destroy disposes the adapter.
 Only the catalogue supplies action callbacks, reporting preview requests; no live
 replacement/download/removal workflow or Core/storage/history owner is introduced.

@@ -384,35 +384,35 @@
   text-decoration: line-through;
 }
 
-/* Media uses the same block frame/gaps, with no content padding or row slots. */
+/* Media uses the shared frame/gaps with an even 6px inset and no row slots. */
 .ProseMirror .image-block {
   position: relative;
   display: block;
-  width: fit-content;
-  max-width: calc(100% - var(--block-indent, 0) * var(--editor-indent));
-  padding: var(--space-0);
+  width: calc(100% - var(--block-indent, 0) * var(--editor-indent));
+  padding: var(--space-6);
   margin-inline-end: 0;
 }
 .image-block img {
   display: block;
+  width: 100%;
   max-width: 100%;
   height: auto;
-  border-radius: inherit;
+  border-radius: max(var(--space-0), calc(var(--editor-block-radius) - var(--space-6)));
   user-select: none;
 }
 /* Paint selection above opaque pixels, using the shared selection role. */
 .ProseMirror .image-block:is(.selected-body-block, .ProseMirror-selectednode)::after {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  inset: var(--space-6);
+  border-radius: max(var(--space-0), calc(var(--editor-block-radius) - var(--space-6)));
   background: var(--surface-selected-accent);
   pointer-events: none;
 }
 .image-block__controls {
   position: absolute;
-  inset-block-start: var(--space-12);
-  inset-inline-start: var(--space-12);
+  inset-block-start: var(--space-6);
+  inset-inline-end: var(--space-6);
   z-index: 1;
   opacity: 0;
   pointer-events: none;

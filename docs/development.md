@@ -326,10 +326,16 @@ KeyboardActions over the real image NodeView and offline sampleWide image.
 Controls vary fixture/read-only/selection/width. Image actions report requests
 in the preview only; they do not perform file operations. Comparison includes
 one image after the final Paragraph and now has fifteen body blocks. Images
-reuse common spacing/selection and 4px radius with zero padding; natural size
-shrinks to the available width. Hover/focus-within reveals standard ButtonGroup
-(10px radius, 2px padding) and small Buttons (24px, group-adjusted 8px radius),
-12px from the top/left. Delete uses ghost-danger; no concentric radius change.
+reuse common spacing/selection and default 4px block radius, with 6px padding on
+all sides. Concentric image pixel radius clamps to 0px (4px minus 6px padding).
+The figure fills available width; the image fills the space inside the 12px total
+horizontal padding, preserving its aspect ratio even when enlarged. Hover/focus-within reveals ButtonGroup
+(2px padding) with XS Buttons and 12px icons, 6px from top/right. Replace uses
+refresh; Delete uses ghost-danger. Group radius is radius-xs (4px); existing
+ButtonGroup rules derive concentric 2px child radii after the 2px group padding.
+Only this instance overrides the radius. XS icon buttons have 20px height,
+aspect-ratio:1 and zero padding, defining 20px square boxes; group height is
+24px. Rendered geometry is UNRUN.
 Existing PM object selection, Enter continuation and deletion remain. Source and
 whitespace review only: tests/builds, play functions, pointer hover, axe, native
 and visual qualification were not run, per user instruction.

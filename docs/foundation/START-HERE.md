@@ -331,12 +331,16 @@ before adding components or menu actions.
   new pointer/geometry/history/HTML/save contracts remain UNRUN. space-3 also
   replaces nine existing UI spacing/offset/shake literals with unchanged values.
 
-- Image now shares the real editor-block frame/gaps/selection with zero padding,
-  unchanged 4px image radius, natural aspect ratio and bounded width. Existing
+- Image now shares the real editor-block frame/gaps/selection with 6px padding
+  on every side, default 4px block radius and full available block width. Image
+  pixel radius clamps to 0px (4px minus 6px padding); it fills the padded content
+  box and preserves natural aspect ratio. Existing
   media NodeView/resolver/retry is reused. Optional UI renderer composes normal
-  ButtonGroup and three small icon-only Buttons: Replace, Download, Delete
-  (ghost-danger). It overlays 12px from top/left, revealed on hover/focus-within;
-  no concentric corner adjustment, More menu or resizing. Read-only omits actions.
+  ButtonGroup and three XS icon-only Buttons with 12px glyphs: Replace, Download, Delete
+  (refresh/download/trash; Delete ghost-danger). It overlays 6px from top/right,
+  revealed on hover/focus-within;
+  group radius is 4px and concentric child radii are 2px, derived by ButtonGroup.
+  No More menu or resizing. Read-only omits actions.
   Editor/Image and the fifteen-block Comparison use real nodes and offline media;
   callbacks only report preview requests, without live Core/media action wiring.
   New geometry/keyboard contracts are UNRUN; no builds/visual/pointer/axe checks.
