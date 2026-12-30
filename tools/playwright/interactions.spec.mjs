@@ -292,10 +292,13 @@ for (const theme of ['light', 'dark']) {
     expect(box.height).toBeCloseTo(28, 1);
     const line = await root.evaluate(node => {
       const style = getComputedStyle(node, '::before');
-      return { height: style.height, inset: style.insetInlineStart, color: style.backgroundColor };
+      return { height: style.height, inset: style.insetInlineStart, color: style.backgroundColor,
+        mask: style.maskImage, repeat: style.maskRepeat };
     });
-    expect(line).toEqual({ height: '1px', inset: '6px', color: theme === 'light' ? 'rgb(180, 180, 180)' : 'rgb(81, 81, 81)' });
-    // Click both empty corners of the frame, away from its 1px centre line.
+    expect(line).toMatchObject({ height: '8px', inset: '6px', repeat: 'no-repeat',
+      color: theme === 'light' ? 'rgb(180, 180, 180)' : 'rgb(81, 81, 81)' });
+    expect(line.mask).toContain('data:image/svg+xml');
+    // Click both empty corners of the frame, away from its hand-drawn stroke.
     await root.click({ position: { x: 1, y: 1 } });
     await expect(root).toHaveClass(/ProseMirror-selectednode/);
     await expect(root).toHaveCSS('outline-style', 'none');

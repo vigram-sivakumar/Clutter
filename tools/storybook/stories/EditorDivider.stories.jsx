@@ -20,6 +20,8 @@ export default {
 };
 
 export const Playground = {};
+export const HandDrawn = { args: { variant: 'between', width: 760 } };
+export const Narrow = { args: { variant: 'between', width: 320 } };
 export const Geometry = {
   play: async ({ canvasElement, args }) => {
     const root = () => canvasElement.querySelector('hr[data-block-id="preview-divider"]');
@@ -33,7 +35,11 @@ export const Geometry = {
     expect(style.marginBlockEnd).toBe('0px');
     expect(root().childElementCount).toBe(0);
     expect(root()).not.toHaveAttribute('data-placeholder');
-    expect(line.height).toBe('1px');
+    expect(line.height).toBe('8px');
+    expect(line.maskImage).toContain('data:image/svg+xml');
+    expect(line.maskSize).toBe('100% 100%');
+    expect(line.maskRepeat).toBe('no-repeat');
+    expect(line.pointerEvents).toBe('none');
     expect(line.insetInlineStart).toBe('6px');
     expect(line.insetInlineEnd).toBe('6px');
     expect(parseFloat(line.insetBlockStart)).toBeCloseTo(frame.height / 2, 1);

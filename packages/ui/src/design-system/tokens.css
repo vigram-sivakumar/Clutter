@@ -145,6 +145,7 @@
   --editor-block-leading-gap: var(--space-8);
   --editor-block-trailing-gap: calc(var(--space-64) + var(--space-8));
   --editor-block-radius: var(--radius-xs);
+  --editor-divider-stroke-height: var(--space-8);
 
   /* One external gap per body boundary, applied above the following block. */
   --editor-block-gap: var(--space-4);
@@ -197,11 +198,11 @@
   /* Above every overlay (Overlay, ImageOverlay at +1): a toast must stay readable over them. */
   --z-toast: calc(var(--z-overlay) + 2);
 
-  /* Horizontal-rule mask shapes: the wavy rule (16x6 tile, 1.2px round-capped stroke) and the dotted rule (6x2 tile, one 2px dot).
-     Painted with `mask-image` + `mask-repeat: repeat-x` over a `background-color`, so a rule's colour is a real token (a mask
-     cannot inherit `currentColor`; the white in the SVG only marks what shows). The editor's rules and PageDivider share these. */
+  /* Rule masks keep colour in theme roles. Wavy/dotted are repeating header
+     tiles; hand-drawn is one original tapered stroke stretched to body width. */
   --hr-wavy-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6'%3E%3Cpath d='M0 3 C4 3, 4 1, 8 1 S12 3, 16 3' fill='none' stroke='white' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
   --hr-dotted-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='2'%3E%3Ccircle cx='1' cy='1' r='1' fill='white'/%3E%3C/svg%3E");
+  --hr-handdrawn-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http%3A//www.w3.org/2000/svg'%20viewBox='0%200%20600%208'%20preserveAspectRatio='none'%3E%3Cpath%20transform='translate%280%20-4%29%20scale%281%202%29'%20fill='white'%20d='M0%204.1%20C22%203.35%2052%203%2082%203.3%20S139%204.4%20172%203.7%20S231%202.9%20266%203.5%20S327%204.8%20366%204%20S431%203.15%20465%203.55%20S536%204.5%20565%203.8%20S591%203.5%20600%203.65%20L600%204.15%20C587%204%20580%204.65%20565%204.7%20S502%204.4%20465%204.8%20S405%204.55%20366%205.1%20S303%204.95%20266%204.6%20S202%204.4%20172%204.9%20S113%204.5%2082%204.35%20S25%204.1%200%204.1%20Z'/%3E%3C/svg%3E");
 
   /* Typography */
 

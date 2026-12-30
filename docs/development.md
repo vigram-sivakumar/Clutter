@@ -308,8 +308,13 @@ no tests, builds, typecheck, lint, boundary, browser or native checks were run.
 Editor/Divider has Playground, Geometry and Keyboard over the existing separator
 node and EditorStage. Controls show standalone, between paragraphs, after heading
 and indented fixtures, plus read-only/selection/width. The native empty hr uses
-the shared 28px frame; its 1px centred line is inset 6px at each end and
-uses editor-divider-color (neutral-600 dark / neutral-300 light, matching main).
+the shared 28px frame; its hand-drawn stroke occupies a centred 8px band,
+inset 6px at each end, with roughly 2px visible ink and gentle taper/variation.
+The original nonrepeating SVG mask in hr-handdrawn-mask scales across width;
+colour still uses editor-divider-color (neutral-600 dark / neutral-300 light, matching main).
+HandDrawn and Narrow stories expose the new paint at 760px/320px; the existing
+Comparison and bounded read-only renderer share production CSS. The compact drag
+ghost reuses the same mask. Header PageDivider variants are unchanged.
 Object selection paints the frame without an extra outline. Existing object
 keyboard/history handles Enter/deletion; external handles centre on the row.
 Geometry, full-frame pointer, history/save/HTML and Quote clearance contracts are

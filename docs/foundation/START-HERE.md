@@ -290,7 +290,7 @@ before adding components or menu actions.
   height. New DOM mapping/HTML roundtrip/history and catalogue contracts are
   authored but UNRUN; runtime/native caret and marker visuals remain pending.
 
-- Current approved geometry trial: 28px minimum, 2px top/bottom and 6px
+- Current accepted block geometry (user retained it without further corrections): 28px minimum, 2px top/bottom and 6px
   left/right padding, 24px slots/line height, 15px text, 8px leading gap, 4px
   radius. Default 16px Checkbox SVG centres in its 20px target and 24px slot:
   6px top/10px left clearance. Paragraph/Quote start at 6px; optical clearance
@@ -316,8 +316,11 @@ before adding components or menu actions.
   works; that observation does not qualify the new changes.
 
 - Divider now renders the existing separator atom as a native hr in the shared
-  28px frame with 2px vertical/6px horizontal padding and 4px selection radius. A decorative 1px
-  rule centres vertically and starts/ends at the Paragraph text inset (6px).
+  28px frame with 2px vertical/6px horizontal padding and 4px selection radius. A hand-drawn tapered
+  stroke with roughly 2px ink occupies a centred 8px paint band and starts/ends
+  at the Paragraph inset (6px). hr-handdrawn-mask and the existing colour role
+  supply one nonrepeating SVG mask to the body and drag preview; no NodeView or
+  schema change. HandDrawn/Narrow stories plus Comparison show the new stroke.
   editor-divider-color preserves main's neutral-600 dark / neutral-300 light
   rule paint. Page-header divider styling stays separate. Existing object
   selection/continuation/deletion/history is reused, and the shared handle owner
