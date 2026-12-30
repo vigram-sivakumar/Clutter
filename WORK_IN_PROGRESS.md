@@ -10,7 +10,7 @@
   the closed filled silhouette and scale transform from the brush draft.
 - Branch work/structured-ui-shell; /workspace/scratch/848cb15164d7/Clutter-tasks.
   Clean starting/fetched HEAD 9f5c43ae8339ecf9bbe15a832d1b1980bdefc374.
-  No concurrent changes found. Phase: implemented and source-reviewed; publication pending.
+  No concurrent changes found. Phase: implemented, source-reviewed and published; user visual review pending.
 - User retained current block geometry; no changes to the 28px frame, 24px slots/
   line band, 2px vertical/6px horizontal padding, marker/Checkbox/Quote geometry.
   No tests/builds/lint/typecheck/boundary/Storybook plays/browser/native checks.
@@ -36,9 +36,13 @@
   unchanged geometry/semantics and no new dependencies or parallel owner.
   `git diff --check` passed on this seven-file worktree; fetched branch still
   matches baseline 9f5c43ae8339ecf9bbe15a832d1b1980bdefc374.
-- Next: expected-head nonforced [skip ci] publication, exact SHA/tree/clean
-  readback, then user visual review in Editor/Divider/PenDrawn and Narrow or
-  Blocks/Comparison. Tests/builds/visual checks remain UNRUN; acceptance pending.
+- Published source commit b5b974805c5a0fcfcd1ba5769bde8e7c401d674a
+  ([skip ci]); tree 6be1c105f12c917341a51d0b8bce6bb5a0817af0. Expected-head
+  nonforced update succeeded; fetch/local fast-forward confirmed exact HEAD/tree
+  and matching remote with a clean worktree. Whitespace review passed.
+- This follow-up changes only the handoff ledger. Next: user visual review in
+  Editor/Divider/PenDrawn and Narrow or Blocks/Comparison. Tests/builds/visual
+  checks remain UNRUN; acceptance pending.
 - Prior source a5ad27f801b6416d5a0511f1f464df33a3074344 and handoff 9f5c43ae8
   describe the rejected brush draft, not acceptance of the new pen drawing.
 - Code/labelled Divider and other catalogue/native/time-input work remain
