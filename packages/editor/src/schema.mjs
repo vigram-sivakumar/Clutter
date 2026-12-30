@@ -174,7 +174,7 @@ const nodes = {
     atom: true,
     selectable: true,
     attrs: { ...blockAttrs, attachmentId: {}, hash: {}, name: {} },
-    toDOM: (node) => ['figure', { ...bodyDOM(node), 'data-image-id': node.attrs.attachmentId }, node.attrs.name],
+    toDOM: (node) => ['figure', { ...bodyDOM(node), class: 'editor-block image-block', 'data-image-id': node.attrs.attachmentId }, node.attrs.name],
   },
   table: {
     ...libraryTables.table,

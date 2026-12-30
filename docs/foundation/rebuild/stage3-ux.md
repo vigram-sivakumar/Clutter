@@ -312,6 +312,24 @@ neutral-600 dark / neutral-300 light via editor-divider-color; it does not use t
 subtle page-header border. Dotted/repeating-wave/label variants remain outside
 this slice. Presentation changes do not change stored separator content.
 
+## Image presentation (30 December 2026)
+
+Use the existing image atom in the shared editor-block frame with zero padding,
+4px image radius, common external gaps/selection and the existing external handle.
+Keep natural aspect ratio/size, reducing width to fit the indented content width.
+The shared selected accent overlays opaque pixels; no offset outline. Do not
+change image radius or force concentric corners. Use the existing ButtonGroup
+and three small icon-only Buttons, in order: Replace, Download, Delete. Delete
+uses ghost-danger foreground. Group stays at its standard radius and computes
+child radii through its existing rule. Top/left inset is space-12. Reveal only
+while hovered, plus keyboard focus-within so the controls remain accessible.
+No layout shift, More menu, copy or resize in this slice. Read-only omits actions.
+Build reusable chrome/adapter and actual Image/Comparison stories first. Preview
+callbacks report the request; no new Core/media replacement/download/delete
+workflow. The retained resolver, bounded retries and shared PM atomic selection/
+continuation/deletion/history stay with their existing owners. Crop/caption/
+rotation/open-larger-preview remain deferred.
+
 ## Quote and shared body line breaks (30 December 2026)
 
 Quote is a single inline text block. Enter creates an immediate normal Paragraph

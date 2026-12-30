@@ -269,7 +269,7 @@ before adding components or menu actions.
   documents and explicitly controlled task sample metadata. Its new
   play and real-pointer contracts are unrun under the user's no-tests/builds
   instruction; source review alone does not qualify visual/input behaviour.
-  Editor/Blocks/Comparison is one fourteen-block composition including H1–H3,
+  Editor/Blocks/Comparison is one fifteen-block composition including H1–H3,
   Paragraphs, nested bullets, a numbered pair, Quote, Divider and Task with sample progress.
   Only Paragraph/Task start selected; it is not a state matrix. The old Mixed
   page is consolidated into Comparison. No manual story gap remains.
@@ -330,6 +330,16 @@ before adding components or menu actions.
   Editor/Divider Playground/Geometry/Keyboard and Comparison use real replicas;
   new pointer/geometry/history/HTML/save contracts remain UNRUN. space-3 also
   replaces nine existing UI spacing/offset/shake literals with unchanged values.
+
+- Image now shares the real editor-block frame/gaps/selection with zero padding,
+  unchanged 4px image radius, natural aspect ratio and bounded width. Existing
+  media NodeView/resolver/retry is reused. Optional UI renderer composes normal
+  ButtonGroup and three small icon-only Buttons: Replace, Download, Delete
+  (ghost-danger). It overlays 12px from top/left, revealed on hover/focus-within;
+  no concentric corner adjustment, More menu or resizing. Read-only omits actions.
+  Editor/Image and the fifteen-block Comparison use real nodes and offline media;
+  callbacks only report preview requests, without live Core/media action wiring.
+  New geometry/keyboard contracts are UNRUN; no builds/visual/pointer/axe checks.
 
 - Paragraph/Task presentation uses the approved global 28px/24px-slot geometry
   described above, including 4px selection radius. The trailing gap stays 72px

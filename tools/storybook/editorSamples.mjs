@@ -1,6 +1,7 @@
 // Synthetic document inputs, not rendered copies of editor blocks or accepted Space data.
 import { pageContent } from '@clutter/editor/browser';
 import { initialInboxTaskState } from '@clutter/core';
+import { sampleWide, brokenImage } from './sampleMedia.mjs';
 
 const paragraph = (text, attrs = {}, content) => ({
   type: 'paragraph',
@@ -117,6 +118,28 @@ export const dividerSamples = Object.freeze({
   ]),
 });
 
+const image = (attrs = {}) => ({
+  type: 'image_block',
+  attrs: { blockId: 'preview-image', indent: 0, parentId: null,
+    attachmentId: 'preview-attachment', hash: '0'.repeat(64), name: 'Orchard colours.svg', ...attrs },
+});
+const imageSample = (blocks, src = sampleWide) => ({
+  ...sample(blocks, 'preview-image'), editorLabel: 'Image block editor',
+  images: { 'preview-attachment': src },
+});
+export const imageSamples = Object.freeze({
+  filled: imageSample([image()]),
+  between: imageSample([
+    paragraph('Plan the orchard.', { blockId: 'preview-before' }), image(),
+    paragraph('Keep the baskets in the cool pantry.', { blockId: 'preview-after' }),
+  ]),
+  indented: imageSample([
+    paragraph('Orchard colours', { blockId: 'preview-parent' }),
+    image({ indent: 1, parentId: 'preview-parent' }),
+  ]),
+  unavailable: imageSample([image()], brokenImage),
+});
+
 export const listSamples = Object.freeze(Object.fromEntries(
   ['unordered', 'ordered'].map(listStyle => {
     const item = (id, text, attrs) => textBlock('list_item', id, text, { listStyle, ...attrs });
@@ -191,6 +214,7 @@ const comparisonTask = taskSample({
 export const blockComparisonSample = Object.freeze({
   ...comparisonTask,
   editorLabel: 'Block comparison editor',
+  images: imageSamples.filled.images,
   selectedBlockIds: ['preview-paragraph', 'preview-task'],
   content: {
     ...comparisonTask.content,
@@ -210,6 +234,7 @@ export const blockComparisonSample = Object.freeze({
       quote('Leave room for the trees to grow.'),
       divider(),
       paragraph('Keep the baskets in the cool pantry.', { blockId: 'preview-outro' }),
+      image(),
     ],
   },
 });

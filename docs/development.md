@@ -258,7 +258,7 @@ read-only and narrow-width states. The Reorderable story exposes actual gutter
 hover, selection and dragging for the existing real-pointer interaction spec.
 The toolbar changes the theme; story controls change the sample, width and modes.
 
-Editor/Blocks/Comparison is one fourteen-block document with all three headings,
+Editor/Blocks/Comparison is one fifteen-block document with all three headings,
 Paragraphs, bulleted parent/child, a numbered pair, Quote, Divider and Task with sample progress.
 Only the wrapped Paragraph and Task start selected through the existing block-
 selection API; the selected control removes that initial selection. Width and
@@ -319,7 +319,20 @@ matching main) and the shared production/drag CSS. Header PageDivider is unchang
 Object selection paints the frame without an extra outline. Existing object
 keyboard/history handles Enter/deletion; external handles centre on the row.
 Geometry, full-frame pointer, history/save/HTML and Quote clearance contracts are
-authored UNRUN; the fourteen-block Comparison uses production margins throughout.
+authored UNRUN; the mixed-block Comparison uses production margins throughout.
+
+Editor/Image adds Playground, Selected, ReadOnly, Unavailable, Geometry and
+KeyboardActions over the real image NodeView and offline sampleWide image.
+Controls vary fixture/read-only/selection/width. Image actions report requests
+in the preview only; they do not perform file operations. Comparison includes
+one image after the final Paragraph and now has fifteen body blocks. Images
+reuse common spacing/selection and 4px radius with zero padding; natural size
+shrinks to the available width. Hover/focus-within reveals standard ButtonGroup
+(10px radius, 2px padding) and small Buttons (24px, group-adjusted 8px radius),
+12px from the top/left. Delete uses ghost-danger; no concentric radius change.
+Existing PM object selection, Enter continuation and deletion remain. Source and
+whitespace review only: tests/builds, play functions, pointer hover, axe, native
+and visual qualification were not run, per user instruction.
 
 The new space-3 primitive also replaces nine matching spacing/offset declarations
 in PageCover, StackedBreadcrumb, CalendarDate, Input, EditableText and SpaceDetails.

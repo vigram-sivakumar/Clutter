@@ -2,12 +2,12 @@
 // media authorisation, fetching and caching stay outside the editor.
 // Host refreshes (commits and polling) retry a failed image this many times.
 const RETRIES = 3;
-export function imageBlockView(node, parent, { source, watch }) {
+export function imageBlockView(node, parent, { source, watch, renderControls, canEdit }) {
   const document = parent.dom.ownerDocument,
     dom = document.createElement('figure'),
     status = document.createElement('span'),
     img = document.createElement('img');
-  dom.className = 'image-block';
+  dom.className = 'editor-block image-block';
   dom.contentEditable = 'false';
   img.draggable = false;
   img.hidden = true;
@@ -16,8 +16,18 @@ export function imageBlockView(node, parent, { source, watch }) {
   // failures counts errors for the current reference. Early ones may precede its
   // association commit; one that survives the bounded retries is unavailable.
   let current, url, failed = false, failures = 0, destroyed = false;
+  // PM owns the atom; the host renders only optional, non-editable action chrome.
+  const controlsTarget = renderControls ? document.createElement('div') : null;
+  if (controlsTarget) {
+    controlsTarget.className = 'image-block__controls';
+    controlsTarget.contentEditable = 'false';
+    dom.append(controlsTarget);
+  }
+  const controls = renderControls?.({ target: controlsTarget, getImage: () => current.attrs });
   const show = (state) => {
     failed = state === 'failed';
+    if (controlsTarget) controlsTarget.hidden = state !== 'loaded' || canEdit?.() === false;
+    controls?.update({ disabled: canEdit?.() === false });
     dom.toggleAttribute('data-loading', state === 'loading');
     img.hidden = state !== 'loaded';
     status.hidden = state === 'loaded';
@@ -51,6 +61,8 @@ export function imageBlockView(node, parent, { source, watch }) {
       failures = 0;
       load();
     }
+    if (controlsTarget) controlsTarget.hidden = img.hidden || canEdit?.() === false;
+    controls?.update({ disabled: canEdit?.() === false });
     return true;
   }
   img.addEventListener('load', () => {
@@ -67,6 +79,7 @@ export function imageBlockView(node, parent, { source, watch }) {
   update(node);
   return {
     dom, update, ignoreMutation: () => true,
-    destroy() { destroyed = true; unsubscribe?.(); },
+    stopEvent: (event) => !!controlsTarget?.contains(event.target),
+    destroy() { destroyed = true; controls?.destroy(); unsubscribe?.(); },
   };
 }

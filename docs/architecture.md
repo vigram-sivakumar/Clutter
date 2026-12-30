@@ -1522,6 +1522,26 @@ Header PageDivider variants stay unchanged. Paint contracts remain UNRUN.
 Theme role editor-divider-color preserves main 2b79cbb's actual editor rule paint:
 neutral-600 dark / neutral-300 light. It replaces the provisional structural body
 rule, not the separate PageDivider header role; no retired md token is restored.
+
+Image refines the existing image_block atom/figure through imageBlockView. It uses
+editor-block for common gaps, indentation, 4px radius and selection, with zero
+padding and no row slots. The image keeps its natural aspect ratio and width,
+capped to the available indented content width. A pointer-transparent overlay
+paints surface-selected-accent above opaque image pixels for either PM node or
+block selection; the old offset accent outline and local rem margins are retired.
+Existing host media resolution, loading/error status and bounded retries remain.
+An optional renderImageControls adapter mounts UI-owned ImageBlockActions into a
+non-editable NodeView target; the editor never imports React/UI. It reuses ButtonGroup,
+small icon-only Buttons and AppIcon: Replace/uploadImage, Download/download,
+Delete/trash with ghost-danger. Group/button radii are the normal shared values,
+10px/8px; image radius stays 4px. The group is 12px from top/left and reveals on
+hover or keyboard focus within, with no reflow. Read-only views omit actions.
+NodeView stopEvent isolates control events and destroy disposes the adapter.
+Only the catalogue supplies action callbacks, reporting preview requests; no live
+replacement/download/removal workflow or Core/storage/history owner is introduced.
+Resize, More menu, copy, crop, caption and larger preview remain deferred. The
+Image stories and mixed Comparison use production nodes/controls and existing
+offline sample media. New geometry/keyboard contracts are authored but UNRUN.
 The space-3 primitive is 3px. Relevant UI spacing/offset/shake values consume it;
 calibrated semantic shadow recipes and derived editor frame padding remain owned
 by their existing definitions. No other component geometry changes in that audit.

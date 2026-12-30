@@ -10,6 +10,7 @@ import { renderSlashMenu } from '../../packages/ui/src/slash-menu.mjs';
 import { renderFormattingToolbar } from '../../packages/ui/src/formatting-toolbar.mjs';
 import { renderTaskCheckbox } from '../../packages/ui/src/features/tasks/renderTaskCheckbox.mjs';
 import { renderTaskControls } from '../../packages/ui/src/features/tasks/renderTaskControls.mjs';
+import { renderImageControls } from '../../packages/ui/src/features/page/renderImageControls.mjs';
 import { SchedulePill } from '../../packages/ui/src/components/schedule-picker/SchedulePill.jsx';
 
 // Controlled presentation sample only; no due field is written to the task root.
@@ -159,6 +160,15 @@ export function mountEditorPreview(target, {
       renderSlashMenu,
       renderFormattingToolbar,
       onInsertionError: onStatus,
+      ...(sample.images ? {
+        imageSource: (attachmentId) => sample.images[attachmentId],
+        ...(!readOnly ? { renderImageControls: (options) => renderImageControls({
+          ...options,
+          onReplace: () => onOpen('Replace image requested (preview only)'),
+          onDownload: () => onOpen('Download image requested (preview only)'),
+          onRemove: () => onOpen('Delete image requested (preview only)'),
+        }) } : {}),
+      } : {}),
       ...(tasks ? {
         attachTask: (options) => tasks.attach(options), openTask: onOpen, renderTaskCheckbox,
         renderTaskControls: (options) => {
@@ -174,9 +184,9 @@ export function mountEditorPreview(target, {
       } : {}),
     });
     view = replica.mount(surface);
-    view.dom.setAttribute('role', tasks ? 'group' : 'textbox');
+    view.dom.setAttribute('role', tasks || sample.images ? 'group' : 'textbox');
     view.dom.setAttribute('aria-label', sample.editorLabel ?? (tasks ? 'Task block editor' : 'Paragraph editor'));
-    if (!tasks) {
+    if (!tasks && !sample.images) {
       view.dom.setAttribute('aria-multiline', 'true');
       view.dom.setAttribute('aria-readonly', String(readOnly));
     }

@@ -188,6 +188,8 @@ export function createEditorReplica(
             image_block: (node, parent) => imageBlockView(node, parent, {
               source: options.imageSource,
               watch: options.watchImages,
+              renderControls: options.renderImageControls,
+              canEdit: options.canEdit,
             }),
           } : {}),
           ...(options.attachTask && schema.nodes.task_block ? {

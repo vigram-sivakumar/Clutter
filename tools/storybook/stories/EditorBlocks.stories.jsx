@@ -22,18 +22,19 @@ export const Comparison = {
     await waitFor(() => expect(canvas.getByRole('checkbox', { name: 'Task completion' })).toBeEnabled());
     const editor = canvasElement.querySelector('.editor-surface > .ProseMirror');
     const blocks = editor.querySelectorAll(':scope > [data-block-id]:not([data-title])');
-    expect(blocks).toHaveLength(14);
+    expect(blocks).toHaveLength(15);
     const paragraph = editor.querySelector('[data-block-id="preview-paragraph"]');
     const task = editor.querySelector('.task-block');
-    const gaps = [0, 24, 8, 4, 20, 8, 4, 4, 4, 16, 8, 4, 4, 4];
+    const gaps = [0, 24, 8, 4, 20, 8, 4, 4, 4, 16, 8, 4, 4, 4, 4];
     for (const [index, block] of [...blocks].entries()) {
       const selected = args.selected && ['preview-paragraph', 'preview-task'].includes(block.dataset.blockId);
       expect(block.classList.contains('selected-body-block')).toBe(!!selected);
       expect(getComputedStyle(block).borderRadius).toBe('4px');
       if (block.matches('hr.divider-block')) expect(block.childElementCount).toBe(0);
+      else if (block.matches('.image-block')) expect(block.querySelector(':scope > img')).not.toBeNull();
       else expect(block.querySelector(':scope > .editor-block__content')).not.toBeNull();
       const style = getComputedStyle(block);
-      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(['2px', '6px', '2px', '6px']);
+      expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]).toEqual(block.matches('.image-block') ? ['0px', '0px', '0px', '0px'] : ['2px', '6px', '2px', '6px']);
       expect(style.marginBlockStart).toBe(gaps[index] + 'px');
       expect(style.marginBlockEnd).toBe('0px');
       if (index) {

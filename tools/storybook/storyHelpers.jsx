@@ -72,6 +72,7 @@ export function EditorStage({ sample, readOnly = false, selected = false, width 
     <section className={className} aria-label="Editor preview" data-editor-preview={state} data-block-selection-canvas=""
       style={{ width: '100%', maxWidth: width, padding: 'var(--space-32)', boxSizing: 'border-box' }}>
       <p style={label} data-editor-ui="">Local preview — edits are not saved to a Space.</p>
+      {sample.images && <p style={label} data-editor-ui="">Image actions report requests below; they do not replace, download or delete Space files.</p>}
       {sample.tasks && <p style={label} data-editor-ui="">Task controls use sample state. Opening a task reports its ID here.</p>}
       <div ref={target} className="editor-content" />
       {state === 'loading' && <span role="status" data-editor-ui="">Preparing editor…</span>}
