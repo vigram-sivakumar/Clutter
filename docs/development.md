@@ -265,7 +265,7 @@ selection API; the selected control removes that initial selection. Width and
 the shared light/dark toolbar remain. The former Mixed composition is folded
 into Comparison. The manual 8px story gap and comparison class are removed.
 All spacing comes from production Editor.css: default 4px, H1/H2/H3 entry
-24/20/16px and heading exit 8px. One top margin on the following block resolves
+24/20/16px and heading exit 4px. One top margin on the following block resolves
 each boundary, with zero bottom margins and no first-body or nested-task gap.
 The page title keeps its separate clearance. Selection paints the actual block
 surface and excludes the gap; Task controls/details share that surface.
@@ -327,15 +327,15 @@ Controls vary fixture/read-only/selection/width. Image actions report requests
 in the preview only; they do not perform file operations. Comparison includes
 one image after the final Paragraph and now has fifteen body blocks. Images
 reuse common spacing/selection and default 4px block radius, with 6px padding on
-all sides. Concentric image pixel radius clamps to 0px (4px minus 6px padding).
+all sides. Image pixels and the selected pixel overlay use explicit 2px corners.
 The figure fills available width; the image fills the space inside the 12px total
 horizontal padding, preserving its aspect ratio even when enlarged. Hover/focus-within reveals ButtonGroup
-(2px padding) with XS Buttons and 12px icons, 6px from top/right. Replace uses
-refresh; Delete uses ghost-danger. Group radius is radius-xs (4px); existing
-ButtonGroup rules derive concentric 2px child radii after the 2px group padding.
-Only this instance overrides the radius. XS icon buttons have 20px height,
-aspect-ratio:1 and zero padding, defining 20px square boxes; group height is
-24px. Rendered geometry is UNRUN.
+(2px padding) with small Buttons and 14px icons, 12px from the block top/right
+(6px frame padding + 6px image inset). Replace uses refresh; Delete ghost-danger.
+Group radius is radius-sm (6px); existing ButtonGroup rules derive concentric
+4px child radii after its 2px padding. Only this instance overrides the radius.
+Small icon buttons have 24px height, aspect-ratio:1 and zero padding, defining
+24px square boxes; group height is 28px. Rendered geometry is UNRUN.
 Existing PM object selection, Enter continuation and deletion remain. Source and
 whitespace review only: tests/builds, play functions, pointer hover, axe, native
 and visual qualification were not run, per user instruction.

@@ -134,7 +134,7 @@ Headings/lists now share the content band and row structure. Heading creation
 offers H1–H3 at 24/32px, 20/28px and 16/24px; higher-level stored headings are
 preserved without rewriting documents. Native wrapped-caret behaviour remains
 unqualified. Shared Editor.css uses global gap tokens for default 4px between
-refined blocks, H1/H2/H3 entry 24/20/16px and heading exit 8px. The following
+refined blocks, H1/H2/H3 entry 24/20/16px and heading exit 4px. The following
 block owns the sole top margin; bottom and first-body margins stay zero. Heading
 entry overrides exit/default instead of stacking. Page-title clearance remains
 separate, as do nested task editors. Nesting retains the common gap until a
@@ -316,16 +316,18 @@ this slice. Presentation changes do not change stored separator content.
 
 Use the existing image atom in the shared editor-block frame with 6px padding
 on all sides, default 4px block radius, common external gaps/selection and the
-existing external handle. Image pixel radius is max(0, block radius minus padding),
-which clamps to 0px; its selected overlay uses the same inset/radius. Figure fills
+existing external handle. Image pixel radius is explicitly 2px, overriding the
+previous derived zero-radius proposal; its selected overlay shares that radius. Figure fills
 available indented block width; image fills
 the padded content box, scaling up/down while preserving natural aspect ratio.
 Shared selected accent overlays opaque pixels, inset 6px to avoid double tinting
 the padding. No offset outline. Use existing ButtonGroup with three
-XS icon-only Buttons and 12px AppIcons: Replace/refresh, Download, Delete. Delete
-uses ghost-danger foreground. Group radius is radius-xs (4px). Existing
-ButtonGroup derives concentric 2px child radii after its 2px padding; no global
-style change. Buttons are 20px square; group height 24px. Top/right inset is space-6. Reveal only
+Small icon-only Buttons and 14px AppIcons: Replace/refresh, Download, Delete. Delete
+uses ghost-danger foreground. Group radius is radius-sm (6px). Existing
+ButtonGroup derives concentric 4px child radii after its 2px padding; no global
+style change. Buttons are 24px square; group height 28px. The
+group is space-12 from block top/right: space-6 frame padding plus space-6
+inside the image. Reveal only
 while hovered, plus keyboard focus-within so the controls remain accessible.
 No layout shift, More menu, copy or resize in this slice. Read-only omits actions.
 Build reusable chrome/adapter and actual Image/Comparison stories first. Preview

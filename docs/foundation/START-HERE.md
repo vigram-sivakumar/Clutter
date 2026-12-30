@@ -284,7 +284,7 @@ before adding components or menu actions.
   New placeholder/history/serialization and gutter-pointer contracts are UNRUN;
   this repair has source evidence only, without runtime reproduction.
   All refined blocks use shared production top margins: default 4px, heading
-  entry 24/20/16px and heading exit 8px. The next block owns one gap; bottom/first-
+  entry 24/20/16px and heading exit 4px. The next block owns one gap; bottom/first-
   body margins are zero and nested task editors/title clearance stay separate.
   Five global gap tokens alias existing primitives. External handles use actual first-line
   height. New DOM mapping/HTML roundtrip/history and catalogue contracts are
@@ -333,13 +333,14 @@ before adding components or menu actions.
 
 - Image now shares the real editor-block frame/gaps/selection with 6px padding
   on every side, default 4px block radius and full available block width. Image
-  pixel radius clamps to 0px (4px minus 6px padding); it fills the padded content
-  box and preserves natural aspect ratio. Existing
+  pixels and their selected overlay have explicit 2px corners; the image fills
+  the padded content box and preserves natural aspect ratio. Existing
   media NodeView/resolver/retry is reused. Optional UI renderer composes normal
-  ButtonGroup and three XS icon-only Buttons with 12px glyphs: Replace, Download, Delete
-  (refresh/download/trash; Delete ghost-danger). It overlays 6px from top/right,
+  ButtonGroup and three small icon-only Buttons with 14px glyphs: Replace, Download, Delete
+  (refresh/download/trash; Delete ghost-danger). It overlays 12px from block top/right
+  (6px frame padding + 6px inside the image),
   revealed on hover/focus-within;
-  group radius is 4px and concentric child radii are 2px, derived by ButtonGroup.
+  group radius is 6px and concentric child radii are 4px, derived by ButtonGroup.
   No More menu or resizing. Read-only omits actions.
   Editor/Image and the fifteen-block Comparison use real nodes and offline media;
   callbacks only report preview requests, without live Core/media action wiring.

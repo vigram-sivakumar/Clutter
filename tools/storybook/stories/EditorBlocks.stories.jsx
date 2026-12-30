@@ -25,7 +25,7 @@ export const Comparison = {
     expect(blocks).toHaveLength(15);
     const paragraph = editor.querySelector('[data-block-id="preview-paragraph"]');
     const task = editor.querySelector('.task-block');
-    const gaps = [0, 24, 8, 4, 20, 8, 4, 4, 4, 16, 8, 4, 4, 4, 4];
+    const gaps = [0, 24, 4, 4, 20, 4, 4, 4, 4, 16, 4, 4, 4, 4, 4];
     for (const [index, block] of [...blocks].entries()) {
       const selected = args.selected && ['preview-paragraph', 'preview-task'].includes(block.dataset.blockId);
       expect(block.classList.contains('selected-body-block')).toBe(!!selected);

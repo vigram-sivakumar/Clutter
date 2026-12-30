@@ -397,7 +397,7 @@
   width: 100%;
   max-width: 100%;
   height: auto;
-  border-radius: max(var(--space-0), calc(var(--editor-block-radius) - var(--space-6)));
+  border-radius: var(--space-2);
   user-select: none;
 }
 /* Paint selection above opaque pixels, using the shared selection role. */
@@ -405,14 +405,14 @@
   content: '';
   position: absolute;
   inset: var(--space-6);
-  border-radius: max(var(--space-0), calc(var(--editor-block-radius) - var(--space-6)));
+  border-radius: var(--space-2);
   background: var(--surface-selected-accent);
   pointer-events: none;
 }
 .image-block__controls {
   position: absolute;
-  inset-block-start: var(--space-6);
-  inset-inline-end: var(--space-6);
+  inset-block-start: var(--space-12);
+  inset-inline-end: var(--space-12);
   z-index: 1;
   opacity: 0;
   pointer-events: none;

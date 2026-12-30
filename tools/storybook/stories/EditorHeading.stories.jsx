@@ -75,7 +75,7 @@ export const Spacing = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-editor-preview="ready"]')).not.toBeNull());
     const blocks = canvasElement.querySelectorAll('.editor-surface > .ProseMirror > .editor-block');
-    expect([...blocks].map(block => getComputedStyle(block).marginBlockStart)).toEqual(['0px', '20px', '16px', '8px']);
+    expect([...blocks].map(block => getComputedStyle(block).marginBlockStart)).toEqual(['0px', '20px', '16px', '4px']);
     expect([...blocks].every(block => getComputedStyle(block).marginBlockEnd === '0px')).toBe(true);
   },
 };

@@ -1525,8 +1525,9 @@ rule, not the separate PageDivider header role; no retired md token is restored.
 
 Image refines the existing image_block atom/figure through imageBlockView. It uses
 editor-block for common gaps, indentation, default 4px block radius and selection,
-with 6px padding on all four sides and no row slots. Image pixel radius is
-max(0, block radius minus padding)=0px; the selected pixel overlay shares it.
+with 6px padding on all four sides and no row slots. Image pixel radius is an
+explicit 2px (space-2), shared by the selected pixel overlay. It is not derived
+by subtracting padding from the block radius.
 The figure fills
 available indented width; the image fills its content box and preserves natural
 aspect ratio. A pointer-transparent overlay inset by the same 6px
@@ -1535,10 +1536,11 @@ block selection; the old offset accent outline and local rem margins are retired
 Existing host media resolution, loading/error status and bounded retries remain.
 An optional renderImageControls adapter mounts UI-owned ImageBlockActions into a
 non-editable NodeView target; the editor never imports React/UI. It reuses ButtonGroup,
-XS icon-only Buttons and 12px AppIcons: Replace/refresh, Download/download,
-Delete/trash with ghost-danger. The group is 6px from top/right. Its instance
-radius is radius-xs (4px); ButtonGroup derives 2px child radii by subtracting its
-existing 2px padding. No global button/group style changes. XS boxes are 20px square and the group is 24px high.
+Small icon-only Buttons and 14px AppIcons: Replace/refresh, Download/download,
+Delete/trash with ghost-danger. Group is 12px from block top/right: 6px frame
+padding plus 6px inside the image. Its instance radius is radius-sm (6px);
+ButtonGroup derives 4px child radii through its existing 2px padding. No global
+button/group style changes. Buttons are 24px square and the group is 28px high.
 It reveals on hover or keyboard focus within, with no reflow. Read-only views
 omit actions.
 NodeView stopEvent isolates control events and destroy disposes the adapter.
@@ -1595,7 +1597,7 @@ positioning reads the actual first-line height, with existing object fallback.
 
 Shared body spacing is owned by Editor.css and five global design-system roles:
 editor-block-gap (space-4), editor-heading-1/2/3-gap-before (space-24/20/16)
-and editor-heading-gap-after (space-8). The following refined body block owns
+and editor-heading-gap-after (space-4, retained as a separate role). The following refined body block owns
 one margin-block-start; bottom margin stays zero. Ordinary Paragraph/Heading/
 List/Task boundaries use 4px. Heading exit uses 8px; entering H1/H2/H3 replaces
 that/default with 24/20/16px, including adjacent headings. First body blocks,
