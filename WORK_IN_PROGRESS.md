@@ -11,7 +11,7 @@
 - Branch work/structured-ui-shell; checkout
   /workspace/scratch/848cb15164d7/Clutter-tasks. Clean/fetched starting baseline
   fe9473f167c25fbf9425d049899634c712586f82. No concurrent changes found.
-  Phase: implemented and source-reviewed; publication pending.
+  Phase: implemented, source-reviewed and published; user visual review pending.
 - Component/catalogue scope only: callbacks report preview requests, no new
   Core/media operations. Crop/caption/rotation/larger preview remain deferred.
 - No tests/builds/lint/typecheck/boundary/Storybook plays/browser/native checks,
@@ -49,5 +49,9 @@
   fe9473f167c25fbf9425d049899634c712586f82 are the base, not acceptance of this
   revised geometry. Intermediate 6px block/concentric-zero-group proposal is
   superseded by the final explicit 4/0/4/2 decision above.
-- Next: expected-head nonforced [skip ci] publication; confirm exact SHA/tree/remote/clean readback. Then user review in
-  Editor/Image and Editor/Blocks/Comparison. Live action wiring remains separate.
+- Published source 8b6c6de2e3b30e7ba63a93601c33b1d0ce6cc4cc ([skip ci]);
+  tree 38b22f48e2f81979d670ec980fe82e6500929e37. Expected-head nonforced
+  publication succeeded. Fetch/local fast-forward confirmed exact SHA/tree,
+  matching remote and clean worktree. This follow-up changes only the ledger.
+- Next: user visual review in Editor/Image and Editor/Blocks/Comparison. Live
+  action wiring remains separate; all tests/builds/visual checks remain UNRUN.
