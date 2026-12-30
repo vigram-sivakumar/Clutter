@@ -9,7 +9,7 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   text and Task's checkbox, as clarified by the user's Comparison screenshot.
   Keep 3px thickness, the existing slot/text position, and push the correction
   with current docs/ledger. This supersedes equal left/top/bottom frame padding.
-- Phase: implementation/source review complete; publication follows.
+- Phase: implemented/source-reviewed/published; awaiting user visual review.
   No tests/builds/typecheck/lint/boundary checks, Storybook plays, browser or
   native checks may run. Only source/Git/whitespace review; contracts stay UNRUN.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks; branch
@@ -18,8 +18,10 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
 - Prior source 852262400 implemented Divider/space-3 audit and the former Quote
   frame-edge position; 74663279f recorded publication. User screenshot identifies
   the remaining content-edge misalignment, not acceptance of that prior position.
-- Local work: one rail margin, existing geometry/Comparison assertions and
-  coordinated durable docs/ledger. No merge/release/native work.
+- Published source: 32f694686859d06aab48e92d904e725b7a77063f, tree
+  04593a156cc76105b810cf65b15def9b88359005. Fetch/fast-forward readback
+  matched reviewed HEAD/origin/tree with a clean worktree. This ledger-only
+  publication record is the sole following change. No merge/release/native work.
 
 ## Cause and approved correction
 
@@ -65,7 +67,9 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
 - Source diff/geometry arithmetic and token/cascade review complete;
   git diff --check passed. No editable DOM, text position, Checkbox, Core or
   interaction changes; existing scoped assertions are authored UNRUN.
-- Pending: publish via non-forced expected-head update with [skip ci],
-  verify exact SHA/tree/clean readback and record handoff.
+- Publication: git diff --cached --check passed. Remote/staged tree matched;
+  comparison confirmed exactly eight reviewed files and one commit ahead/none
+  behind. Non-forced expected-head update succeeded with [skip ci]; fetched
+  readback confirmed exact source SHA/tree and clean status.
   Next is user visual review of
   Quote/Multiline and Blocks/Comparison, not another block implementation.
