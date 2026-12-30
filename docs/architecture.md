@@ -1505,23 +1505,20 @@ with text and uses radius-xs. Its top/bottom clearance is 2px and left clearance
 Divider refines the existing separator atom's native hr, not its stored type or
 behaviour. Its toDOM adds the shared editor-block/divider-block frame and normal
 indent projection; no child/content-hole wrappers or NodeView are needed. A
-pointer-transparent ::before paints an original open-path pen stroke in
-an 8px band at the 28px frame's vertical centre, inset 6px each end. Visible
-ink has a consistent 2px width, rounded ends/joins and a small original initial
-gesture followed by slight drift. There is no filled silhouette, pressure taper
-or brush texture. SVG non-scaling-stroke preserves thickness and round caps as
-the mask stretches horizontally; the band is not the ink thickness. Common top margins,
-4px radius and surface-selected-accent apply to NodeSelection and block selection.
-The external handle owner centres refined atomic frames while retaining first-
-line alignment for text and the prior fallback for unrefined objects. Existing
-objectInteractions continues to own selection, Enter continuation, deletion and
-history. The compact drag ghost shares the exact mask and line colour. The native
-CSS mask (hr-handdrawn-mask in tokens.css) is stretched once across the width,
-without tiling, animation, randomness or a new DOM/NodeView. Standard and WebKit
-mask properties follow the existing PageDivider pattern. The stroke-height role
-aliases space-8; the old straight-rule paint is retired. Header PageDivider
-variants stay unchanged. Editor/Divider PenDrawn/Narrow expose the same real
-separator as Comparison. New paint contracts are authored but UNRUN.
+pointer-transparent ::before paints the restored straight 1px line at the 28px
+frame's vertical centre, inset 6px each end. editor-divider-stroke-height aliases
+space-1 and editor-divider-mask defaults to none. Common top margins, 4px radius
+and surface-selected-accent apply to NodeSelection and block selection. The
+external handle owner centres refined atomic frames while retaining first-line
+alignment for text and the prior fallback for unrefined objects. Existing
+objectInteractions owns selection, Enter continuation, deletion and history.
+The compact drag ghost shares the paint roles. The original pen-drawn option is
+retained in hr-handdrawn-mask: one open 2px stroke with round caps/joins, a small
+initial gesture and gentle drift, without taper or texture. The PenDrawn story
+opts into that mask and an 8px band using the same production CSS; SVG
+non-scaling-stroke preserves thickness/caps. Default stories, Comparison and
+read-only previews use the straight line. No schema/NodeView or new interaction.
+Header PageDivider variants stay unchanged. Paint contracts remain UNRUN.
 Theme role editor-divider-color preserves main 2b79cbb's actual editor rule paint:
 neutral-600 dark / neutral-300 light. It replaces the provisional structural body
 rule, not the separate PageDivider header role; no retired md token is restored.

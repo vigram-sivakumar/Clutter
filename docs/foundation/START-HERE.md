@@ -316,13 +316,13 @@ before adding components or menu actions.
   works; that observation does not qualify the new changes.
 
 - Divider now renders the existing separator atom as a native hr in the shared
-  28px frame with 2px vertical/6px horizontal padding and 4px selection radius. An original open-path pen
-  stroke with constant 2px ink and rounded ends/joins occupies a centred 8px paint band and starts/ends
-  at the Paragraph inset (6px). hr-handdrawn-mask and the existing colour role
-  supply one nonrepeating SVG mask to the body and drag preview; no NodeView or
-  schema change. PenDrawn/Narrow stories plus Comparison show the new stroke.
-  The filled/tapered brush draft is retired. A small initial gesture and gentle
-  drift are original; SVG non-scaling-stroke keeps thickness/caps stable at all widths.
+  28px frame with 2px vertical/6px horizontal padding and 4px selection radius.
+  The default is restored to a straight 1px line, centred and inset 6px per end.
+  editor-divider-mask defaults to none; editor-divider-stroke-height uses space-1.
+  The original 2px rounded pen stroke remains in hr-handdrawn-mask and the
+  PenDrawn story, which opts into that mask and an 8px band using production CSS.
+  The penDrawn story control also works with other fixtures; default stories and
+  Comparison use the straight line. The filled/tapered brush draft stays retired.
   editor-divider-color preserves main's neutral-600 dark / neutral-300 light
   rule paint. Page-header divider styling stays separate. Existing object
   selection/continuation/deletion/history is reused, and the shared handle owner

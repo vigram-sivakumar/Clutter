@@ -6,21 +6,29 @@ import '../../../packages/ui/src/App.css';
 
 export default {
   title: 'Editor/Divider',
-  args: { variant: 'between', readOnly: false, selected: false, width: 640 },
+  args: { variant: 'between', readOnly: false, selected: false, width: 640, penDrawn: false },
   argTypes: {
     variant: { control: 'select', options: Object.keys(dividerSamples) },
+    penDrawn: { control: 'boolean' },
     readOnly: { control: 'boolean' },
     selected: { control: 'boolean' },
     width: { control: { type: 'range', min: 280, max: 900, step: 20 } },
   },
-  render: ({ variant, ...args }) => <EditorStage {...args} sample={dividerSamples[variant]} />,
+  render: ({ variant, penDrawn, ...args }) => (
+    <div style={penDrawn ? {
+      '--editor-divider-mask': 'var(--hr-handdrawn-mask)',
+      '--editor-divider-stroke-height': 'var(--space-8)',
+    } : undefined}>
+      <EditorStage {...args} sample={dividerSamples[variant]} />
+    </div>
+  ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-editor-preview="ready"]')).not.toBeNull());
   },
 };
 
 export const Playground = {};
-export const PenDrawn = { args: { variant: 'between', width: 760 } };
+export const PenDrawn = { args: { variant: 'between', width: 760, penDrawn: true } };
 export const Narrow = { args: { variant: 'between', width: 320 } };
 export const Geometry = {
   play: async ({ canvasElement, args }) => {
@@ -35,8 +43,9 @@ export const Geometry = {
     expect(style.marginBlockEnd).toBe('0px');
     expect(root().childElementCount).toBe(0);
     expect(root()).not.toHaveAttribute('data-placeholder');
-    expect(line.height).toBe('8px');
-    expect(line.maskImage).toContain('data:image/svg+xml');
+    expect(line.height).toBe(args.penDrawn ? '8px' : '1px');
+    if (args.penDrawn) expect(line.maskImage).toContain('data:image/svg+xml');
+    else expect(line.maskImage).toBe('none');
     expect(line.maskSize).toBe('100% 100%');
     expect(line.maskRepeat).toBe('no-repeat');
     expect(line.pointerEvents).toBe('none');

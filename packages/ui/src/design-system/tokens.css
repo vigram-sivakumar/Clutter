@@ -145,7 +145,8 @@
   --editor-block-leading-gap: var(--space-8);
   --editor-block-trailing-gap: calc(var(--space-64) + var(--space-8));
   --editor-block-radius: var(--radius-xs);
-  --editor-divider-stroke-height: var(--space-8);
+  --editor-divider-stroke-height: var(--space-1);
+  --editor-divider-mask: none;
 
   /* One external gap per body boundary, applied above the following block. */
   --editor-block-gap: var(--space-4);

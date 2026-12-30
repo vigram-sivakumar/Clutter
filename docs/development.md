@@ -308,15 +308,14 @@ no tests, builds, typecheck, lint, boundary, browser or native checks were run.
 Editor/Divider has Playground, Geometry and Keyboard over the existing separator
 node and EditorStage. Controls show standalone, between paragraphs, after heading
 and indented fixtures, plus read-only/selection/width. The native empty hr uses
-the shared 28px frame; its pen-drawn stroke occupies a centred 8px band,
-inset 6px at each end, with constant 2px visible ink and rounded ends/joins. A small original initial
-gesture and gentle drift replace the superseded filled/tapered brush shape.
-SVG non-scaling-stroke preserves thickness and caps across widths.
-The original nonrepeating SVG mask in hr-handdrawn-mask scales across width;
-colour still uses editor-divider-color (neutral-600 dark / neutral-300 light, matching main).
-PenDrawn and Narrow stories expose the new paint at 760px/320px; the existing
-Comparison and bounded read-only renderer share production CSS. The compact drag
-ghost reuses the same mask. Header PageDivider variants are unchanged.
+the shared 28px frame with a restored straight 1px line, centred and inset 6px
+at each end. editor-divider-mask defaults to none; editor-divider-stroke-height
+aliases space-1. PenDrawn retains the optional original 2px rounded pen stroke
+through hr-handdrawn-mask and an 8px band, selected by story-level token overrides.
+The penDrawn control can combine it with narrow/read-only/selected fixtures.
+Default stories, Comparison and bounded read-only rendering use the straight line.
+Both paints use editor-divider-color (neutral-600 dark / neutral-300 light,
+matching main) and the shared production/drag CSS. Header PageDivider is unchanged.
 Object selection paints the frame without an extra outline. Existing object
 keyboard/history handles Enter/deletion; external handles centre on the row.
 Geometry, full-frame pointer, history/save/HTML and Quote clearance contracts are

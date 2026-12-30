@@ -300,17 +300,17 @@ removes the selected object through the shared history path. No new shortcut or
 Divider-only keyboard handler. Its external drag handle centres vertically.
 
 Use the shared 28px frame, 2px vertical/6px horizontal padding, 4px radius, existing top-margin rules and
-surface-selected-accent for both node and block selection. An original open-path
-pen stroke sits in an 8px paint band at the frame's centre, inset 6px per end.
-Visible ink is consistently 2px thick, with rounded ends/joins, a small initial
-gesture and gentle drift. No pressure taper or filled brush silhouette. SVG
-non-scaling-stroke preserves thickness and round caps at different widths. One deterministic SVG
-mask scales across the width without tiling; the drag ghost shares that shape.
-Existing frame/spacing, native hr semantics and object interactions remain. No
-leading/trailing slot or editable text/placeholder. Body line paint preserves
-Markdown main's neutral-600 dark / neutral-300 light via editor-divider-color;
-it does not use the subtle page-header border. Dotted/repeating-wave/label variants remain
-outside this slice; the single hand-drawn stroke is now the default body paint. Presentation changes do not change stored separator content.
+surface-selected-accent for both node and block selection. Restore the straight
+1px line as the default body paint, centred and inset 6px per end. The mask role
+defaults to none and the stroke-height role to space-1. Keep the original open-path
+pen option (2px ink, round caps/joins, small initial gesture and gentle drift) in
+hr-handdrawn-mask; the PenDrawn story opts into it with an 8px band. No taper or
+filled brush silhouette. Both use the shared production/drag CSS. Existing
+frame/spacing, native hr semantics and object interactions remain. No leading/
+trailing slot or editable text/placeholder. Body paint preserves Markdown main's
+neutral-600 dark / neutral-300 light via editor-divider-color; it does not use the
+subtle page-header border. Dotted/repeating-wave/label variants remain outside
+this slice. Presentation changes do not change stored separator content.
 
 ## Quote and shared body line breaks (30 December 2026)
 

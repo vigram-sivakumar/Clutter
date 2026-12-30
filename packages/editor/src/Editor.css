@@ -242,7 +242,7 @@
 }
 
 /* Native atomic hr: the shared 28px frame is the hit/selection target. Its
-   decorative hand-drawn stroke uses the same horizontal inset as Paragraph text. */
+   decorative line uses the same horizontal inset as Paragraph text. */
 .ProseMirror .divider-block {
   position: relative;
   border: 0;
@@ -255,8 +255,8 @@
   inset-block-start: 50%;
   height: var(--editor-divider-stroke-height);
   background: var(--editor-divider-color);
-  -webkit-mask-image: var(--hr-handdrawn-mask);
-  mask-image: var(--hr-handdrawn-mask);
+  -webkit-mask-image: var(--editor-divider-mask);
+  mask-image: var(--editor-divider-mask);
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
