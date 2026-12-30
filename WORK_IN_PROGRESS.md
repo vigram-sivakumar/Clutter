@@ -9,7 +9,7 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   creates a Paragraph, Shift+Enter inserts an inline break, Backspace at the start
   removes only the marker and converts to Paragraph even after another Quote.
   Add real Storybook examples and a Quote in Comparison, update docs and push.
-- Phase: implementation/docs/source review complete; publication follows. No tests, builds,
+- Phase: implemented, source-reviewed and published; awaiting user review. No tests, builds,
   typecheck, lint, boundary checks, Storybook plays, browser or native checks may
   run. Only source/Git/whitespace review; all authored contracts remain UNRUN.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks; authorised branch
@@ -17,8 +17,10 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   4c29387aa4d924f40e1bd1ea46a89e573ac5cd94; no concurrent changes found.
 - Previous source f03e9c108 delivered 24/20/16px headings, view-only heading
   prompts and padded Storybook marquee canvas; 4c29387aa recorded publication.
-- Local work: Quote schema/rendering/validators/insertion/history protection,
-  shared text-block keyboard owner, Storybook samples/stories and unrun contracts. No merge/release or native changes.
+- Published source: a44e5c184fdbce4d272c803f98ad8275dc301701, tree
+  01f72309fccd487091b675d094b0f063afa04803. Fetch/fast-forward readback matched
+  the reviewed candidate and HEAD/origin with a clean worktree. Only this final
+  ledger publication record follows. No merge/release or native changes.
 
 ## Approved structure and behaviour
 
@@ -76,9 +78,11 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
 - git diff --check passed. Pre-publication fetch matched starting HEAD 4c29387aa.
   No tests/builds/typecheck/lint/boundary checks, Storybook plays, browser or native
   checks ran; no runtime pass or broader acceptance is claimed.
-- Pending: publish the reviewed candidate via expected-head non-forced update
-  with [skip ci], verify exact SHA/tree/clean readback and record publication.
-- Next after publication: user visual/input review in Editor/Quote/Playground,
+- Publication: git diff --cached --check passed; remote tree matched git write-tree.
+  Connector comparison confirmed 21 files (22 paths including the rename), one
+  commit ahead/none behind. Non-forced expected-head update succeeded with
+  [skip ci]. Exact source SHA/tree and clean worktree were confirmed by readback.
+- Next: user visual/input review in Editor/Quote/Playground,
   Multiline/Keyboard and Editor/Blocks/Comparison. No other block work now.
 
 ## Retained scope/open issues
