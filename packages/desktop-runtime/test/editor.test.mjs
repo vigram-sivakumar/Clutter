@@ -2087,6 +2087,37 @@ function listRows(view) {
   return rows;
 }
 
+test('empty heading placeholders follow content and history without entering accepted roots', async (t) => {
+  const { a, av, ...x } = await seededList(t, [
+    ...[1, 2, 3].map(level => ({ type: 'heading', id: 'empty-heading-' + level, level })),
+    { type: 'paragraph', id: 'empty-paragraph' },
+  ]);
+  const original = av.state.doc.toJSON();
+  for (const level of [1, 2, 3]) {
+    const root = av.dom.querySelector('[data-block-id="empty-heading-' + level + '"]');
+    assert.equal(root.getAttribute('data-placeholder'), 'Heading ' + level);
+    assert.equal(root.textContent, '');
+  }
+  assert.equal(av.dom.querySelector('[data-title]').getAttribute('data-placeholder'), 'New note');
+  assert.equal(av.dom.querySelector('[data-block-id="empty-paragraph"]').getAttribute('data-placeholder'), null);
+  rowAt(av, 'empty-heading-2');
+  a.stopCapturing();
+  av.dispatch(av.state.tr.insertText('Apples'));
+  a.stopCapturing();
+  const edited = () => av.dom.querySelector('[data-block-id="empty-heading-2"]');
+  assert.equal(edited().getAttribute('data-placeholder'), null);
+  assert.equal(edited().textContent, 'Apples');
+  assert.equal(a.history(av, 'undo'), true);
+  assert.equal(edited().getAttribute('data-placeholder'), 'Heading 2');
+  assert.deepEqual(av.state.doc.toJSON(), original);
+  const { DOMSerializer } = await import('prosemirror-model');
+  const holder = document.createElement('div');
+  holder.append(DOMSerializer.fromSchema(av.state.schema).serializeFragment(av.state.doc.content));
+  assert.equal(holder.querySelector('[data-placeholder]'), null);
+  ok(await a.save());
+  assert.deepEqual(ok(await x.read()).content.value, original);
+});
+
 test('shared heading/list bands keep PM DOM mapping, HTML roundtrip and canonical history', async (t) => {
   const { a, av, ...x } = await seededList(t, [
     ...[1, 2, 3, 4, 5, 6].map(level => ({ type: 'heading', id: 'heading-' + level, level, text: 'Orchard ' + level })),

@@ -138,7 +138,7 @@ User-approved trial on 29 December 2026 sets Paragraph/Task text line
 height to 24px (lh-page-body) and removes internal vertical compensation;
 wrapped content grows at that fixed line spacing.
 Headings/lists now share the content band and row structure. Heading creation
-offers H1–H3 at 26/32px, 22/28px and 18/24px; higher-level stored headings are
+offers H1–H3 at 24/32px, 20/28px and 16/24px; higher-level stored headings are
 preserved without rewriting documents. Native wrapped-caret behaviour remains
 unqualified. Shared Editor.css uses global gap tokens for default 4px between
 refined blocks, H1/H2/H3 entry 24/20/16px and heading exit 8px. The following
@@ -147,6 +147,11 @@ entry overrides exit/default instead of stacking. Page-title clearance remains
 separate, as do nested task editors. Nesting retains the common gap until a
 relationship-specific rule is approved. No spacer nodes/widgets are introduced.
 Storybook Comparison uses the same production spacing without manual overrides.
+Empty headings show Heading 1/2/3 at their normal text origin and typography,
+using the existing muted, pointer-transparent placeholder treatment. A shared PM
+decoration plugin supplies hints without storing prompt text or changing history.
+Storybook margins belong to the existing marquee canvas; captions and status are
+excluded as editor UI. Runtime selection/placeholder acceptance remains pending.
 Leading slots are 24px square; trailing slots have 24px minimum width/height
 and grow for multiple controls. Children remain centred in both slots, while
 the slots align with the first text line. Internal slot gaps are 4px. Empty

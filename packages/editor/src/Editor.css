@@ -31,12 +31,21 @@
   margin: 0 0 var(--space-32);
   overflow-wrap: anywhere;
 }
-.ProseMirror h1[data-title][data-placeholder]::before {
+.ProseMirror h1[data-title][data-placeholder]::before,
+.ProseMirror .editor-block[data-placeholder]::before {
   content: attr(data-placeholder);
   position: absolute;
   color: var(--foreground-tertiary);
   opacity: var(--opacity-low);
   pointer-events: none;
+}
+.ProseMirror .editor-block[data-placeholder] {
+  position: relative;
+}
+.ProseMirror .editor-block[data-placeholder]::before {
+  inset-block-start: var(--editor-block-padding);
+  inset-inline-start: calc(var(--editor-block-padding) + var(--editor-block-text-inset));
+  line-height: var(--editor-block-line-height, var(--lh-page-body));
 }
 /* A Daily Note's normal heading belongs to the page UI. Its required empty
    document title has no visual or keyboard editing surface. */

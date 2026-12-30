@@ -260,6 +260,34 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('.block-drop-line')).toHaveCount(0);
   });
 
+  test('full comparison marquee starts in the padded story gutter and excludes preview captions in ' + theme, async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 1100 });
+    expect(await openStory(page, 'editor-blocks--comparison', { theme })).toEqual([]);
+    const canvas = page.locator('section[data-block-selection-canvas]');
+    await expect(canvas).toHaveCount(1);
+    await expect(canvas.locator('[data-block-selection-canvas]')).toHaveCount(0);
+    const caption = await canvas.locator('p[data-editor-ui]').first().boundingBox();
+    await page.mouse.move(caption.x + 2, caption.y + caption.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(caption.x + 100, caption.y + caption.height / 2, { steps: 5 });
+    await expect(page.locator('.body-marquee')).toHaveCount(0);
+    await page.mouse.up();
+    const frame = await canvas.boundingBox();
+    const first = await canvas.locator('[data-block-id="preview-intro"]').boundingBox();
+    const last = await canvas.locator('[data-block-id="preview-outro"]').boundingBox();
+    const originX = frame.x + 8;
+    expect(originX).toBeLessThan(first.x);
+    await page.mouse.move(originX, first.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 80, last.y + last.height - 1, { steps: 12 });
+    await expect(page.locator('.body-marquee')).toBeVisible();
+    await expect(canvas.locator('.editor-surface > .ProseMirror > .selected-body-block')).toHaveCount(12);
+    await expect(canvas.locator('.block-handle-layer [aria-pressed="true"]')).toHaveCount(12);
+    await page.mouse.up();
+    await expect(page.locator('.body-marquee')).toHaveCount(0);
+    await expect(canvas.locator('.editor-surface > .ProseMirror > .selected-body-block')).toHaveCount(12);
+  });
+
   test('editor marquee shares collection paint without changing editor selection ownership in ' + theme, async ({ page }) => {
     expect(await openStory(page, 'editor-paragraph--reorderable', { theme })).toEqual([]);
     const canvas = await page.locator('[data-block-selection-canvas]').boundingBox();

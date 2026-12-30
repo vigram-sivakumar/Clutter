@@ -39,12 +39,7 @@ export function titleInteractions(nextId, canEdit, hideTitle) {
               hidden: 'hidden',
             }),
           ]);
-        if (title.content.size) return null;
-        return DecorationSet.create(state.doc, [
-          Decoration.node(0, title.nodeSize, {
-            'data-placeholder': 'New note',
-          }),
-        ]);
+        return null;
       },
       handleKeyDown(view, event) {
         if (canEdit?.() === false || event.isComposing || view.composing)

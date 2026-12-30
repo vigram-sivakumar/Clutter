@@ -276,7 +276,12 @@ before adding components or menu actions.
   Editor/Heading and Editor/List now cover the next text-block slice through
   real schema rendering: shared row/content structure, existing level typography
   tokens and centred 24px list markers. Heading creation/catalogue offers three
-  variants at 26/32, 22/28 and 18/24px; existing H4–H6 documents remain readable.
+  variants at 24/32, 20/28 and 16/24px; existing H4–H6 documents remain readable.
+  Empty headings show level-specific prompts through the shared view-only PM
+  placeholder plugin; page/task title behaviour stays intact. EditorStage includes
+  its padded gutters in the existing marquee canvas and excludes preview UI.
+  New placeholder/history/serialization and gutter-pointer contracts are UNRUN;
+  this repair has source evidence only, without runtime reproduction.
   All refined blocks use shared production top margins: default 4px, heading
   entry 24/20/16px and heading exit 8px. The next block owns one gap; bottom/first-
   body margins are zero and nested task editors/title clearance stay separate.

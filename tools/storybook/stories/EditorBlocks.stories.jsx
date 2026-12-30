@@ -42,7 +42,7 @@ export const Comparison = {
     }
     for (const [index, heading] of [...editor.querySelectorAll(':scope > :is(h1, h2, h3).editor-block')].entries()) {
       expect(heading.tagName).toBe('H' + (index + 1));
-      expect(getComputedStyle(heading).fontSize).toBe([26, 22, 18][index] + 'px');
+      expect(getComputedStyle(heading).fontSize).toBe([24, 20, 16][index] + 'px');
       expect(getComputedStyle(heading.querySelector('.editor-block__text')).lineHeight).toBe([32, 28, 24][index] + 'px');
     }
     const lists = [...editor.querySelectorAll(':scope > .list-block')];

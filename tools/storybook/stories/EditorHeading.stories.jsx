@@ -25,7 +25,7 @@ export const Playground = {
     const band = block.querySelector(':scope > .editor-block__content > .editor-block__text');
     expect(band).not.toBeNull();
     const style = getComputedStyle(block);
-    const sizes = [26, 22, 18];
+    const sizes = [24, 20, 16];
     const heights = [32, 28, 24];
     expect(style.fontSize).toBe(sizes[args.level - 1] + 'px');
     expect(getComputedStyle(band).lineHeight).toBe(heights[args.level - 1] + 'px');
@@ -44,6 +44,30 @@ export const Playground = {
 export const Heading1 = { ...Playground, args: { level: 1 } };
 export const Heading2 = { ...Playground, args: { level: 2 } };
 export const Heading3 = { ...Playground, args: { level: 3 } };
+
+export const Empty = {
+  args: { variant: 'empty' },
+  play: async ({ canvasElement, args }) => {
+    const block = () => canvasElement.querySelector('[data-block-id="preview-heading"]');
+    await waitFor(() => expect(block()).toHaveAttribute('data-placeholder', 'Heading ' + args.level));
+    const band = block().querySelector('.editor-block__text');
+    expect(band.textContent).toBe('');
+    const hint = getComputedStyle(block(), '::before');
+    expect(hint.content).toBe('"Heading ' + args.level + '"');
+    expect(hint.fontSize).toBe([24, 20, 16][args.level - 1] + 'px');
+    expect(hint.lineHeight).toBe([32, 28, 24][args.level - 1] + 'px');
+    expect(hint.pointerEvents).toBe('none');
+    if (args.readOnly) return;
+    await userEvent.click(band);
+    await userEvent.keyboard('Orchard');
+    await waitFor(() => expect(block()).not.toHaveAttribute('data-placeholder'));
+    expect(band.textContent).toBe('Orchard');
+    const modifier = /Mac|iP(hone|[oa]d)/.test(navigator.platform) ? 'Meta' : 'Control';
+    await userEvent.keyboard(`{${modifier}>}z{/${modifier}}`);
+    await waitFor(() => expect(block()).toHaveAttribute('data-placeholder', 'Heading ' + args.level));
+    expect(block().textContent).toBe('');
+  },
+};
 
 export const Spacing = {
   render: args => <EditorStage {...args} sample={headingSpacingSample} />,

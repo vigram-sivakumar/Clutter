@@ -69,14 +69,14 @@ export function EditorStage({ sample, readOnly = false, selected = false, width 
     return () => { current = false; preview.destroy(); };
   }, [sample, readOnly, selected, hasContent]);
   return (
-    <section className={className} aria-label="Editor preview" data-editor-preview={state}
+    <section className={className} aria-label="Editor preview" data-editor-preview={state} data-block-selection-canvas=""
       style={{ width: '100%', maxWidth: width, padding: 'var(--space-32)', boxSizing: 'border-box' }}>
-      <p style={label}>Local preview — edits are not saved to a Space.</p>
-      {sample.tasks && <p style={label}>Task controls use sample state. Opening a task reports its ID here.</p>}
-      <div ref={target} className="editor-content" data-block-selection-canvas="" />
-      {state === 'loading' && <span role="status">Preparing editor…</span>}
-      {error && <InlineMessage>{error}</InlineMessage>}
-      {opened && <output aria-live="polite" style={label}>{opened}</output>}
+      <p style={label} data-editor-ui="">Local preview — edits are not saved to a Space.</p>
+      {sample.tasks && <p style={label} data-editor-ui="">Task controls use sample state. Opening a task reports its ID here.</p>}
+      <div ref={target} className="editor-content" />
+      {state === 'loading' && <span role="status" data-editor-ui="">Preparing editor…</span>}
+      {error && <InlineMessage data-editor-ui="">{error}</InlineMessage>}
+      {opened && <output aria-live="polite" style={label} data-editor-ui="">{opened}</output>}
     </section>
   );
 }

@@ -1,31 +1,26 @@
-# Work in progress — Three headings and shared block spacing
+# Work in progress — Heading placeholders, sizing and Storybook marquee
 
 Temporary branch-local handover under [AGENTS.md](AGENTS.md) and the
 [ledger lifecycle](docs/foundation/AGENTS.md#task-ledger-and-ai-handover).
 Permanent decisions remain in the linked architecture/product/UX records.
 
-## Objective and status — 29 December 2026
+## Objective and status — 30 December 2026
 
-- Authorised: expose three heading blocks; H1 26/32px, H2 22/28px, H3 18/24px
-  (font size/line height). Add the agreed shared top margins to the refined
-  Paragraph/Heading/List/Task blocks. Update the actual Storybook Comparison
-  to include all three headings, remove its manual spacing override, and show
-  individual heading examples. Keep the ledger concise and push when done.
-- Phase: published and source-reviewed; runtime acceptance pending. No tests, builds, typecheck, lint, boundary checks,
+- Authorised: apply approved heading sizes 24/20/16px, retaining line heights
+  32/28/24px and all existing before/after gaps. Show Heading 1/2/3 placeholders
+  while empty, like Task title: inherited typography, muted paint, not saved
+  content. Restore marquee selection from Storybook's note margins. Maintain
+  the concise ledger and push completed work.
+- Phase: implementation/source review complete; publication in progress. No tests, builds, typecheck, lint, boundary checks,
   Storybook plays, browser or native checks may run under standing instruction.
   Source/Git/whitespace review and publication are authorised. No merge/release.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks.
-  Branch: work/structured-ui-shell. Starting baseline:
-  342bc5afe80af4f3030ab4e1e64a041606db11e5, source change 0daa9831.
-  The restored af10c5e9 checkout had only our stale
-  live-time ledger plan dirty; saved it to /tmp/clutter-heading-spacing-superseded-ledger.md
-  and fast-forwarded to the published baseline. No user source was discarded.
-- Published source: a25df5fe6138d2bba7d9b5b8801b9567a7c77227;
-  tree 8ccff3ed0142a2fb73f0a1ba53600e979e55db01. Exact staged/remote tree
-  matched; compare confirmed 13 reviewed paths, one ahead/zero behind. Expected-
-  head non-forced update, trusted-CA fetch and local fast-forward succeeded;
-  HEAD/origin/tree matched with a clean checkout. This follow-up records only
-  the publication in the ledger; no implementation remains uncommitted.
+  Branch: work/structured-ui-shell. Starting/latest fetched baseline:
+  57ba5f4ce938d9a74296eb85acd2e3ebd462e3c6. Worktree was clean; no concurrent
+  commits found. Previous source a25df5fe delivered three creation choices,
+  production top-margin spacing and the consolidated Comparison catalogue.
+- Current uncommitted work: approved typography, shared placeholder projection,
+  Storybook canvas boundary, scoped unrun contracts and coordinated docs.
 
 ## Approved decisions and boundaries
 
@@ -46,6 +41,9 @@ Permanent decisions remain in the linked architecture/product/UX records.
   Existing H4–H6 documents remain readable/editable without rewriting content;
   preserve schema/codec acceptance and reserved typography roles. No destructive
   document migration or removal of unrelated design tokens.
+- New approval supersedes only font sizes: H1/H2/H3 = 24/20/16px; body stays
+  15px and line heights stay 32/28/24px. The uniform 24px-before proposal was
+  rejected in favour of the existing level-dependent 24/20/16px gaps.
 
 ## Owners, evidence and implementation impact
 
@@ -61,8 +59,20 @@ Permanent decisions remain in the linked architecture/product/UX records.
   comparison-only sibling margin and the now-unused comparison class.
 - Existing handles/marquee/reorder use canonical IDs and rendered block bounds.
   Preserved those owners. Scoped spacing/heading assertions are authored, UNRUN.
+- Placeholder finding: titleInteractions and inlineTaskTitle each supply title
+  placeholder decorations; headings have none. Consolidate view-only prompt
+  projection in one PM decoration owner, installed in the retained replica,
+  keeping title locking/class/keyboard owners intact. Do not store placeholder
+  attributes in the schema or implement a replacement editable component.
+- Marquee finding: the existing engine and shared paint are installed. Story
+  section owns 32px padding, but its inner unpadded editor-content is the canvas.
+  Twelve blocks can fill its height, losing the short fixture's blank start
+  area; outer gutters cannot start the existing gesture. Repair EditorStage's
+  canvas boundary to include its existing padded frame and mark captions/status
+  as editor UI. Keep one canvas/gesture owner, not a Storybook marquee handler.
+  This is source evidence, not a runtime reproduction of the reported failure.
 - Reference only: Markdown main 2b79cbb used CM-specific separator widgets.
-  Its typography was 26/32, 22/28, 20/28; this approved H3 becomes 18/24.
+  Its old typography is reference only; the current approved scale is 24/20/16px.
   Superlist official docs confirm H1–H3. Exact Superlist editor sizes were not
   verified: public app remained blank after one reload. No estimate treated as fact.
 
@@ -92,33 +102,29 @@ Permanent decisions remain in the linked architecture/product/UX records.
 
 ## Implemented outcome and verification
 
-- Global gap tokens and H3 18/24px are implemented. Editor.css owns one top
-  margin per direct refined body boundary; low-specificity sibling matching
-  and heading entry rules resolve the approved precedence. No new JS logic,
-  imports/dependencies, stored attributes, NodeViews or Core/native changes.
-- Shared block definitions now expose exactly H1–H3. Existing schema/codec and
-  six-level stored-content/history tests remain; creation/conversion contracts
-  cover three choices and negative H4–H6 queries. Updated the slash-menu count
-  for the three removed creation choices; existing input/task availability
-  filtering is unchanged. All executable contracts remain UNRUN.
-- Editor/Heading has Heading1/Heading2/Heading3, Playground, Spacing and Editable.
-  Comparison is one twelve-block composition including all headings, paragraphs,
-  nested bullets, a numbered pair and Task. Folded the former Mixed fixture/page
-  into Comparison, preserving selection/marker/slot contracts and authoring
-  actual margin/boundary geometry, heading scale, first-body/adjacent-heading
-  and inline-title assertions. No catalogue layout gap override remains.
+- Global heading fonts are 24/20/16px. Line heights 32/28/24px, body 15px,
+  before gaps 24/20/16px, after gap 8px and common gap 4px are unchanged.
+- One textPlaceholders PM plugin now projects empty page/task titles and body
+  heading hints. Existing title hiding/locking, Task band/keyboard behaviour and
+  schema remain intact. Heading hints use the actual 3px frame + 4px text inset,
+  inherited typography and existing muted paint. No saved hints or extra DOM.
+- Editor/Heading/Empty exposes the prompt through level controls. Authored
+  typing/undo, model/history/HTML serialization/save contracts remain UNRUN.
+- EditorStage's existing padded section is its one selection canvas. Captions,
+  status, errors and opened-task output opt out through existing data-editor-ui.
+  Existing gesture/selection/paint owners are unchanged. Authored full-comparison
+  gutter/caption real-pointer contracts remain UNRUN; no runtime reproduction.
+- Read the changed token/CSS, placeholder/title/task owners and replica caller,
+  EditorStage/Heading/Comparison stories, sample producers, marquee/selection
+  owners, InlineMessage and its caller. No new dependency or library API; PM
+  Plugin/Decoration APIs already used by the installed owners are retained.
 - Architecture/development/START-HERE/Stage 3 UX describe the current scale,
-  common gap, title/nested-task exclusions and deferred relationship rules.
-  Ledger is condensed to current decisions, owners, scope, open issues and
-  evidence; superseded chronology remains recoverable from Git.
-- Reviewed full source diff, selectors/cascade, existing rendering/creation
-  callers, stale references and package direction. git diff --check passes.
-  No tests/builds/typecheck/lint/boundary/Storybook play/browser/native checks ran.
-- Interactive caret/click-in-gap, Arrow navigation, wrapped/nested selection,
-  gutter/drag and native paint acceptance remain pending; do not claim a pass.
-- git diff --cached --check also passed for the published candidate. Commit uses
-  [skip ci]; publication is not runtime/native qualification or merge approval.
-- Next: user review of Editor/Blocks/Comparison and Editor/Heading/Heading1,
-  Heading2, Heading3 and Spacing. Requested source work is delivered; await
-  observations/next instruction. No relationship-specific gaps or other blocks
-  should be implemented without their own approved scope.
+  prompts and canvas boundary. Older scale/status prose is retired here.
+- Source review and git diff --check passed on this candidate; fetched origin
+  still matches starting HEAD 57ba5f4c. No tests/builds/typecheck/lint/boundary,
+  Storybook plays, browser or native checks run. Interactive caret/typing/undo,
+  gutter/marquee and native paint acceptance remain pending.
+- Publication: reviewed candidate prepared for a non-forced update of the
+  authorised branch with [skip ci]. No merge/release approval implied.
+- Next: inspect Editor/Heading/Empty and Editor/Blocks/Comparison in Storybook.
+  Other block types, relationship-specific gaps and Core wiring remain separate.

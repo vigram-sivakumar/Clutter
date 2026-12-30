@@ -16,6 +16,7 @@ import {
   insertionWantsFocus,
 } from './block-insertion.mjs';
 import { titleInteractions } from './title-interactions.mjs';
+import { textPlaceholders } from './text-placeholders.mjs';
 import { assertBodyRebase } from '../../core/src/editor-rebase.ts';
 // Explicit composition adapter: actual PM/Y views over the new runtime port.
 // One title/body document; no mirrored React value or second save path.
@@ -211,6 +212,7 @@ export function createEditorReplica(
           plugins: [
             ySyncPlugin(fragment),
             history.plugin(),
+            textPlaceholders({ hideTitle: options.hideTitle, inlineTitle: !!options.inlineTitle }),
             ...(options.inlineTitle ? [
               inlineTaskTitle(options.canEdit, options.inlineTitle),
               keymap({

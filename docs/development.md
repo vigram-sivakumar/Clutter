@@ -273,8 +273,13 @@ There are no copied blocks, spacer nodes, alternate selection or Core wiring.
 
 Editor/Heading/Heading1, Heading2 and Heading3 expose the three variants directly;
 Playground provides level 1–3, filled/empty/wrapped, width/read-only/selection
-controls. Typography uses existing tokens at 26/32, 22/28 and 18/24px. Spacing
+controls. Typography uses existing tokens at 24/32, 20/28 and 16/24px. Spacing
 shows adjacent headings and the first-body rule; Editable uses real history.
+Empty shows the level-specific Heading 1/2/3 prompt and has an authored typing/
+undo contract. One replica placeholder plugin projects page/task/heading prompts
+as view-only decorations. EditorStage includes its padded margins in the existing
+marquee canvas and excludes preview captions/status as editor UI. The real-pointer
+gutter/caption contract and all new placeholder contracts are UNRUN.
 The creation catalogue uses the same three levels. Stored higher-level headings
 remain readable without a content rewrite. Editor/List/Bulleted
 and Numbered use the same flat list schema and existing numbering plugin, with

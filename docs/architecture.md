@@ -1502,11 +1502,20 @@ vertical padding. This supersedes natural line height/leading compensation for
 Paragraph/Task initially. The next text-block slice extends that band to lists;
 headings use existing text-page-heading/lh-page-heading/ls-page-heading level
 tokens, growing beyond the 30px minimum when their line height requires it.
-The creation catalogue offers H1–H3: 26/32px, 22/28px and 18/24px respectively
+The creation catalogue offers H1–H3: 24/32px, 20/28px and 16/24px respectively
 (font size/line height). One existing heading node and its level supply those
 three variants; no separate editable renderer is introduced. Existing H4–H6
 documents/schema acceptance remain intact without automatic content conversion;
 their reserved typography roles are retained.
+The retained replica installs one textPlaceholders plugin using ProseMirror node
+decorations for empty page titles, inline task titles and body headings. Heading
+prompts inherit the level typography and text-column origin; pointer-transparent
+pseudo-elements paint them without document content, schema attributes, clipboard
+text or history entries. Inline task bodies receive no heading prompts. Existing
+titleInteractions retains hidden-title locking and inlineTaskTitle retains its
+text-band decoration and editing behaviour. Storybook uses the existing padded
+EditorStage frame as its single selection canvas, excluding captions/status via
+data-editor-ui; the production marquee gesture and shared paint remain unchanged.
 The old heading/list natural-line compensation and positional list-marker CSS
 are retired. Root editor-block class owns the common flex row without adding
 stored wrapper nodes, attributes, custom text NodeViews or React editors.
