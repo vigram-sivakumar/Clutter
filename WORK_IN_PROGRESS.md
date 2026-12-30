@@ -9,7 +9,7 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   centred in the existing 24px leading slot. Right-align ordered numbers in
   that slot so one-/two-digit markers share an end edge and text gap. Update
   Storybook/docs/ledger and push. Supersedes centred ordered-marker presentation.
-- Phase: presentation/docs/source review complete; publication follows. No tests,
+- Phase: implemented/source-reviewed/published; awaiting user visual review. No tests,
   builds, typecheck, lint, boundary checks, Storybook plays, browser or native
   checks may run. Source/Git/whitespace review only; all contracts remain UNRUN.
 - Checkout: /workspace/scratch/848cb15164d7/Clutter-tasks; authorised branch
@@ -17,8 +17,10 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   85d3faef77f93dbf6b8c308678a452b2718b83ff; no concurrent changes found.
 - Prior source 32f694686 corrected Quote's visible edge to 7px (Paragraph/Task
   glyph edge); 85d3faef7 recorded publication. Historical results keep their scope.
-- Local work: scoped marker CSS, List/Comparison story contracts, NumberedLong
-  entry and coordinated docs/ledger. No merge/release or native work.
+- Published source: 92d05bc85129fbb3b26fb25bad8bd6b7e06c6691, tree
+  836e9ab5d1fbcd94db24130ec79331e4b32bc82c. Fetch/fast-forward readback
+  matched reviewed HEAD/origin/tree and worktree was clean. Only this final
+  ledger publication record follows. No merge/release or native work.
 
 ## Owners/approved implementation
 
@@ -64,7 +66,9 @@ Branch-local handover under [AGENTS.md](AGENTS.md) and the
   projection and schema remain intact. Fresh origin fetch matched starting HEAD
   85d3faef7. No tests/builds/typecheck/lint/boundary checks, Storybook plays,
   browser or native checks ran; visual/input qualification remains pending.
-- Pending: non-forced expected-head publication with [skip ci], exact SHA/tree/
-  clean readback and ledger handoff.
+- Publication: git diff --cached --check passed. Remote tree matched the staged
+  candidate; comparison confirmed eight reviewed files, one commit ahead/none
+  behind. Non-forced expected-head update succeeded with [skip ci]; readback
+  confirmed exact source SHA/tree and clean status.
   Next: user visual review of
   Editor/List/Bulleted, NumberedLong and Editor/Blocks/Comparison.
