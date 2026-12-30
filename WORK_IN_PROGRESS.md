@@ -1,43 +1,44 @@
-# Work in progress — Straight divider default
+# Work in progress — Image block UX
 
 ## Scope/status — 30 December 2026
 
-- User asked to keep the pen-drawn option but restore the normal divider for now.
-  Restore the previous straight 1px line; preserve the original 2px rounded pen
-  asset and a usable PenDrawn Storybook example/control.
+- User moved to Image: reuse the shared editor block without padding and explain
+  available/proposed image actions. This is a UX discussion; no image implementation
+  or new Core wiring is authorised by an agreed action set yet.
 - Branch work/structured-ui-shell; checkout
-  /workspace/scratch/848cb15164d7/Clutter-tasks. Clean/fetched baseline
-  5ee4448597fdc484ee0dbc3768ccf0947e88a9cd; no concurrent changes.
-  Phase: implemented, source-reviewed and published; user visual review pending.
+  /workspace/scratch/848cb15164d7/Clutter-tasks. Clean starting HEAD
+  be14105458d8070aadc4186caa7910cda983c707. Phase: investigated; action UX proposed.
 - No tests/builds/lint/typecheck/boundary/Storybook plays/browser/native checks,
-  per standing user instruction. Source/Git/whitespace review only.
+  per standing instruction. Source/Git/whitespace review only.
 
-## Owners/impact
+## Existing owners/evidence
 
-- Read existing divider tokens, Editor.css body/drag consumers, PageDivider
-  source/CSS and live catalogue EditorStage/Divider usages; inspected the prior
-  straight-rule source in Git. Follow existing separator/object interaction owners.
-- editor-divider-mask defaults to none; editor-divider-stroke-height uses space-1.
-  Production body, read-only previews, Comparison and drag paint use these roles.
-  PenDrawn opts into the retained hr-handdrawn-mask and space-8 band via story
-  token overrides; a penDrawn control combines it with existing fixture states.
-- Existing 28px frame, 2px vertical/6px inline padding, selection, margins,
-  theme colour and all other block geometry/behaviour unchanged. No new DOM in
-  product, schema/NodeView, dependencies, Core/CLI/MCP/storage/history changes.
-  Header PageDivider unchanged. Geometry story assertions updated but UNRUN.
-- Durable architecture/development/checkpoint/UX docs reconciled with the
-  straight default and optional pen paint. Brush draft remains retired.
+- Read image-block-view.mjs, image schema, Editor.css image/selection rules,
+  object-interactions.mjs, replica/read-only/insertion callers and the current
+  media architecture/implementation plan. PM owns the existing atomic figure;
+  host media resolver owns display URLs. Image loading has bounded retry/status.
+- Existing image has zero padding but old local margins and a separate selected
+  outline. It does not yet share the refined editor-block class/selection frame.
+  Saved attrs are attachmentId/hash/name plus common identity/hierarchy; no
+  persisted dimensions or caption. Reuse owners rather than add another image.
+- Existing shared object behaviour selects the image, Enter continues below and
+  Delete/Backspace removes it. Upload/insertion and read-only image rendering exist.
+  No image-specific resize/crop/caption/replace toolbar was found in this slice.
 
-## Evidence/next
+## UX proposal — not implemented/accepted
 
-- Prior pen source: b5b974805c5a0fcfcd1ba5769bde8e7c401d674a; retained as option,
-  superseded as the default. No visual acceptance or runtime qualification claimed.
-- Source/diff review confirms only paint roles and catalogue/docs changed;
-  `git diff --check` passed on the eight-file worktree. Executable checks UNRUN.
-- Published source ddc626baf4ff4d1585caf5dbd4c034a4dff4fc6f ([skip ci]);
-  tree 20885b7920f10c0d30b6f40f197dc3dbf41f7c20. Expected-head nonforced
-  publication succeeded. Fetch/local fast-forward confirmed exact SHA/tree,
-  matching remote and a clean worktree. This follow-up changes only the ledger.
-- Next: user Storybook review of straight Playground/Comparison and retained
-  PenDrawn option. No tests/builds/visual checks run. Other editor work remains
-  outside this slice under the existing implementation plan.
+- Same block radius, external margins, selection and external drag handle; zero
+  internal padding, natural image aspect ratio, fit within content width. Image
+  has no leading/trailing row slots. Hover controls overlay it without reflow.
+- Proposed actions: open larger preview; replace; copy image; download; remove.
+  Reuse generic block selection/move/duplicate actions where already supported.
+  Resizing needs agreed UX/persisted size contract; caption/crop/rotate deferred.
+- Next: discuss/confirm image actions and initial sizing before implementation;
+  keep catalogue presentation separate from new Core/media action wiring.
+
+## Previous completed checkpoint
+
+- Straight 1px divider default restored in ddc626baf4ff4d1585caf5dbd4c034a4dff4fc6f;
+  handoff be14105458d8070aadc4186caa7910cda983c707. Rounded 2px PenDrawn retained
+  as a token-driven Storybook option. Exact source/tree/remote/clean readback passed;
+  tests/builds/visual checks UNRUN. Other block geometry remains unchanged.
