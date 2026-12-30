@@ -12,7 +12,7 @@
 - Branch work/structured-ui-shell; checkout /workspace/scratch/848cb15164d7/Clutter-tasks.
   Clean fetched baseline 863c96f0a7795c9ab0bf964ec77b004500acb197.
   No concurrent changes. Prior compact 20px-line/20px-marker trial superseded.
-- Phase: implemented and source-reviewed; publishing. Push authorised by standing instruction. No tests,
+- Phase: implemented, source-reviewed and published. Push authorised by standing instruction. No tests,
   builds, typecheck, lint, boundary checks, Storybook plays or runtime checks.
   Source/Git/whitespace review only; authored contracts remain UNRUN.
 
@@ -40,7 +40,14 @@
 - Implementation, durable docs and existing contracts updated. Source review
   covered CSS cascade, PM decoration projection, live callers and removal of
   obsolete sizing. git diff --check passed. No executable checks ran.
-- Pending: expected-head nonforced publication with [skip ci], exact SHA/tree/
-  clean readback. Runtime/visual acceptance remains pending.
+- Published implementation 0117b021184057661e0a66efa992be113c595e85,
+  tree 173740ececb1654e1b83838c36289257704b1a21. Connector tree matched staged
+  tree; compare confirmed exactly 18 reviewed files and one commit ahead/zero
+  behind. Nonforced expected-head update succeeded. Fetch/fast-forward readback
+  confirmed exact source SHA/tree and a clean worktree. All executable checks
+  remain UNRUN. Runtime/visual acceptance is pending.
+- Next: user reviews Editor/Blocks/Comparison and Editor/List/NumberedLong.
+  NumberedThousands demonstrates standard ellipsis for oversized labels.
+  This follow-up changes only the handoff ledger; no further implementation.
 - Separate work unchanged: Code/labelled Divider deferred; typed-@, media/table
   catalogue, time-input and traffic-light qualification remain outside scope.
