@@ -10,9 +10,12 @@
   global Tasks page bodies remain deferred.
 - Branch: `work/structured-ui-shell`; starting head
   `9b1ef5dffdd3cbcf2cb36b008367216b84e39677`.
-- Phase: implementation/source review in progress. No tests, builds, lint,
-  typecheck, Storybook, browser or native checks run, following the standing
-  instruction. No visual or interaction acceptance is claimed.
+- Phase: implemented, source-reviewed and published to the authorized branch.
+  Source review confirmed the Core day filter/pagination path, template exclusion,
+  completed-state projection, existing guarded workspace actions, and reuse of
+  the collection frame and shared task row. No tests, builds, lint, typecheck,
+  Storybook, browser or native checks run, following the standing instruction.
+  No visual or interaction acceptance is claimed.
 
 ## Decisions and owners
 
@@ -48,5 +51,7 @@
   workspace command ownership, existing component defaults, package direction
   and exact diff. Runtime, Storybook, browser, accessibility and native checks
   remain UNRUN; do not claim verified/accepted behaviour.
-- Commit the code and ledger together, push to the authorized branch, then
-  verify the remote branch head and changed file set.
+- Implementation + ledger commit: `19408ddd34bd2e467bebc483ef708ccc52eb5c51`.
+  Remote branch head verified at that commit; the commit contains exactly the
+  five scoped files listed above. Ledger checkpoint update is published in the
+  follow-up commit. Runtime/visual checks remain UNRUN.
