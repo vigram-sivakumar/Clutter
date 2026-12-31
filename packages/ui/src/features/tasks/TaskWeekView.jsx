@@ -9,7 +9,7 @@ import { SidebarTaskEntry } from '../sidebar/SidebarTaskEntry.jsx';
 import { readSidebarTasks } from '../sidebar/tasks/useSidebarTasks.mjs';
 
 /** Seven Core day projections in the pane's selected week. Core owns membership and task state. */
-export function TaskWeekView({ model, week, today, now, pages = [], pageMetadata = [] }) {
+export function TaskWeekView({ model, week, now, pages = [], pageMetadata = [] }) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const weekDays = useMemo(
     () => Array.from({ length: 7 }, (_, index) => addDays(week, index)),
