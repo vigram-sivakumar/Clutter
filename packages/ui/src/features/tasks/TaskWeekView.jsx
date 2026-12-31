@@ -90,7 +90,7 @@ export function TaskWeekView({ model, week, today, now, pages = [], pageMetadata
         {actionError.retry && <Entry onClick={actionError.retry}>Retry task change</Entry>}
       </>}
       {read.status === 'error' && <InlineMessage>{read.error}</InlineMessage>}
-      <div className="task-week-scroll" aria-label="Tasks by day">
+      <div className="task-week-scroll" role="region" aria-label="Tasks by day">
         <div className="task-week-grid">
           {weekDays.map((day, index) => {
             const rows = [...(columnsByDay.get(day) ?? [])].sort((a, b) => {
@@ -102,7 +102,7 @@ export function TaskWeekView({ model, week, today, now, pages = [], pageMetadata
             return (
               <section className="task-week-column" key={day}
                 aria-label={`${weekdayLabels[index]}, ${dateLabel}`}
-                data-current-day={day === today ? 'true' : undefined}>
+>
                 <header className="task-week-column__heading">
                   <span className="task-week-column__weekday">{weekdayLabels[index]}</span>
                   <span className="task-week-column__date">{dateLabel}</span>
@@ -110,7 +110,7 @@ export function TaskWeekView({ model, week, today, now, pages = [], pageMetadata
                 <div className="task-week-column__tasks">
                   {rows.length === 0 && (
                     <EmptyEntry>
-                      {read.status === 'loading' ? 'Loading tasks…' : 'No tasks'}
+                      {read.status === 'loading' ? 'Loading tasks…' : read.status === 'error' ? 'Unavailable' : 'No tasks'}
                     </EmptyEntry>
                   )}
                   {rows.map(task => {
