@@ -1,7 +1,1 @@
-.sidebar-task-entry__due-date {
-  text-align: right;
-}
-
-.sidebar-task-entry__due-date[data-overdue] {
-  color: var(--foreground-danger);
-}
+/* Task row due-date and owning-note detail styles are shared from TaskRowDetails.css. */

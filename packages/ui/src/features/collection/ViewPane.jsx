@@ -50,8 +50,8 @@ function NewTabCreate({ model }) {
   );
 }
 
-/** System-view header in a pane: Today/Week add period navigation; their bodies remain deferred.
- * Only New tab's create cards write, through the window's create path; later bodies read the Core projections the CLI and MCP already expose. */
+/** System-view header in a pane: Today reads the Core day projection; Week retains its period navigation shell.
+ * Only New tab's create cards write, through the window's create path; task views read the Core projections the CLI and MCP already expose. */
 export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, pages = [], pageMetadata = [], resourceMetadata = [], active, visible }) {
   const descriptor = viewDescriptor(viewId);
   const now = new Date(useDateClock());
@@ -103,7 +103,7 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
         onPrevious={() => movePeriod(-1)} onNext={() => movePeriod(1)}
         onCurrent={() => setPeriodDates(value => ({ ...value, [period]: undefined }))} />}
     >
-      {viewId === 'task-today' && <TaskDayView model={model} day={selectedDay} now={now} />}
+      {viewId === 'task-today' && <TaskDayView model={model} day={selectedDay} now={now} pages={pages} pageMetadata={pageMetadata} />}
       {['tasks', 'task-inbox', 'task-week'].includes(viewId) && <div className="collection-body"><EmptyEntry>This view is coming soon</EmptyEntry></div>}
       {viewId === 'new-tab' && (
         <div className="collection-body">

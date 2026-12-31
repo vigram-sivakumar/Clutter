@@ -495,8 +495,12 @@ Space. Week browses one week at a time, with seven day columns on its future
 page. This adds Week to the earlier four-item navigation. The Today view body
 was approved on 31 December 2026: show every task whose Core due-day projection
 matches the selected calendar day, including completed tasks, in one flat list.
-Do not show the owning note in the row; that context is deferred to the task
-component's details slot. Inbox tasks are included when their due day matches.
+Show the due date followed by the owning note detail for tasks with a non-Inbox
+note owner. Inbox tasks have no note detail. The note detail uses the owning
+note's emoji, icon or image at 12px and a title capped at the breadcrumb item
+maximum width; activating it opens the note directly without scrolling to the
+task. The owning note is presentation context only and does not change task
+membership or ownership.
 Week, Inbox and global Tasks page bodies remain deferred. Separate Upcoming and a
 manually curated Focus list are not included.
 
@@ -509,12 +513,11 @@ Week also uses calendarDots in the sidebar. The heading identifies the selected
 day or week. These are pane-local browsing controls, not task date edits or note
 creation. Today reads the Core day projection for its selected day; changing
 the heading date changes only that query. Its flat rows reuse SidebarTaskEntry's
-Entry/Checkbox interaction, show no source-note label or redundant due-date
-trailing text, and preserve the task's completed state. Opening a row opens the
+Entry/Checkbox interaction, show the due date followed by the optional owning
+note detail, and preserve the task's completed state. Opening a row opens the
 same task page; the checkbox completes or reopens the same task through the
 existing guarded workspace/Core path. Loading, failure and empty states remain
-distinct. No note grouping, source-note detail, extra sort/group menu or Week
-body is part of this slice.
+distinct. No note grouping, extra sort/group menu or Week body is part of this slice.
 
 The Daily Note date is now normal, non-editable heading text in PageTitleSection,
 outside the ProseMirror body editor. The canonical empty title node stays immutable
