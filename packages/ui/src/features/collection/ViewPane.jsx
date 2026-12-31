@@ -16,6 +16,7 @@ import { addDays, addWeeks } from '../../components/calendar/dates/math';
 import { DEFAULT_WEEK_START, startOfWeek } from '../../components/calendar/dates/weekStart';
 import { TaskPeriodControls } from '../tasks/TaskPeriodControls.jsx';
 import { TaskDayView } from '../tasks/TaskDayView.jsx';
+import { TaskWeekView } from '../tasks/TaskWeekView.jsx';
 import { CollectionPage } from './CollectionPage.jsx';
 import { CreateCards } from './CreateCards.jsx';
 import { viewDescriptor } from './collectionDescriptors.mjs';
@@ -50,7 +51,7 @@ function NewTabCreate({ model }) {
   );
 }
 
-/** System-view header in a pane: Today reads the Core day projection; Week retains its period navigation shell.
+/** System-view header in a pane: Today and Week read Core day projections with pane-local period navigation.
  * Only New tab's create cards write, through the window's create path; task views read the Core projections the CLI and MCP already expose. */
 export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, pages = [], pageMetadata = [], resourceMetadata = [], active, visible }) {
   const descriptor = viewDescriptor(viewId);
@@ -104,7 +105,8 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
         onCurrent={() => setPeriodDates(value => ({ ...value, [period]: undefined }))} />}
     >
       {viewId === 'task-today' && <TaskDayView model={model} day={selectedDay} now={now} pages={pages} pageMetadata={pageMetadata} />}
-      {['tasks', 'task-inbox', 'task-week'].includes(viewId) && <div className="collection-body"><EmptyEntry>This view is coming soon</EmptyEntry></div>}
+      {viewId === 'task-week' && <TaskWeekView model={model} week={weekDay} today={today} now={now} pages={pages} pageMetadata={pageMetadata} />}
+      {['tasks', 'task-inbox'].includes(viewId) && <div className="collection-body"><EmptyEntry>This view is coming soon</EmptyEntry></div>}
       {viewId === 'new-tab' && (
         <div className="collection-body">
           <NewTabCreate model={model} />

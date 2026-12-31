@@ -1013,3 +1013,8 @@ neutral-200 edge and shadow-sm. Hover/expanded keep white and strengthen the
 edge with neutral-300. The button is always visible at space-8 from the cover
 edges; remove its padded outer surface. Keep reposition Save/Cancel toolbar,
 menu catalogue, Overlay focus/Escape and picker handoff behaviour unchanged.
+
+
+## Week task view — 31 December 2026
+
+The Week page uses the same task-row presentation and Core day membership as Today, arranged as seven equal-width day columns in the existing collection page frame. The week follows the shared `DEFAULT_WEEK_START` (Sunday). Each column includes completed and incomplete tasks due on that calendar day. Reuse the due-date and owning-note detail; Inbox tasks have no owning-note detail. Opening a task, completing/reopening it and opening its note use the existing Today paths. Each column has a 160px minimum width; the seven-column grid fills the available content width and scrolls horizontally when it cannot fit. No drag/drop, task rescheduling, grouping, or changes to shared trailing-slot/editor spacing are included.

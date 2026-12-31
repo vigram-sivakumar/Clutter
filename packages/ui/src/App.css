@@ -22,6 +22,7 @@
 @import './features/tasks/TaskBlockActions.css';
 @import './features/tasks/TaskBlockDetails.css';
 @import './features/tasks/TaskRowDetails.css';
+@import './features/tasks/TaskWeekView.css';
 @import './features/collection/CreateCards.css';
 @import './features/collection/NoteCardGrid.css';
 @import './features/collection/CollectionEmptyState.css';

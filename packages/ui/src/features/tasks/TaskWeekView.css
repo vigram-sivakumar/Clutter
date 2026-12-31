@@ -1,0 +1,51 @@
+.task-week-view {
+  min-width: 0;
+}
+
+.task-week-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.task-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(160px, 1fr));
+  gap: var(--space-12);
+  width: max(100%, calc(7 * 160px + 6 * var(--space-12)));
+}
+
+.task-week-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.task-week-column__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-6) var(--space-8);
+}
+
+.task-week-column__weekday {
+  color: var(--foreground-primary);
+  font-size: var(--text-ui-body);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-ui-body);
+}
+
+.task-week-column__date {
+  color: var(--foreground-tertiary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}
+
+.task-week-column__tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}

@@ -1,6 +1,6 @@
 # Work in progress — Today and Week task views
 
-## Week task view — approved scope / implementation in progress
+## Week task view — implemented and source-reviewed
 
 - Implement the Week page as seven equal-width day columns, using the existing Today page frame, pane-local week navigation and `DEFAULT_WEEK_START` (Sunday).
 - Each column reads the Core day projection for its ISO date and includes completed tasks, matching Today. Reuse the existing task row, due-date and owning-note detail; Inbox tasks have no note detail. No grouping, drag/drop or task rescheduling is in scope.
@@ -68,3 +68,11 @@
   icon/image size is 12px; title cap uses the breadcrumb token; the Today view
   continues to use the Core day projection.
 - Runtime/build/test/Storybook/browser/accessibility/native checks are UNRUN.
+
+## Week task view implementation — 31 December 2026
+
+- Added `TaskWeekView` in `packages/ui/src/features/tasks/`. The existing pane-local week navigation supplies the Sunday-start ISO week; seven columns each query Core `task.list` with the corresponding day filter and include completed tasks, matching Today membership.
+- Reused `SidebarTaskEntry`, `TaskDueDate`, `TaskNoteDetail`, and the existing WindowWorkspace open/complete paths. Note details remain absent for Inbox tasks; note clicks open the note directly. No new Core command, writer, drag/drop, grouping or rescheduling behavior.
+- The grid uses seven equal columns with a 160px minimum and a horizontal scroll viewport. It fills the existing collection content width when there is room. No shared Entry margin, editor token or global collection inset was changed.
+- Source-reviewed: week navigation passes the current Sunday-start week; every column uses the Core day projection; completed tasks remain visible; row completion/open and owning-note actions reuse Today behavior; horizontal scrolling is owned by the Week grid only.
+- Runtime/build/test/lint/typecheck/Storybook/browser/accessibility/native checks remain UNRUN under the standing instruction. No visual or interaction acceptance is claimed.
