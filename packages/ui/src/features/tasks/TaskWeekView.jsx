@@ -101,8 +101,7 @@ export function TaskWeekView({ model, week, now, pages = [], pageMetadata = [] }
             const dateLabel = formatDateDisplay(day, now);
             return (
               <section className="task-week-column" key={day}
-                aria-label={`${weekdayLabels[index]}, ${dateLabel}`}
->
+                aria-label={`${weekdayLabels[index]}, ${dateLabel}`} >
                 <header className="task-week-column__heading">
                   <span className="task-week-column__weekday">{weekdayLabels[index]}</span>
                   <span className="task-week-column__date">{dateLabel}</span>
