@@ -19,7 +19,7 @@
   `var(--top-bar-item-max-width)` (same token as breadcrumb items). Clicking it
   opens the note directly through WindowWorkspace `open(noteId)`; no reveal or
   scroll-to-task behaviour.
-- Week, Inbox and global Tasks page bodies remain deferred.
+- Week is implemented as seven Core-backed day columns; Inbox and global Tasks page bodies remain deferred.
 - Branch: `work/structured-ui-shell`.
 - Earlier Today-view implementation: `19408ddd34bd2e467bebc483ef708ccc52eb5c51`;
   ledger checkpoint: `880db884069c9a57cab727541dd46a26f9b88dd9`.
