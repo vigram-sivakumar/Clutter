@@ -105,7 +105,7 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
         onCurrent={() => setPeriodDates(value => ({ ...value, [period]: undefined }))} />}
     >
       {viewId === 'task-today' && <TaskDayView model={model} day={selectedDay} now={now} pages={pages} pageMetadata={pageMetadata} />}
-      {viewId === 'task-week' && <TaskWeekView model={model} week={weekDay} today={today} now={now} pages={pages} pageMetadata={pageMetadata} />}
+      {viewId === 'task-week' && <TaskWeekView model={model} week={weekDay} now={now} pages={pages} pageMetadata={pageMetadata} />}
       {['tasks', 'task-inbox'].includes(viewId) && <div className="collection-body"><EmptyEntry>This view is coming soon</EmptyEntry></div>}
       {viewId === 'new-tab' && (
         <div className="collection-body">
