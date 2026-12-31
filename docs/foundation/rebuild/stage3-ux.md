@@ -492,8 +492,12 @@ Latest sidebar update, 27 December 2026: the Tasks sidebar has five navigation
 entries: **+ New task**, **Inbox**, **Today**, **Week**, **Tasks**. Today opens a day-based task page with day navigation;
 Superlist's Today page is a reference. Tasks displays all tasks in the current
 Space. Week browses one week at a time, with seven day columns on its future
-page. This adds Week to the earlier four-item navigation. All view-page layouts
-are deferred; the user authorised live sidebar wiring after the example. Separate Upcoming and a
+page. This adds Week to the earlier four-item navigation. The Today view body
+was approved on 31 December 2026: show every task whose Core due-day projection
+matches the selected calendar day, including completed tasks, in one flat list.
+Do not show the owning note in the row; that context is deferred to the task
+component's details slot. Inbox tasks are included when their due day matches.
+Week, Inbox and global Tasks page bodies remain deferred. Separate Upcoming and a
 manually curated Focus list are not included.
 
 Header controls corrected 28 December 2026: Today and Week have three separate
@@ -503,7 +507,14 @@ ghost, with no enclosing raised surface. Today moves one day; Week moves one wee
 existing week-start convention. The middle icons are calendarToday and calendarDots;
 Week also uses calendarDots in the sidebar. The heading identifies the selected
 day or week. These are pane-local browsing controls, not task date edits or note
-creation. Task-view bodies stay unchanged and deferred.
+creation. Today reads the Core day projection for its selected day; changing
+the heading date changes only that query. Its flat rows reuse SidebarTaskEntry's
+Entry/Checkbox interaction, show no source-note label or redundant due-date
+trailing text, and preserve the task's completed state. Opening a row opens the
+same task page; the checkbox completes or reopens the same task through the
+existing guarded workspace/Core path. Loading, failure and empty states remain
+distinct. No note grouping, source-note detail, extra sort/group menu or Week
+body is part of this slice.
 
 The Daily Note date is now normal, non-editable heading text in PageTitleSection,
 outside the ProseMirror body editor. The canonical empty title node stays immutable
@@ -542,7 +553,8 @@ A task may appear in Focus and contribute to its note's progress, both reflectin
 the same accepted state. Recurring completion that advances/reopens the same task
 continues to count as open; this indicator does not add occurrence-history semantics.
 Empty Notes says “No notes with open tasks”; empty Focus says “You’re all clear
-for today”. Loading/failure stay distinct. Day/week page layouts remain deferred.
+for today”. Loading/failure stay distinct. The Today page's empty state says
+“No tasks due on this day”.
 
 New task defaults to Inbox and offers a note destination in the current Space,
 a title and optional due date. The shared calendar picker offers optional time

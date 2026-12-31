@@ -15,6 +15,7 @@ import { toDate } from '../../components/calendar/dates/toDate';
 import { addDays, addWeeks } from '../../components/calendar/dates/math';
 import { DEFAULT_WEEK_START, startOfWeek } from '../../components/calendar/dates/weekStart';
 import { TaskPeriodControls } from '../tasks/TaskPeriodControls.jsx';
+import { TaskDayView } from '../tasks/TaskDayView.jsx';
 import { CollectionPage } from './CollectionPage.jsx';
 import { CreateCards } from './CreateCards.jsx';
 import { viewDescriptor } from './collectionDescriptors.mjs';
@@ -102,7 +103,8 @@ export const ViewPane = memo(function ViewPane({ model, tabId, paneId, viewId, p
         onPrevious={() => movePeriod(-1)} onNext={() => movePeriod(1)}
         onCurrent={() => setPeriodDates(value => ({ ...value, [period]: undefined }))} />}
     >
-      {['tasks', 'task-inbox', 'task-today', 'task-week'].includes(viewId) && <div className="collection-body"><EmptyEntry>This view is coming soon</EmptyEntry></div>}
+      {viewId === 'task-today' && <TaskDayView model={model} day={selectedDay} now={now} />}
+      {['tasks', 'task-inbox', 'task-week'].includes(viewId) && <div className="collection-body"><EmptyEntry>This view is coming soon</EmptyEntry></div>}
       {viewId === 'new-tab' && (
         <div className="collection-body">
           <NewTabCreate model={model} />

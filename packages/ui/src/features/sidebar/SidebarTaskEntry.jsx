@@ -14,6 +14,8 @@ export function SidebarTaskEntry({
   onComplete,
   isBusy = false,
   disabled = false,
+  isChecked = false,
+  showDueDate = true,
 }) {
   const title = task.title || 'New task';
   const due = formatTaskDue(task.task.due, now);
@@ -28,12 +30,13 @@ export function SidebarTaskEntry({
       disabled={disabled || isBusy || !onOpen}
       onClick={onOpen ? () => onOpen(task) : undefined}
       leading={<Checkbox
-        ariaLabel={`Complete task: ${title}`}
+        ariaLabel={`${isChecked ? 'Reopen' : 'Complete'} task: ${title}`}
+        isChecked={isChecked}
         disabled={disabled || isBusy || !onComplete}
         onCheckedChange={() => onComplete(task)}
       />}
       hideTrailingOnHover={false}
-      trailing={due && <span className="sidebar-task-entry__due-date" data-overdue={task.overdue || undefined}>{due}</span>}
+      trailing={showDueDate && due && <span className="sidebar-task-entry__due-date" data-overdue={task.overdue || undefined}>{due}</span>}
     >
       <span className="truncate" title={title}>{title}</span>
     </Entry>
