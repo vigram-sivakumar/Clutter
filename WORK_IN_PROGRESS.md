@@ -1,4 +1,11 @@
-# Work in progress — Today task view
+# Work in progress — Today and Week task views
+
+## Week task view — approved scope / implementation in progress
+
+- Implement the Week page as seven equal-width day columns, using the existing Today page frame, pane-local week navigation and `DEFAULT_WEEK_START` (Sunday).
+- Each column reads the Core day projection for its ISO date and includes completed tasks, matching Today. Reuse the existing task row, due-date and owning-note detail; Inbox tasks have no note detail. No grouping, drag/drop or task rescheduling is in scope.
+- Columns fill the available collection content width. Each column has a 160px minimum; the grid scrolls horizontally when seven columns do not fit. Keep the shared trailing-slot margin unchanged; revisit it separately later.
+- Week-specific layout only. Do not change the shared Entry trailing slot, editor spacing tokens or other collection views.
 
 ## Scope/status — 31 December 2026
 
