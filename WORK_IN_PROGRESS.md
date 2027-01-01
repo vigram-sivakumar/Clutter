@@ -76,3 +76,13 @@
 - The grid uses seven equal columns with a 160px minimum and a horizontal scroll viewport. It fills the existing collection content width when there is room. No shared Entry margin, editor token or global collection inset was changed.
 - Source-reviewed: week navigation passes the current Sunday-start week; every column uses the Core day projection; completed tasks remain visible; row completion/open and owning-note actions reuse Today behavior; horizontal scrolling is owned by the Week grid only.
 - Runtime/build/test/lint/typecheck/Storybook/browser/accessibility/native checks remain UNRUN under the standing instruction. No visual or interaction acceptance is claimed.
+
+
+## Task priority — implemented, source-reviewed
+
+- Add optional priority (low, medium, high) to the shared Core task state. None is represented by the absence of the field; the guarded task.update command accepts null to clear it.
+- Add priority to the Core task update path. Existing task completion, due-date, repeat and conversion behaviour is preserved.
+- Expose the same Core command through the CLI (tasks priority <task> --head <hash> --priority none|low|medium|high) and MCP (clutter_task_update schema and description).
+- Add a priority control to TaskBlockDetails: None uses the outline flag; Low, Medium and High use the filled flag in yellow, orange and red. The menu is titled Priority, contains text-only options, and uses the Schedule picker menu's checkmark selection treatment.
+- The live task block passes the accepted Core priority into the control and writes changes through its existing inline task binding. The due-date picker and its wiring are unchanged and remain out of scope.
+- Source-reviewed only. Runtime/build/test/lint/typecheck/Storybook/browser/accessibility/native checks remain UNRUN; no visual or interaction acceptance is claimed.
