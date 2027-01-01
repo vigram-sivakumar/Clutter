@@ -371,6 +371,8 @@ export type RecurrenceResult = Infer<typeof recurrenceResult>;
 export const parseRecurrenceResult = recurrenceResult.parse;
 const taskRepeat = object({ anchor: dateValue, rule: recurrenceRule });
 export type TaskRepeat = Infer<typeof taskRepeat>;
+const taskPriority = union(literal('low'), literal('medium'), literal('high'));
+export type TaskPriority = Infer<typeof taskPriority>;
 const taskStateFields = union(object({
   noteId: id,
   blockId: id,
@@ -379,6 +381,7 @@ const taskStateFields = union(object({
   pageEnabled: boolean,
   due: optional(dateValue),
   repeat: optional(taskRepeat),
+  priority: optional(taskPriority),
 }), object({
   noteId: literalNull(),
   blockId: literalNull(),
@@ -387,6 +390,7 @@ const taskStateFields = union(object({
   pageEnabled: literal(true),
   due: optional(dateValue),
   repeat: optional(taskRepeat),
+  priority: optional(taskPriority),
 }));
 const taskState: Schema<Infer<typeof taskStateFields>> = {
   json: taskStateFields.json,
@@ -726,6 +730,7 @@ export const catalogue = {
     completed: optional(boolean),
     due: optional(union(dateValue, literalNull())),
     repeat: optional(union(recurrenceRule, literalNull())),
+    priority: optional(union(taskPriority, literalNull())),
     convert: optional(literal('page')),
     restoreFrom: optional(head),
   }),
