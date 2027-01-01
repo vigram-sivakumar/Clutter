@@ -64,6 +64,7 @@ import EyeSlash from './svg/eye-slash.jsx';
 import FavouriteFilled from './svg/favourite-filled.jsx';
 import FavouriteOutline from './svg/favourite-outline.jsx';
 import Flag from './svg/flag.jsx';
+import FlagFilled from './svg/flag-filled.jsx';
 import Folder from './svg/folder.jsx';
 import FolderOpen from './svg/folder-open.jsx';
 import GiftBox from './svg/gift-box.jsx';
@@ -206,6 +207,7 @@ export const iconRegistry = {
   favouriteFilled: FavouriteFilled,
   favouriteOutline: FavouriteOutline,
   flag: Flag,
+  flagFilled: FlagFilled,
   folder: Folder,
   folderOpen: FolderOpen,
   giftBox: GiftBox,
