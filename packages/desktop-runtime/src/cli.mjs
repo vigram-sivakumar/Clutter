@@ -455,7 +455,7 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     return options.due !== undefined ? { type: 'date', date: options.due }
       : options.dueAt !== undefined ? { type: 'time', at: options.dueAt, timeZone: options.timeZone } : undefined;
   };
-  const tasks = program.command('tasks').description('Create, move and complete tasks; use pages read/edit for their content');
+  const tasks = program.command('tasks').description('Create, move, prioritise and complete tasks; use pages read/edit for their content');
   action(pageOptions(tasks.command('list').description('Read current accepted tasks with Inbox, note, day or Focus filters'))
     .option('--inbox', 'Tasks outside notes, including dated tasks')
     .option('--note <id>', 'Tasks placed in this note')
