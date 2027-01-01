@@ -50,7 +50,11 @@ export function taskBlockView(node, view, getPos, { attach, open, nextId, canEdi
     const showOpen = !!task?.active;
     const showRetry = !attaching && (!binding || binding.needsRetry());
     controls.update({ showOpen, showRetry,
-      disabled: task?.pageEnabled ? !task.active : disabled });
+      disabled: task?.pageEnabled ? !task.active : disabled,
+      priority: task?.priority,
+      onPriorityChange: (priority) => {
+        if (visible() && binding && canEdit?.() !== false) void binding.update({ priority });
+      } });
     trailing.hidden = !showOpen && !showRetry;
     dom.classList.toggle('task-completed', !!task?.completed);
   }
