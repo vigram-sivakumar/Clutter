@@ -519,8 +519,8 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
     }, true);
   action(pageOptions(tasks.command('priority <task>').description('Set or clear task priority'))
     .requiredOption('--head <hash>', 'Current task head; retain all inputs on retry')
-    .requiredOption('--priority <priority>', 'none, low, medium or high')
-    .choices(['none', 'low', 'medium', 'high']), async ([pageId], options) => {
+    .requiredOption('--priority <priority>', 'none, low, medium or high'), async ([pageId], options) => {
+      if (!['none', 'low', 'medium', 'high'].includes(options.priority)) throw failure('INVALID_ARGUMENT', '--priority must be none, low, medium or high.');
       const space = await target(options.space, options);
       result(await execute({ ...base('task.update', options, space.spaceId), pageId, expectedHead: options.head,
         priority: options.priority === 'none' ? null : options.priority }));
