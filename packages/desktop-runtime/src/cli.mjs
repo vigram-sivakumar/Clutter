@@ -517,6 +517,14 @@ export async function runHumanCli(args, { connect, connection, resources, sessio
       const due = taskDueInput(options), space = await target(options.space, options);
       result(await execute({ ...base('task.update', options, space.spaceId), pageId, expectedHead: options.head, due: options.clear ? null : due }));
     }, true);
+  action(pageOptions(tasks.command('priority <task>').description('Set or clear task priority'))
+    .requiredOption('--head <hash>', 'Current task head; retain all inputs on retry')
+    .requiredOption('--priority <priority>', 'none, low, medium or high')
+    .choices(['none', 'low', 'medium', 'high']), async ([pageId], options) => {
+      const space = await target(options.space, options);
+      result(await execute({ ...base('task.update', options, space.spaceId), pageId, expectedHead: options.head,
+        priority: options.priority === 'none' ? null : options.priority }));
+    }, true);
   action(pageOptions(tasks.command('move <task>').description('Move the same task to Inbox or a note, in this Space or another'))
     .requiredOption('--head <hash>', 'Current task head; retain all inputs on uncertain retry')
     .option('--from-note <id>', 'Current owning note; omit when the task is in Inbox')
