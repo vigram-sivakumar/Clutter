@@ -12,3 +12,37 @@
     pointer-events: auto;
   }
 }
+
+/* The unselected priority control follows the empty schedule control: reveal on hover/focus. */
+.task-priority__trigger {
+  flex: none;
+}
+
+.task-priority__trigger--none {
+  color: var(--foreground-secondary);
+}
+
+.task-priority__trigger--low {
+  color: #EAB308;
+}
+
+.task-priority__trigger--medium {
+  color: #F97316;
+}
+
+.task-priority__trigger--high {
+  color: #EF4444;
+}
+
+@media (hover: hover) {
+  .task-block .editor-block__details > .task-priority__trigger--none {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .task-block:is(:hover, :focus-within) .editor-block__details > .task-priority__trigger--none,
+  .task-block .editor-block__details > .task-priority__trigger--none[aria-expanded='true'] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
