@@ -27,11 +27,11 @@ export function renderTaskControls({ detailsTarget, trailingTarget, onOpen, onRe
   for (const event of ['focusin', 'focusout', 'keydown', 'pointerdown'])
     task.addEventListener(event, renderActions);
   return {
-    update({ showOpen, showRetry, disabled }) {
+    update({ showOpen, showRetry, disabled, priority, onPriorityChange }) {
       if (disposed) return;
       state = { showOpen, showRetry, disabled };
       hovered = task.matches(':hover');
-      details.render(React.createElement(TaskBlockDetails, { progress }, renderDetails?.({ disabled })));
+      details.render(React.createElement(TaskBlockDetails, { progress, priority, onPriorityChange, disabled }, renderDetails?.({ disabled })));
       renderActions();
     },
     destroy() {
