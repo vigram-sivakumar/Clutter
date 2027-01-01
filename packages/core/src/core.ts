@@ -402,9 +402,9 @@ class PageOperations {
     }
     if (c.method === 'task.update') {
       if (previous.head !== c.expectedHead) throw new Fault('CONFLICT');
-      if (c.completed === undefined && c.convert === undefined && c.restoreFrom === undefined && c.due === undefined && c.repeat === undefined)
+      if (c.completed === undefined && c.convert === undefined && c.restoreFrom === undefined && c.due === undefined && c.repeat === undefined && c.priority === undefined)
         throw new Fault('EMPTY_PATCH');
-      if (c.restoreFrom && (c.convert || c.completed !== undefined || c.due !== undefined || c.repeat !== undefined))
+      if (c.restoreFrom && (c.convert || c.completed !== undefined || c.due !== undefined || c.repeat !== undefined || c.priority !== undefined))
         throw new Fault('INVALID_REQUEST');
       const task = this.taskState(previous);
       if (!task || !this.engine.withTaskState)
@@ -435,6 +435,8 @@ class PageOperations {
       }
       if (c.repeat === null) delete next.repeat;
       else if (c.repeat !== undefined) next.repeat = configureTaskRepeat(next.repeat?.anchor ?? next.due, c.repeat);
+      if (c.priority === null) delete next.priority;
+      else if (c.priority !== undefined) next.priority = c.priority;
       let timestamp: string | undefined;
       if (c.completed === true && next.repeat && !task.completed) {
         if (c.due !== undefined || c.repeat !== undefined) throw new Fault('INVALID_REQUEST');
